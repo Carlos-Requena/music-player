@@ -10,27 +10,20 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
-## Ejecutables en las publicaciones de GitHub · rama `feature/publicar-versiones`
+## Publicar `v0.1.0` · rama `feature/publicar-versiones` ya unida en `master`
 
 - **Objetivo:** «un ejecutable sencillo de distribuir para Windows en el release de mi GitHub,
-  igualmente para macOS» (el propietario, 2026-12-04).
-- **Áreas:** [reproduccion](areas/reproduccion.md), [resolucion](areas/resolucion.md).
-- **Decisiones tomadas en la conversación:** sin firma de pago (no tiene Apple Developer), escrita
-  en [ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md). Del agente, a confirmar: solo
-  Apple Silicon, `.zip` portátil además del instalador, y que la app de macOS quite la cuarentena
-  de sus auxiliares.
-- **Hecho:** `audio::bundled_helpers`/`bundled_python`/`release_quarantine`, `daemon::interpreter`,
-  `scripts/crear-app-macos.sh --distribuible`, `scripts/crear-instalador-windows.ps1 -Portable` y
-  token de GitHub, `.github/workflows/publicar.yml`, `.github/notas-de-version.md`,
-  [runbooks/publicar-version.md](runbooks/publicar-version.md), README, COMPILAR, TRAMPAS.
-- **Verificado (2026-12-04, M4 Pro):** la app de `--distribuible` con los auxiliares en
-  cuarentena, sin Homebrew y con `HOME` temporal suena (`sonando true`), usa su mpv y su Python
-  y quita la cuarentena; el `.dmg` monta y su firma pasa `codesign --verify --deep --strict`.
-- **Falta:** visto bueno para commit, push y pull request (el pull request lanza el workflow:
-  Windows y la app de macOS 15 solo se compilan allí); revisar sus artefactos; que el
-  propietario abra el `.dmg` descargado con «Abrir igualmente»; unir y publicar `v0.1.0`.
-- **Cómo retomarla:** `git switch feature/publicar-versiones` y
-  [runbooks/publicar-version.md](runbooks/publicar-version.md).
+  igualmente para macOS» (el propietario, 2026-12-04). El código está en `master`
+  ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md)); el propietario pidió unir y
+  etiquetar `v0.1.0` (2026-12-04).
+- **Del agente, a confirmar:** solo Apple Silicon, `.zip` portátil además del instalador, y que la
+  app de macOS quite la cuarentena de sus auxiliares.
+- **Hecho:** Windows compila en Actions (instalador y `.zip`); la app de macOS completa los
+  frameworks de Qt que `macdeployqt` no copia y compila con `LANG=C` (verificado en local).
+- **Falta:** que la ejecución de la etiqueta `v0.1.0` (Actions › *Publicar versión*) termine en
+  verde con el `.dmg` de macOS 15; que el propietario revise y publique el borrador en Releases y
+  abra el `.dmg` descargado con «Abrir igualmente». Después, vaciar esta sección.
+- **Cómo retomarla:** [runbooks/publicar-version.md](runbooks/publicar-version.md), desde el paso 5.
 
 ## Versión para la TV (webOS) · rama `feature/webos` (sin crear)
 
