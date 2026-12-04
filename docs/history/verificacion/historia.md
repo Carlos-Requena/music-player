@@ -5,6 +5,28 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/h
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Sincronización de Historia por carpeta compartida (Google Drive)
+
+- **Cómo:** en macOS (Apple Silicon), rama `t3/historia-carpeta-compartida-drive`:
+  `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test --release` (86 pruebas en verde,
+  incluidas 5 pruebas nuevas multi-equipo `mac-aaaaaa` + `windows-bbbbbb` en
+  `src/historia/almacen.rs` con carpetas temporales dentro de `target/` y pruebas de rutas
+  `file:///` de macOS y Windows/UNC en `src/historia.rs`),
+  `python3 scripts/docs.py index && python3 scripts/docs.py check` en verde, y 4 capturas `--shot`
+  en release (`HOME=$(mktemp -d) MUSICPLAYER_SILENT=1`): Opciones › Reproducción sin carpeta
+  configurada, con carpeta estilo Google Drive (2 equipos), con carpeta no montada (sin conexión)
+  y sección Historia leyendo diarios compartidos de Mac y Windows.
+- **Resultado:** cero errores y cero avisos de compilación ni de QML. Las pruebas verificaron copia
+  inicial completa, separación estricta local (`historia.sqlite`, `equipo.json`) vs Drive (solo
+  `diario-*.jsonl`), fusión con `Y` de ambos equipos sin duplicar, propagación de borrados y notas
+  con resolución por marca de tiempo, lectura incremental por `diario_offset:<nombre>` resistente a
+  líneas cortadas sin `\n`, comportamiento offline sin crear directorios sobre un montaje
+  desmontado y `reconstruir()` completo desde diarios locales y compartidos. La revisión visual de
+  las capturas detectó un aviso toast ligeramente truncado en el estado sin conexión y se acortó
+  para encajar entero.
+- **No verificado:** compilación y ejecución real en Windows, diálogos nativos `FolderDialog` con
+  Google Drive para escritorio real (macOS `CloudStorage` y Windows unidad `G:\`), Linux.
+
 ## 2026-12-04 · Interfaz completa de Historia musical (Estilo 3: Río Cromático)
 
 - **Cómo:** en macOS (Apple Silicon), `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test`

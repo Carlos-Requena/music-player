@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Shapes
 import app.musicplayer
 
@@ -51,6 +52,9 @@ Item {
         { cat: "reproduccion", key: "historia", label: "Guardar historia local",
           hint: "Guarda en este equipo cada escucha con su duración real, contexto y dispositivo para construir tu línea temporal, recopilaciones y patrones.",
           fallback: "", options: [{ id: "", label: "Sí" }, { id: "no", label: "No" }] },
+        { cat: "reproduccion", key: "historiaCarpeta", label: "Carpeta compartida de historia",
+          hint: "Carpeta de Google Drive, iCloud, OneDrive o Syncthing donde compartir los diarios entre tus equipos. El índice SQLite se queda siempre en local.",
+          kind: "folder", fallback: "", options: [] },
         { cat: "reproduccion", key: "clic", label: "Clic en una canción",
           hint: "En el Muro, el detalle, la cola y la temporal. Doble clic: un clic elige y el doble abre o hace sonar. Un clic: abre o suena al momento, y el nombre de lo que está bajo el ratón sale abajo.",
           fallback: "doble", options: [{ id: "doble", label: "Doble clic" }, { id: "uno", label: "Un clic" }] },
@@ -141,6 +145,44 @@ Item {
 
     function scrollToEnd() {
         settingsFlick.contentY = Math.max(0, settingsFlick.contentHeight - settingsFlick.height)
+    }
+
+    readonly property var historiaEstado: {
+        try {
+            return Historia.estadoJson && Historia.estadoJson !== "{}" ? JSON.parse(Historia.estadoJson) : ({})
+        } catch (error) {
+            return ({})
+        }
+    }
+
+    function shortPath(path) {
+        if (!path || path === "")
+            return "Solo en este equipo"
+        const sep = path.indexOf("\\") >= 0 ? "\\" : "/"
+        const parts = path.split(/[\\/]/).filter(p => p.length > 0)
+        if (parts.length <= 3)
+            return path
+        return "…" + sep + parts.slice(-3).join(sep)
+    }
+
+    // Selector de carpeta para sincronizar los diarios de Historia (solo existe mientras está abierto).
+    Loader {
+        id: historiaFolderDialogLoader
+        active: false
+        function openPicker() {
+            active = true
+            item.open()
+        }
+        sourceComponent: FolderDialog {
+            title: "Elegir carpeta compartida para los diarios de Historia"
+            onAccepted: {
+                const folder = selectedFolder.toString()
+                historiaFolderDialogLoader.active = false
+                if (folder !== "")
+                    AppSettings.setOpcion("historiaCarpeta", folder)
+            }
+            onRejected: historiaFolderDialogLoader.active = false
+        }
     }
 
     // Segmentos de un valor (regla de dos: lo elegido, en vidrio claro).
@@ -953,10 +995,12 @@ Item {
                     Item {
                         id: layoutRow
                         required property var modelData
-                        readonly property string value: {
-                            const chosen = AppSettings.opcion(modelData.key, AppSettings.revision)
-                            return chosen !== "" ? chosen : modelData.fallback
-                        }
+                        readonly property bool isFolder: modelData.kind === "folder"
+                        readonly property string rawValue: AppSettings.opcion(modelData.key, AppSettings.revision)
+                        readonly property string value: rawValue !== "" ? rawValue : modelData.fallback
+                        readonly property var carpetaEstado: isFolder && root.historiaEstado.carpetaCompartida ? root.historiaEstado.carpetaCompartida : null
+                        readonly property bool carpetaSinConexion: isFolder && rawValue !== "" && carpetaEstado !== null && carpetaEstado.carpeta === rawValue && carpetaEstado.disponible === false
+                        readonly property int carpetaEquipos: isFolder && carpetaEstado !== null && carpetaEstado.disponible && carpetaEstado.equipos ? carpetaEstado.equipos.length : 0
 
                         width: parent.width
                         height: Math.max(root.compact ? Theme.hit + 4 : Theme.hit + 8, labels.implicitHeight)
@@ -968,7 +1012,7 @@ Item {
                         Column {
                             id: labels
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - segmented.width - 20
+                            width: Math.max(120, parent.width - (layoutRow.isFolder ? folderControls.width : segmented.width) - 20)
                             spacing: 2
 
                             Text {
@@ -978,6 +1022,27 @@ Item {
                                 font.pixelSize: Theme.fontBody
                                 font.weight: Font.DemiBold
                                 wrapMode: Text.WordWrap
+                            }
+
+                            Text {
+                                width: parent.width
+                                visible: layoutRow.isFolder
+                                text: {
+                                    const base = root.shortPath(layoutRow.rawValue)
+                                    if (layoutRow.rawValue === "")
+                                        return base
+                                    if (layoutRow.carpetaSinConexion)
+                                        return base + " · Sin conexión"
+                                    if (layoutRow.carpetaEquipos > 1)
+                                        return base + " · " + layoutRow.carpetaEquipos + " equipos"
+                                    return base
+                                }
+                                color: layoutRow.rawValue === "" ? Theme.textFaint
+                                     : layoutRow.carpetaSinConexion ? Theme.error
+                                     : Theme.accent
+                                font.pixelSize: Theme.fontSmall
+                                font.weight: layoutRow.rawValue !== "" ? Font.Medium : Font.Normal
+                                elide: Text.ElideMiddle
                             }
 
                             Text {
@@ -992,14 +1057,35 @@ Item {
 
                         Segmented {
                             id: segmented
+                            visible: !layoutRow.isFolder
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             // Estrecho si los textos son cortos; ancho si alguno es largo.
                             width: Math.min(380, layoutRow.modelData.options.length
                                             * (layoutRow.modelData.options.some(o => o.label.length > 12) ? 190 : 110))
-                            options: layoutRow.modelData.options
+                            options: layoutRow.isFolder ? [] : layoutRow.modelData.options
                             value: layoutRow.value
                             onPicked: id => AppSettings.setOpcion(layoutRow.modelData.key, id)
+                        }
+
+                        Row {
+                            id: folderControls
+                            visible: layoutRow.isFolder
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 8
+
+                            PillButton {
+                                text: "Elegir…"
+                                icon: Theme.iconFolder
+                                onClicked: historiaFolderDialogLoader.openPicker()
+                            }
+
+                            PillButton {
+                                visible: layoutRow.rawValue !== ""
+                                text: "Quitar"
+                                onClicked: AppSettings.setOpcion(layoutRow.modelData.key, "")
+                            }
                         }
                     }
                 }

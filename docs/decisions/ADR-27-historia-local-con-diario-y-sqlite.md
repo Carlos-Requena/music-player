@@ -19,12 +19,18 @@ propuesta aprobada por el propietario):
 
 - **Diarios de solo añadir**, uno por equipo y mes de escritura
   (`diario-<equipo>-AAAA-MM.jsonl`): cada línea es una escucha cruda (con un `uid` estable), un
-  borrado o una nota. Nunca se reescriben. Son la fuente de verdad.
-- **Índice SQLite derivado** (`historia.sqlite`, crate `rusqlite` con `bundled`): escuchas
-  fusionadas, obras, pistas, agregados por día, recopilaciones hechas, notas y cursores de
-  sincronización. `PRAGMA cache_size = -1024`, WAL, `synchronous = NORMAL`, sin `mmap`. Se puede
-  borrar y rehacer desde los diarios (`Almacen::reconstruir`); solo los cursores de
-  sincronización viven únicamente en él.
+  borrado o una nota. Nunca se reescriben. Son la fuente de verdad. Se escriben siempre primero en
+  local y, si el propietario configura una carpeta compartida (`historiaCarpeta`, p. ej. Google
+  Drive, iCloud, OneDrive o Syncthing), **solo** los archivos `diario-*.jsonl` se intercambian en
+  esa carpeta (cada equipo escribe únicamente los suyos y lee los demás de forma incremental por
+  desplazamiento en bytes y líneas completas terminadas en `\n`).
+- **Índice SQLite derivado** (`historia.sqlite`, crate `rusqlite` con `bundled`) y `equipo.json`:
+  permanecen **siempre** en local (`<datos>/musicplayer/historia/`), nunca en una carpeta
+  compartida. Guarda escuchas fusionadas, obras, pistas, agregados por día, recopilaciones hechas,
+  notas y cursores de sincronización (`sync_estado`, incluidos los desplazamientos
+  `diario_offset:<nombre>`). `PRAGMA cache_size = -1024`, WAL, `synchronous = NORMAL`, sin `mmap`.
+  Se puede borrar y rehacer desde los diarios locales y compartidos (`Almacen::reconstruir`); solo
+  los cursores de sincronización en red viven únicamente en él.
 - **Un solo hilo es dueño de la conexión**; la interfaz pide por un canal y recibe con
   `qt_thread().queue(...)`.
 

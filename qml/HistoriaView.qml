@@ -46,6 +46,10 @@ FocusScope {
     readonly property bool estadoListo: Historia.estadoJson !== "" && Historia.estadoJson !== "{}"
     readonly property int totalEscuchas: estado.escuchas !== undefined ? estado.escuchas : 0
     readonly property bool isEmpty: estadoListo && totalEscuchas === 0 && !estado.error
+    readonly property var carpetaCompartida: estado.carpetaCompartida || null
+    readonly property bool carpetaConfigurada: carpetaCompartida !== null && carpetaCompartida.carpeta !== undefined && carpetaCompartida.carpeta !== ""
+    readonly property bool carpetaOffline: carpetaConfigurada && carpetaCompartida.disponible === false
+    property int lastEscuchas: -1
 
     // Año de referencia para el botón «Tu año» (en demo es 2026; en real, el año actual de la historia).
     readonly property int currentYear: {
@@ -64,7 +68,15 @@ FocusScope {
         if (estado.error)
             return "Historia no disponible"
         const base = formatNumber(totalEscuchas) + " escuchas"
-        return estado.demo ? "Demo · " + base : base
+        if (estado.demo)
+            return "Demo · " + base
+        if (carpetaConfigurada) {
+            if (carpetaOffline)
+                return base + " · Carpeta sin conexión"
+            const n = carpetaCompartida.equipos ? carpetaCompartida.equipos.length : 0
+            return n > 1 ? base + " · " + n + " equipos" : base + " · Carpeta compartida"
+        }
+        return base
     }
 
     function ensureTabLoaded(targetTab) {
@@ -152,14 +164,31 @@ FocusScope {
         ensureTabLoaded(tab)
     }
 
+    onVisibleChanged: {
+        // Al volver a Historia tras visitar otra sección, comprueba la carpeta compartida en disco.
+        if (visible && loadedLinea)
+            Historia.syncFolderNow()
+    }
+
     Connections {
         target: Historia
         function onEstadoJsonChanged() {
-            // Al terminar una importación o recibir datos por primera vez, refresca la vista activa.
+            // Al terminar una importación o sincronización con cambios, refresca la vista activa.
             const st = root.parseObj(Historia.estadoJson)
-            if (st.escuchas > 0 && root.tab === "linea" && (!root.lineaData || !root.lineaData.puntos)) {
-                root.loadedLinea = true
-                Historia.loadLinea(root.escala, "", "")
+            const n = st.escuchas !== undefined ? st.escuchas : 0
+            const cambio = root.lastEscuchas >= 0 && n !== root.lastEscuchas
+            root.lastEscuchas = n
+            if (n > 0 && !root.editingText && (cambio || (root.tab === "linea" && (!root.lineaData || !root.lineaData.puntos)))) {
+                if (root.tab === "linea") {
+                    root.loadedLinea = true
+                    Historia.loadLinea(root.escala, rioView.currentAnchorDate || "", "")
+                } else if (root.tab === "meses") {
+                    Historia.loadMeses(root.currentYear)
+                } else if (root.tab === "patrones") {
+                    root.loadPatronesActual()
+                } else if (root.tab === "hitos") {
+                    Historia.loadHitos()
+                }
             }
         }
     }
@@ -334,6 +363,7 @@ FocusScope {
                         height: 6
                         radius: width / 2
                         color: root.estado.error ? Theme.error
+                             : root.carpetaOffline ? Theme.textFaint
                              : Historia.incognito ? Theme.accent
                              : root.estado.activa === false ? Theme.textFaint
                              : Theme.accent
