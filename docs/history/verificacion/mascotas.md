@@ -5,6 +5,23 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/m
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · La mascota se agacha para no tapar el contenido
+
+- **Cambio:** pedido por el propietario («Ralsei puede ponerse en medio a la hora de ver datos»).
+  La mascota, de pie sobre la barra (hasta 180 px de alto), tapaba la esquina inferior izquierda
+  de todas las secciones (en Historia, la hora y las carátulas de las sesiones) y se quedaba sus
+  clics. Opción `mascotaContenido` (Se aparta por defecto, Asomada, De pie): se agacha tras la
+  barra al entrar el ratón en su sitio, con el clic solo en la cabeza que asoma; `mascotLayer`
+  recorta por el borde de la barra.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test`, `docs.py check`; `HOME` temporal con
+  una copia de la carpeta de Ralsei y `MUSICPLAYER_SILENT=1`. Capturas `--demo-historia --section
+  historial`: de pie (tapa la hora 08:10 y las carátulas), con el ratón encima
+  (`MUSICPLAYER_DEBUG_CLICK="70,690,wheel,3000,0"`: agachada, la sesión se lee entera), con
+  `--set mascotaContenido asomada` (agachada sin ratón) y Opciones › Apariencia (entera en su
+  esquina; fila nueva bien colocada).
+- **No verificado:** pinchar la cabeza agachada con un ratón real, la animación en movimiento,
+  «Sonando», Linux y Windows.
+
 ## 2026-12-04 · Compresión táctil desde la base y aterrizaje suavizado en `Mascot.qml`
 
 - **Cambio:** compresión táctil desde la base (`origin.y: image.height`, `yScale: 0.94`) al

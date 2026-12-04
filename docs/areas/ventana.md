@@ -112,8 +112,10 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   pone la propia `LyricsView`; ver [letra](letra.md)).
 - **Barra de reproducción**: su alto (`barHeight`) sale de `Theme.barHeight`: 84 px en el estilo
   Clásica y 64 en los demás ([reproduccion](reproduccion.md)).
-- **Mascota** (`mascotLoader`): sobre el borde izquierdo de la barra; con las opciones abiertas, en
-  la esquina inferior izquierda de su panel (`SettingsSheet.panel`) ([mascotas](mascotas.md)).
+- **Mascota** (`mascotLoader`): sobre el borde izquierdo de la barra, dentro de `mascotLayer`, que
+  la recorta por el borde superior de la barra cuando se agacha para no tapar el contenido; con las
+  opciones abiertas, entera en la esquina inferior izquierda de su panel (`SettingsSheet.panel`)
+  ([mascotas](mascotas.md)).
 
 ## Reglas y decisiones
 

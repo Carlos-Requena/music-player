@@ -24,6 +24,11 @@ import app.musicplayer
 // darle su propio alto (p. ej. si una pose es solo la cabeza y otra el busto entero) y, en las
 // breves, su duración. Con `"pincharDaMeGusta": true` en `mascota.json`, pincharla mientras
 // suena una canción le da «Me gusta».
+//
+// Para no tapar lo que hay detrás (opción `mascotaContenido`): con «Se aparta» se agacha tras la
+// barra al acercar el ratón a su sitio y solo asoma la cabeza, que se sigue pudiendo pinchar; con
+// «Asomada» está siempre así y con «De pie», siempre entera. La ventana recorta lo que queda por
+// debajo del borde de la barra.
 Item {
     id: root
 
@@ -45,6 +50,26 @@ Item {
     property string likedId: ""
     // Momentos de los últimos pinchazos, para el enfado.
     property var pokes: []
+
+    // Ante el contenido: "aparta" (por defecto), "asomada" o "pie".
+    readonly property string dodge: AppSettings.opcion("mascotaContenido", AppSettings.revision) || "aparta"
+    // La ventana la pone de pie donde no tapa nada (en Opciones, bajo las categorías).
+    property bool alwaysUp: false
+    // Lo que asoma agachada: la cabeza, con al menos 44 px para seguir pinchándola.
+    readonly property real peek: Math.min(tall, Math.max(44, Math.round(tall * 0.32)))
+    // El ratón anda por su sitio (aunque esté agachada): sigue agachada hasta un rato después.
+    property bool near: false
+    readonly property bool ducked: !alwaysUp && (dodge === "asomada" || (dodge === "aparta" && near))
+    // Cuánto baja: la base de la mascota queda tras la barra.
+    property real sink: ducked ? tall - peek : 0
+    Behavior on sink {
+        enabled: !Theme.reducedMotion
+        NumberAnimation {
+            duration: Theme.animNormal
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+    }
 
     readonly property string mood: flash !== "" ? flash
         : Player.error !== "" ? "error"
@@ -219,7 +244,8 @@ Item {
                     }
                 }
             },
-            Translate { id: lift }
+            Translate { id: lift },
+            Translate { y: root.sink }
         ]
     }
 
@@ -244,14 +270,45 @@ Item {
         }
     }
 
-    // Se queda el clic: lo que haya debajo (una tarjeta) no lo recibe.
-    TapHandler {
-        id: mascotTap
-        gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: root.poke()
-    }
-
+    // Su sitio entero (de pie): el ratón cerca la agacha. Pasivo: no quita el clic ni el «hover»
+    // a lo de debajo, y solo existe con «Se aparta».
     HoverHandler {
-        cursorShape: Qt.PointingHandCursor
+        id: around
+        enabled: root.dodge === "aparta" && !root.alwaysUp
+        onHoveredChanged: {
+            if (hovered) {
+                standUp.stop()
+                root.near = true
+            } else {
+                standUp.restart()
+            }
+        }
+    }
+    // Se levanta un poco después de irse el ratón, para no subir y bajar al rozar el borde.
+    Timer {
+        id: standUp
+        interval: 900
+        onTriggered: root.near = false
+    }
+    onAlwaysUpChanged: if (alwaysUp) { standUp.stop(); near = false }
+
+    // Lo que se ve de ella: solo esa parte recibe el clic, y lo de encima de la cabeza agachada
+    // vuelve a ser del contenido.
+    Item {
+        id: hit
+        y: root.sink
+        width: parent.width
+        height: parent.height - root.sink
+
+        // Se queda el clic: lo que haya debajo (una tarjeta) no lo recibe.
+        TapHandler {
+            id: mascotTap
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: root.poke()
+        }
+
+        HoverHandler {
+            cursorShape: Qt.PointingHandCursor
+        }
     }
 }

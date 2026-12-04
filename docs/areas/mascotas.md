@@ -3,7 +3,7 @@ area: mascotas
 titulo: Mascotas
 resumen: Una imagen que cambia de pose según lo que pasa en el reproductor, reacciona unos segundos a lo que haces (pincharla, pasar canción, guardar en una playlist) y puede dar «Me gusta»; carpetas del usuario con PNG por pose.
 archivos: [qml/Mascot.qml]
-opciones: []
+opciones: [mascotaContenido]
 adr: [ADR-26]
 ---
 
@@ -28,6 +28,11 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
 - **En Opciones** se muda a la esquina inferior izquierda del panel, bajo las categorías, y vuelve a
   la barra al cerrarlas (`Main.qml`, `mascotLoader`). Es la misma instancia: no pierde lo que
   estaba haciendo.
+- **No tapa el contenido** (opción `mascotaContenido`, Opciones › Apariencia): con **Se aparta**
+  (por defecto) se agacha tras la barra en cuanto el ratón entra en su sitio y solo asoma la
+  cabeza (un tercio de su alto, 44 px como mínimo), que se sigue pudiendo pinchar; se levanta
+  0,9 s después de irse el ratón. **Asomada**: siempre agachada. **De pie**: siempre entera.
+  En Opciones va siempre de pie (allí no tapa nada).
 - Si una pose no existe en la carpeta se usa la que la sustituye (tabla `fallback`).
 - **En Opciones › Apariencia** cada mascota sale en su recuadro con la pose `reposo`
   ([personalizacion](personalizacion.md)).
@@ -45,6 +50,13 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
   volver a dar. La mascota nunca lo quita.
 - **Se queda el clic** (`gesturePolicy: TapHandler.ReleaseWithinBounds`): como pincharla puede dar
   «Me gusta», el clic no debe llegar también a la tarjeta que haya debajo.
+- **Agacharse no quita clics al contenido:** el sitio de pie lo vigila un `HoverHandler` pasivo
+  (`around`), que no bloquea el «hover» ni el clic de lo de debajo; el clic de la mascota solo
+  está en la parte que se ve (`hit`), así que lo que queda encima de la cabeza vuelve a ser de la
+  tarjeta o la gráfica. La parte agachada la recorta `mascotLayer` (`Main.qml`) por el borde
+  superior de la barra, para que no asome entre las islas ni bajo la barra. Bajar y subir usa
+  `Theme.animNormal` con `Theme.easeOutCurve` y es instantáneo con `Theme.reducedMotion`; en
+  reposo no hay nada en marcha.
 - Las rutas las resuelve `Theme.mascotImage` a partir de `AppSettings.mascotaData` (que añade
   `carpeta`).
 - **Compresión táctil desde la base y aterrizaje suave**
@@ -69,9 +81,10 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
 | Poses que se sustituyen | [`fallback`](../../qml/Mascot.qml) |
 | Reacción breve y su duración | [`react`](../../qml/Mascot.qml), [`seconds`](../../qml/Mascot.qml) |
 | Pincharla («Me gusta», enfado) | [`poke`](../../qml/Mascot.qml) |
+| Agacharse para no tapar | [`ducked`](../../qml/Mascot.qml), [`sink`](../../qml/Mascot.qml), [`around`](../../qml/Mascot.qml) |
 | Aviso al navegar | [`browsed`](../../qml/Mascot.qml) |
 | Ruta de cada imagen | [`mascotImage`](../../qml/Theme.qml) |
-| Sitio en la barra y en Opciones | [`mascotLoader`](../../qml/Main.qml) |
+| Sitio en la barra y en Opciones, y recorte | [`mascotLoader`](../../qml/Main.qml), [`mascotLayer`](../../qml/Main.qml) |
 
 ## Dependencias
 
@@ -84,8 +97,9 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, compresión táctil desde la base y aterrizaje suavizado en `Mascot.qml` ([historial](../history/verificacion/mascotas.md)).
+- **Última verificación:** 2026-12-04, la mascota se agacha tras la barra para no tapar el contenido (`mascotaContenido`) ([historial](../history/verificacion/mascotas.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el «Me gusta» de verdad (con sesión y música sonando), la reacción a
-  «Guardar en una playlist», Linux.
+  «Guardar en una playlist», pinchar la cabeza agachada con un ratón real, la animación de bajar y
+  subir a la vista (solo capturas fijas), Linux y Windows.
 - **Historial:** [docs/history/verificacion/mascotas.md](../history/verificacion/mascotas.md).

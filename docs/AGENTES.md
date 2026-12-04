@@ -241,7 +241,8 @@ añadas más casos, y actualiza la lista.
   propuesta (§6).
 - **Mascota que participa**: pincharla con música da «Me gusta» (si su `mascota.json` lo pide),
   reacciona a pasar canción y a guardar en playlists, y en Opciones se pasa a la esquina inferior
-  izquierda ([mascotas](areas/mascotas.md)).
+  izquierda; para no tapar datos se agacha tras la barra al acercar el ratón y solo asoma la
+  cabeza (opción, con Asomada y De pie) ([mascotas](areas/mascotas.md)).
 - **Pulsar la barra de reproducción** en cualquier sitio que no sea un control abre «Sonando»
   ([reproduccion](areas/reproduccion.md)).
 - **«Sonando» en dos disposiciones a elegir**: Grande (por defecto: carátula sola, sin título,
