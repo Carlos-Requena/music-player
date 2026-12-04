@@ -205,6 +205,11 @@ Item {
         // línea que suena baja hasta su altura; desde ahí se queda fija y la letra sube.
         const target = Math.min(0, Math.round((height - timingHeight) * anchorRatio - at.y - at.height / 2))
         columnAnim.stop()
+        // Movimiento reducido: recoloca al instante, sin cascada ni desplazamiento animado.
+        if (Theme.reducedMotion) {
+            column.y = target
+            return
+        }
         // «Bajo»: un único desplazamiento corto de toda la columna.
         if (animated && low && Math.abs(column.y - target) >= 1) {
             columnAnim.to = target
@@ -340,7 +345,7 @@ Item {
                     visible: !gap || gapShown
 
                     opacity: !near ? 0 : active ? 1 : 0.3
-                    Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
+                    Behavior on opacity { enabled: !Theme.reducedMotion; NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
 
                     transform: Translate { id: slide }
 
@@ -411,13 +416,13 @@ Item {
                         width: parent.width
 
                         // Las inactivas, algo más pequeñas (desde donde se alinea el texto). En
-                        // «bajo», no: el texto escalado queda algo menos nítido.
+                        // «bajo» o movimiento reducido, no: el texto escalado queda algo menos nítido.
                         transform: Scale {
                             origin.x: root.centered ? body.width / 2 : 0
                             origin.y: body.height / 2
-                            xScale: line.active || root.low ? 1 : 0.95
+                            xScale: line.active || root.low || Theme.reducedMotion ? 1 : 0.95
                             yScale: xScale
-                            Behavior on xScale { NumberAnimation { duration: 166; easing.type: Easing.InOutQuad } }
+                            Behavior on xScale { enabled: !Theme.reducedMotion; NumberAnimation { duration: 166; easing.type: Easing.InOutQuad } }
                         }
 
                         // Intensidad del brillo: de 0,9 a 0 en `glowSeconds` desde que empieza la
@@ -456,7 +461,7 @@ Item {
                                         }
                                         // Se eleva mientras se canta y queda apenas levantada después.
                                         // En píxeles enteros: medio píxel deja el texto borroso.
-                                        readonly property real lift: !line.active || fill <= 0 ? 0
+                                        readonly property real lift: !line.active || fill <= 0 || Theme.reducedMotion ? 0
                                             : Math.round((fill < 1 ? -0.05 : -0.02) * root.fontSize)
 
                                         // El espacio detrás de la palabra, si lo lleva, va dentro de su ancho.
@@ -467,7 +472,7 @@ Item {
                                         transform: Translate {
                                             y: word.lift
                                             Behavior on y {
-                                                enabled: root.quality
+                                                enabled: root.quality && !Theme.reducedMotion
                                                 NumberAnimation { duration: 300; easing.type: Easing.OutQuad }
                                             }
                                         }
@@ -556,8 +561,8 @@ Item {
                         // Respira mientras dura la pausa (2,5 s por respiración). Sale de la posición
                         // de la canción, diez pasos por segundo: tan lento, no se ve a saltos y no
                         // redibuja la ventana a la frecuencia de la pantalla durante toda la pausa.
-                        // En «bajo», quietos.
-                        scale: line.active && line.gapShown && !root.low
+                        // En «bajo» o movimiento reducido, quietos.
+                        scale: line.active && line.gapShown && !root.low && !Theme.reducedMotion
                             ? 1 + 0.075 * (1 - Math.cos(2 * Math.PI * Math.max(0, root.clock - line.start) / 2.5))
                             : 1
                     }

@@ -106,7 +106,14 @@ FocusScope {
         cacheBuffer: Math.max(0, Math.round(root.tile * 2))
         model: root.rows
 
-        Behavior on contentY { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
+        Behavior on contentY {
+            enabled: !Theme.reducedMotion
+            NumberAnimation {
+                duration: Theme.animMove
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
+        }
 
         WheelScroll { view: flick; behaviorAnimates: true }
 
@@ -146,12 +153,19 @@ FocusScope {
                         width: root.tile
                         height: root.tile
                         z: current ? 3 : lit ? 2 : 1
-                        scale: current ? 1.12 : lit ? 1.045 : 1
+                        scale: (!Theme.reducedMotion && tap.pressed ? Theme.pressScale : 1) * (current ? 1.12 : lit ? 1.045 : 1)
 
                         Accessible.role: Accessible.Button
                         Accessible.name: modelData.title + ", " + modelData.subtitle
 
-                        Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
+                        Behavior on scale {
+                            enabled: !Theme.reducedMotion
+                            NumberAnimation {
+                                duration: tap.pressed ? Theme.animPress : Theme.animFast
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.easeOutCurve
+                            }
+                        }
 
                         // Halo y sonda de color: solo existen en la carátula bajo el ratón (una sonda
                         // por carátula serían decenas de lienzos). La sonda queda tapada por la carátula.
@@ -211,13 +225,22 @@ FocusScope {
                         Rectangle {
                             anchors.fill: parent
                             radius: cell.corner
-                            visible: cell.lit && !cell.current
+                            opacity: cell.lit && !cell.current ? 1 : 0
+                            visible: opacity > 0
                             gradient: Gradient {
                                 GradientStop { position: 0.0; color: Qt.rgba(glowBack.glow.r, glowBack.glow.g, glowBack.glow.b, 0.2) }
                                 GradientStop { position: 0.45; color: Qt.rgba(glowBack.glow.r, glowBack.glow.g, glowBack.glow.b, 0) }
                             }
                             border.width: 1.5
                             border.color: Qt.rgba(glowBack.glow.r, glowBack.glow.g, glowBack.glow.b, 0.85)
+                            Behavior on opacity {
+                                enabled: !Theme.reducedMotion
+                                NumberAnimation {
+                                    duration: Theme.animFast
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Theme.easeOutCurve
+                                }
+                            }
                         }
 
                         HoverHandler {
@@ -239,6 +262,7 @@ FocusScope {
                         }
 
                         TapHandler {
+                            id: tap
                             // Opción `clic`: «doble» (un clic elige, el doble abre o hace sonar)
                             // o «uno» (un clic ya lo abre o lo hace sonar).
                             onTapped: {

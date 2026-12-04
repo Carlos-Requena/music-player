@@ -19,6 +19,18 @@ Item {
     implicitWidth: Theme.hit
     implicitHeight: Theme.hit
     activeFocusOnTab: true
+    scale: !Theme.reducedMotion && tap.pressed ? Theme.pressScale : 1
+
+    Behavior on scale {
+        enabled: !Theme.reducedMotion
+        NumberAnimation {
+            duration: Theme.animPress
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+    }
+
+    Behavior on foreground { ColorAnimation { duration: Theme.animFast } }
 
     Accessible.role: Accessible.Button
     Accessible.name: label
@@ -56,6 +68,7 @@ Item {
     // Agarre exclusivo al pulsar: el clic no llega a lo que haya debajo (sin esto, cerrar
     // «Sonando» con su flecha pulsaba también el botón de opciones, en el mismo sitio).
     TapHandler {
+        id: tap
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: root.clicked()
     }

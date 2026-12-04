@@ -283,7 +283,8 @@ Window {
                         "| dur", Player.duration, "| cargando", Player.loading, "| sonando", Player.playing,
                         "| error", Player.error, "| tinte", playingProbe.tint, "| letra", Catalog.lyrics.length, "| cola", Catalog.parse(Player.queue).length, "| calidad", Player.calidad)
             console.log("opciones: clic", Theme.singleClick ? "uno" : "doble", "| esquinas", Theme.roundCovers ? "redondeadas" : "cuadradas",
-                        "| barra", Theme.barStyle, "| vista", win.view, "| panel", win.panelLeft ? "izquierda" : "derecha")
+                        "| barra", Theme.barStyle, "| vista", win.view, "| panel", win.panelLeft ? "izquierda" : "derecha",
+                        "| movimiento", Theme.reducedMotion ? "reducido" : "normal")
             const target = miniPlayer.visible ? miniPlayer.contentItem : win.contentItem
             target.grabToImage(result => {
                 result.saveToFile(win.arg("--shot"))
@@ -496,8 +497,18 @@ Window {
         // la ventana (también tras la navegación), sin el corte recto que quedaba bajo ella.
         Rectangle {
             anchors.fill: parent
-            visible: win.detailOpen
+            opacity: win.detailOpen ? 1 : 0
+            visible: opacity > 0.001
             color: Theme.scrim
+
+            Behavior on opacity {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: win.detailOpen ? Theme.animNormal : Theme.animExit
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
         }
 
         // Estado de la sección cuando aún no hay nada que mostrar.
@@ -607,11 +618,11 @@ Window {
             if (!target)
                 return
             if (status === Image.Error)
-                contextMenu.notify("No se pudo abrir la imagen.")
+                toastStack.show("No se pudo abrir la imagen.", "portada", true)
             else if (small)
-                contextMenu.notify("La imagen es pequeña: YouTube pide al menos 360 × 360 píxeles.")
+                toastStack.show("La imagen es pequeña: YouTube pide al menos 360 × 360 píxeles.", "portada", true)
             else {
-                contextMenu.notify("Subiendo la portada de «" + target.title + "»…")
+                toastStack.show("Subiendo la portada de «" + target.title + "»…", "portada", false)
                 win.coverFiles[target.playlistId] = file.toString()
                 Library.setPlaylistCover(target.playlistId, file.toString())
             }
@@ -624,9 +635,9 @@ Window {
         function onPortadaLista(playlistId, error) {
             if (error === "") {
                 Catalog.setPortada(playlistId, win.coverFiles[playlistId])
-                contextMenu.notify("Portada cambiada en tu cuenta de YouTube Music")
+                toastStack.show("Portada cambiada en tu cuenta de YouTube Music", "portada", false)
             } else {
-                contextMenu.notify(error)
+                toastStack.show(error, "portada", true)
             }
         }
     }
@@ -734,9 +745,9 @@ Window {
         y: 84
         width: win.stageWidth
         height: win.height - y - win.barHeight - 2 * Theme.gap
-        visible: win.detailOpen && !win.inspecting && !nowPlayingView.covering
-        focus: visible
-        onVisibleChanged: if (visible) forceActiveFocus()
+        open: win.detailOpen && !win.inspecting
+        suppressed: nowPlayingView.covering
+        focus: open && !suppressed
         onClosed: win.closeDetail()
         onInspect: win.inspect(null)
         onOpened: item => win.choose(item)
@@ -773,6 +784,18 @@ Window {
         onRenameCategoryRequested: name => categoryBar.rename(name)
         onCoverRequested: item => win.changeCover(item)
         onRelatedRequested: (item, que) => win.openRelated(item, que)
+        onNotified: (text, id, error) => toastStack.show(text, id, error)
+    }
+
+    // Pila compacta de avisos breves sobre la barra de reproducción (hasta 3 a la vista).
+    ToastStack {
+        id: toastStack
+        z: 12
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.margin
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: win.barHeight + 2 * Theme.gap + 12
+        width: Math.min(440, win.width - 2 * Theme.margin)
     }
 
     // Depuración: `--settings-end` / `--settings-at y` desplazan las opciones ya abiertas.
@@ -787,7 +810,7 @@ Window {
         id: settingsSheet
         anchors.fill: parent
         z: 10
-        visible: win.settingsOpen
+        open: win.settingsOpen
         focus: win.settingsOpen
         backdrop: stage
         onClosed: win.closeSettings()

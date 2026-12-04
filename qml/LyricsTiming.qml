@@ -38,6 +38,16 @@ Row {
         width: label.implicitWidth + 16
         height: Theme.hit
         activeFocusOnTab: root.delay !== 0
+        scale: !Theme.reducedMotion && resetTap.pressed ? Theme.pressScale : 1
+
+        Behavior on scale {
+            enabled: !Theme.reducedMotion
+            NumberAnimation {
+                duration: Theme.animPress
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
+        }
 
         Accessible.role: Accessible.Button
         Accessible.name: root.delay === 0 ? "Letra en hora" : label.text + ". Poner en hora"
@@ -68,6 +78,7 @@ Row {
             cursorShape: Qt.PointingHandCursor
         }
         TapHandler {
+            id: resetTap
             enabled: root.delay !== 0
             gesturePolicy: TapHandler.ReleaseWithinBounds
             onTapped: Catalog.setLyricsDelay(0)
@@ -80,6 +91,16 @@ Row {
         width: sourceLabel.implicitWidth + 12
         height: Theme.hit
         activeFocusOnTab: root.canSwitch
+        scale: !Theme.reducedMotion && sourceTap.pressed ? Theme.pressScale : 1
+
+        Behavior on scale {
+            enabled: !Theme.reducedMotion
+            NumberAnimation {
+                duration: Theme.animPress
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
+        }
 
         readonly property string nextLabel: {
             const all = Catalog.lyricsSources
@@ -118,6 +139,7 @@ Row {
             cursorShape: Qt.PointingHandCursor
         }
         TapHandler {
+            id: sourceTap
             enabled: root.canSwitch
             gesturePolicy: TapHandler.ReleaseWithinBounds
             onTapped: Catalog.nextLyricsSource()

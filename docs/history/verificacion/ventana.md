@@ -5,6 +5,24 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · `ToastStack`, origen de `ContextMenu` y gesto drag-to-dismiss en «Sonando»
+
+- **Cambio:** conexión de `ToastStack` en `Main.qml` (sustituyendo el `toastBox` de `ContextMenu`,
+  que ahora emite `notified`), transición suave del velo del detalle y de `SettingsSheet`;
+  `ContextMenu` con entrada `enterScale → 1` y `transformOrigin` desde `anchorPoint` (salida en
+  100 ms); `NowPlayingView` con `Theme.easeSheetCurve` (`Theme.animSheet` subida / 340 ms bajada),
+  `OutCubic` en el apagado de `beatGlow` y gesto `DismissDrag` 1:1 hacia abajo en cabecera y zona
+  de carátula sin interferir con `QueueList` ni `LyricsView` ([ADR-26](../../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Cómo:** `cargo build --release`, `TMPDIR=/tmp cargo test`, `python3 scripts/docs.py check` y
+  capturas `--shot` en release (`HOME` temporal, `MUSICPLAYER_SILENT=1`): `--now --play
+  dQw4w9WgXcQ` (con y sin `--panel`: `sonando true`, sin `error`, `letra 47`, `cola 50`),
+  `--section inicio --autoplay --temporal` (menú contextual) y clic derecho + «Reproducir a
+  continuación» con `MUSICPLAYER_DEBUG_CLICK` mostrando `ToastStack` en la esquina inferior derecha.
+- **Resultado:** cero errores de QML, menú contextual bien anclado, «Sonando» con letra/cola y
+  `ToastStack` legible sin solapar el pie de `MuroView`.
+- **No verificado:** gesto interactivo `DismissDrag` arrastrando con ratón o trackpad real (ni su
+  interrupción a mitad de animación); velocidad de entrada/salida en vídeo; Linux y Windows.
+
 ## 2026-11-22 · HWND de la ventana principal para los controles de Windows
 
 - **Cómo:** `cargo build --release` sin avisos en macOS (M4 Pro); captura `--settings --settings-cat cuenta`.

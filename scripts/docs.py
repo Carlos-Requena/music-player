@@ -161,6 +161,7 @@ SINGLETONS = {
     "Account": "src/account.rs",
     "AppSettings": "src/settings.rs",
     "Plugins": "src/plugins.rs",
+    "Historia": "src/historia.rs",
     "Catalog": "qml/Catalog.qml",
     "Theme": "qml/Theme.qml",
 }

@@ -5,6 +5,20 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Respuesta táctil, `ColorAnimation` y micro-latido de «Me gusta» en `PlayerBar`
+
+- **Cambio:** respuesta táctil `pressed` y `ColorAnimation` en los botones de `PlayerBar` (vía
+  `IconButton`, incluyendo `RepeatButton` y el corazón), micro-latido único (`1,0 → 1,22 → 1,0` en
+  240 ms, omitido en `Theme.reducedMotion`) al activar «Me gusta», y respeto de `Theme.reducedMotion`
+  en el pulso de carga de `PlayButton` ([ADR-26](../../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Cómo:** `cargo build --release`, `TMPDIR=/tmp cargo test`, `python3 scripts/docs.py check` y
+  pruebas con `--play dQw4w9WgXcQ` y `MUSICPLAYER_SILENT=1` (`arranque de pista: 352 ms`, `sonando
+  true`, `error  `, `calidad Opus · 124 kbps`), más clic en «Reproducir a continuación» (`arranque
+  de pista: 125 ms`, `sonando true`).
+- **Resultado:** barra Islas limpia, tiempos tabulares correctos y cero errores de QML.
+- **No verificado:** pulso real del corazón al dar «Me gusta» con sesión iniciada; estilos Clásica y
+  Compacta en capturas nuevas; sonido real; Linux y Windows.
+
 ## 2026-11-22 · mpv no se encontraba con `cargo build` en Windows
 
 - **Fallo:** `target\debug\musicplayer.exe` decía «No se pudo iniciar el motor de audio (mpv)»: en Windows solo se buscaba mpv en el `PATH` y junto al ejecutable, y fuera del instalador no hay ninguno.

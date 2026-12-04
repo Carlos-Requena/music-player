@@ -10,6 +10,10 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
 - **Archivo QML nuevo** → regístralo en `build.rs` (`QML_FILES` o `QML_SINGLETONS`) o QML dirá que
   el tipo no existe. Lo comprueba `scripts/docs.py`.
 - **Puente Rust nuevo** → añádelo a `.files([...])` en `build.rs` y como `mod` en `main.rs`.
+- **Todos los puentes en `src/`:** cxx-qt-build 0.10 entra en pánico («Only one directory is
+  supported per QmlModule for rust_files», QTBUG-93443) si uno está en una subcarpeta. Un módulo
+  con submódulos lleva el puente en `src/<modulo>.rs` y el resto en `src/<modulo>/`
+  (`src/historia.rs`), no en `src/<modulo>/mod.rs`.
 - **Nombres en QML:** `#[auto_cxx_name]` convierte `snake_case` a `camelCase` (`play_item` →
   `Player.playItem`, `vista_inicio` → `AppSettings.vistaInicio`).
 - **Invocables con `&self`** y métodos de la implementación no deben colarse dentro del bloque

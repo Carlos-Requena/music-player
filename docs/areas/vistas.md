@@ -4,7 +4,7 @@ titulo: Vistas de las secciones
 resumen: Muro, Lomos y Cubeta, elegibles por sección, y el selector que las alterna al vuelo.
 archivos: [qml/SectionView.qml, qml/MuroView.qml, qml/CategoriasView.qml, qml/LomosView.qml, qml/CubetaView.qml, qml/ViewSwitcher.qml]
 opciones: [caratulas, brillo]
-adr: [ADR-14, ADR-22, ADR-23]
+adr: [ADR-14, ADR-22, ADR-23, ADR-26]
 ---
 
 # Vistas de las secciones
@@ -53,6 +53,11 @@ skin.
 
 ## Reglas y decisiones
 
+- **Coreografía fluida** ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)):
+  `SectionView` aplica un micro-fundido de entrada de 140 ms (omitido en `Theme.reducedMotion`),
+  `MuroView` y `CategoriasView` aplican compresión táctil en `pressed` y fundido suave del brillo,
+  y `CubetaView` anima `scale` en GPU en lugar de `width` y usa cifras tabulares `tnum` en su
+  contador.
 - **Vistas por sección**, preferencia del propietario ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario));
   los valores por defecto están en `DEFAULT_VIEWS` de `src/settings.rs`.
 - **Contrato de una vista:** propiedad `zonas`, `currentItem` y `signal activated(var item)`; si
@@ -158,7 +163,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-21, fila de arriba sin recortar en una categoría de Explorar y rueda ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-04, micro-fundido de `SectionView`, compresión táctil en Muro/Categorías y `scale` GPU en Cubeta ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de

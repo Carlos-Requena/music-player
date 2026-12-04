@@ -10,6 +10,29 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
+## Historia musical · rama `t3/historia-musical-nucleo-rust`
+
+- **Objetivo:** la sección «Historia» de la propuesta aprobada por el propietario (registro local
+  fusionado, línea temporal, recopilación mensual, patrones, hitos y «Tu año 2026»).
+- **Áreas:** [historia](areas/historia.md) (nueva), [plugins](areas/plugins.md),
+  [reproduccion](areas/reproduccion.md), [catalogo](areas/catalogo.md).
+- **Decisiones tomadas en la conversación:** almacenamiento S-A (diario + SQLite,
+  [ADR-27](decisions/ADR-27-historia-local-con-diario-y-sqlite.md)); fusión por reglas
+  ([ADR-28](decisions/ADR-28-fusion-de-fuentes-de-escucha.md)); sin emojis en lo generado (iconos de
+  `Icon.qml`); preferencia en AGENTES §11.
+- **Hecho:** núcleo Rust completo y verificado (sin commit): `src/historia.rs`,
+  `src/historia/`, hooks en `player.rs`, `plugins.rs`, `settings.rs`, `ytm.rs`, `main.rs`
+  (`--probe historia`, `--demo-historia`) y la documentación.
+- **Falta:** la interfaz (otra fase): `qml/` de la sección con el contrato de
+  [historia, Interfaz](areas/historia.md#interfaz), la fila de la opción `historia` en
+  `SettingsSheet.qml`, el incógnito en la barra, capturas con `--demo-historia`; probar con sesión
+  y cuentas reales; guardar la pista en curso al cerrar la app.
+- **Cómo retomarla:** `git switch t3/historia-musical-nucleo-rust`, leer
+  [areas/historia.md](areas/historia.md) y lanzar
+  `HOME=$(mktemp -d) MUSICPLAYER_SILENT=1 ./target/release/musicplayer --demo-historia`.
+- **Cuidado:** ADR-26 es del worktree paralelo de movimiento: `docs.py check` marca el hueco hasta
+  unir las dos ramas. Un puente cxx-qt no puede ir en `src/historia/mod.rs` (TRAMPAS).
+
 ## Versión de Windows · rama `feature/windows`
 
 - **Objetivo:** «Ahora hace falta una versión para windows» (el propietario).

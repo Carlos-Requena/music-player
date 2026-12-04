@@ -2,11 +2,11 @@ import QtQuick
 import QtQuick.Effects
 import app.musicplayer
 
-// Menú contextual (clic derecho) de una canción, álbum o playlist, y aviso breve de lo hecho
-// (también los de `Library.aviso`).
+// Menú contextual (clic derecho) de una canción, álbum o playlist.
 // Se abre con `show(item, x, y)`; `item` es una tarjeta del catálogo, una pista de la cola
 // (lleva `queueIndex`) o una pestaña de categoría. Las listas largas (playlists donde guardar,
-// categorías) van en una subpágina para que el menú principal no crezca.
+// categorías) van en una subpágina para que el menú principal no crezca. Los avisos breves los
+// emite por `notified` hacia `ToastStack` en `Main.qml`.
 Item {
     id: root
 
@@ -18,6 +18,28 @@ Item {
     // Punto donde se pidió el menú: al cambiar su alto (las entradas se crean después de
     // abrirlo) se vuelve a colocar desde aquí para que no se salga por abajo.
     property point anchorPoint
+    // Progreso de entrada/salida (salida más rápida que la entrada).
+    property real shown: opened ? 1 : 0
+    Behavior on shown {
+        enabled: !Theme.reducedMotion
+        NumberAnimation {
+            duration: root.opened ? Theme.animFast : 100
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+    }
+    // Origen de transformación en la esquina más cercana al clic.
+    readonly property int originCorner: {
+        const right = anchorPoint.x > menu.x + menu.width * 0.5
+        const bottom = anchorPoint.y > menu.y + menu.height * 0.5
+        if (right && bottom)
+            return Item.BottomRight
+        if (right)
+            return Item.TopRight
+        if (bottom)
+            return Item.BottomLeft
+        return Item.TopLeft
+    }
 
     // Lo que el menú pide a la ventana (necesita el selector de archivos o la barra de
     // categorías, que viven allí).
@@ -27,6 +49,8 @@ Item {
     // «Ir al álbum», «Ver artista» o «Relacionado» (`que`: "album", "artist" o "related"): la
     // ventana abre el detalle.
     signal relatedRequested(var item, string que)
+    // Aviso breve para la pila `ToastStack` de la ventana.
+    signal notified(string text, string id, bool error)
 
     readonly property bool isSong: item !== null && isSongItem(item)
     readonly property bool inQueue: item !== null && item.queueIndex !== undefined
@@ -111,9 +135,8 @@ Item {
         opened = false
     }
 
-    function notify(text) {
-        toast.text = text
-        toastTimer.restart()
+    function notify(text, id, error) {
+        root.notified(text, id || "", !!error)
     }
 
     function run(action) {
@@ -193,13 +216,13 @@ Item {
     Connections {
         target: Library
         function onGuardado(mensaje, error) {
-            root.notify(mensaje)
+            root.notify(mensaje, "playlist", error)
         }
         function onGustado(mensaje, error) {
-            root.notify(mensaje)
+            root.notify(mensaje, "megusta", error)
         }
         function onAviso(mensaje) {
-            root.notify(mensaje)
+            root.notify(mensaje, "", false)
         }
     }
 
@@ -226,7 +249,10 @@ Item {
 
     // Sombra suave bajo el menú.
     RectangularShadow {
-        visible: root.opened
+        visible: root.shown > 0.001
+        opacity: root.shown
+        transformOrigin: root.originCorner
+        scale: menu.scale
         x: menu.x
         y: menu.y + 6
         width: menu.width
@@ -240,7 +266,10 @@ Item {
     // borde como un rectángulo borroso. Fondo casi opaco del color de la skin.
     Glass {
         id: menu
-        visible: root.opened
+        visible: root.shown > 0.001
+        opacity: root.shown
+        transformOrigin: root.originCorner
+        scale: Theme.reducedMotion ? 1 : Theme.enterScale + (1 - Theme.enterScale) * root.shown
         width: 300
         // Las listas largas (muchas playlists) se desplazan dentro del menú.
         height: Math.min(list.height + 12, root.height - 16)
@@ -316,6 +345,8 @@ Item {
                             anchors.fill: parent
                             radius: Theme.radiusS
                             color: entryHover.hovered || entry.activeFocus ? Theme.control : "transparent"
+
+                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
                         }
 
                         Icon {
@@ -355,41 +386,23 @@ Item {
 
                         // Agarre exclusivo al pulsar: el clic no llega a la carátula de debajo.
                         TapHandler {
+                            id: entryTap
                             gesturePolicy: TapHandler.ReleaseWithinBounds
                             onTapped: root.run(entry.modelData.id)
+                        }
+
+                        scale: !Theme.reducedMotion && entryTap.pressed ? Theme.pressScale : 1
+                        Behavior on scale {
+                            enabled: !Theme.reducedMotion
+                            NumberAnimation {
+                                duration: Theme.animPress
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.easeOutCurve
+                            }
                         }
                     }
                 }
             }
-        }
-    }
-
-    // Aviso breve encima de la barra de reproducción.
-    Rectangle {
-        id: toastBox
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height - 150
-        width: toast.implicitWidth + 36
-        height: 40
-        radius: height / 2
-        color: Theme.glassStrong
-        border.width: 1
-        border.color: Theme.glassBorder
-        opacity: toastTimer.running ? 1 : 0
-        visible: opacity > 0
-
-        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-
-        Text {
-            id: toast
-            anchors.centerIn: parent
-            color: Theme.text
-            font.pixelSize: Theme.fontBase
-        }
-
-        Timer {
-            id: toastTimer
-            interval: 2200
         }
     }
 }

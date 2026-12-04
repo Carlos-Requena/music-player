@@ -340,6 +340,7 @@ impl Default for AppSettingsRust {
         crate::daemon::set_enabled(stored.opciones.get("ytdlp").map(String::as_str) != Some("no"));
         crate::resolver::set_premium(stored.opciones.get("calidad").map(String::as_str) == Some("premium"));
         crate::history::set_enabled(stored.opciones.get("historial").map(String::as_str) != Some("no"));
+        crate::historia::set_activa(stored.opciones.get("historia").map(String::as_str) != Some("no"));
         crate::library::set_explorar_youtube(stored.opciones.get("explorarFuente").map(String::as_str) == Some("youtube"));
         apply_effects(&stored.opciones);
         let skins = all_skins();
@@ -383,6 +384,7 @@ impl qobject::AppSettings {
             "ytdlp" => crate::daemon::set_enabled(valor.to_string() != "no"),
             "calidad" => crate::resolver::set_premium(valor.to_string() == "premium"),
             "historial" => crate::history::set_enabled(valor.to_string() != "no"),
+            "historia" => crate::historia::set_activa(valor.to_string() != "no"),
             "explorarFuente" => crate::library::set_explorar_youtube(valor.to_string() == "youtube"),
             _ => {}
         }

@@ -67,10 +67,20 @@ fn post(endpoint: &str, body: Value) -> Result<Value> {
 }
 
 /// Como `post`; con `session` falso, la petición va sin la cuenta aunque haya sesión.
-fn post_as(endpoint: &str, mut body: Value, session: bool) -> Result<Value> {
+fn post_as(endpoint: &str, body: Value, session: bool) -> Result<Value> {
+    post_client(endpoint, body, session, Value::Null)
+}
+
+/// Como `post_as`, con campos de más en `context.client` (p. ej. la zona horaria).
+fn post_client(endpoint: &str, mut body: Value, session: bool, extra: Value) -> Result<Value> {
     body["context"] = json!({
         "client": { "clientName": "WEB_REMIX", "clientVersion": CLIENT_VERSION, "hl": "es", "gl": "ES" }
     });
+    if let Value::Object(campos) = extra {
+        for (clave, valor) in campos {
+            body["context"]["client"][clave] = valor;
+        }
+    }
     let mut request = http().post(format!("{ENDPOINT}/{endpoint}?prettyPrint=false"))
         .header("User-Agent", USER_AGENT)
         .header("Origin", "https://music.youtube.com");
@@ -690,6 +700,94 @@ pub fn browse(browse_id: &str) -> Result<Vec<Zone>> {
     Ok(zones(&post("browse", json!({ "browseId": browse_id }))?))
 }
 
+/// Una fila del historial de escucha de la cuenta (`FEmusic_history`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HistoryItem {
+    pub video_id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub thumb: String,
+    /// Segundos; 0 si no se sabe.
+    pub duration: f64,
+    /// Grupo de tiempo de la estantería («Hoy», «Ayer», «Esta semana», «Noviembre de 2026»…).
+    pub group: String,
+    /// Token para quitarla del historial (`remove_history`).
+    pub feedback_token: String,
+}
+
+/// Una página del historial de escucha (con sesión), de lo más reciente a lo más viejo, y la
+/// continuación para la siguiente. Envía la zona horaria (`utcOffsetMinutes`, `timeZone`) para
+/// que los grupos «Hoy» y «Ayer» corten a medianoche local.
+pub fn history_page(continuation: Option<&str>, utc_offset_minutes: i32, time_zone: Option<&str>) -> Result<(Vec<HistoryItem>, Option<String>)> {
+    if crate::account::with_session(|_| ()).is_none() {
+        return Err("Hace falta iniciar sesión para leer el historial de YouTube Music.".to_owned());
+    }
+    let body = match continuation {
+        Some(token) => json!({ "continuation": token }),
+        None => json!({ "browseId": "FEmusic_history" }),
+    };
+    let mut extra = json!({ "utcOffsetMinutes": utc_offset_minutes });
+    if let Some(zone) = time_zone {
+        extra["timeZone"] = json!(zone);
+    }
+    Ok(history_rows(&post_client("browse", body, true, extra)?))
+}
+
+/// Filas y continuación de una página (o continuación) del historial.
+pub fn history_rows(page: &Value) -> (Vec<HistoryItem>, Option<String>) {
+    let mut shelves = Vec::new();
+    find_all(page, "musicShelfRenderer", &mut shelves);
+    find_all(page, "musicShelfContinuation", &mut shelves);
+    let mut out = Vec::new();
+    for shelf in shelves {
+        let group = text(shelf.get("title"));
+        for entry in shelf.get("contents").and_then(Value::as_array).into_iter().flatten() {
+            let Some(row) = entry.get("musicResponsiveListItemRenderer") else { continue };
+            let Some(track) = track_row(row, "", "") else { continue };
+            let column = |index: usize| {
+                row.pointer(&format!("/flexColumns/{index}/musicResponsiveListItemFlexColumnRenderer/text"))
+                    .map(|value| text(Some(value)))
+                    .unwrap_or_default()
+            };
+            let mut tokens = Vec::new();
+            find_all(row.get("menu").unwrap_or(&Value::Null), "feedbackEndpoint", &mut tokens);
+            let byline = column(1);
+            let mut parts = byline.split(" • ");
+            let artist = parts.next().unwrap_or_default().trim().to_owned();
+            let album = match column(2) {
+                album if !album.is_empty() => album,
+                _ => parts.next().unwrap_or_default().trim().to_owned(),
+            };
+            out.push(HistoryItem {
+                video_id: track.video_id,
+                title: track.title,
+                artist,
+                album,
+                thumb: track.thumb,
+                duration: track.duration,
+                group: group.clone(),
+                feedback_token: tokens.first().map(|token| string(token.get("feedbackToken"))).unwrap_or_default(),
+            });
+        }
+    }
+    let continuation = find(page, "nextContinuationData")
+        .map(|data| string(data.get("continuation")))
+        .or_else(|| find(page, "continuationItemRenderer").map(|more| string(find(more, "token"))))
+        .filter(|token| !token.is_empty());
+    (out, continuation)
+}
+
+/// Quita una escucha del historial de la cuenta con su `feedbackToken` (`HistoryItem`).
+pub fn remove_history(feedback_token: &str) -> Result<()> {
+    if crate::account::with_session(|_| ()).is_none() {
+        return Err("Hace falta iniciar sesión para quitarla del historial de YouTube Music.".to_owned());
+    }
+    let answer = post("feedback", json!({ "feedbackTokens": [feedback_token] }))?;
+    let processed = find(&answer, "isProcessed").and_then(Value::as_bool).unwrap_or(true);
+    if processed { Ok(()) } else { Err("YouTube Music no quitó la escucha del historial.".to_owned()) }
+}
+
 /// Playlists de las primeras categorías de "Ánimo y géneros": lo más parecido a una
 /// biblioteca de playlists que ofrece la API sin sesión.
 pub fn mood_playlists(categories: usize) -> Result<Vec<Zone>> {
@@ -936,5 +1034,34 @@ mod tests {
         assert!(all_songs(&[song("")]));
         assert!(!all_songs(&[]));
         assert!(!all_songs(&[Item { kind: "album".into(), ..Item::default() }]));
+    }
+
+    #[test]
+    fn filas_del_historial() {
+        let fila = |id: &str, titulo: &str, token: &str| json!({ "musicResponsiveListItemRenderer": {
+            "playlistItemData": { "videoId": id },
+            "flexColumns": [
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": titulo }] } } },
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "YOASOBI" }] } } },
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "THE BOOK" }] } } }
+            ],
+            "fixedColumns": [{ "musicResponsiveListItemFixedColumnRenderer": { "text": { "runs": [{ "text": "4:21" }] } } }],
+            "menu": { "menuRenderer": { "items": [{ "menuServiceItemRenderer": { "serviceEndpoint": { "feedbackEndpoint": { "feedbackToken": token } } } }] } }
+        }});
+        let page = json!({ "contents": { "sectionListRenderer": {
+            "contents": [
+                { "musicShelfRenderer": { "title": { "runs": [{ "text": "Hoy" }] }, "contents": [fila("a", "アイドル", "t1")] } },
+                { "musicShelfRenderer": { "title": { "runs": [{ "text": "Ayer" }] }, "contents": [fila("b", "夜に駆ける", "t2")] } }
+            ],
+            "continuations": [{ "nextContinuationData": { "continuation": "MAS" } }]
+        }}});
+        let (filas, mas) = history_rows(&page);
+        assert_eq!(mas.as_deref(), Some("MAS"));
+        assert_eq!(filas.len(), 2);
+        assert_eq!(filas[0], HistoryItem {
+            video_id: "a".into(), title: "アイドル".into(), artist: "YOASOBI".into(), album: "THE BOOK".into(),
+            thumb: String::new(), duration: 261.0, group: "Hoy".into(), feedback_token: "t1".into(),
+        });
+        assert_eq!(filas[1].group, "Ayer");
     }
 }

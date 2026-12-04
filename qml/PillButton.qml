@@ -15,6 +15,16 @@ Item {
     implicitHeight: Theme.hit
     opacity: enabled ? 1 : 0.45
     activeFocusOnTab: true
+    scale: !Theme.reducedMotion && tap.pressed && enabled ? Theme.pressScale : 1
+
+    Behavior on scale {
+        enabled: !Theme.reducedMotion
+        NumberAnimation {
+            duration: Theme.animPress
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+    }
 
     Accessible.role: Accessible.Button
     Accessible.name: text
@@ -25,6 +35,8 @@ Item {
         anchors.fill: parent
         radius: height / 2
         color: root.primary ? Theme.text : (hover.hovered ? Theme.controlActive : Theme.control)
+
+        Behavior on color { ColorAnimation { duration: Theme.animFast } }
     }
 
     FocusRing {
@@ -61,6 +73,7 @@ Item {
     }
 
     TapHandler {
+        id: tap
         enabled: root.enabled
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: root.clicked()

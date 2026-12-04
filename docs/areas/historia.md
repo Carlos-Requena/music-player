@@ -1,0 +1,359 @@
+---
+area: historia
+titulo: Historia musical
+resumen: Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año».
+archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs]
+opciones: [historia]
+adr: [ADR-27, ADR-28]
+---
+
+# Historia musical
+
+El núcleo (Rust) de la Historia: guarda cada escucha en el disco del propietario, la une con lo
+que saben YouTube Music, Google Takeout, Last.fm y ListenBrainz, y publica en el singleton QML
+`Historia` todo lo que la interfaz necesita (línea temporal, meses, patrones, hitos, «Tu año»).
+La interfaz de la sección es trabajo pendiente (ver [Pendiente](#pendiente)); el contrato con ella
+está en [Interfaz](#interfaz).
+
+## Qué hace
+
+- **Guarda lo que suena en la app** (fuente `L`): al terminar cada pista con 10 s o más
+  escuchados, con los segundos reales, si se saltó, desde dónde sonó (álbum, playlist, radio,
+  lista, lista temporal) y en qué equipo. Opción `historia` (activada por defecto; `"no"` la
+  desactiva) e incógnito temporal (`Historia.setIncognito`, solo hasta cerrar la app).
+- **Recoge lo del móvil y el pasado**: el historial de la cuenta de YouTube Music (`Y`, con la
+  hora estimada), Google Takeout (`T`), Last.fm (`F`) y ListenBrainz (`B`), sin duplicar: la
+  misma escucha vista por varias fuentes es una sola, con todas sus fuentes
+  ([ADR-28](../decisions/ADR-28-fusion-de-fuentes-de-escucha.md)).
+- **Calcula** la línea temporal por año, mes, semana y día con sesiones, la recopilación de cada
+  mes, los patrones (reloj de 24 h, mapa de calor, rachas, saltos, idiomas, dispositivos…), los
+  hitos y «Tal día como hoy», y «Tu año». Exporta a JSON y CSV.
+
+## Reglas y decisiones
+
+- **Diario de solo añadir por equipo + índice SQLite reconstruible** en
+  `<datos>/musicplayer/historia/` ([ADR-27](../decisions/ADR-27-historia-local-con-diario-y-sqlite.md)).
+  Son datos del propietario ([AGENTES §7](../AGENTES.md#7-norma-los-datos-del-propietario-no-se-tocan)):
+  las pruebas usan `HOME` temporal, `MUSICPLAYER_HISTORIA_DIR`, `--probe historia` o la
+  demostración, que siempre van a carpetas temporales.
+- **Un solo hilo es dueño de la conexión SQLite** (`historia`); el hilo de Qt nunca espera. La red
+  va en hilos aparte (`historia-red`, `historia-importar`) y vuelve como otra tarea.
+- **Captura en el hilo de plugins** ([ADR-15](../decisions/ADR-15-plugins-en-un-hilo-propio.md)):
+  `plugins::worker` llama a `historia::registrar_evento` con cada evento; el arranque de la pista no
+  espera a nada de la historia («clic y que suene»).
+- **Fusión idempotente** (ADR-28): cada cruda tiene un `uid` estable; reimportar no duplica, lo
+  borrado no vuelve y lo que gana en cada campo depende de la fuente, no del orden.
+- **No castigar a YouTube**: el historial de la cuenta se consulta como mucho una vez cada 10 min,
+  nunca al arrancar (la primera, 60 s después; luego cada 45 min si no suena nada), una página
+  (hasta 3 si no aparece el ancla) y 6 h de pausa ante un 403 o «not a bot».
+- **ListenBrainz no se recorre entero por la API**: la primera vez, los últimos 30 días; el resto,
+  con su exportación. Last.fm, una petición por segundo y reanudable.
+- **Cero emojis en lo que genera**: etiquetas en español («Mac», «Móvil», «Exacta», «Estimada») y
+  claves de icono de `Icon.qml` (`laptop`, `phone`, `flame`, `star`, `trophy`, `clock`).
+- **Hora local de cuando sonó**: cada escucha guarda UTC y su desfase; día, hora y día de la
+  semana salen de ese desfase (un viaje o el cambio de hora no mueven el pasado).
+
+## Cómo funciona
+
+1. **Captura (F1).** `player.rs` emite `plugins::Event::Ended { saltada, segundos_escuchados }`
+   antes de cada `Track` nuevo o `Stopped` (y en cada vuelta de «repetir la canción»), y el
+   `Track` lleva `contexto` y `contexto_id`. `registrar_evento` guarda la pista al empezar y, al
+   acabar, manda `Almacen::registrar` al hilo de la historia.
+2. **Diario e índice.** `Almacen::registrar`/`importar` comprueban el `uid` en `crudas`, añaden la
+   línea al diario (`diario-<equipo>-AAAA-MM.jsonl`, mes de escritura, una escritura y `fsync` por
+   lote) e indexan: buscan candidatas por tiempo, vídeo y artista (`candidatas`, con índices),
+   eligen con `fusion::elegir` y unen con `fusion::fusionar`, o crean una escucha nueva. Al cerrar
+   el lote rehacen `dias` de las fechas tocadas y borran las recopilaciones guardadas afectadas.
+3. **YouTube Music (F2).** `ytm::history_page` (con `utcOffsetMinutes` y `timeZone`) y
+   `ytm_sync`: diferencia con la instantánea anterior (`ancla`), intervalo
+   `[consulta anterior − 5 min, ahora]` ∩ grupo (`intervalo_de_grupo`), estrechado con las
+   escuchas exactas ya conocidas y las duraciones (`estrechar`). La primera vez recorre hasta 50
+   páginas (una cada 2 s) con la precisión del grupo (día, semana o mes).
+4. **Importar (F3, F6).** `takeout::importar_archivo` lee en streaming (visitante de serde, un
+   elemento cada vez; `zip.rs` descomprime con `flate2` sin copiar el ZIP) y entrega lotes de 2000;
+   el hilo lector espera a que se indexe cada lote. Admite Takeout (JSON o ZIP), exportación de
+   ListenBrainz (ZIP con `listens/…jsonl`, JSON o JSONL), Last.fm (CSV o JSON de
+   `getRecentTracks`) y el propio formato (exportación JSON o diarios).
+5. **Last.fm y ListenBrainz (F4, F5).** Lectura incremental con cursor en `sync_estado`
+   (`lastfm:ultimo_uts`, `listenbrainz:ultimo_ts`); se indexan antes que YouTube Music para que
+   sus horas exactas anclen los intervalos. «Year in music» de ListenBrainz, una vez por semana.
+6. **Consultas.** `analitica.rs` lee SQLite y devuelve JSON; las recopilaciones de meses cerrados y
+   la lista de hitos se guardan hechas en `resumenes` (claves `mes:AAAA-MM`, `hitos`).
+
+### Tablas del índice
+
+`obras` (canción como idea: artista principal + título normalizados), `pistas` (`videoId` → obra),
+`escuchas` (fusionadas: inicio, intervalo, desfase, precisión, fuentes, pista, segundos, saltada,
+contexto, dispositivo, fecha/hora/día de la semana locales), `crudas` (`uid` → escucha; `NULL` si
+se borró), `dias` (agregado por fecha local: escuchas, segundos, obra del día, carátula y color,
+si hubo móvil), `resumenes`, `notas` (por mes o día) y `sync_estado` (cursores, instantánea de
+YouTube Music, pausas). Ver `ESQUEMA` en `almacen.rs`.
+
+## Interfaz
+
+El singleton `Historia` (QML: `import app.musicplayer`). Todas las propiedades `*Json` son texto
+JSON (`JSON.parse`), empiezan en `"{}"` y cambian cuando llega la respuesta de su `load*`; cada
+propiedad descarta las respuestas de peticiones anteriores. Los errores de lectura llegan como
+`aviso(mensaje, true)`.
+
+### Propiedades, señales e invocables
+
+| QML | Tipo | Qué |
+|---|---|---|
+| `lineaJson` · `diaJson` · `mesesJson` · `resumenMesJson` · `patronesJson` · `hitosJson` · `tuAnoJson` · `artistInfoJson` · `trackInfoJson` | `string` | Resultado de su `load*`/`lookup*` |
+| `estadoJson` | `string` | Estado; se actualiza solo (al abrir, tras cada escucha, importación o sincronización) |
+| `incognito` | `bool` (solo lectura) | Cambia con `setIncognito` |
+| `enabled` | `bool` (solo lectura) | Opción `historia` (y `setEnabled`) |
+| `tracksReady(titulo, tracksJson)` | señal | Pistas de un periodo: `tracksJson` es `[ytm::Track]` (`title`, `artist`, `thumb`, `videoId`, `duration`), listo para `Player.playTracks(tracksJson, 0, false)` o la lista temporal |
+| `aviso(mensaje, esError)` | señal | Texto corto en español para la interfaz |
+| `loadLinea(escala, fechaIso, filtroJson)` | | `escala`: `ano`, `mes`, `semana`, `dia`; `fechaIso` (`AAAA-MM-DD`, vacío = hoy); `filtroJson`: `{"artista": "YOASOBI", "fuente": "LYTFB", "dispositivo": "mac", "soloCompletas": true}` (todo opcional; `""` sin filtro) |
+| `loadDia(fechaIso)` · `loadMeses(anio)` · `loadResumenMes("AAAA-MM")` · `loadHitos()` · `loadTuAno(anio)` | | `anio` ≤ 0 = el de hoy |
+| `loadPatrones(rango)` | | `todo`, `ano:2026`, `mes:2026-11`, `90d` o vacío (el año de hoy) |
+| `requestPeriodTracks(tipo, clave)` | | `dia` (`AAAA-MM-DD`), `sesion` (`s-<id>`), `mes` (`AAAA-MM`), `ano` (`AAAA`), `recuerdo` (fecha): emite `tracksReady`, o `aviso` si no hay nada reproducible |
+| `syncNow()` · `importFile(ruta)` · `exportHistory(ruta, "json"\|"csv")` | | `ruta` puede ser una URL `file://` (la de un `FileDialog`) |
+| `saveMonthNote("AAAA-MM" o "AAAA-MM-DD", nota)` | | Vacía la borra |
+| `setIncognito(bool)` · `setEnabled(bool)` | | `setEnabled` no guarda la opción: para que dure, `AppSettings.setOpcion("historia", activo ? "" : "no")` |
+| `lookupArtist(artista)` · `lookupTrack(videoId, artista, titulo)` | | Fichas M2 y M3 |
+| `removeListen(id, tambienYtm)` | | Quita una escucha (`id` de una pista) y, si tiene `feedbackToken`, también del historial de YouTube Music |
+
+### Objetos comunes
+
+- **Pista** (cada escucha): `id`, `obraId`, `videoId`, `title`, `artist`, `album`, `thumb`,
+  `duration` (s), `inicio` (UTC, s), `hora` (`HH:MM` local), `fecha` (`AAAA-MM-DD` local),
+  `segundos` (escuchados o estimados), `porcentaje` (0…1, o `null` si no lo midió esta app),
+  `saltada`, `completada`, `precision` (`exacta`, `intervalo`, `dia`, `semana`, `mes`),
+  `precisionEtiqueta` («Exacta», «Estimada», «En algún momento del día/de la semana/del mes»),
+  `fuentes` (letras `LYTFB`), `dispositivo` (`mac`, `linux`, `windows`, `movil`, vacío),
+  `dispositivoEtiqueta` («Mac», «Linux», «Windows», «Móvil», «Otro»), `icono` (`laptop`, `phone`,
+  `clock`), `contexto`, `contextoEtiqueta` («Álbum», «Playlist», «Radio», «Lista», «Lista
+  temporal», «Desconocido»), `contextoId`. La canción del día añade `escuchasEseDia`.
+- **Sesión**: `id` (`s-<id>` de su primera escucha), `fecha`, `inicio`, `fin` (UTC),
+  `horaInicio`, `horaFin`, `segundos`, `escuchas`, `saltadas`, `dispositivo`,
+  `dispositivoEtiqueta`, `icono`, `precision` (`exacta`, `estimada`, o `dia`/`semana`/`mes` para
+  las que no tienen hora), `sinHora`, `contexto`, `contextoEtiqueta`, `thumbs` (hasta 4),
+  `artistas` (hasta 3) y, salvo en la escala `mes`, `pistas` ([Pista]).
+- **Hito**: `fecha`, `tipo` (`trophy` recuentos, `star` artista descubierto, `clock` horas,
+  `flame` racha), `titulo` («100 escuchas de «Lemon»», «Descubres a YOASOBI», «250 horas de
+  música», «Racha de 21 días seguidos con música»), `detalle`, `thumb`, `videoId`.
+- **Totales**: `escuchas`, `segundos`, `minutos`, `horasTexto` («6 h 12 min»), `canciones`,
+  `artistas`, `albumes`, `dias` (con música), `diasDelRango`.
+- **Puesto de canción**: `pos`, `title`, `artist`, `album`, `thumb`, `videoId`, `duration`,
+  `escuchas`, `segundos`, `delta` (`+2`, `-1`, `=`, `nueva`).
+
+### `lineaJson`
+
+`escala`, `desde`, `hasta`, `titulo` («Marzo de 2026», «Semana del … al …», «martes, 3 de …»,
+«2026»), `anterior` (fecha para `loadLinea` del periodo anterior), `siguiente` (vacío si es
+futuro), `hoy`, `totales`, `puntos`, `picos`, `hitos` ([Hito] del rango), `huecos`, `sesiones`
+([Sesión]; vacío en `ano`) y, solo en `ano`, `dias` (calendario de calor).
+
+- `puntos[]` (horas en `dia`, días en `semana` y `mes`, meses en `ano`; solo los que tienen
+  música): `clave` (`HH`, `AAAA-MM-DD` o `AAAA-MM`), `etiqueta` («21 h», «3», «nov»), `escuchas`,
+  `segundos`, `intensidad` (0…1), `obra`, `artista`, `thumb`, `color` (`#rrggbb`), `movil`,
+  `pico`.
+- `picos[]`: `clave`, `segundos`, `texto` («El martes más intenso: 6 h 12 min»).
+- `huecos[]` (3 días o más sin música, hasta hoy): `desde`, `hasta`, `dias`, `antesDeTodo`
+  (anterior a la primera escucha), `motivo` (texto que invita a importar, o «Sin escuchas
+  registradas…»).
+- `dias[]`: `fecha`, `segundos`, `intensidad`, `color`.
+
+### `diaJson`
+
+`fecha`, `titulo`, `anterior`, `siguiente`, `totales`, `cancionDelDia` ([Pista] o `null`),
+`sesiones` ([Sesión] con `pistas`), `horas` (24 segundos por hora local), `nota`, `hitos`.
+
+### `mesesJson`
+
+`anio`, `anios` (años con datos), `totales` (`escuchas`, `segundos`, `horasTexto`) y `meses[12]`:
+`clave`, `mes`, `nombre`, `titulo`, `escuchas`, `segundos`, `horasTexto`, `vacio`, `futuro`,
+`enCurso`, `mosaico` (hasta 4 carátulas), `colores`, `color`, `top` (`title`, `artist`, `thumb`,
+`videoId` o `null`), `onda` (valores 0…1 por día).
+
+### `resumenMesJson`
+
+`clave`, `titulo`, `nombreMes`, `anio`, `cerrado`, `vacio`,
+`portada` (`mosaico`, `colores`; R1), `totales` (R2), `topCanciones` (10 [Puesto]),
+`topArtistas` (10: `pos`, `artist`, `thumb`, `escuchas`, `segundos`, `delta`),
+`topAlbumes` (10: `pos`, `album`, `artist`, `thumb`, `escuchas`, `segundos`) (R3),
+`obsesion` (R4: `title`, `artist`, `thumb`, `videoId`, `escuchas`, `dias`,
+`record` {`fecha`, `escuchas`}, `texto`; o `null`),
+`descubrimiento` (R5: `tipo` `artista`|`cancion`, `nombre`, `artist`, `title`, `thumb`, `videoId`,
+`escuchas`, `primera`, `texto`; o `null`; `null` también si no hay historia anterior al mes),
+`regreso` (R6: `artist`, `thumb`, `escuchas`, `diasSinSonar`, `texto`; o `null`),
+`comparativa` (R7: `anterior`, `segundos`, `deltaSegundos`, `deltaPorcentaje` (o `null`),
+`escuchas`, `deltaEscuchas`, `nuevasEnTop` [{`title`, `artist`}], `suben` y `caen`
+[{`artist`, `deltaSegundos`}]),
+`haceUnAno` (R8: `clave`, `segundos`, `escuchas`, `top`; o `null`),
+`horario` (R11: segundos en `madrugada` 0–6, `manana` 6–12, `tarde` 12–20, `noche` 20–24,
+`dominante`, `etiqueta`), `origen` (R17: `app`, `movil`, `porDispositivo` [{`dispositivo`,
+`etiqueta`, `icono`, `escuchas`, `segundos`, `porcentaje`}]), `nota` (R18),
+`onda` (Río Cromático: un elemento por día con `fecha`, `valor` 0…1, `segundos`, `color`) y
+`reproducibles` (canciones del top con `videoId`, para R9 «Reproducir el mes»:
+`requestPeriodTracks("mes", clave)`).
+
+### `patronesJson`
+
+`rango`, `desde`, `hasta`, `totales`, `reloj` (24 segundos, hora local; A1), `relojNorm` (0…1),
+`calor` (7×24, lunes primero; A2), `calorMax`,
+`rachas` (A4: `actual`, `maxima`, `maximaDesde`, `maximaHasta`, `artista` {`artist`, `dias`,
+`desde`, `hasta`}),
+`fidelidad` (A5: `artistas` [{`artist`, `meses` seguidos}], `top10Porcentaje`),
+`saltos` (A6, solo lo medido en esta app: `total` 0…1, `escuchasMedidas`, `porContexto`
+[{`contexto`, `etiqueta`, `escuchas`, `saltadas`, `porcentaje`}], `masSaltada` {`title`,
+`artist`, `saltos`}),
+`diversidad` (A7: `entropia`, `entropiaNorm` 0…1, `artistas`, `nuevas` y `conocidas` 0…1,
+`perfil` «Explorador» | «Equilibrado» | «Zona de confort»),
+`dispositivos` (A13, como `porDispositivo`),
+`idiomas` (A14: [{`escritura` `japones`|`coreano`|`kanji`|`latino`|`otro`, `etiqueta`, `escuchas`,
+`porcentaje`}]; un título solo con kanji de un artista con títulos en kana cuenta como japonés),
+`estratos` (T-D: `meses` [`AAAA-MM`], `artistas` [{`artist`, `color`, `valores` segundos por mes}],
+los seis con más tiempo).
+
+### `hitosJson`
+
+`hoy`, `talDiaComoHoy` (M1: [{`haceAnos`, `etiqueta` «Hace 1 año», `fecha`, `titulo`,
+`escuchas`, `segundos`, `cancion` [Pista]}]), `haceUnMes` ({`fecha`, `titulo`, `escuchas`,
+`segundos`} o `null`), `cancionDelDia` (M8, hoy), `hitos` (M4: los 60 más recientes, [Hito]),
+`capsula` (M9: [{`title`, `artist`, `thumb`, `videoId`, `escuchasEntonces`, `ultimaVez`,
+`texto`}]).
+
+### `tuAnoJson`
+
+`anio`, `vacio`, `totales`, `pistas` (top 25 reproducible, `[ytm::Track]`, para sonar de fondo),
+`listenbrainz` («year in music» guardado, tal cual, o `null`) y `diapositivas[]`, cada una con
+`tipo`:
+
+| `tipo` | Campos |
+|---|---|
+| `portada` | `titulo`, `subtitulo`, `mosaico` |
+| `minutos` | `valor`, `escuchas`, `dias`, `canciones`, `artistas`, `texto`, `comparacion` («+12 % frente a 2025» o vacío) |
+| `topArtista` | `artist`, `thumb`, `escuchas`, `segundos`, `texto`, `otros` [{`artist`, `thumb`, `escuchas`}] |
+| `topCanciones` | `lista` (5 [Puesto]) |
+| `obsesion` | los de `obsesion` |
+| `descubrimiento` | `detalle` (los de `descubrimiento`) |
+| `mesMasIntenso` | `mes`, `titulo`, `segundos`, `texto` |
+| `horario` | `horario` (como en el resumen), `reloj` (24) |
+| `racha` | `detalle` (como `rachas`) |
+| `idiomas` · `dispositivos` | `lista` |
+| `primeraYUltima` | `primera`, `ultima` ([Pista]) |
+| `cierre` | `texto` |
+
+### `estadoJson`
+
+`activa`, `incognito`, `demo`, `escuchas`, `desde` (primera fecha o `null`), `directorio`,
+`equipo` {`id`, `tipo`, `etiqueta`}, `ultimaSincronizacion` (UTC), `tarea` ({`tipo`
+`sync`|`importar`, `texto`} o `null`) y `fuentes`: `local` {`conectada`, `escuchas`}, `youtube`
+{`conectada` (hay sesión), `escuchas`, `ultima`, `pausaHasta`}, `takeout` {`escuchas`, `ultima`},
+`lastfm` {`conectada`, `usuario`, `escuchas`, `cursor`}, `listenbrainz` {`conectada`, `usuario`,
+`escuchas`, `cursor`}. Si la historia no se puede abrir: {`error`, `activa`, `incognito`}.
+
+### `artistInfoJson` y `trackInfoJson`
+
+- Artista (M2): `artist`, `escuchas`, `segundos`, `canciones`, `primera`, `texto` («La conoces
+  desde el 3 de marzo de 2021 · 412 escuchas»), `topCanciones` (5 [Puesto]), `ultimos12Meses`
+  [{`mes`, `escuchas`}]. Sin escuchas: `escuchas` 0 y `texto` vacío.
+- Pista (M3): `videoId`, `title`, `artist`, `escuchas`, `ordinal` («47.ª escucha»: la que suena
+  aún no está guardada, así que es el recuento + 1), `primera`, `ultima`, `saltos`, `texto`
+  («47.ª escucha · la primera, el 12 de agosto de 2023» o «Primera escucha»).
+
+### Probar sin datos reales
+
+- `--demo-historia` (o `MUSICPLAYER_DEMO_HISTORIA=1`): la Historia con datos sintéticos
+  deterministas (noviembre de 2025 a «hoy» = 4 de diciembre de 2026: Mac y móvil, saltos, hueco
+  del 10 al 20 de febrero, maratón el 14 de marzo, obsesión con «アイドル» en marzo, Vetusta Morla
+  descubierta en junio, Eve que vuelve en octubre, notas de abril y agosto) en
+  `<tmp>/musicplayer-demo-historia`. Sin `videoId` ni carátulas: «reproducir» avisa de que no hay
+  nada reproducible. Ni captura, ni sincroniza, ni importa.
+- `--probe historia [archivo|carga]`: el motor en una carpeta temporal, con tiempos.
+
+## Medidas
+
+| Situación | Medida | Fecha y máquina |
+|---|---|---|
+| Demostración (6 360 crudas → 5 172 escuchas): generar e indexar | 200–400 ms | 2026-12-04, Mac (Apple Silicon), release, `--probe historia` |
+| 5 172 escuchas: recopilación de un mes · línea (mes) · patrones del año · «Tu año» | 3,9 ms · 5,9 ms · 13,7 ms · 12,2 ms | Igual |
+| Carga: +101 760 crudas en años anteriores (87 844 escuchas) | 3,5 s indexar; pico de memoria del proceso 33 MB | 2026-12-04, `--probe historia carga` |
+| 87 844 escuchas: recopilación de un mes · línea (mes, semana, día) · patrones del año · «Tu año» · hitos | 68 ms · 0,3–0,4 ms · 73 ms · 79 ms · 61 ms (la primera línea tras indexar: 158 ms, recalcula los hitos) | Igual |
+| 87 844 escuchas: reconstruir desde los diarios · exportar CSV | 2,8 s · 179 ms | Igual |
+| 87 844 escuchas en disco | `historia.sqlite` 27 MB; diario 28,5 MB (108 120 crudas) | Igual |
+
+## Archivos
+
+| Archivo | Contenido |
+|---|---|
+| `src/historia.rs` | Singleton `Historia`, hilo de la historia, captura (F1), sincronización, importación y sonda |
+| `src/historia/almacen.rs` | Diario, índice SQLite, indexar, reconstruir, borrar, notas y estado |
+| `src/historia/fusion.rs` | Modelo (`Escucha`, `Precision`, fuentes) y reglas de fusión |
+| `src/historia/analitica.rs` | Consultas: línea, día, meses, recopilación, patrones, hitos, «Tu año», fichas, exportación |
+| `src/historia/tiempo.rs` | Fechas, ISO 8601, nombres en español y desfase local |
+| `src/historia/demo.rs` | Datos de demostración y prueba de carga |
+| `src/historia/fuentes/mod.rs` | Turnos por servicio (`esperar_turno`) |
+| `src/historia/fuentes/ytm_sync.rs` | Historial de YouTube Music por diferencia con ancla (F2) |
+| `src/historia/fuentes/takeout.rs` | Importadores en streaming (F3, F6) |
+| `src/historia/fuentes/lastfm_sync.rs` | Last.fm incremental (F4) |
+| `src/historia/fuentes/listenbrainz_sync.rs` | ListenBrainz incremental y «year in music» (F5) |
+| `src/historia/fuentes/zip.rs` | Lector de ZIP con `flate2` |
+
+### Dónde está cada cosa
+
+| Concepto | Símbolo |
+|---|---|
+| Captura desde el hilo de plugins | [`registrar_evento`](../../src/historia.rs) |
+| Escucha de esta app | [`escucha_local`](../../src/historia.rs) |
+| Hilo de la historia | [`enviar`](../../src/historia.rs), [`Motor`](../../src/historia.rs) |
+| Respuesta a QML con su contador | [`pedir`](../../src/historia.rs) |
+| Sincronización automática y a mano | [`programar_sincronizacion`](../../src/historia.rs), [`sincronizar`](../../src/historia.rs) |
+| Opción `historia` | [`set_activa`](../../src/historia.rs) |
+| Carpeta de la historia | [`directorio`](../../src/historia.rs) |
+| Esquema SQLite | [`ESQUEMA`](../../src/historia/almacen.rs) |
+| Registrar e importar | [`registrar`](../../src/historia/almacen.rs), [`importar`](../../src/historia/almacen.rs) |
+| Candidatas a la misma escucha | [`candidatas`](../../src/historia/almacen.rs) |
+| Reconstruir desde los diarios | [`reconstruir`](../../src/historia/almacen.rs) |
+| Reglas de fusión | [`empareja`](../../src/historia/fusion.rs), [`fusionar`](../../src/historia/fusion.rs) |
+| Obra (clave normalizada) | [`clave_obra`](../../src/historia/fusion.rs) |
+| Sesiones (hueco de 30 min) | [`sesiones`](../../src/historia/analitica.rs) |
+| Recopilación mensual | [`resumen_mes`](../../src/historia/analitica.rs) |
+| Hitos guardados | [`hitos_guardados`](../../src/historia/analitica.rs) |
+| Escrituras de un título | [`escritura`](../../src/historia/analitica.rs) |
+| Ancla e intervalos de YouTube Music | [`ancla`](../../src/historia/fuentes/ytm_sync.rs), [`estrechar`](../../src/historia/fuentes/ytm_sync.rs), [`intervalo_de_grupo`](../../src/historia/fuentes/ytm_sync.rs) |
+| Takeout | [`desde_takeout`](../../src/historia/fuentes/takeout.rs) |
+| Desfase local | [`desfase_local`](../../src/historia/tiempo.rs) |
+
+## Dependencias
+
+- **[plugins](plugins.md)** (`plugins::Event`, `plugins::Track`, `plugins::lastfm_lectura`,
+  `plugins::listenbrainz_user`): los eventos del reproductor y las cuentas de Last.fm y
+  ListenBrainz (sin secretos). Hay que leer su ficha para tocar la captura.
+- **[catalogo](catalogo.md)** (`ytm::history_page`, `ytm::remove_history`, `ytm::http`,
+  `listenbrainz::{normalize, same_name, main_artist, get, encode}`): el historial de la cuenta, el
+  cliente HTTP y la normalización de nombres.
+- **[sesion](sesion.md)** (`account::with_session`): sin sesión no se consulta YouTube Music.
+- **La usan:** [plugins](plugins.md) (`historia::registrar_evento`,
+  `historia::programar_sincronizacion`), [personalizacion](personalizacion.md) (la opción) y
+  `main.rs` (`--probe historia`, `--demo-historia`).
+
+## Estado actual
+
+- **Última verificación:** 2026-12-04, `cargo test` (también con `TZ` de Tokio, Kiritimati, Los
+  Ángeles y Madrid), `--probe historia` y `--probe historia carga` en release, puente probado con
+  la app real y `--demo-historia`, y una escucha real capturada con `--autoplay`
+  ([historial](../history/verificacion/historia.md)).
+- **Pruebas:** `mod tests` de `src/historia.rs`, `almacen.rs`, `analitica.rs`, `demo.rs`,
+  `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`, `fuentes/ytm_sync.rs`, `fuentes/lastfm_sync.rs`,
+  `fuentes/listenbrainz_sync.rs` y `fuentes/zip.rs`; `filas_del_historial` en `src/ytm.rs`.
+- **Sin verificar:** con sesión real: `FEmusic_history` y sus continuaciones (si colapsa las
+  reescuchas, si `utcOffsetMinutes`/`timeZone` cambian el corte de «Hoy»), `remove_history`; un
+  Takeout real (el `header` y el prefijo del título en español); Last.fm y ListenBrainz con
+  cuentas reales (el orden de `max_ts` y la ruta de «year in music»); Linux y Windows; la memoria
+  de la app con la sección abierta (no hay interfaz todavía).
+- **Historial:** [docs/history/verificacion/historia.md](../history/verificacion/historia.md).
+
+## Pendiente
+
+- **La interfaz** de la sección (pestañas Línea · Meses · Patrones · Hitos, «Tu año» a pantalla
+  completa, ficha M3 en «Sonando», M2 en la vista de artista), la fila de la opción `historia` en
+  `optionRows` de `SettingsSheet.qml` y el incógnito en la barra: fase siguiente.
+- **La pista que suena al cerrar la app se pierde** (no llega su `Ended`): guardarla al salir.
+- El álbum de lo que suena en esta app (`plugins::Track.album` va vacío: la cola no lo trae).
+- Excluir contextos (P5), unir o separar obras a mano (I8), resumen semanal y estacional (R20,
+  R21) y el resto de la propuesta ([ROADMAP](../ROADMAP.md)).

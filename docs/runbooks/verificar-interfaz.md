@@ -19,6 +19,8 @@ HOME="$PRUEBA" MUSICPLAYER_SILENT=1 ./target/release/musicplayer --shot "$PRUEBA
 - `MUSICPLAYER_SILENT=1` hace que mpv reproduzca sin sonido (`--ao=null`).
 - Sin ventana visible: `QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software` (el desenfoque y el
   vidrio cambian: compruébalos con ventana).
+- La sección Historia con datos ricos: `--demo-historia` (datos sintéticos en una carpeta
+  temporal, nunca la historia real; ver [historia](../areas/historia.md#probar-sin-datos-reales)).
 - Para probar con una opción puesta, escribe un `settings.json` en el `HOME` de pruebas
   (`$PRUEBA/Library/Application Support/musicplayer/` en macOS, `$PRUEBA/.config/musicplayer/` en
   Linux) con `{"opciones": {"clave": "valor"}}`.

@@ -135,6 +135,7 @@ Item {
 
         IconButton {
             id: heart
+            property real pulseScale: 1
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             visible: Catalog.currentVideoId !== ""
@@ -143,7 +144,38 @@ Item {
             filled: root.liked
             foreground: root.liked ? Theme.accent : Theme.textMuted
             label: root.liked ? "Quitar «Me gusta»" : "Me gusta"
-            onClicked: root.like()
+            transform: Scale {
+                origin.x: heart.width / 2
+                origin.y: heart.height / 2
+                xScale: heart.pulseScale
+                yScale: heart.pulseScale
+            }
+            // Micro-latido único (240 ms) al activar «Me gusta»; omitido en movimiento reducido.
+            SequentialAnimation {
+                id: heartPulse
+                NumberAnimation {
+                    target: heart
+                    property: "pulseScale"
+                    to: 1.22
+                    duration: 110
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+                NumberAnimation {
+                    target: heart
+                    property: "pulseScale"
+                    to: 1.0
+                    duration: 130
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
+            onClicked: {
+                const willLike = !root.liked
+                root.like()
+                if (willLike && !Theme.reducedMotion)
+                    heartPulse.restart()
+            }
         }
     }
 
@@ -177,7 +209,7 @@ Item {
 
         // Late mientras la pista se está resolviendo.
         SequentialAnimation on opacity {
-            running: Player.loading
+            running: Player.loading && !Theme.reducedMotion
             loops: Animation.Infinite
             alwaysRunToEnd: true
             NumberAnimation { to: 0.45; duration: 500; easing.type: Easing.InOutSine }

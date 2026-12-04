@@ -5,6 +5,15 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/m
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Compresión táctil desde la base y aterrizaje suavizado en `Mascot.qml`
+
+- **Cambio:** compresión táctil desde la base (`origin.y: image.height`, `yScale: 0.94`) al
+  mantener pulsada la mascota y aterrizaje suave del saltito con `Theme.easeOutCurve`, omitidos en
+  `Theme.reducedMotion` ([ADR-26](../../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Cómo:** `cargo build --release` sin errores y `python3 scripts/docs.py check` en verde.
+- **No verificado:** visualmente con una mascota instalada (el `HOME` aislado de pruebas no tiene
+  carpeta de mascotas); pinchazo real con ratón; Linux y Windows.
+
 ## 2026-11-17 · Poses cargadas en segundo plano (rama `perf/letra`)
 
 - **Cambio:** cada pose se carga con `asynchronous` y la anterior se ve hasta que llega

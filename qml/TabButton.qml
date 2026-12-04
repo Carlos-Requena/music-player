@@ -14,6 +14,8 @@ Item {
     property bool navigate: true
     // Icono y texto a la izquierda (barra lateral de Opciones) en vez de centrados.
     property bool alignLeft: false
+    // Cuando `Tabs` pinta un único indicador deslizante detrás, este botón no pinta su fondo activo.
+    property bool externalIndicator: false
     property int fontSize: Theme.fontBase
     property real radius: navigate ? height / 2 : Math.max(0, Theme.radiusM - 4)
 
@@ -26,6 +28,16 @@ Item {
     implicitWidth: content.implicitWidth + 26
     implicitHeight: Theme.hit
     activeFocusOnTab: true
+    scale: !Theme.reducedMotion && tap.pressed ? Theme.pressScale : 1
+
+    Behavior on scale {
+        enabled: !Theme.reducedMotion
+        NumberAnimation {
+            duration: Theme.animPress
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+    }
 
     Accessible.role: navigate ? Accessible.PageTab : Accessible.RadioButton
     Accessible.name: text
@@ -38,7 +50,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: root.radius
-        color: root.chosen ? (root.navigate ? Theme.text : Theme.controlActive)
+        color: root.chosen ? (root.externalIndicator ? "transparent" : (root.navigate ? Theme.text : Theme.controlActive))
                            : (hover.hovered ? Theme.control : "transparent")
 
         Behavior on color { ColorAnimation { duration: Theme.animFast } }
@@ -71,6 +83,8 @@ Item {
             font.pixelSize: root.fontSize
             font.weight: root.chosen ? Font.DemiBold : Font.Normal
             elide: Text.ElideRight
+
+            Behavior on color { ColorAnimation { duration: Theme.animFast } }
         }
     }
 
@@ -80,6 +94,7 @@ Item {
     }
 
     TapHandler {
+        id: tap
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: root.clicked()
     }

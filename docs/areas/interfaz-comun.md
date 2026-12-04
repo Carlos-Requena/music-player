@@ -2,9 +2,9 @@
 area: interfaz-comun
 titulo: Piezas comunes de la interfaz
 resumen: Vidrio, carátula, icono, botones, deslizador, pestañas y campo de texto que usan todas las pantallas.
-archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml]
+archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml, qml/ToastStack.qml]
 opciones: []
-adr: [ADR-23]
+adr: [ADR-23, ADR-26]
 ---
 
 # Piezas comunes de la interfaz
@@ -19,19 +19,20 @@ esta ficha), no se copia con otro nombre.
 | `Glass` | Panel de vidrio; con `backdrop` desenfoca en tiempo real lo de detrás, sin él solo tiñe (más barato) |
 | `Cover` | Carátula desde su miniatura, con fondo neutro mientras carga (`placeholder: false` lo quita para que se vea lo de debajo); `load` permite no descargar lo que no se ve; `radius` la redondea (o la hace círculo); `ready`, cargada y ya a la vista |
 | `Icon` | Icono vectorial de un trazo SVG en caja 24×24 |
-| `IconButton` | Botón de icono: 44 px, foco por teclado, nombre accesible, agarre exclusivo |
-| `PillButton` | Botón de texto en píldora; `primary` lo rellena |
-| `Slider` | Deslizador de 0 a 1; `stepSize` es lo que mueve cada flecha |
+| `IconButton` | Botón de icono: 44 px, foco por teclado, nombre accesible, agarre exclusivo y respuesta táctil en `pressed` (`Theme.pressScale`) |
+| `PillButton` | Botón de texto en píldora; `primary` lo rellena, con transición de color y compresión táctil en `pressed` |
+| `Slider` | Deslizador de 0 a 1 en píxeles enteros (`drawn`); `stepSize` es lo que mueve cada flecha y el tirador crece al pasar el ratón o arrastrar |
 | `TextField` | Campo de una línea con etiqueta accesible; `committed` al pulsar Intro o salir |
-| `Tabs` | Pestañas o segmentos (`tabs: [{ id, label, icon? }]`, `current`, `picked(id)`): navegación superior, Letra/Cola/Temporal del panel y de «Sonando», segmentos y categorías de Opciones. `navigate` (regla de dos), `fill` (anchos iguales), `well` (pozo oscuro), `vertical` |
-| `TabButton` | Una pestaña o un segmento; la agrupa `Tabs` y `CategoryBar` la usa suelta (con renombrar y clic derecho) |
+| `Tabs` | Pestañas o segmentos (`tabs: [{ id, label, icon? }]`, `current`, `picked(id)`) con indicador deslizante único: navegación superior, Letra/Cola/Temporal del panel y de «Sonando», segmentos y categorías de Opciones. `navigate` (regla de dos), `fill` (anchos iguales), `well` (pozo oscuro), `vertical` |
+| `TabButton` | Una pestaña o un segmento con respuesta táctil en `pressed`; la agrupa `Tabs` (`externalIndicator`) y `CategoryBar` la usa suelta (con renombrar y clic derecho) |
 | `FocusRing` | Aro de foco del teclado: 2 px del color del texto, separado 3 px del control |
-| `TrackRow` | Fila de canción (número o miniatura, título, artista, duración, «suena», elegida, arrastrándose): detalle, cola y temporal. Solo dibuja; los gestos los pone quien la usa |
-| `SongTile` | Ficha de canción de la cuadrícula del detalle: carátula pequeña (o el número en grande sobre `tint`, `numberOnly`) con el título debajo, número en la esquina, «suena», elegida (aro) y brillo al pasar el ratón. Solo dibuja, como `TrackRow` |
+| `TrackRow` | Fila de canción (número o miniatura, título, artista, duración con cifras tabulares `tnum`, «suena», elegida, arrastrándose): detalle, cola y temporal. Solo dibuja; los gestos los pone quien la usa |
+| `SongTile` | Ficha de canción de la cuadrícula del detalle: carátula pequeña (o el número en grande sobre `tint`, `numberOnly`) con el título debajo, número en la esquina, «suena», elegida (aro), compresión `pressed` y brillo con fundido al pasar el ratón. Solo dibuja, como `TrackRow` |
 | `WheelScroll` | Rueda del ratón con muescas para una vista vertical (`view`): 120 px por muesca, animado y acumulando las seguidas; el trackpad y la rueda fina de macOS (`pixelDelta`) siguen con la vista. `behaviorAnimates` si la vista ya anima `contentY` |
 | `SectionLabel` | Etiqueta de sección en mayúsculas espaciadas |
 | `FocusedCaption` | Nombre y subtítulo del elemento enfocado (Muro, Lomos, Cubeta) |
 | `EmptyState` | Aviso de algo vacío: icono, frase y botón opcional (secciones sin sesión, búsqueda, temporal) |
+| `ToastStack` | Pila compacta de hasta 3 avisos breves estilo Sonner en vidrio denso (`Theme.glassStrong`, sin `backdrop`), actualización en su sitio por `id`, pausa en hover, arrastre hacia abajo para cerrar y 0 temporizadores en vacío |
 
 ## Reglas y decisiones
 
@@ -93,6 +94,7 @@ esta ficha), no se copia con otro nombre.
 | `qml/SectionLabel.qml` | Etiqueta de sección |
 | `qml/FocusedCaption.qml` | Título de lo enfocado |
 | `qml/EmptyState.qml` | Aviso de vacío |
+| `qml/ToastStack.qml` | Pila de avisos breves |
 | `shaders/caratula.frag` (+ `.qsb`) | Esquinas redondeadas de `Cover`; se compila con `scripts/shaders.sh` |
 
 ## Dependencias
@@ -102,7 +104,7 @@ esta ficha), no se copia con otro nombre.
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-21, `SongTile` y `WheelScroll` ([historial](../history/verificacion/interfaz-comun.md)).
+- **Última verificación:** 2026-12-04, microinteracciones, indicador deslizante en `Tabs` y `ToastStack` ([historial](../history/verificacion/interfaz-comun.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el sombreador de `Cover` en Linux (OpenGL y Vulkan) y en una pantalla sin
   Retina; el foco de teclado (`FocusRing`) en las pestañas con el teclado de verdad (las capturas no

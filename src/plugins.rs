@@ -108,6 +108,11 @@ pub struct Track {
     pub thumb: String,
     pub video_id: String,
     pub duration: f64,
+    /// Álbum, si se sabe (vacío si no).
+    pub album: String,
+    /// Desde dónde suena (`album`, `playlist`, `radio`, `lista`, `temporal`) y su id.
+    pub contexto: String,
+    pub contexto_id: String,
 }
 
 /// Lo que el reproductor cuenta a los plugins.
@@ -117,6 +122,9 @@ pub enum Event {
     /// Reanuda (`true`) o pausa, con la posición en segundos.
     Playing(bool, f64),
     Position(f64),
+    /// La pista anunciada deja de sonar: `saltada` si la pasó el usuario (no terminó sola), con
+    /// los segundos escuchados de verdad. Llega antes del `Track` siguiente o del `Stopped`.
+    Ended { saltada: bool, segundos_escuchados: u32 },
     Stopped,
     /// Cambió la configuración: el hilo vuelve a leerla.
     Reload,
@@ -212,6 +220,14 @@ pub fn listenbrainz_user() -> Option<String> {
     (!settings.listenbrainz_token.is_empty() && !settings.listenbrainz_user.is_empty()).then_some(settings.listenbrainz_user)
 }
 
+/// Clave de API y usuario de Last.fm para leer sus escuchas (la historia local); `None` si falta
+/// alguno. La lectura no necesita el secreto ni la sesión, que no salen de aquí.
+pub fn lastfm_lectura() -> Option<(String, String)> {
+    let settings = config();
+    let (key, user) = (settings.lastfm_key.trim().to_owned(), settings.lastfm_user.trim().to_owned());
+    (!key.is_empty() && !user.is_empty()).then_some((key, user))
+}
+
 /// ¿Están activados los controles multimedia del sistema?
 pub fn media_enabled() -> bool {
     config().media_on()
@@ -265,6 +281,8 @@ fn worker(events: mpsc::Receiver<Event>, qt: CxxQtThread<qobject::Plugins>) {
     };
 
     for event in events {
+        // La historia local guarda la escucha (sin red: solo la pasa a su propio hilo).
+        crate::historia::registrar_evento(&event);
         // Aplica la configuración vigente (también tras `Reload`).
         if matches!(event, Event::Reload) {
             settings = config();
@@ -356,6 +374,8 @@ fn worker(events: mpsc::Receiver<Event>, qt: CxxQtThread<qobject::Plugins>) {
                     }
                 }
             }
+            // Discord sigue mostrando la pista hasta que llegue la siguiente o se pare.
+            Event::Ended { .. } => {}
             Event::Stopped => {
                 playing = false;
                 current = None;
@@ -434,6 +454,8 @@ impl qobject::Plugins {
         *sender = Some(tx);
         let qt = self.qt_thread();
         thread::spawn(move || worker(rx, qt));
+        // La historia local consulta sus fuentes en segundo plano (nunca al arrancar).
+        crate::historia::programar_sincronizacion();
     }
 
     fn set_media(mut self: Pin<&mut Self>, on: bool) {

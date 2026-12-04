@@ -5,6 +5,7 @@ mod account;
 mod animada;
 mod audio;
 mod daemon;
+mod historia;
 mod history;
 mod library;
 mod listenbrainz;
@@ -215,6 +216,12 @@ fn probe(args: &[String]) -> bool {
             }
             return true;
         }
+        "historia" => {
+            // `--probe historia [archivo]`: el motor de la historia en una carpeta temporal (con
+            // datos de demostración o importando el archivo), con tiempos. No toca la historia real.
+            historia::sonda(argument);
+            return true;
+        }
         "animada" => {
             // `--probe animada <título> <artista> [videoId]`: carátula animada de Apple Music, si la tiene.
             let artist = args.get(at + 3).map(String::as_str).unwrap_or_default();
@@ -284,6 +291,10 @@ fn main() {
     }
     if probe(&args) {
         return;
+    }
+    // `--demo-historia`: la Historia con datos sintéticos en una carpeta temporal (para capturas).
+    if args.iter().any(|arg| arg == "--demo-historia") {
+        historia::activar_demo();
     }
 
     cxx_qt::init_crate!(musicplayer);

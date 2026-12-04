@@ -236,6 +236,15 @@ pub struct PlayerRust {
     temporal_tracks: Vec<Track>,
     /// Escucha que se está registrando en la cuenta (opción `historial`).
     listen: Option<Listen>,
+    /// Desde dónde suena la cola (`album`, `playlist`, `radio`, `lista`, `temporal`) y su id,
+    /// para la historia local.
+    contexto: (String, String),
+    /// Segundos escuchados de verdad de la pista que suena (sin contar los saltos dentro de ella).
+    escuchado: f64,
+    /// Última posición conocida, para medir `escuchado`.
+    ultima_posicion: Option<f64>,
+    /// La pista que suena acaba de terminar sola (no la ha pasado el usuario).
+    fin_natural: bool,
 }
 
 /// Escucha en curso que se registra en la cuenta. Los tramos escuchados se envían cada 30 s,
@@ -435,6 +444,10 @@ impl Default for PlayerRust {
             animada_pedida: None,
             temporal_tracks: Vec::new(),
             listen: None,
+            contexto: (String::new(), String::new()),
+            escuchado: 0.0,
+            ultima_posicion: None,
+            fin_natural: false,
         }
     }
 }
@@ -447,6 +460,12 @@ impl qobject::Player {
         }
 
         let request = self.as_mut().new_request();
+        self.as_mut().rust_mut().contexto = match item.kind.as_str() {
+            "album" => ("album".to_owned(), item.browse_id.clone()),
+            "playlist" => ("playlist".to_owned(), item.playlist_id.clone()),
+            _ if item.playlist_id.is_empty() => ("radio".to_owned(), item.video_id.clone()),
+            _ => ("lista".to_owned(), item.playlist_id.clone()),
+        };
 
         // Una canción empieza a sonar ya; su cola (la radio) llega después.
         let started = !item.video_id.is_empty();
@@ -518,6 +537,7 @@ impl qobject::Player {
             start = 0;
         }
         self.as_mut().new_request();
+        self.as_mut().rust_mut().contexto = ("lista".to_owned(), String::new());
         self.as_mut().set_tracks(tracks);
         self.load(start);
     }
@@ -703,12 +723,16 @@ impl qobject::Player {
             self.as_mut().rust_mut().announced = true;
             let index = *self.index() as usize;
             let video_id = self.tracks.get(index).map(|track| track.video_id.clone()).unwrap_or_default();
+            let (contexto, contexto_id) = self.contexto.clone();
             plugins::emit(plugins::Event::Track(plugins::Track {
                 title: self.title().to_string(),
                 artist: self.artist().to_string(),
                 thumb: self.thumb().to_string(),
                 video_id,
                 duration: *self.duration(),
+                album: String::new(),
+                contexto,
+                contexto_id,
             }));
         } else {
             plugins::emit(plugins::Event::Playing(*self.playing(), *self.position()));
@@ -717,6 +741,7 @@ impl qobject::Player {
     }
 
     fn restart_engine(mut self: Pin<&mut Self>) {
+        self.as_mut().cerrar_escucha(true);
         self.as_mut().end_listen();
         self.as_mut().rust_mut().mpv = None;
         self.as_mut().set_playing(false);
@@ -817,6 +842,7 @@ impl qobject::Player {
         }
         let start = (index.max(0) as usize).min(tracks.len() - 1);
         self.as_mut().new_request();
+        self.as_mut().rust_mut().contexto = ("temporal".to_owned(), String::new());
         self.as_mut().set_repetir(true);
         self.as_mut().set_repetir_una(false);
         if let Some(mpv) = self.as_mut().rust_mut().mpv.as_mut() {
@@ -868,6 +894,7 @@ impl qobject::Player {
         }
         if self.tracks.is_empty() {
             self.as_mut().new_request();
+            self.as_mut().rust_mut().contexto = ("lista".to_owned(), String::new());
             self.as_mut().set_tracks(added);
             self.load(0);
             return;
@@ -992,6 +1019,35 @@ impl qobject::Player {
                 eprintln!("historial: {error}");
             }
         });
+    }
+
+    /// Avisa a los plugins (y a la historia local) de que la pista anunciada deja de sonar: con
+    /// `saltada` si no terminó sola, y con los segundos escuchados de verdad.
+    fn cerrar_escucha(mut self: Pin<&mut Self>, saltada: bool) {
+        let escuchado = std::mem::take(&mut self.as_mut().rust_mut().escuchado);
+        self.as_mut().rust_mut().ultima_posicion = None;
+        if self.announced {
+            plugins::emit(plugins::Event::Ended { saltada, segundos_escuchados: escuchado.round() as u32 });
+        }
+    }
+
+    /// Mide el tiempo escuchado (solo el avance normal: un salto dentro de la pista no suma) y,
+    /// con «repetir la canción», cierra cada vuelta como una escucha y anuncia la siguiente.
+    fn seguir_escucha(mut self: Pin<&mut Self>, position: f64) {
+        let duration = *self.duration();
+        let anterior = self.as_mut().rust_mut().ultima_posicion.replace(position);
+        let Some(anterior) = anterior else { return };
+        if *self.repetir_una() && self.announced && position < 2.0 && duration > 0.0 && anterior > duration - 5.0 {
+            self.as_mut().cerrar_escucha(false);
+            self.as_mut().rust_mut().ultima_posicion = Some(position);
+            self.as_mut().rust_mut().announced = false;
+            self.as_mut().announce();
+            return;
+        }
+        let delta = position - anterior;
+        if *self.playing() && delta > 0.0 && delta < 2.0 {
+            self.as_mut().rust_mut().escuchado += delta;
+        }
     }
 
     fn end_listen(mut self: Pin<&mut Self>) {
@@ -1131,6 +1187,8 @@ impl qobject::Player {
             self.as_mut().rust_mut().retried = None;
         }
 
+        let saltada = !std::mem::take(&mut self.as_mut().rust_mut().fin_natural);
+        self.as_mut().cerrar_escucha(saltada);
         self.as_mut().end_listen();
         self.as_mut().set_index(index as i32);
         self.as_mut().set_title(QString::from(&track.title));
@@ -1298,6 +1356,7 @@ impl qobject::Player {
         match event {
             Event::Position(position) => {
                 plugins::emit(plugins::Event::Position(position));
+                self.as_mut().seguir_escucha(position);
                 self.as_mut().track_listen(position);
                 self.set_position(position);
             }
@@ -1346,12 +1405,15 @@ impl qobject::Player {
             // la opción no se aplicara (motor reiniciado a medias).
             Event::Ended if *self.repetir_una() => {
                 let index = *self.index() as usize;
+                self.as_mut().rust_mut().fin_natural = true;
                 self.load(index);
             }
             Event::Ended => {
                 if (*self.index() as usize) + 1 < self.tracks.len() || *self.repetir() {
+                    self.as_mut().rust_mut().fin_natural = true;
                     self.advance();
                 } else {
+                    self.as_mut().cerrar_escucha(false);
                     self.as_mut().end_listen();
                     plugins::emit(plugins::Event::Stopped);
                     self.as_mut().set_playing(false);

@@ -107,8 +107,15 @@ Cada archivo de `src/`, `qml/`, `skins/` y `login/src/` pertenece a **una sola**
   ([ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md)): tamaños de letra
   (`Theme.fontDisplay` … `fontMini`), radios (`radiusS/M/L`, `coverRadius`), margen (`margin`);
   pestañas con `Tabs`, filas de canción con `TrackRow`, etiquetas con `SectionLabel`, vacíos con
-  `EmptyState`, foco con `FocusRing` ([interfaz-comun](areas/interfaz-comun.md)). `docs.py check`
-  rechaza un tamaño de letra, un radio o un color escritos a mano en `qml/`.
+  `EmptyState`, avisos breves con `ToastStack`, foco con `FocusRing`
+  ([interfaz-comun](areas/interfaz-comun.md)). `docs.py check` rechaza un tamaño de letra, un radio
+  o un color escritos a mano en `qml/`.
+- **Cero emojis en la interfaz y movimiento normalizado**
+  ([DISENO-Y-MOVIMIENTO](DISENO-Y-MOVIMIENTO.md),
+  [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)): todo icono es un trazo
+  SVG en caja `24×24` de `Theme.qml` pintado con `Icon.qml` (nunca emojis Unicode). Toda animación
+  usa tokens de `Theme.qml` (`animPress` … `animSheet`, curvas `ease*Curve`, `pressScale`,
+  `enterScale`), respeta `Theme.reducedMotion` y mantiene 0 % CPU y 0 fotogramas en reposo.
 - **Opciones nuevas:** `AppSettings.opcion("clave")` (vacío = valor por defecto) y `setOpcion`,
   leídas con `AppSettings.revision` como segundo argumento; su fila en `optionRows` de `SettingsSheet.qml`
   y la clave en el `opciones:` de la ficha de su área
@@ -128,7 +135,8 @@ Cada archivo de `src/`, `qml/`, `skins/` y `login/src/` pertenece a **una sola**
 ## 7. Norma: los datos del propietario no se tocan
 
 - **Nunca borres ni sobrescribas** `<config>/musicplayer/` (`settings.json`, `cookies.txt`,
-  `account.json`, `plugins.json`, sus skins y mascotas) ni `<caché>/musicplayer/`. Las pruebas
+  `account.json`, `plugins.json`, sus skins y mascotas), `<datos>/musicplayer/historia/` (su
+  historia de escuchas) ni `<caché>/musicplayer/`. Las pruebas
   van con `HOME=/ruta/temporal` ([runbooks/verificar-interfaz.md](runbooks/verificar-interfaz.md#aislar-las-pruebas)).
 - **Nunca importes las cookies del navegador del propietario** en una prueba. El camino con
   sesión se prueba con un `cookies.txt` falso ([runbooks/probar-sesion.md](runbooks/probar-sesion.md)).
@@ -162,6 +170,7 @@ Cada archivo de `src/`, `qml/`, `skins/` y `login/src/` pertenece a **una sola**
 | Normas de trabajo y comandos | Esta guía | `AGENTS.md` y `CLAUDE.md` solo la señalan |
 | Un área: reglas, mecanismo, archivos, opciones, medidas, estado | Su ficha en [areas/](areas/) | — |
 | Cómo encajan las piezas (procesos, hilos, puente, memoria global) | [ARCHITECTURE.md](ARCHITECTURE.md) | — |
+| Diseño, movimiento e interacción en Qt 6 / QML | [DISENO-Y-MOVIMIENTO.md](DISENO-Y-MOVIMIENTO.md) | `.agents/skills/qml-motion/SKILL.md` solo la señala |
 | Trampas conocidas de Qt, cxx-qt, mpv, YouTube y macOS | [TRAMPAS.md](TRAMPAS.md) | — |
 | Decisiones (ADR) | [decisions/](decisions/README.md), una por archivo | — |
 | Procedimientos | [runbooks/](runbooks/) | La [GUIA](GUIA.md) los explica con ejemplos y enlaza el runbook |
@@ -310,18 +319,33 @@ añadas más casos, y actualiza la lista.
 - **Iniciar sesión con una ventana propia** (WebKit del sistema en macOS, WebView2 en Windows, Qt
   WebEngine opcional en Linux) y, como alternativa, importar del navegador; sin disfrazar el agente
   de usuario ([sesion](areas/sesion.md)).
+- **Historia musical local**: cada escucha (de la app, del móvil por YouTube Music, Takeout,
+  Last.fm o ListenBrainz) en un diario propio con un índice SQLite, fusionada sin duplicados y sin
+  emojis en lo que genera ([historia](areas/historia.md),
+  [ADR-27](decisions/ADR-27-historia-local-con-diario-y-sqlite.md),
+  [ADR-28](decisions/ADR-28-fusion-de-fuentes-de-escucha.md)).
 - **Windows con instalador `.exe`** (Inno Setup, por usuario, con mpv, yt-dlp y deno dentro), del
   mismo código que macOS y Linux ([ADR-24](decisions/ADR-24-version-de-windows.md),
   [COMPILAR](../COMPILAR.md#windows)), y con **yt-dlp residente** gracias a un Python embebido, para
   que Premium cargue tan rápido como en el Mac ([ADR-25](decisions/ADR-25-yt-dlp-residente-en-windows.md)).
+- **Cero emojis en la interfaz**: todo icono es un trazo SVG en `Theme.qml` pintado con `Icon.qml`,
+  manteniendo el estilo visual propio de la aplicación
+  ([DISENO-Y-MOVIMIENTO](DISENO-Y-MOVIMIENTO.md),
+  [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Refuerzo de movimiento «Coreografía fluida»**: respuesta táctil en `pressed`, indicador
+  deslizante único en `Tabs`, pila de avisos `ToastStack`, drag-to-dismiss 1:1 en «Sonando» y
+  opción `movimiento` (`Normal` / `Reducido`), con 0 % CPU en reposo
+  ([DISENO-Y-MOVIMIENTO](DISENO-Y-MOVIMIENTO.md),
+  [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
 
 ---
 
 ## 12. Checklist final de cada tarea
 
 - [ ] Nada lento en el hilo de Qt; las respuestas obsoletas se descartan.
-- [ ] Colores y medidas por `Theme`, piezas de [interfaz-comun](areas/interfaz-comun.md); opciones
-      por `AppSettings.opcion`, con su fila y en su ficha.
+- [ ] Colores, medidas y tokens de movimiento por `Theme`, piezas de
+      [interfaz-comun](areas/interfaz-comun.md), cero emojis en la interfaz y respeto a
+      `Theme.reducedMotion`; opciones por `AppSettings.opcion`, con su fila y en su ficha.
 - [ ] QML y puentes nuevos registrados en `build.rs` y `main.rs`.
 - [ ] `cargo build --release` sin avisos, `cargo test` en verde y `python3 scripts/docs.py check`
       sin problemas.

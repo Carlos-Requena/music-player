@@ -19,6 +19,7 @@ Cómo encajan las piezas. El detalle de cada una (reglas, mecanismo, medidas) es
 │            ├─ lyrics.rs ───────── HTTPS → lrclib.net          │
 │            ├─ history.rs ──────── HTTPS → avisos de escucha   │
 │            ├─ plugins.rs ─ hilo ─→ Discord · Last.fm · LB     │
+│            │      └─→ Historia ─ hilo ─ SQLite + diarios      │
 │            └─ audio.rs ── socket IPC JSON ─┐                  │
 │    Account ── cookies.txt · firma          │                  │
 │    AppSettings ── settings.json            │                  │
@@ -35,6 +36,7 @@ Procesos de un momento: musicplayer --login (macOS) · musicplayer-login (Linux,
 | [resolucion](areas/resolucion.md) | `resolver.rs`, `stream.rs`, yt-dlp |
 | [reproduccion](areas/reproduccion.md) | `Player`, `audio.rs`, mpv |
 | [letra](areas/letra.md) · [historial](areas/historial.md) · [plugins](areas/plugins.md) | Lo que cuelga de `Player` |
+| [historia](areas/historia.md) | `Historia`: escuchas locales fusionadas con YouTube Music, Takeout, Last.fm y ListenBrainz |
 | [sesion](areas/sesion.md) | `Account` y las ventanas de inicio de sesión |
 | [personalizacion](areas/personalizacion.md) | `AppSettings`, `Theme`, skins |
 | [ventana](areas/ventana.md) · [vistas](areas/vistas.md) · [detalle](areas/detalle.md) · [mascotas](areas/mascotas.md) · [interfaz-comun](areas/interfaz-comun.md) | La interfaz |
@@ -49,7 +51,8 @@ WebView2 e instalador).
 
 El hilo de Qt solo pinta y responde. Red, yt-dlp, disco y la lectura del socket de mpv van en
 hilos propios y devuelven resultados con `qt_thread().queue(...)`, que ejecuta el cierre en el hilo
-de Qt con acceso al objeto. Los plugins tienen su hilo (`plugins::worker`). Cada petición lleva un
+de Qt con acceso al objeto. Los plugins tienen su hilo (`plugins::worker`) y la historia el suyo,
+dueño de su conexión SQLite (`historia::enviar`). Cada petición lleva un
 contador (`request`, `load_token`, `search_request`) y su respuesta se descarta si ya no es la
 última.
 
@@ -109,8 +112,10 @@ memoria que muestra el Monitor de Actividad), 2026-11-13:
 | `<config>/musicplayer/cookies.txt`, `account.json` | Sesión (permisos 600) | [sesion](areas/sesion.md) |
 | `<config>/musicplayer/plugins.json` | Discord, Last.fm y ListenBrainz (permisos 600) | [plugins](areas/plugins.md) |
 | `<config>/musicplayer/skins/`, `mascotas/` | Skins y mascotas del usuario | [personalizacion](areas/personalizacion.md), [mascotas](areas/mascotas.md) |
+| `<datos>/musicplayer/historia/` | Historia de escuchas: diarios `diario-*.jsonl` y su índice `historia.sqlite` | [historia](areas/historia.md) |
 | `<caché>/musicplayer/` | Copia de cada sección y búsquedas de ListenBrainz en YouTube (`listenbrainz-youtube.json`) | [catalogo](areas/catalogo.md) |
 
 `<config>` es `~/Library/Application Support` en macOS, `~/.config` en Linux y `%APPDATA%` en
-Windows; `<caché>`, `~/Library/Caches`, `~/.cache` y `%LOCALAPPDATA%`. **Son datos del propietario**: no se tocan en pruebas
+Windows; `<caché>`, `~/Library/Caches`, `~/.cache` y `%LOCALAPPDATA%`; `<datos>`,
+`~/Library/Application Support`, `~/.local/share` y `%LOCALAPPDATA%`. **Son datos del propietario**: no se tocan en pruebas
 ([AGENTES §7](AGENTES.md#7-norma-los-datos-del-propietario-no-se-tocan)).

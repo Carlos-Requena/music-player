@@ -5,6 +5,19 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Entrada/salida de `DetailView`, tacto en fichas y tarjetas de `ArtistHero`
+
+- **Cambio:** entrada y salida suave de `DetailView` (`opacity` + `Translate y: 10 → 0`, salida más
+  rápida en `Theme.animExit` conservando `lastDetail`); respuesta `pressed` en `SongTile` y
+  `ZoneCard`; hover/press limpio en las tres tarjetas de `ArtistHero` manteniendo el anillo
+  estático ([ADR-26](../../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Cómo:** `cargo build --release`, `python3 scripts/docs.py check` y captura `--shot` de
+  `--related dQw4w9WgXcQ` en release (`HOME` temporal, `MUSICPLAYER_SILENT=1`).
+- **Resultado:** cuadrícula `SongTile`, `PillButton` y carrusel de listas sin cortes ni errores de
+  QML.
+- **No verificado:** captura directa de `ArtistHero` con un artista (se validó la compilación y el
+  QML); animación de apertura/cierre y `pressed` interactivo en vivo; Linux y Windows.
+
 ## 2026-11-21 · Halo sin recortar; `fichasAlbum` y `fichasPlaylist` (en `master`)
 
 - **Fallo:** el halo de una ficha bajo el ratón se cortaba en la fila de arriba y en los extremos

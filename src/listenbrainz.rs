@@ -97,7 +97,7 @@ pub fn post(path: &str, token: &str, body: &Value) -> Result<Option<Value>> {
 }
 
 /// Codifica un nombre de usuario para la ruta de la URL.
-fn encode(text: &str) -> String {
+pub fn encode(text: &str) -> String {
     text.bytes()
         .map(|byte| match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (byte as char).to_string(),
@@ -148,7 +148,7 @@ fn save_found() {
 
 /// Texto comparable: minúsculas, sin lo que va entre paréntesis o corchetes y solo letras y
 /// números (de cualquier alfabeto).
-fn normalize(text: &str) -> String {
+pub fn normalize(text: &str) -> String {
     let mut out = String::new();
     let mut depth = 0usize;
     for c in text.chars() {
@@ -163,7 +163,7 @@ fn normalize(text: &str) -> String {
 }
 
 /// ¿Es `found` el mismo nombre que `wanted`? Uno puede llevar añadidos («Remastered», «feat.»).
-fn same_name(wanted: &str, found: &str) -> bool {
+pub fn same_name(wanted: &str, found: &str) -> bool {
     let (a, b) = (normalize(wanted), normalize(found));
     if a.is_empty() || b.is_empty() {
         return false;
@@ -175,7 +175,7 @@ fn same_name(wanted: &str, found: &str) -> bool {
 }
 
 /// Primer artista de un crédito («A feat. B», «A & B», «A, B» → «A»).
-fn main_artist(credit: &str) -> &str {
+pub fn main_artist(credit: &str) -> &str {
     let lower = credit.to_lowercase();
     let cut = [" feat", " ft.", " & ", ", ", " x ", " with ", " y "]
         .iter()

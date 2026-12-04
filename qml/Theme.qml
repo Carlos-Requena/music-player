@@ -116,8 +116,24 @@ QtObject {
     // Borde de los paneles de vidrio pegados a la ventana (barra de reproducción, panel lateral).
     readonly property int gap: 12
     readonly property int hit: 44
-    readonly property int animFast: 160
-    readonly property int animMove: 320
+
+    // ── Movimiento e interacción (ADR-26) ────────────────────────────────────────────────
+    // Opción `movimiento` (Opciones › Apariencia): «normal» (por defecto) o «reducido».
+    readonly property bool reducedMotion: AppSettings.opcion("movimiento", AppSettings.revision) === "reducido"
+    // Duraciones (ms): pasan a 0 con movimiento reducido.
+    readonly property int animPress: reducedMotion ? 0 : 110
+    readonly property int animFast: reducedMotion ? 0 : 160
+    readonly property int animNormal: reducedMotion ? 0 : 220
+    readonly property int animExit: reducedMotion ? 0 : 150
+    readonly property int animMove: reducedMotion ? 0 : 320
+    readonly property int animSheet: reducedMotion ? 0 : 420
+    // Curvas `Easing.BezierSpline`: salida rápida y asentamiento suave.
+    readonly property var easeOutCurve: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
+    readonly property var easeInOutCurve: [0.77, 0.0, 0.175, 1.0, 1.0, 1.0]
+    readonly property var easeSheetCurve: [0.32, 0.72, 0.0, 1.0, 1.0, 1.0]
+    // Escalas táctiles y de entrada (nunca 0).
+    readonly property real pressScale: 0.97
+    readonly property real enterScale: 0.96
 
     // ── Medidas comunes (ADR-23) ─────────────────────────────────────────────────────────
     // Ningún componente escribe a mano un tamaño de letra, un radio ni un color: los toma de
@@ -224,6 +240,21 @@ QtObject {
     // Ondas desde un punto: «Relacionado» (lo que se parece a esta canción).
     readonly property string iconRelated: "M13.5 12a1.5 1.5 0 1 1-3 0a1.5 1.5 0 0 1 3 0z M8.5 15.5a5 5 0 0 1 0-7 M15.5 8.5a5 5 0 0 1 0 7 M5.6 18.4a9 9 0 0 1 0-12.8 M18.4 5.6a9 9 0 0 1 0 12.8"
     readonly property string iconArtist: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M6 11a6 6 0 0 0 12 0 M12 17v4"
+    // Catálogo extendido de iconos vectoriales (cero emojis en toda la interfaz, ADR-26).
+    readonly property string iconLaptop: "M4 6a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 6v9.5H4z M2 19h20"
+    readonly property string iconPhone: "M7 4.5A1.5 1.5 0 0 1 8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5z M11 17.5h2"
+    readonly property string iconFlame: "M12 2.8c2.8 3.2 6 6.4 6 10.7a6 6 0 1 1-12 0c0-2.6 1.3-4.8 2.8-6.7.2 1.8 1.2 2.8 2.2 2.8-.6-2.2-.2-4.6 1-6.8z"
+    readonly property string iconStar: "M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"
+    readonly property string iconClock: "M20.5 12a8.5 8.5 0 1 1-17 0a8.5 8.5 0 0 1 17 0z M12 7.5v4.5l3 2"
+    readonly property string iconCalendar: "M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z M8 3v4 M16 3v4 M4 10h16"
+    readonly property string iconImport: "M12 4v11 M8 11l4 4 4-4 M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"
+    readonly property string iconExport: "M12 15V4 M8 8l4-4 4 4 M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"
+    readonly property string iconIncognito: "M3 11h18 M6 11l1.5-5.5a1 1 0 0 1 1-.7h7a1 1 0 0 1 1 .7L18 11 M10.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M18.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M10.5 16.5h3"
+    readonly property string iconSparkle: "M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z M18.5 4v3 M17 5.5h3"
+    readonly property string iconRefresh: "M19.5 12a7.5 7.5 0 0 0-12.8-5.3 M6.7 3.5v3.2h3.2 M4.5 12a7.5 7.5 0 0 0 12.8 5.3 M17.3 20.5v-3.2h-3.2"
+    readonly property string iconFilter: "M4 5h16l-6.5 7.5V19l-3-1.5v-5z"
+    readonly property string iconTrophy: "M7 4h10v6a5 5 0 0 1-10 0z M7 6H4.5a2 2 0 0 0 0 4H7 M17 6h2.5a2 2 0 0 1 0 4H17 M12 15v5 M8.5 20h7"
+    readonly property string iconWaveform: "M4 10v4 M8 6v12 M12 3.5v17 M16 7v10 M20 10v4"
 
     function mmss(seconds) {
         const total = Math.max(0, Math.floor(seconds))

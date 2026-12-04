@@ -7,11 +7,37 @@ import app.musicplayer
 FocusScope {
     id: root
 
-    readonly property var detail: Catalog.detalle
+    property bool open: false
+    property bool suppressed: false
+    // Conserva el último detalle durante la salida suave para no parpadear en vacío.
+    property var lastDetail: null
+    readonly property var detail: Catalog.detalle !== null ? Catalog.detalle : lastDetail
     readonly property var tracks: detail ? (detail.tracks || []) : []
     // Al llegar las canciones se resuelven las primeras: así la que elijas suena al momento,
     // también las que YouTube solo da con sesión (que tardan ~2 s en resolverse).
-    onTracksChanged: if (tracks.length) Player.prefetchTracks(JSON.stringify(tracks.slice(0, 6)), 6)
+    onTracksChanged: if (open && tracks.length) Player.prefetchTracks(JSON.stringify(tracks.slice(0, 6)), 6)
+    property real shown: open ? 1 : 0
+    Behavior on shown {
+        enabled: !Theme.reducedMotion
+        NumberAnimation {
+            duration: root.open ? Theme.animNormal : Theme.animExit
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+    }
+    opacity: shown
+    visible: shown > 0.001 && !suppressed
+    transform: Translate { y: Theme.reducedMotion ? 0 : (1 - root.shown) * 10 }
+    onOpenChanged: if (open && !suppressed) forceActiveFocus()
+    onSuppressedChanged: if (open && !suppressed) forceActiveFocus()
+    onShownChanged: if (shown <= 0.001 && Catalog.detalle === null) lastDetail = null
+    Connections {
+        target: Catalog
+        function onDetalleChanged() {
+            if (Catalog.detalle !== null)
+                root.lastDetail = Catalog.detalle
+        }
+    }
     readonly property var zonas: detail ? (detail.zonas || []) : []
     readonly property bool artist: detail !== null && detail.kind === "artist"
     // «Relacionado» de una canción: sus canciones parecidas se reproducen como un álbum y debajo
@@ -295,6 +321,7 @@ FocusScope {
                         tint: root.tint
                         playing: Player.queue !== "" && Player.title === modelData.title && Player.artist === modelData.artist
                         chosen: track === root.current
+                        pressed: tileTap.pressed
 
                         Accessible.onPressAction: root.play(track, false)
 
@@ -306,6 +333,7 @@ FocusScope {
 
                         // Un clic elige o hace sonar según la opción `clic`; el doble, siempre suena.
                         TapHandler {
+                            id: tileTap
                             gesturePolicy: TapHandler.ReleaseWithinBounds
                             onTapped: {
                                 root.current = tile.track
@@ -420,7 +448,18 @@ FocusScope {
         }
 
         TapHandler {
+            id: zoneTap
             onTapped: root.opened(card.modelData)
+        }
+
+        scale: !Theme.reducedMotion && zoneTap.pressed ? Theme.pressScale : 1
+        Behavior on scale {
+            enabled: !Theme.reducedMotion
+            NumberAnimation {
+                duration: Theme.animPress
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
         }
     }
 }

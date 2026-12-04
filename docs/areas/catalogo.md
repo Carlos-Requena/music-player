@@ -163,6 +163,8 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 | Recomendados (primera zona de Explorar) | [`recomendados`](../../src/ytm.rs), [`with_recomendados`](../../src/library.rs) |
 | Abrir una categoría de Explorar como detalle | [`open_zona`](../../src/library.rs), [`item_track`](../../src/ytm.rs), [`all_songs`](../../src/ytm.rs) |
 | Historial de escucha | [`history`](../../src/library.rs), [`load_historial`](../../src/library.rs) |
+| Historial de la cuenta por páginas (para la [historia](historia.md)) y quitar una escucha | [`history_page`](../../src/ytm.rs), [`history_rows`](../../src/ytm.rs), [`remove_history`](../../src/ytm.rs) |
+| Nombres comparables (también para fusionar escuchas) | [`normalize`](../../src/listenbrainz.rs), [`same_name`](../../src/listenbrainz.rs), [`main_artist`](../../src/listenbrainz.rs) |
 | Buscar en YouTube Music lo que recomienda ListenBrainz | [`find`](../../src/listenbrainz.rs), [`pick`](../../src/listenbrainz.rs), [`search_one_kind`](../../src/ytm.rs) |
 | Detalle de una lista de ListenBrainz | [`detail`](../../src/listenbrainz.rs) |
 | Una petición por segundo | [`wait_turn`](../../src/listenbrainz.rs) |

@@ -5,6 +5,20 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/l
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Respeto de `Theme.reducedMotion` en `LyricsView` y micro-press en `LyricsTiming`
+
+- **Cambio:** `LyricsView` desactiva cascada, encogimiento de líneas inactivas, elevación de
+  palabras y respiración de puntos de pausa cuando `Theme.reducedMotion` está activo, sin añadir
+  ningún `HoverHandler` por línea; `LyricsTiming` añade compresión `pressed` a sus botones y
+  controles discretos ([ADR-26](../../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Cómo:** `cargo build --release`, `TMPDIR=/tmp cargo test`, `python3 scripts/docs.py check` y
+  captura `--shot` con `--now --panel --play dQw4w9WgXcQ` (`letra 47`, `sonando true`, sin errores
+  de QML).
+- **Resultado:** letra sincronizada, puntos de pausa e indicador `LyricsTiming` («− letra en hora ·
+  NetEase ↻ +») pintados limpiamente.
+- **No verificado:** cambio en vivo de líneas con `movimiento: reducido` frente a `normal` en
+  movimiento continuo; medición nueva de CPU acumulada en 25 s; Linux y Windows.
+
 ## 2026-11-21 · Tamaños de letra de `Theme` en el aviso y el pie de retraso (en `master`)
 
 - **Cambio:** «Sin letra sincronizada…» y el pie de retraso toman `Theme.fontBody` y

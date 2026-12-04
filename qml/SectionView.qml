@@ -52,6 +52,29 @@ FocusScope {
             loader.item.step(delta)
     }
 
+    onSectionChanged: triggerFade()
+    onViewChanged: triggerFade()
+
+    function triggerFade() {
+        if (Theme.reducedMotion) {
+            fadeAnim.stop()
+            loader.opacity = 1
+            return
+        }
+        fadeAnim.restart()
+    }
+
+    NumberAnimation {
+        id: fadeAnim
+        target: loader
+        property: "opacity"
+        from: 0
+        to: 1
+        duration: 140
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.easeOutCurve
+    }
+
     Loader {
         id: loader
         anchors.fill: parent
@@ -60,6 +83,7 @@ FocusScope {
         sourceComponent: root.view === "lomos" ? lomos
                        : root.view === "cubeta" ? cubeta
                        : root.section === "explorar" ? categorias : muro
+        onLoaded: root.triggerFade()
     }
 
     Component {

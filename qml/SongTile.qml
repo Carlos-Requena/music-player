@@ -22,6 +22,8 @@ Item {
     property bool playing: false
     // Elegida con el clic o el teclado: aro blanco, como en el Muro.
     property bool chosen: false
+    // Compresión táctil mientras está pulsada (la aporta quien pone el `TapHandler`).
+    property bool pressed: false
     // Solo descargan las carátulas de las filas a la vista o cerca.
     property bool load: true
     readonly property bool hovered: hover.hovered
@@ -40,9 +42,16 @@ Item {
         id: art
         width: root.side
         height: root.side
-        scale: root.chosen ? 1.06 : root.lit ? 1.04 : 1
+        scale: (!Theme.reducedMotion && root.pressed ? Theme.pressScale : 1) * (root.chosen ? 1.06 : root.lit ? 1.04 : 1)
 
-        Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
+        Behavior on scale {
+            enabled: !Theme.reducedMotion
+            NumberAnimation {
+                duration: root.pressed ? Theme.animPress : Theme.animFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
+        }
 
         // Halo y sonda de color: solo en la ficha bajo el ratón (una sonda por ficha serían
         // decenas de lienzos). Con el número en grande, el color es el del álbum.
@@ -142,13 +151,22 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: root.corner
-            visible: root.lit && !root.chosen
+            opacity: root.lit && !root.chosen ? 1 : 0
+            visible: opacity > 0
             gradient: Gradient {
                 GradientStop { position: 0.0; color: Qt.rgba(glowBack.glow.r, glowBack.glow.g, glowBack.glow.b, 0.2) }
                 GradientStop { position: 0.45; color: Qt.rgba(glowBack.glow.r, glowBack.glow.g, glowBack.glow.b, 0) }
             }
             border.width: 1.5
             border.color: Qt.rgba(glowBack.glow.r, glowBack.glow.g, glowBack.glow.b, 0.85)
+            Behavior on opacity {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
         }
     }
 

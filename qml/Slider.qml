@@ -48,6 +48,16 @@ Item {
         height: 12
         radius: width / 2
         color: Theme.text
+        scale: !Theme.reducedMotion && (area.containsMouse || area.pressed || root.activeFocus) ? 1.25 : 1
+
+        Behavior on scale {
+            enabled: !Theme.reducedMotion
+            NumberAnimation {
+                duration: Theme.animPress
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
+        }
 
         FocusRing {
             shown: root.activeFocus
@@ -56,8 +66,10 @@ Item {
     }
 
     MouseArea {
+        id: area
         anchors.fill: parent
         anchors.margins: -8
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
 
         function report(mouse) {
@@ -65,6 +77,6 @@ Item {
         }
 
         onPressed: mouse => report(mouse)
-        onPositionChanged: mouse => report(mouse)
+        onPositionChanged: mouse => { if (pressed) report(mouse) }
     }
 }

@@ -1,0 +1,1089 @@
+//! Historia musical: registro local de escuchas que fusiona varias fuentes, con su línea
+//! temporal, recopilaciones, patrones e hitos
+//! ([ADR-27](../docs/decisions/ADR-27-historia-local-con-diario-y-sqlite.md),
+//! [ADR-28](../docs/decisions/ADR-28-fusion-de-fuentes-de-escucha.md)).
+//!
+//! - **Captura (F1):** el hilo de plugins (ADR-15) llama a `registrar_evento` con cada evento
+//!   del reproductor; al acabar una pista, la escucha pasa al hilo de la historia. Nada de esto
+//!   toca el arranque de la pista.
+//! - **Un hilo dueño de SQLite:** todo lo que lee o escribe la historia es una `Tarea` en su
+//!   canal; la red (YouTube Music, Last.fm, ListenBrainz) va en hilos aparte y vuelve como otra
+//!   tarea. La conexión se abre la primera vez que hace falta.
+//! - **Hacia QML:** el singleton `Historia` publica JSON en propiedades `QString` (ADR-04), con un
+//!   contador por propiedad para descartar respuestas obsoletas.
+
+pub mod almacen;
+pub mod analitica;
+pub mod demo;
+pub mod fuentes;
+pub mod fusion;
+pub mod tiempo;
+
+use std::{
+    path::PathBuf,
+    pin::Pin,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, LazyLock, Mutex,
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use cxx_qt::{CxxQtThread, Threading};
+use cxx_qt_lib::QString;
+use serde_json::{json, Value};
+
+use self::{
+    almacen::Almacen,
+    fuentes::{lastfm_sync, listenbrainz_sync, takeout, ytm_sync},
+    fusion::Escucha,
+    tiempo::Fecha,
+};
+use crate::plugins;
+
+#[cxx_qt::bridge]
+pub mod qobject {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+
+    #[auto_cxx_name]
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qml_singleton]
+        /// Línea temporal (`load_linea`).
+        #[qproperty(QString, linea_json)]
+        /// Un día con sus sesiones (`load_dia`).
+        #[qproperty(QString, dia_json)]
+        /// Las doce portadas de mes de un año (`load_meses`).
+        #[qproperty(QString, meses_json)]
+        /// Recopilación de un mes (`load_resumen_mes`).
+        #[qproperty(QString, resumen_mes_json)]
+        /// Patrones de escucha (`load_patrones`).
+        #[qproperty(QString, patrones_json)]
+        /// Hitos y memoria (`load_hitos`).
+        #[qproperty(QString, hitos_json)]
+        /// «Tu año» (`load_tu_ano`).
+        #[qproperty(QString, tu_ano_json)]
+        /// Estado de la historia y de sus fuentes; se actualiza solo.
+        #[qproperty(QString, estado_json)]
+        /// «La conoces desde…» de un artista (`lookup_artist`).
+        #[qproperty(QString, artist_info_json)]
+        /// «N.ª escucha» de una pista (`lookup_track`).
+        #[qproperty(QString, track_info_json)]
+        /// Incógnito: no se guarda lo que suena (hasta cerrar la app).
+        #[qproperty(bool, incognito, READ, NOTIFY)]
+        /// Se guarda la historia (opción `historia`).
+        #[qproperty(bool, enabled, READ, NOTIFY)]
+        type Historia = super::HistoriaRust;
+
+        /// Pistas de un periodo listas para `Player.playTracks` (JSON de `[ytm::Track]`).
+        #[qsignal]
+        fn tracks_ready(self: Pin<&mut Historia>, titulo: QString, tracks_json: QString);
+
+        /// Mensaje corto para la interfaz (importación terminada, error de una fuente…).
+        #[qsignal]
+        fn aviso(self: Pin<&mut Historia>, mensaje: QString, es_error: bool);
+
+        #[qinvokable]
+        fn load_linea(self: Pin<&mut Historia>, escala: &QString, fecha_iso: &QString, filtro_json: &QString);
+
+        #[qinvokable]
+        fn load_dia(self: Pin<&mut Historia>, fecha_iso: &QString);
+
+        #[qinvokable]
+        fn load_meses(self: Pin<&mut Historia>, anio: i32);
+
+        #[qinvokable]
+        fn load_resumen_mes(self: Pin<&mut Historia>, anio_mes: &QString);
+
+        #[qinvokable]
+        fn load_patrones(self: Pin<&mut Historia>, rango: &QString);
+
+        #[qinvokable]
+        fn load_hitos(self: Pin<&mut Historia>);
+
+        #[qinvokable]
+        fn load_tu_ano(self: Pin<&mut Historia>, anio: i32);
+
+        /// Emite `tracks_ready` con las pistas de un `dia`, `sesion`, `mes`, `ano` o `recuerdo`.
+        #[qinvokable]
+        fn request_period_tracks(self: Pin<&mut Historia>, tipo: &QString, clave: &QString);
+
+        /// Consulta ya las fuentes conectadas (respetando sus esperas mínimas).
+        #[qinvokable]
+        fn sync_now(self: Pin<&mut Historia>);
+
+        /// Importa un Takeout, una exportación de Last.fm o ListenBrainz, o el propio formato.
+        #[qinvokable]
+        fn import_file(self: Pin<&mut Historia>, ruta: &QString);
+
+        /// Exporta toda la historia a `ruta` en `json` o `csv`.
+        #[qinvokable]
+        fn export_history(self: Pin<&mut Historia>, ruta: &QString, formato: &QString);
+
+        #[qinvokable]
+        fn save_month_note(self: Pin<&mut Historia>, anio_mes: &QString, nota: &QString);
+
+        #[qinvokable]
+        fn set_incognito(self: Pin<&mut Historia>, activo: bool);
+
+        /// Activa o pausa la historia en esta sesión (lo que se guarda es la opción `historia`).
+        #[qinvokable]
+        fn set_enabled(self: Pin<&mut Historia>, activo: bool);
+
+        #[qinvokable]
+        fn lookup_artist(self: Pin<&mut Historia>, artista: &QString);
+
+        #[qinvokable]
+        fn lookup_track(self: Pin<&mut Historia>, video_id: &QString, artista: &QString, titulo: &QString);
+
+        /// Quita una escucha (y, con `tambien_ytm`, también del historial de YouTube Music).
+        #[qinvokable]
+        fn remove_listen(self: Pin<&mut Historia>, id: i64, tambien_ytm: bool);
+    }
+
+    impl cxx_qt::Threading for Historia {}
+    impl cxx_qt::Initialize for Historia {}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Estado global
+
+static ACTIVA: AtomicBool = AtomicBool::new(true);
+static INCOGNITO: AtomicBool = AtomicBool::new(false);
+static DEMO: AtomicBool = AtomicBool::new(false);
+static REPRODUCIENDO: AtomicBool = AtomicBool::new(false);
+static PROGRAMADA: AtomicBool = AtomicBool::new(false);
+
+/// Lo que se ejecuta en el hilo de la historia.
+type Tarea = Box<dyn FnOnce(&mut Motor) + Send>;
+
+static TRABAJO: LazyLock<Mutex<Option<mpsc::Sender<Tarea>>>> = LazyLock::new(Default::default);
+/// El singleton, para avisarle de lo que pasa sin que lo pida (escuchas nuevas, sincronización).
+static QT: LazyLock<Mutex<Option<CxxQtThread<qobject::Historia>>>> = LazyLock::new(Default::default);
+
+/// Segundos mínimos escuchados para guardar una escucha de esta app.
+pub const MINIMO_SEGUNDOS: u32 = 10;
+/// Primera consulta de las fuentes tras abrir la app, y cada cuánto se repite.
+const PRIMERA_SINCRONIZACION: Duration = Duration::from_secs(60);
+const CADA_SINCRONIZACION: Duration = Duration::from_secs(45 * 60);
+
+/// Activa la demostración (antes de que se abra la historia): carpeta temporal con datos
+/// sintéticos, sin captura ni sincronización.
+pub fn activar_demo() {
+    DEMO.store(true, Ordering::Relaxed);
+}
+
+pub fn demo_activa() -> bool {
+    DEMO.load(Ordering::Relaxed) || std::env::var("MUSICPLAYER_DEMO_HISTORIA").is_ok_and(|v| v == "1")
+}
+
+/// Aplica la opción `historia` (`""` activada, `"no"` desactivada).
+pub fn set_activa(activa: bool) {
+    ACTIVA.store(activa, Ordering::Relaxed);
+    con_qt(move |mut historia| {
+        historia.as_mut().poner_enabled(activa);
+    });
+}
+
+pub fn activa() -> bool {
+    ACTIVA.load(Ordering::Relaxed)
+}
+
+/// Carpeta de la historia: `<datos>/musicplayer/historia/` (o `MUSICPLAYER_HISTORIA_DIR`; en la
+/// demostración, una carpeta temporal).
+pub fn directorio() -> Option<PathBuf> {
+    if demo_activa() {
+        return Some(demo::directorio());
+    }
+    if let Ok(dir) = std::env::var("MUSICPLAYER_HISTORIA_DIR") {
+        if !dir.is_empty() {
+            return Some(PathBuf::from(dir));
+        }
+    }
+    dirs::data_local_dir().map(|dir| dir.join("musicplayer").join("historia"))
+}
+
+fn hoy() -> Fecha {
+    if demo_activa() { demo::HOY } else { analitica::hoy() }
+}
+
+fn con_qt(f: impl FnOnce(Pin<&mut qobject::Historia>) + Send + 'static) {
+    if let Some(qt) = QT.lock().ok().and_then(|qt| qt.clone()) {
+        let _ = qt.queue(f);
+    }
+}
+
+fn avisar(mensaje: String, es_error: bool) {
+    if es_error {
+        eprintln!("historia: {mensaje}");
+    }
+    con_qt(move |historia| historia.aviso(QString::from(&mensaje), es_error));
+}
+
+/// Manda una tarea al hilo de la historia (lo arranca la primera vez).
+fn enviar(tarea: impl FnOnce(&mut Motor) + Send + 'static) {
+    let Ok(mut trabajo) = TRABAJO.lock() else { return };
+    let mut tarea: Tarea = Box::new(tarea);
+    if let Some(canal) = trabajo.as_ref() {
+        match canal.send(tarea) {
+            Ok(()) => return,
+            // El hilo terminó (no debería): se arranca otro con la tarea.
+            Err(mpsc::SendError(devuelta)) => tarea = devuelta,
+        }
+    }
+    let (canal, recibir) = mpsc::channel::<Tarea>();
+    let _ = canal.send(tarea);
+    *trabajo = Some(canal);
+    let arranque = thread::Builder::new().name("historia".to_owned()).spawn(move || {
+        let mut motor = Motor::default();
+        for tarea in recibir {
+            tarea(&mut motor);
+        }
+    });
+    if let Err(error) = arranque {
+        eprintln!("historia: no se pudo arrancar su hilo: {error}");
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Motor (hilo de la historia)
+
+/// Lo que vive en el hilo de la historia.
+#[derive(Default)]
+pub struct Motor {
+    almacen: Option<Almacen>,
+    /// Tarea larga en curso (importar, sincronizar, exportar) y su progreso, para el estado.
+    tarea: Option<(String, String)>,
+}
+
+impl Motor {
+    /// El almacén, abierto la primera vez (y en la demostración, relleno).
+    fn almacen(&mut self) -> Result<&mut Almacen, String> {
+        if self.almacen.is_none() {
+            let dir = directorio().ok_or("No se encuentra la carpeta de datos.")?;
+            let demo = demo_activa();
+            if demo {
+                let _ = std::fs::remove_dir_all(&dir);
+            }
+            let mut almacen = Almacen::abrir(&dir)?;
+            if demo {
+                let inicio = Instant::now();
+                let crudas = demo::generar(&mut almacen)?;
+                eprintln!("historia: demostración con {crudas} escuchas en {} ms ({})", inicio.elapsed().as_millis(), dir.display());
+            }
+            self.almacen = Some(almacen);
+        }
+        self.almacen.as_mut().ok_or_else(|| "La historia no está abierta.".to_owned())
+    }
+
+    fn estado(&mut self) -> Value {
+        let tarea = self.tarea.clone();
+        let (escuchas, desde, equipo, por_fuente, dir, cursores) = match self.almacen() {
+            Ok(almacen) => (
+                almacen.total_escuchas(),
+                almacen.primera_fecha().map(|f| f.iso()),
+                json!({ "id": almacen.equipo.id, "tipo": almacen.equipo.tipo, "etiqueta": almacen::dispositivo_etiqueta(&almacen.equipo.tipo).0 }),
+                almacen.por_fuente(),
+                almacen.dir().display().to_string(),
+                [
+                    almacen.estado_i64("ytm:ultima"),
+                    almacen.estado_i64("ytm:pausa_hasta"),
+                    almacen.estado_i64(lastfm_sync::CLAVE_CURSOR),
+                    almacen.estado_i64(listenbrainz_sync::CLAVE_CURSOR),
+                    almacen.estado_i64("takeout:ultima"),
+                    almacen.estado_i64("sync:ultima"),
+                ],
+            ),
+            Err(error) => return json!({ "error": error, "activa": activa(), "incognito": INCOGNITO.load(Ordering::Relaxed) }),
+        };
+        let lastfm = plugins::lastfm_lectura();
+        let listenbrainz = plugins::listenbrainz_user();
+        let sesion = crate::account::with_session(|_| ()).is_some();
+        let n = |bit: u8| por_fuente.get(&bit).copied().unwrap_or(0);
+        json!({
+            "activa": activa(),
+            "incognito": INCOGNITO.load(Ordering::Relaxed),
+            "demo": demo_activa(),
+            "escuchas": escuchas,
+            "desde": desde,
+            "directorio": dir,
+            "equipo": equipo,
+            "ultimaSincronizacion": cursores[5],
+            "fuentes": {
+                "local": { "conectada": true, "escuchas": n(fusion::L) },
+                "youtube": { "conectada": sesion, "escuchas": n(fusion::Y), "ultima": cursores[0], "pausaHasta": cursores[1] },
+                "takeout": { "escuchas": n(fusion::T), "ultima": cursores[4] },
+                "lastfm": { "conectada": lastfm.is_some(), "usuario": lastfm.map(|l| l.1).unwrap_or_default(), "escuchas": n(fusion::F), "cursor": cursores[2] },
+                "listenbrainz": { "conectada": listenbrainz.is_some(), "usuario": listenbrainz.unwrap_or_default(), "escuchas": n(fusion::B), "cursor": cursores[3] },
+            },
+            "tarea": tarea.map(|(tipo, texto)| json!({ "tipo": tipo, "texto": texto })),
+        })
+    }
+
+    /// Publica el estado en `Historia.estadoJson`.
+    fn publicar_estado(&mut self) {
+        let texto = self.estado().to_string();
+        con_qt(move |historia| historia.set_estado_json(QString::from(&texto)));
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Captura (F1), desde el hilo de plugins
+
+struct Captura {
+    pista: Option<plugins::Track>,
+    inicio: i64,
+    incognito: bool,
+}
+
+static CAPTURA: LazyLock<Mutex<Captura>> = LazyLock::new(|| Mutex::new(Captura { pista: None, inicio: 0, incognito: false }));
+
+/// Sigue los eventos del reproductor (lo llama el hilo de plugins, ADR-15). Al acabar una pista
+/// con al menos `MINIMO_SEGUNDOS` escuchados, la manda guardar. No bloquea.
+pub fn registrar_evento(evento: &plugins::Event) {
+    let Ok(mut captura) = CAPTURA.lock() else { return };
+    match evento {
+        plugins::Event::Track(pista) => {
+            // Si la anterior no se cerró (no debería), se guarda con lo que se sabe.
+            if let Some(anterior) = captura.pista.take() {
+                cerrar(anterior, captura.inicio, captura.incognito, true, 0);
+            }
+            captura.pista = Some(pista.clone());
+            captura.inicio = tiempo::ahora();
+            captura.incognito = INCOGNITO.load(Ordering::Relaxed);
+            REPRODUCIENDO.store(true, Ordering::Relaxed);
+        }
+        plugins::Event::Ended { saltada, segundos_escuchados } => {
+            if let Some(pista) = captura.pista.take() {
+                cerrar(pista, captura.inicio, captura.incognito, *saltada, *segundos_escuchados);
+            }
+        }
+        plugins::Event::Playing(sonando, _) => REPRODUCIENDO.store(*sonando, Ordering::Relaxed),
+        plugins::Event::Stopped => {
+            REPRODUCIENDO.store(false, Ordering::Relaxed);
+            if let Some(pista) = captura.pista.take() {
+                cerrar(pista, captura.inicio, captura.incognito, false, 0);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Escucha de esta app a partir de una pista que acaba de sonar.
+pub fn escucha_local(pista: &plugins::Track, inicio: i64, saltada: bool, segundos: u32, equipo: &str) -> Escucha {
+    let mut escucha = Escucha::exacta(fusion::L, format!("L:{equipo}:{inicio}:{}", pista.video_id), inicio, tiempo::desfase_local(inicio));
+    escucha.video_id = pista.video_id.clone();
+    escucha.titulo = pista.title.clone();
+    escucha.artista = pista.artist.clone();
+    escucha.album = pista.album.clone();
+    escucha.thumb = pista.thumb.clone();
+    escucha.duracion = pista.duration.max(0.0);
+    escucha.segundos = segundos;
+    escucha.saltada = saltada;
+    escucha.completada = !saltada || (escucha.duracion > 30.0 && segundos as f64 >= (escucha.duracion / 2.0).min(240.0));
+    escucha.contexto = pista.contexto.clone();
+    escucha.contexto_id = pista.contexto_id.clone();
+    escucha.dispositivo = almacen::tipo_de_equipo().to_owned();
+    escucha.marcar_origen();
+    escucha
+}
+
+fn cerrar(pista: plugins::Track, inicio: i64, incognito: bool, saltada: bool, segundos: u32) {
+    if !activa() || incognito || INCOGNITO.load(Ordering::Relaxed) || demo_activa() || pista.title.is_empty() {
+        return;
+    }
+    // Sin medida (cierre forzado): lo que pasó desde que empezó, hasta la duración.
+    let segundos = if segundos == 0 {
+        ((tiempo::ahora() - inicio).max(0) as f64).min(pista.duration.max(0.0)) as u32
+    } else {
+        segundos
+    };
+    if segundos < MINIMO_SEGUNDOS {
+        return;
+    }
+    enviar(move |motor| {
+        let resultado = motor.almacen().and_then(|almacen| {
+            let escucha = escucha_local(&pista, inicio, saltada, segundos, &almacen.equipo.id);
+            almacen.registrar(escucha)
+        });
+        match resultado {
+            Ok(_) => motor.publicar_estado(),
+            Err(error) => eprintln!("historia: guardar la escucha: {error}"),
+        }
+    });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sincronización (F2, F4, F5)
+
+/// Arranca la sincronización automática: la primera, 60 s después de abrir la app; luego cada
+/// 45 min si no suena nada en la app. Una sola vez por proceso.
+pub fn programar_sincronizacion() {
+    if PROGRAMADA.swap(true, Ordering::Relaxed) || demo_activa() {
+        return;
+    }
+    let _ = thread::Builder::new().name("historia-reloj".to_owned()).stack_size(64 * 1024).spawn(|| {
+        thread::sleep(PRIMERA_SINCRONIZACION);
+        sincronizar(false);
+        loop {
+            thread::sleep(CADA_SINCRONIZACION);
+            if !REPRODUCIENDO.load(Ordering::Relaxed) {
+                sincronizar(false);
+            }
+        }
+    });
+}
+
+/// Consulta las fuentes conectadas: lee los cursores en el hilo de la historia, descarga en otro
+/// hilo y vuelve a indexar en el de la historia.
+fn sincronizar(pedida: bool) {
+    if demo_activa() {
+        if pedida {
+            avisar("La demostración no se sincroniza.".to_owned(), false);
+        }
+        return;
+    }
+    if !activa() {
+        return;
+    }
+    let lastfm = plugins::lastfm_lectura();
+    let listenbrainz = plugins::listenbrainz_user();
+    let youtube = crate::account::with_session(|_| ()).is_some();
+    if lastfm.is_none() && listenbrainz.is_none() && !youtube {
+        if pedida {
+            avisar("No hay fuentes conectadas: inicia sesión o conecta Last.fm o ListenBrainz.".to_owned(), false);
+        }
+        return;
+    }
+    enviar(move |motor| {
+        if motor.tarea.as_ref().is_some_and(|(tipo, _)| tipo == "sync") {
+            return;
+        }
+        let ahora = tiempo::ahora();
+        let Ok(almacen) = motor.almacen() else { return };
+        let plan_ytm = if youtube { Some(ytm_sync::preparar(almacen, ahora)) } else { None };
+        let cursor_lastfm = almacen.estado_i64(lastfm_sync::CLAVE_CURSOR);
+        let cursor_lb = match almacen.estado_i64(listenbrainz_sync::CLAVE_CURSOR) {
+            0 => ahora - listenbrainz_sync::DIAS_INICIALES * 86_400,
+            cursor => cursor,
+        };
+        let anio = tiempo::local(ahora, 0).fecha.anio;
+        let pedir_estadisticas = listenbrainz.is_some() && ahora - almacen.estado_i64(&format!("lb:yim:{anio}:ts")) > 7 * 86_400;
+        motor.tarea = Some(("sync".to_owned(), "Consultando tus fuentes…".to_owned()));
+        motor.publicar_estado();
+        let _ = thread::Builder::new().name("historia-red".to_owned()).spawn(move || {
+            let ytm = match plan_ytm {
+                Some(Ok(plan)) => Some(ytm_sync::descargar(plan, ahora)),
+                Some(Err(espera)) => {
+                    if pedida {
+                        eprintln!("historia: {espera}");
+                    }
+                    None
+                }
+                None => None,
+            };
+            let lastfm = lastfm.map(|(clave, usuario)| lastfm_sync::descargar(&clave, &usuario, cursor_lastfm));
+            let lb = listenbrainz.as_ref().map(|usuario| listenbrainz_sync::descargar(usuario, cursor_lb, ahora));
+            let estadisticas = if pedir_estadisticas {
+                listenbrainz.as_ref().and_then(|usuario| listenbrainz_sync::estadisticas_del_ano(usuario, anio).ok().flatten())
+            } else {
+                None
+            };
+            enviar(move |motor| {
+                motor.tarea = None;
+                let resultado = aplicar_sincronizacion(motor, ahora, ytm, lastfm, lb, estadisticas, anio);
+                match resultado {
+                    Ok(texto) => {
+                        if pedida || !texto.is_empty() {
+                            avisar(if texto.is_empty() { "Historia al día.".to_owned() } else { texto }, false);
+                        }
+                    }
+                    Err(error) => avisar(error, true),
+                }
+                motor.publicar_estado();
+            });
+        });
+    });
+}
+
+type Bajada<T> = Option<Result<T, String>>;
+
+fn aplicar_sincronizacion(
+    motor: &mut Motor,
+    ahora: i64,
+    ytm: Bajada<ytm_sync::Descarga>,
+    lastfm: Bajada<lastfm_sync::Descarga>,
+    lb: Bajada<listenbrainz_sync::Descarga>,
+    estadisticas: Option<Value>,
+    anio: i32,
+) -> Result<String, String> {
+    let almacen = motor.almacen()?;
+    let mut partes = Vec::new();
+    let mut errores = Vec::new();
+    // Primero las exactas (Last.fm, ListenBrainz): así anclan los intervalos de YouTube Music.
+    match lastfm {
+        Some(Ok(descarga)) => {
+            let r = almacen.importar(descarga.escuchas)?;
+            almacen.poner_estado(lastfm_sync::CLAVE_CURSOR, &descarga.cursor.to_string())?;
+            if r.nuevas + r.fusionadas > 0 {
+                partes.push(format!("Last.fm: {} nuevas", r.nuevas + r.fusionadas));
+            }
+        }
+        Some(Err(error)) => errores.push(error),
+        None => {}
+    }
+    match lb {
+        Some(Ok(descarga)) => {
+            let r = almacen.importar(descarga.escuchas)?;
+            almacen.poner_estado(listenbrainz_sync::CLAVE_CURSOR, &descarga.cursor.to_string())?;
+            if r.nuevas + r.fusionadas > 0 {
+                partes.push(format!("ListenBrainz: {} nuevas", r.nuevas + r.fusionadas));
+            }
+            if descarga.incompleta {
+                partes.push("ListenBrainz tiene más: importa su exportación para el resto".to_owned());
+            }
+        }
+        Some(Err(error)) => errores.push(error),
+        None => {}
+    }
+    match ytm {
+        Some(Ok(descarga)) => {
+            let crudas = ytm_sync::aplicar(almacen, &descarga)?;
+            let r = almacen.importar(crudas)?;
+            if r.nuevas > 0 {
+                partes.push(format!("YouTube Music: {} nuevas", r.nuevas));
+            }
+        }
+        Some(Err(error)) => {
+            ytm_sync::anotar_fallo(almacen, &error, ahora)?;
+            errores.push(error);
+        }
+        None => {}
+    }
+    if let Some(valor) = estadisticas {
+        almacen.poner_estado(&format!("lb:yim:{anio}"), &valor.to_string())?;
+        almacen.poner_estado(&format!("lb:yim:{anio}:ts"), &ahora.to_string())?;
+    }
+    almacen.poner_estado("sync:ultima", &ahora.to_string())?;
+    if !errores.is_empty() {
+        return Err(errores.join(" · "));
+    }
+    Ok(partes.join(" · "))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Importar
+
+/// Ruta local de lo que da QML (puede ser una URL `file://`, con `%20`…).
+fn ruta_local(texto: &str) -> PathBuf {
+    let sin_esquema = texto.strip_prefix("file://").unwrap_or(texto);
+    let bytes = sin_esquema.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(byte) = u8::from_str_radix(&sin_esquema[i + 1..i + 3], 16) {
+                out.push(byte);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    let ruta = String::from_utf8_lossy(&out).into_owned();
+    // En Windows, `file:///C:/…` deja una barra de más.
+    if cfg!(windows) && ruta.starts_with('/') && ruta.get(2..3) == Some(":") {
+        return PathBuf::from(&ruta[1..]);
+    }
+    PathBuf::from(ruta)
+}
+
+fn importar(ruta: PathBuf) {
+    if demo_activa() {
+        avisar("La demostración no importa archivos.".to_owned(), false);
+        return;
+    }
+    enviar(move |motor| {
+        motor.tarea = Some(("importar".to_owned(), "Leyendo el archivo…".to_owned()));
+        motor.publicar_estado();
+    });
+    // La lectura va en su hilo; cada lote se indexa en el de la historia y se espera a que
+    // termine antes de leer el siguiente (así la memoria no crece con el tamaño del archivo).
+    let _ = thread::Builder::new().name("historia-importar".to_owned()).spawn(move || {
+        let mut totales = almacen::Importacion::default();
+        let resultado = takeout::importar_archivo(&ruta, &mut |lote: Vec<Escucha>| {
+            let (listo, esperar) = mpsc::channel();
+            enviar(move |motor| {
+                let resultado = motor.almacen().and_then(|almacen| almacen.importar(lote));
+                if let Ok(r) = &resultado {
+                    motor.tarea = Some(("importar".to_owned(), format!("Importando… {} escuchas", r.nuevas + r.fusionadas + r.repetidas)));
+                    motor.publicar_estado();
+                }
+                let _ = listo.send(resultado);
+            });
+            let r = esperar.recv().map_err(|_| "La historia se cerró a mitad de la importación.".to_owned())??;
+            totales.nuevas += r.nuevas;
+            totales.fusionadas += r.fusionadas;
+            totales.repetidas += r.repetidas;
+            Ok(())
+        });
+        enviar(move |motor| {
+            motor.tarea = None;
+            match resultado {
+                Ok(lectura) => {
+                    if let Ok(almacen) = motor.almacen() {
+                        let _ = almacen.poner_estado("takeout:ultima", &tiempo::ahora().to_string());
+                    }
+                    avisar(
+                        format!(
+                            "{}: {} escuchas nuevas, {} unidas a otras y {} que ya estaban.",
+                            if lectura.formato.is_empty() { "Importación" } else { &lectura.formato },
+                            totales.nuevas,
+                            totales.fusionadas,
+                            totales.repetidas
+                        ),
+                        false,
+                    );
+                }
+                Err(error) => avisar(error, true),
+            }
+            motor.publicar_estado();
+        });
+    });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Puente
+
+/// Qué propiedad rellena cada petición (y su contador de respuestas obsoletas).
+#[derive(Clone, Copy)]
+enum Pedido {
+    Linea,
+    Dia,
+    Meses,
+    ResumenMes,
+    Patrones,
+    Hitos,
+    TuAno,
+    Artista,
+    Pista,
+    Periodo,
+}
+
+pub struct HistoriaRust {
+    linea_json: QString,
+    dia_json: QString,
+    meses_json: QString,
+    resumen_mes_json: QString,
+    patrones_json: QString,
+    hitos_json: QString,
+    tu_ano_json: QString,
+    estado_json: QString,
+    artist_info_json: QString,
+    track_info_json: QString,
+    incognito: bool,
+    enabled: bool,
+    peticiones: [u64; 10],
+}
+
+impl Default for HistoriaRust {
+    fn default() -> Self {
+        let vacio = QString::from("{}");
+        Self {
+            linea_json: vacio.clone(),
+            dia_json: vacio.clone(),
+            meses_json: vacio.clone(),
+            resumen_mes_json: vacio.clone(),
+            patrones_json: vacio.clone(),
+            hitos_json: vacio.clone(),
+            tu_ano_json: vacio.clone(),
+            estado_json: vacio.clone(),
+            artist_info_json: vacio.clone(),
+            track_info_json: vacio,
+            incognito: INCOGNITO.load(Ordering::Relaxed),
+            enabled: activa(),
+            peticiones: [0; 10],
+        }
+    }
+}
+
+impl cxx_qt::Initialize for qobject::Historia {
+    fn initialize(self: Pin<&mut Self>) {
+        if let Ok(mut qt) = QT.lock() {
+            *qt = Some(self.qt_thread());
+        }
+        // El estado inicial (abre la historia en su hilo, no en el de Qt).
+        enviar(|motor| motor.publicar_estado());
+    }
+}
+
+impl qobject::Historia {
+    /// Calcula en el hilo de la historia y publica el JSON en la propiedad de `pedido`, si sigue
+    /// siendo la última petición de esa propiedad.
+    fn pedir(mut self: Pin<&mut Self>, pedido: Pedido, calcular: impl FnOnce(&mut Motor) -> Result<Value, String> + Send + 'static) {
+        use cxx_qt::CxxQtType;
+        let indice = pedido as usize;
+        let id = {
+            let mut rust = self.as_mut().rust_mut();
+            rust.peticiones[indice] += 1;
+            rust.peticiones[indice]
+        };
+        let qt = self.qt_thread();
+        enviar(move |motor| {
+            let inicio = Instant::now();
+            let resultado = calcular(motor);
+            let tardanza = inicio.elapsed().as_millis();
+            if tardanza > 150 {
+                eprintln!("historia: consulta lenta ({tardanza} ms)");
+            }
+            let _ = qt.queue(move |mut historia| {
+                if historia.peticiones[indice] != id {
+                    return;
+                }
+                let valor = match resultado {
+                    Ok(valor) => valor,
+                    Err(error) => {
+                        eprintln!("historia: {error}");
+                        historia.as_mut().aviso(QString::from("No se pudo leer la historia."), true);
+                        return;
+                    }
+                };
+                let texto = QString::from(&valor.to_string());
+                match pedido {
+                    Pedido::Linea => historia.as_mut().set_linea_json(texto),
+                    Pedido::Dia => historia.as_mut().set_dia_json(texto),
+                    Pedido::Meses => historia.as_mut().set_meses_json(texto),
+                    Pedido::ResumenMes => historia.as_mut().set_resumen_mes_json(texto),
+                    Pedido::Patrones => historia.as_mut().set_patrones_json(texto),
+                    Pedido::Hitos => historia.as_mut().set_hitos_json(texto),
+                    Pedido::TuAno => historia.as_mut().set_tu_ano_json(texto),
+                    Pedido::Artista => historia.as_mut().set_artist_info_json(texto),
+                    Pedido::Pista => historia.as_mut().set_track_info_json(texto),
+                    Pedido::Periodo => {
+                        let titulo = QString::from(valor["titulo"].as_str().unwrap_or_default());
+                        let pistas = QString::from(&valor["pistas"].to_string());
+                        if valor["pistas"].as_array().is_some_and(|p| p.is_empty()) {
+                            historia.as_mut().aviso(QString::from("No hay canciones que se puedan reproducir en ese periodo."), false);
+                        } else {
+                            historia.as_mut().tracks_ready(titulo, pistas);
+                        }
+                    }
+                }
+            });
+        });
+    }
+
+    fn load_linea(self: Pin<&mut Self>, escala: &QString, fecha_iso: &QString, filtro_json: &QString) {
+        let (escala, fecha, filtro) = (escala.to_string(), fecha_iso.to_string(), filtro_json.to_string());
+        self.pedir(Pedido::Linea, move |motor| {
+            let hoy = hoy();
+            analitica::linea(&motor.almacen()?.conn, &escala, &fecha, &filtro, hoy)
+        });
+    }
+
+    fn load_dia(self: Pin<&mut Self>, fecha_iso: &QString) {
+        let fecha = fecha_iso.to_string();
+        self.pedir(Pedido::Dia, move |motor| {
+            let hoy = hoy();
+            analitica::dia(&motor.almacen()?.conn, &fecha, hoy)
+        });
+    }
+
+    fn load_meses(self: Pin<&mut Self>, anio: i32) {
+        self.pedir(Pedido::Meses, move |motor| {
+            let hoy = hoy();
+            let anio = if anio <= 0 { hoy.anio } else { anio };
+            analitica::meses(&motor.almacen()?.conn, anio, hoy)
+        });
+    }
+
+    fn load_resumen_mes(self: Pin<&mut Self>, anio_mes: &QString) {
+        let clave = anio_mes.to_string();
+        self.pedir(Pedido::ResumenMes, move |motor| resumen_mes(motor, &clave));
+    }
+
+    fn load_patrones(self: Pin<&mut Self>, rango: &QString) {
+        let rango = rango.to_string();
+        self.pedir(Pedido::Patrones, move |motor| {
+            let hoy = hoy();
+            analitica::patrones(&motor.almacen()?.conn, &rango, hoy)
+        });
+    }
+
+    fn load_hitos(self: Pin<&mut Self>) {
+        self.pedir(Pedido::Hitos, move |motor| {
+            let hoy = hoy();
+            analitica::hitos(&motor.almacen()?.conn, hoy)
+        });
+    }
+
+    fn load_tu_ano(self: Pin<&mut Self>, anio: i32) {
+        self.pedir(Pedido::TuAno, move |motor| {
+            let hoy = hoy();
+            let anio = if anio <= 0 { hoy.anio } else { anio };
+            let almacen = motor.almacen()?;
+            let listenbrainz = almacen.estado(&format!("lb:yim:{anio}")).and_then(|t| serde_json::from_str(&t).ok());
+            analitica::tu_ano(&almacen.conn, anio, hoy, listenbrainz)
+        });
+    }
+
+    fn request_period_tracks(self: Pin<&mut Self>, tipo: &QString, clave: &QString) {
+        let (tipo, clave) = (tipo.to_string(), clave.to_string());
+        self.pedir(Pedido::Periodo, move |motor| {
+            let hoy = hoy();
+            let (titulo, pistas) = analitica::pistas_periodo(&motor.almacen()?.conn, &tipo, &clave, hoy)?;
+            Ok(json!({ "titulo": titulo, "pistas": pistas }))
+        });
+    }
+
+    fn sync_now(self: Pin<&mut Self>) {
+        sincronizar(true);
+    }
+
+    fn import_file(self: Pin<&mut Self>, ruta: &QString) {
+        importar(ruta_local(&ruta.to_string()));
+    }
+
+    fn export_history(self: Pin<&mut Self>, ruta: &QString, formato: &QString) {
+        let ruta = ruta_local(&ruta.to_string());
+        let formato = if formato.to_string() == "csv" { "csv" } else { "json" };
+        enviar(move |motor| {
+            let resultado = motor.almacen().and_then(|almacen| analitica::exportar(&almacen.conn, &ruta, formato));
+            match resultado {
+                Ok(n) => avisar(format!("Historia exportada: {} escuchas en {}.", tiempo::miles(n as i64), ruta.display()), false),
+                Err(error) => avisar(error, true),
+            }
+        });
+    }
+
+    fn save_month_note(self: Pin<&mut Self>, anio_mes: &QString, nota: &QString) {
+        let (clave, texto) = (anio_mes.to_string(), nota.to_string());
+        if Fecha::parse(&clave).is_none() {
+            return;
+        }
+        enviar(move |motor| match motor.almacen().and_then(|almacen| almacen.guardar_nota(&clave, &texto)) {
+            Ok(()) => avisar("Nota guardada.".to_owned(), false),
+            Err(error) => avisar(error, true),
+        });
+    }
+
+    fn poner_incognito(mut self: Pin<&mut Self>, activo: bool) {
+        use cxx_qt::CxxQtType;
+        if self.incognito != activo {
+            self.as_mut().rust_mut().incognito = activo;
+            self.as_mut().incognito_changed();
+        }
+    }
+
+    fn poner_enabled(mut self: Pin<&mut Self>, activo: bool) {
+        use cxx_qt::CxxQtType;
+        if self.enabled != activo {
+            self.as_mut().rust_mut().enabled = activo;
+            self.as_mut().enabled_changed();
+        }
+    }
+
+    fn set_incognito(self: Pin<&mut Self>, activo: bool) {
+        INCOGNITO.store(activo, Ordering::Relaxed);
+        self.poner_incognito(activo);
+        enviar(|motor| motor.publicar_estado());
+    }
+
+    fn set_enabled(self: Pin<&mut Self>, activo: bool) {
+        ACTIVA.store(activo, Ordering::Relaxed);
+        self.poner_enabled(activo);
+        enviar(|motor| motor.publicar_estado());
+    }
+
+    fn lookup_artist(self: Pin<&mut Self>, artista: &QString) {
+        let artista = artista.to_string();
+        self.pedir(Pedido::Artista, move |motor| {
+            let hoy = hoy();
+            analitica::info_artista(&motor.almacen()?.conn, &artista, hoy)
+        });
+    }
+
+    fn lookup_track(self: Pin<&mut Self>, video_id: &QString, artista: &QString, titulo: &QString) {
+        let (video_id, artista, titulo) = (video_id.to_string(), artista.to_string(), titulo.to_string());
+        self.pedir(Pedido::Pista, move |motor| analitica::info_pista(&motor.almacen()?.conn, &video_id, &artista, &titulo));
+    }
+
+    fn remove_listen(self: Pin<&mut Self>, id: i64, tambien_ytm: bool) {
+        enviar(move |motor| {
+            match motor.almacen().and_then(|almacen| almacen.borrar(id)) {
+                Ok(token) => {
+                    match token.filter(|_| tambien_ytm && !demo_activa()) {
+                        Some(token) => {
+                            let _ = thread::Builder::new().name("historia-red".to_owned()).spawn(move || {
+                                match crate::ytm::remove_history(&token) {
+                                    Ok(()) => avisar("Escucha quitada aquí y en YouTube Music.".to_owned(), false),
+                                    Err(error) => avisar(format!("Quitada de la historia, pero no de YouTube Music: {error}"), true),
+                                }
+                            });
+                        }
+                        None => avisar("Escucha quitada.".to_owned(), false),
+                    }
+                }
+                Err(error) => avisar(error, true),
+            }
+            motor.publicar_estado();
+        });
+    }
+}
+
+/// Recopilación de un mes: la de un mes cerrado se guarda hecha y se abre al instante.
+fn resumen_mes(motor: &mut Motor, clave: &str) -> Result<Value, String> {
+    let hoy = hoy();
+    let almacen = motor.almacen()?;
+    let base = Fecha::parse(clave).unwrap_or(hoy);
+    let clave_resumen = format!("mes:{}", base.clave_mes());
+    let cerrado = base.fin_mes() < hoy;
+    if cerrado {
+        if let Some(valor) = almacen.resumen_guardado(&clave_resumen).and_then(|t| serde_json::from_str(&t).ok()) {
+            return Ok(valor);
+        }
+    }
+    let valor = analitica::resumen_mes(&almacen.conn, &base.clave_mes(), hoy)?;
+    if cerrado {
+        almacen.guardar_resumen(&clave_resumen, &valor.to_string())?;
+    }
+    Ok(valor)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sonda
+
+fn medir<T>(nombre: &str, f: impl FnOnce() -> Result<T, String>) -> Option<T> {
+    let inicio = Instant::now();
+    let resultado = f();
+    let ms = inicio.elapsed().as_secs_f64() * 1000.0;
+    match resultado {
+        Ok(valor) => {
+            println!("{nombre}: {ms:.1} ms");
+            Some(valor)
+        }
+        Err(error) => {
+            println!("{nombre}: ERROR {error} ({ms:.1} ms)");
+            None
+        }
+    }
+}
+
+/// `--probe historia [archivo|carga]`: prueba el motor en una carpeta temporal propia (nunca en
+/// la historia del propietario). Sin argumento, con los datos de demostración; con `carga`,
+/// además unas 100 000 escuchas en años anteriores; con un archivo, lo importa.
+/// Imprime tiempos y tamaños y borra la carpeta al acabar.
+pub fn sonda(archivo: &str) {
+    let dir = std::env::temp_dir().join(format!("musicplayer-sonda-historia-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let Some(mut almacen) = medir("abrir", || Almacen::abrir(&dir)) else { return };
+    let hoy = if archivo.is_empty() || archivo == "carga" {
+        let Some(crudas) = medir("generar demostración", || demo::generar(&mut almacen)) else { return };
+        println!("crudas {crudas} → escuchas {}", almacen.total_escuchas());
+        if archivo == "carga" {
+            // Unas 100 000 escuchas más, en años anteriores.
+            let Some(mas) = medir("generar carga", || demo::generar_carga(&mut almacen, 16)) else { return };
+            println!("crudas {mas} más → escuchas {}", almacen.total_escuchas());
+        }
+        demo::HOY
+    } else {
+        let ruta = ruta_local(archivo);
+        let mut nuevas = 0;
+        let lectura = medir("importar", || {
+            takeout::importar_archivo(&ruta, &mut |lote| {
+                nuevas += almacen.importar(lote)?.nuevas;
+                Ok(())
+            })
+        });
+        if let Some(lectura) = lectura {
+            println!(
+                "formato «{}»: {} leídas, {} aceptadas, {} descartadas, {nuevas} escuchas nuevas",
+                lectura.formato, lectura.leidas, lectura.aceptadas, lectura.descartadas
+            );
+        }
+        analitica::hoy()
+    };
+    let conn = &almacen.conn;
+    let mes = hoy.inicio_mes().sumar_meses(-1).clave_mes();
+    let tamano = |v: &Value| v.to_string().len();
+    if let Some(v) = medir(&format!("resumen del mes {mes}"), || analitica::resumen_mes(conn, &mes, hoy)) {
+        println!(
+            "  {} KB · {} escuchas · obsesión {} · descubrimiento {}",
+            tamano(&v) / 1024,
+            v["totales"]["escuchas"],
+            v["obsesion"]["title"],
+            v["descubrimiento"]["artist"]
+        );
+    }
+    for escala in ["ano", "mes", "semana", "dia"] {
+        if let Some(v) = medir(&format!("línea ({escala})"), || analitica::linea(conn, escala, &hoy.iso(), "", hoy)) {
+            println!("  {} KB · {} puntos · {} sesiones", tamano(&v) / 1024, v["puntos"].as_array().map_or(0, Vec::len), v["sesiones"].as_array().map_or(0, Vec::len));
+        }
+    }
+    if let Some(v) = medir("meses del año", || analitica::meses(conn, hoy.anio, hoy)) {
+        println!("  {} KB", tamano(&v) / 1024);
+    }
+    if let Some(v) = medir("patrones del año", || analitica::patrones(conn, &format!("ano:{}", hoy.anio), hoy)) {
+        println!("  {} KB · perfil {} · racha máxima {}", tamano(&v) / 1024, v["diversidad"]["perfil"], v["rachas"]["maxima"]);
+    }
+    if let Some(v) = medir("hitos", || analitica::hitos(conn, hoy)) {
+        println!("  {} hitos · tal día como hoy {}", v["hitos"].as_array().map_or(0, Vec::len), v["talDiaComoHoy"].as_array().map_or(0, Vec::len));
+    }
+    if let Some(v) = medir("tu año", || analitica::tu_ano(conn, hoy.anio, hoy, None)) {
+        println!("  {} diapositivas · {} pistas", v["diapositivas"].as_array().map_or(0, Vec::len), v["pistas"].as_array().map_or(0, Vec::len));
+    }
+    let exportado = dir.join("exportacion.csv");
+    if let Some(n) = medir("exportar CSV", || analitica::exportar(conn, &exportado, "csv")) {
+        println!("  {n} filas, {} KB", std::fs::metadata(&exportado).map_or(0, |m| m.len()) / 1024);
+    }
+    let antes = almacen.total_escuchas();
+    if let Some(leidas) = medir("reconstruir desde los diarios", || almacen.reconstruir()) {
+        println!("  {leidas} crudas → {} escuchas (antes {antes})", almacen.total_escuchas());
+    }
+    let _ = almacen.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    let mut disco = 0;
+    for entrada in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+        let tamano = entrada.metadata().map_or(0, |m| m.len());
+        disco += tamano;
+        println!("  {}: {} KB", entrada.file_name().to_string_lossy(), tamano / 1024);
+    }
+    println!("en disco: {} KB ({})", disco / 1024, dir.display());
+    drop(almacen);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn escucha_local_con_contexto() {
+        let pista = plugins::Track {
+            title: "Lemon".into(),
+            artist: "Kenshi Yonezu".into(),
+            video_id: "v".into(),
+            duration: 255.0,
+            contexto: "album".into(),
+            contexto_id: "MPRE".into(),
+            ..plugins::Track::default()
+        };
+        let e = escucha_local(&pista, 1_000, true, 140, "mac-1");
+        assert_eq!(e.uid, "L:mac-1:1000:v");
+        assert!(e.saltada && e.completada, "saltada tras la mitad cuenta como completa");
+        let e = escucha_local(&pista, 1_000, true, 20, "mac-1");
+        assert!(!e.completada);
+        assert_eq!((e.contexto.as_str(), e.contexto_id.as_str()), ("album", "MPRE"));
+    }
+
+    #[test]
+    fn rutas_de_qml() {
+        assert_eq!(ruta_local("file:///tmp/mi%20takeout.zip"), PathBuf::from("/tmp/mi takeout.zip"));
+        assert_eq!(ruta_local("/tmp/a.json"), PathBuf::from("/tmp/a.json"));
+    }
+}

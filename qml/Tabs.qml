@@ -21,6 +21,13 @@ Item {
     signal picked(string id)
 
     readonly property int pad: well ? 4 : 0
+    readonly property int activeIndex: {
+        for (let i = 0; i < tabs.length; ++i)
+            if (tabs[i].id === current)
+                return i
+        return -1
+    }
+    readonly property Item activeItem: activeIndex >= 0 && activeIndex < repeater.count ? repeater.itemAt(activeIndex) : null
 
     implicitWidth: row.implicitWidth + 2 * pad
     implicitHeight: row.implicitHeight + 2 * pad
@@ -32,6 +39,47 @@ Item {
         color: Theme.well
     }
 
+    // Indicador deslizante único (regla de dos: blanco en navegación, vidrio claro en segmentos).
+    // Se asienta sin animar en el primer layout para evitar saltos desde (0, 0).
+    Rectangle {
+        id: indicator
+        property bool settled: false
+        readonly property bool hasTarget: root.activeItem !== null && root.activeItem.width > 0 && root.activeItem.height > 0
+        readonly property bool animate: settled && root.visible && !Theme.reducedMotion
+
+        onHasTargetChanged: {
+            if (!hasTarget)
+                settled = false
+            else
+                Qt.callLater(() => { if (indicator.hasTarget && root.visible) indicator.settled = true })
+        }
+
+        Connections {
+            target: root
+            function onVisibleChanged() {
+                if (!root.visible)
+                    indicator.settled = false
+                else if (indicator.hasTarget)
+                    Qt.callLater(() => { if (indicator.hasTarget && root.visible) indicator.settled = true })
+            }
+        }
+
+        x: hasTarget ? row.x + root.activeItem.x : 0
+        y: hasTarget ? row.y + root.activeItem.y : 0
+        width: hasTarget ? root.activeItem.width : 0
+        height: hasTarget ? root.activeItem.height : 0
+        radius: root.navigate ? height / 2 : Math.max(0, Theme.radiusM - 4)
+        color: root.navigate ? Theme.text : Theme.controlActive
+        opacity: hasTarget ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on x { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
+        Behavior on y { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
+        Behavior on width { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
+        Behavior on height { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
+        Behavior on opacity { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.animFast } }
+    }
+
     Grid {
         id: row
         x: root.pad
@@ -40,6 +88,7 @@ Item {
         spacing: root.vertical || root.well ? 4 : 2
 
         Repeater {
+            id: repeater
             model: root.tabs
 
             TabButton {
@@ -53,6 +102,7 @@ Item {
                 chosen: modelData.id === root.current
                 navigate: root.navigate
                 alignLeft: root.vertical
+                externalIndicator: true
                 fontSize: root.fontSize
                 onClicked: root.picked(modelData.id)
             }

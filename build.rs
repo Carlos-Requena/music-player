@@ -44,6 +44,7 @@ const QML_FILES: &[&str] = &[
     "qml/SectionLabel.qml",
     "qml/FocusedCaption.qml",
     "qml/EmptyState.qml",
+    "qml/ToastStack.qml",
 ];
 
 /// Singletons QML (tema y datos de ejemplo).
@@ -81,7 +82,7 @@ fn main() {
         .qrc_resources(SHADERS.iter().map(|source| format!("{source}.qsb")).collect::<Vec<_>>())
         .cpp_file("src/window.cpp")
         .cpp_file("src/signals.cpp")
-        .files(["src/account.rs", "src/library.rs", "src/player.rs", "src/plugins.rs", "src/settings.rs"])
+        .files(["src/account.rs", "src/historia.rs", "src/library.rs", "src/player.rs", "src/plugins.rs", "src/settings.rs"])
         .build();
 
     // Ventana de inicio de sesión (WebKit del sistema). Solo macOS: en Linux el navegador no

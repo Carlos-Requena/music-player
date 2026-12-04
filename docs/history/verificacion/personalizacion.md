@@ -5,6 +5,26 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Tokens de movimiento, opción `movimiento`, catálogo SVG y `SettingsSheet`
+
+- **Cambio:** tokens de movimiento en `Theme.qml` (`reducedMotion`, `animPress`, `animFast`,
+  `animNormal`, `animExit`, `animMove`, `animSheet`, `easeOutCurve`, `easeInOutCurve`,
+  `easeSheetCurve`, `pressScale`, `enterScale`) y 14 iconos SVG nuevos (cero emojis); fila
+  `movimiento` (`Normal` / `Reducido`) en `SettingsSheet.qml` › Apariencia; entrada/salida de
+  `SettingsSheet` con opacidad y `Translate` sin escalar el `Glass` con `backdrop`; fundido del
+  pie compacto `hintBar`, elevación en hover de `SkinPreview`, `pressed` en tarjetas de skin y
+  mascota, y `tnum` en dB del ecualizador y amplificador ([ADR-26](../../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Cómo:** `cargo build --release`, `TMPDIR=/tmp cargo test`, `python3 scripts/docs.py check` y
+  capturas `--shot` en release (`HOME` temporal, `MUSICPLAYER_SILENT=1`): `--settings
+  --settings-cat apariencia --settings-at 520`, `--settings --settings-cat apariencia --set
+  compacto si`, y `--set movimiento reducido` (verificado en la línea `opciones: … | movimiento
+  reducido` sin reiniciar).
+- **Resultado:** la opción `Movimiento` aparece correctamente en Apariencia, los segmentos y
+  miniaturas `SkinPreview` se ven limpios en Normal y Compacta, y `--set movimiento reducido` se
+  aplica al vuelo sin avisos de QML.
+- **No verificado:** hover real sobre `SkinPreview` y `hintBar` con ratón físico; inspección visual
+  individual de los 14 iconos SVG nuevos en vistas futuras; Linux y Windows.
+
 ## 2026-11-21 · Las opciones se aplican sin reiniciar (rama `fix/opciones`)
 
 - **Fallo:** `clic`, `barra`, `esquinas`, `compacto` y el resto de opciones leídas en `Theme.qml`

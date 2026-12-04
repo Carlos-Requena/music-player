@@ -4,7 +4,7 @@ titulo: Ventana y navegación
 resumen: Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho.
 archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml]
 opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada]
-adr: [ADR-10, ADR-21, ADR-23]
+adr: [ADR-10, ADR-21, ADR-23, ADR-26]
 ---
 
 # Ventana y navegación
@@ -49,7 +49,11 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
   **Pulsar la carátula la hace «latir»** (elegido por el propietario entre Latido, Vibración y
   Onda): se encoge, rebota y vuelve (`beatScale`, ~450 ms) y el fondo da un pulso de luz del color
-  de la carátula (`beatGlow`). Ya no cierra «Sonando»: se cierra con la flecha o con Esc. El
+  de la carátula (`beatGlow`, apagado con `OutCubic`; omitido en `Theme.reducedMotion`). Ya no
+  cierra «Sonando»: se cierra con la flecha, con Esc o arrastrando hacia abajo desde la cabecera
+  o la carátula (gesto 1:1 interrumpible `DismissDrag` que decide por distancia > 25 % o velocidad
+  sin interferir con `QueueList` ni `LyricsView`; subida en `Theme.animSheet` y bajada en 340 ms
+  con `Theme.easeSheetCurve`). El
   **clic derecho** también la hace latir y abre el menú de la canción que suena
   (`Main.openPlayingMenu`: la pista de la cola con su `queueIndex`), con «Ir al álbum», «Ver
   artista» y «Relacionado»; elegir una de ellas baja «Sonando» y abre el detalle.
@@ -93,13 +97,15 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   prueba la búsqueda sin ventana.
 - **Mini reproductor**: ventana pequeña siempre encima; la grande se oculta mientras tanto
   ([ADR-10](../decisions/ADR-10-mini-reproductor-oculta-la-ventana.md)).
-- **Menú de clic derecho** (`Main.openMenu` → `ContextMenu`) y aviso breve: cola, «Ir al álbum»,
+- **Menú de clic derecho** (`Main.openMenu` → `ContextMenu`, con entrada `enterScale → 1` y origen
+  de transformación desde `anchorPoint`) y **pila de avisos breves** (`ToastStack` en `Main.qml`,
+  hasta 3 avisos): cola, «Ir al álbum»,
   «Ver artista» y «Relacionado» (de una canción; «Ver artista» también de un álbum; «Relacionado»
   abre la página de [catalogo](catalogo.md) en el detalle), lista temporal, guardar en
   playlist, categorías (subpáginas `page:<id>`) y portada. «Ir al álbum» y «Ver artista» bajan
   «Sonando» y abren el detalle (`Main.openRelated` → `Library.openRelated`,
-  [catalogo](catalogo.md)). El aviso también da el
-  resultado del «Me gusta» de la mascota (`Library.gustado`).
+  [catalogo](catalogo.md)). Los avisos de `ContextMenu` y `Library` llegan a `ToastStack` vía
+  `notified`, incluyendo el resultado del «Me gusta» de la mascota (`Library.gustado`).
 - **Panel lateral** (`NowPlayingPanel`): carátula (esquinas de la opción `esquinas`), pestañas
   Letra, Cola y Temporal (`Tabs` de navegación: la elegida, en blanco); la temporal usa
   `TrackRow` y, vacía, `EmptyState`; bajo la letra, el mismo pie discreto de retraso que en «Sonando» (`LyricsTiming`, que
@@ -182,7 +188,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 | `qml/MotionCover.qml` | Vídeo de la carátula animada, con esquinas redondeadas |
 | `src/animada.rs` | Busca la carátula animada en Apple Music y la guarda en caché |
 | `qml/MiniPlayer.qml` | Mini reproductor |
-| `qml/ContextMenu.qml` | Menú de clic derecho y aviso |
+| `qml/ContextMenu.qml` | Menú de clic derecho |
 
 ### Dónde está cada cosa
 
@@ -219,6 +225,8 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   en la barra o en Opciones.
 - **[resolucion](resolucion.md)** (`resolver`, `stream`, `daemon` en `--probe`): las sondas sin
   ventana.
+- **[historia](historia.md)** (`historia::sonda`, `historia::activar_demo`): `--probe historia` y
+  `--demo-historia`.
 - **[sesion](sesion.md)** (`Account`, `login_window`): la cuenta y la ventana de macOS.
 - **[plugins](plugins.md)** (`Plugins`): arranque de los plugins.
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, botones, `Tabs`): la rueda del panel de la temporal y los controles de la ventana.
@@ -226,7 +234,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-21, interfaz unificada: margen común, cabecera de búsqueda, velo y aviso vacío ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-04, `ToastStack`, origen de `ContextMenu`, `NowPlayingView` con `easeSheetCurve` y gesto drag-to-dismiss ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px

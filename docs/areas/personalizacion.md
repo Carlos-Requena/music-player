@@ -3,8 +3,8 @@ area: personalizacion
 titulo: Opciones, skins y aspecto
 resumen: Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente.
 archivos: [src/settings.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json]
-opciones: [ambiente, ambienteMovimiento, desenfoque, esquinas, compacto]
-adr: [ADR-11, ADR-17, ADR-23]
+opciones: [ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento]
+adr: [ADR-11, ADR-17, ADR-23, ADR-26]
 ---
 
 # Opciones, skins y aspecto
@@ -42,8 +42,13 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   defecto) o «Cuadradas» (`Theme.roundCovers`, `Theme.coverRadius`). Ver la regla de medidas abajo.
 - **Hoja compacta** (`compacto`), un segmento «Normal / Compacta» junto a la × de Opciones, por
   petición del propietario cuando crecieron las opciones: sin descripciones en las filas (la de
-  la fila bajo el ratón sale en un pie de la hoja, sin mover nada), filas y huecos más bajos y
-  miniaturas de skin (seis por fila) y mascota más pequeñas.
+  la fila bajo el ratón sale en un pie de la hoja con fundido suave, sin mover nada), filas y
+  huecos más bajos y miniaturas de skin (seis por fila) y mascota más pequeñas.
+- **Movimiento** (`movimiento`, Opciones › Apariencia): «Normal» (por defecto) o «Reducido»
+  (`Theme.reducedMotion`). En «Reducido», las duraciones de movimiento de `Theme` pasan a `0` y se
+  desactivan escalas táctiles, desplazamientos de entrada, cascadas de la letra y micro-latidos
+  ([DISENO-Y-MOVIMIENTO](../DISENO-Y-MOVIMIENTO.md),
+  [ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
 
 ## Reglas y decisiones
 
@@ -61,6 +66,14 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   `scrim` (velo de lo que tapa el escenario), `well` (pozo de pestañas y campos), `placeholder`,
   `rowHeight`. `docs.py check` rechaza tamaños de letra, radios y colores escritos a mano en
   `qml/`; una línea que lo necesite lleva `// fijo: <motivo>`.
+- **Tokens de movimiento e iconos SVG en `Theme.qml`**
+  ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)): duraciones
+  (`animPress`, `animFast`, `animNormal`, `animExit`, `animMove`, `animSheet`), curvas
+  `BezierSpline` (`easeOutCurve`, `easeInOutCurve`, `easeSheetCurve`), escalas (`pressScale`,
+  `enterScale`) y `reducedMotion`. Todos los iconos de la aplicación son trazos SVG en caja `24×24`
+  declarados en `Theme.qml` (cero emojis). En `SettingsSheet`, la hoja entra con opacidad y un
+  desplazamiento corto sin escalar el `Glass` con `backdrop` activo, y `SkinPreview` se eleva
+  levemente al pasar el ratón.
 - **Opción nueva**: [runbooks/nueva-opcion.md](../runbooks/nueva-opcion.md). Vacío = valor por
   defecto (`fallback` de su fila).
 - **`TintProbe` (Canvas)** necesita su propio `loadImage` y su `Timer`, y estar dentro de la zona
@@ -156,6 +169,8 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 - **[resolucion](resolucion.md)** (`resolver::set_premium`, `daemon::set_enabled`): aplicar
   `calidad` e `ytdlp`.
 - **[historial](historial.md)** (`history::set_enabled`): aplicar `historial`.
+- **[historia](historia.md)** (`historia::set_activa`): aplicar `historia` (guardar la historia
+  local de escuchas).
 - **[sesion](sesion.md)** (`Account`): la pestaña Cuenta.
 - **[reproduccion](reproduccion.md)** (`Player.playing`): la deriva del ambiente solo avanza
   mientras suena.
@@ -167,7 +182,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-21, las opciones se aplican sin reiniciar ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-04, opción `movimiento`, tokens de movimiento e iconos SVG en `Theme.qml` y transiciones de `SettingsSheet` ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image` y `skins_list` en `cargo test`; capturas con `--settings-cat`;
   `--set clave valor` cambia una opción en marcha y la línea `opciones:` dice si se aplicó.
 - **Sin verificar:** que «Fluido» fluya bien a la vista (la CPU confirma que se redibuja, pero cada

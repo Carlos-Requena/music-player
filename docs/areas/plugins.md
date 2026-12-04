@@ -28,8 +28,13 @@ Opciones › Plugins. Los controles del sistema (souvlaki) se activan aquí pero
 ## Reglas y decisiones
 
 - **Un hilo propio reparte los eventos** ([ADR-15](../decisions/ADR-15-plugins-en-un-hilo-propio.md)):
-  `Player` llama a `emit(Event)` al empezar una pista (`Track`), al pausar o reanudar (`Playing`),
-  con cada posición (`Position`) y al terminar la cola (`Stopped`). Nunca frenan la interfaz.
+  `Player` llama a `emit(Event)` al empezar una pista (`Track`, con su contexto), al pausar o
+  reanudar (`Playing`), con cada posición (`Position`), al dejar de sonar una pista (`Ended`, con
+  si se saltó y los segundos escuchados) y al terminar la cola (`Stopped`). Nunca frenan la
+  interfaz. El hilo pasa además cada evento a la [historia](historia.md)
+  (`historia::registrar_evento`, que solo apunta y manda la escucha a su propio hilo).
+- **Lectura de Last.fm para la historia** (`lastfm_lectura`): la clave de API y el usuario; el
+  secreto y la sesión no salen de aquí ni llegan a QML.
 - **Configuración en `<config>/musicplayer/plugins.json`**, legible solo por el usuario (lleva el
   secreto y la sesión de Last.fm y el token de ListenBrainz).
 - Los estados vuelven a la interfaz como `Plugins.discordStatus`, `Plugins.lastfmStatus` y
@@ -68,14 +73,18 @@ Opciones › Plugins. Los controles del sistema (souvlaki) se activan aquí pero
 | Regla de scrobble | [`should_scrobble`](../../src/plugins/lastfm.rs) |
 | Escucha de ListenBrainz | [`Submitter`](../../src/plugins/listenbrainz.rs), [`metadata`](../../src/plugins/listenbrainz.rs) |
 | Usuario de Explorar | [`listenbrainz_user`](../../src/plugins.rs) |
+| Clave y usuario de Last.fm para leer escuchas | [`lastfm_lectura`](../../src/plugins.rs) |
 
 ## Dependencias
 
 - Recibe los eventos de [reproduccion](reproduccion.md).
 - **[catalogo](catalogo.md)** (`ytm::http`, `listenbrainz::post`, `listenbrainz::validate_token`):
   el cliente HTTP común y el de ListenBrainz.
+- **[historia](historia.md)** (`historia::registrar_evento`, `historia::programar_sincronizacion`):
+  guardar cada escucha y arrancar la sincronización de la historia (60 s después de `start`).
 - **La usan:** [reproduccion](reproduccion.md) (`plugins::emit`), [catalogo](catalogo.md)
-  (`plugins::listenbrainz_user`), [ventana](ventana.md) y
+  (`plugins::listenbrainz_user`), [historia](historia.md) (`Event`, `Track`, `lastfm_lectura`,
+  `listenbrainz_user`), [ventana](ventana.md) y
   [personalizacion](personalizacion.md) (la pestaña Plugins).
 
 ## Estado actual

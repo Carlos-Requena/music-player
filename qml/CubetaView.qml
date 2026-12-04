@@ -57,17 +57,41 @@ FocusScope {
             thumb: modelData.thumb
             pixels: 544
             load: depth >= -1 && depth <= 5
-            width: root.side * shrink
-            height: width
+            // Tamaño fijo y escala GPU pura desde el borde superior (sin `Behavior on width`).
+            width: root.side
+            height: root.side
+            transformOrigin: Item.Top
+            scale: shrink
             x: root.stackX - width / 2
             y: depth < 0 ? root.height : root.frontY - 40 * Math.max(0, depth)
             z: 100 - depth
             opacity: depth < 0 || depth > 4 ? 0 : 1
             visible: opacity > 0
 
-            Behavior on y { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
-            Behavior on width { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
-            Behavior on opacity { NumberAnimation { duration: Theme.animMove } }
+            Behavior on y {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animMove
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
+            Behavior on scale {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animMove
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
+            Behavior on opacity {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animMove
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
 
             Rectangle {
                 anchors.fill: parent
@@ -115,6 +139,7 @@ FocusScope {
             text: root.items.length ? (root.index + 1) + " de " + root.items.length : ""
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
+            font.features: ({ "tnum": 1 })
         }
     }
 

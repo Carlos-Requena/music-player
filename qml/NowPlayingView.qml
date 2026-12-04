@@ -17,13 +17,56 @@ FocusScope {
     // centra.
     property bool side: true
     property real sideShown: side ? 1 : 0
-    Behavior on sideShown { NumberAnimation { duration: 420; easing.type: Easing.InOutCubic } }
+    Behavior on sideShown {
+        enabled: !Theme.reducedMotion
+        NumberAnimation {
+            duration: Theme.animSheet
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeInOutCurve
+        }
+    }
 
     signal closeRequested()
 
-    // 0 = escondida abajo, 1 = arriba del todo.
-    property real shown: open ? 1 : 0
-    Behavior on shown { NumberAnimation { duration: 460; easing.type: Easing.OutCubic } }
+    // 0 = escondida abajo, 1 = arriba del todo. Conducida por `sheetAnim` (interrumpible por el
+    // gesto drag-to-dismiss 1:1 hacia abajo en la cabecera o la carátula).
+    property real shown: 0
+    property bool dragging: false
+
+    Component.onCompleted: shown = open ? 1 : 0
+    onOpenChanged: animateSheet(open ? 1 : 0)
+
+    function animateSheet(target) {
+        sheetAnim.stop()
+        if (Theme.reducedMotion) {
+            shown = target
+            return
+        }
+        sheetAnim.to = target
+        sheetAnim.duration = target > shown ? Theme.animSheet : 340
+        sheetAnim.start()
+    }
+
+    function finishDrag(velocityY) {
+        dragging = false
+        const dismissed = 1 - shown
+        if (dismissed > 0.25 || velocityY > 0.55) {
+            if (open)
+                root.closeRequested()
+            else
+                animateSheet(0)
+        } else {
+            animateSheet(1)
+        }
+    }
+
+    NumberAnimation {
+        id: sheetAnim
+        target: root
+        property: "shown"
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.easeSheetCurve
+    }
 
     // Dos disposiciones (opción `sonando`):
     // - «grande» (por defecto): carátula sola, todo lo grande que deje el alto (entre «Sonando» y
@@ -144,10 +187,11 @@ FocusScope {
 
     // «Latido» al pulsar la carátula (elegido por el propietario): se encoge, rebota y vuelve, y
     // el fondo da un pulso de luz. Unos 450 ms; no se repite solo. Pulsar la carátula ya no cierra
-    // «Sonando» (se cierra con la flecha o con Esc).
+    // «Sonando» (se cierra con la flecha, con Esc o arrastrando hacia abajo).
     property real beatScale: 1
     function beat() {
-        beatAnimation.restart()
+        if (!Theme.reducedMotion)
+            beatAnimation.restart()
     }
     ParallelAnimation {
         id: beatAnimation
@@ -158,7 +202,79 @@ FocusScope {
         }
         SequentialAnimation {
             NumberAnimation { target: beatGlow; property: "opacity"; to: 0.16; duration: 150; easing.type: Easing.OutQuad }
-            NumberAnimation { target: beatGlow; property: "opacity"; to: 0; duration: 420; easing.type: Easing.InQuad }
+            NumberAnimation { target: beatGlow; property: "opacity"; to: 0; duration: 420; easing.type: Easing.OutCubic }
+        }
+    }
+
+    // Gesto de cierre arrastrando hacia abajo (Track 1:1 sin easing → Release por distancia o
+    // velocidad, 100 % interrumpible). Mide en coordenadas fijas de `root` para no oscilar al
+    // mover `sheet`. Si `tapTriggersBeat` es verdadero, un toque sin arrastre dispara `beat()`.
+    component DismissDrag: MouseArea {
+        property bool tapTriggersBeat: false
+        property bool dragActive: false
+        property real startY: 0
+        property real startX: 0
+        property real dragOriginY: 0
+        property real startShown: 1
+        property real lastY: 0
+        property double lastTime: 0
+        property real velocityY: 0
+
+        acceptedButtons: Qt.LeftButton
+        preventStealing: true
+
+        onPressed: mouse => {
+            const p = mapToItem(root, mouse.x, mouse.y)
+            dragActive = false
+            startX = p.x
+            startY = p.y
+            lastY = p.y
+            lastTime = Date.now()
+            velocityY = 0
+        }
+
+        onPositionChanged: mouse => {
+            if (!pressed)
+                return
+            const p = mapToItem(root, mouse.x, mouse.y)
+            const now = Date.now()
+            if (!dragActive) {
+                const dy = p.y - startY
+                const dx = p.x - startX
+                if (dy > 8 && dy > Math.abs(dx)) {
+                    dragActive = true
+                    sheetAnim.stop()
+                    root.dragging = true
+                    startShown = root.shown
+                    dragOriginY = p.y
+                    lastY = p.y
+                    lastTime = now
+                    velocityY = 0
+                }
+                return
+            }
+            const dt = Math.max(1, now - lastTime)
+            velocityY = (p.y - lastY) / dt
+            lastY = p.y
+            lastTime = now
+            const moved = Math.max(0, p.y - dragOriginY)
+            root.shown = Math.max(0, Math.min(1, startShown - moved / Math.max(1, root.height)))
+        }
+
+        onReleased: {
+            if (dragActive) {
+                dragActive = false
+                root.finishDrag(velocityY)
+            } else if (tapTriggersBeat) {
+                root.beat()
+            }
+        }
+
+        onCanceled: {
+            if (dragActive) {
+                dragActive = false
+                root.finishDrag(0)
+            }
         }
     }
 
@@ -186,6 +302,21 @@ FocusScope {
             anchors.fill: parent
             acceptedButtons: Qt.NoButton
             onWheel: wheel => wheel.accepted = true
+        }
+
+        // Zona superior y lateral izquierda arrastrables hacia abajo para cerrar (no cubre ni
+        // compite con el desplazamiento de `LyricsView` ni `QueueList`).
+        DismissDrag {
+            x: 0
+            y: 0
+            width: parent.width
+            height: root.artTop
+        }
+        DismissDrag {
+            x: 0
+            y: root.artTop
+            width: root.sideShown > 0.5 ? root.sideX : parent.width
+            height: Math.max(0, parent.height - root.artTop - root.bottomInset)
         }
 
         IconButton {
@@ -294,9 +425,10 @@ FocusScope {
                 }
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                    onTapped: root.beat()
+                // Toque: «latido»; arrastre hacia abajo (> 8 px): cierra «Sonando» 1:1.
+                DismissDrag {
+                    anchors.fill: parent
+                    tapTriggersBeat: true
                 }
                 // Clic derecho: también «late» y abre el menú de la canción (cola, álbum, artista,
                 // «Relacionado»…). `art.Window`: dentro de un gestor, `Window.window` es nulo.

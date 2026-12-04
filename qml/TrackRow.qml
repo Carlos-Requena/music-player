@@ -40,6 +40,8 @@ Item {
              : (root.hovered && root.hoverEnabled ? Theme.control : "transparent")
         border.width: root.lifted ? 1 : 0
         border.color: Theme.glassBorder
+
+        Behavior on color { ColorAnimation { duration: Theme.animFast } }
     }
 
     Text {
@@ -52,6 +54,7 @@ Item {
         text: root.playing ? "▸" : root.number
         color: root.playing ? Theme.accent : Theme.textMuted
         font.pixelSize: Theme.fontSmall
+        font.features: ({ "tnum": 1 })
     }
 
     Cover {
@@ -116,6 +119,7 @@ Item {
         text: root.trailing !== "" ? root.trailing : root.duration > 0 ? Theme.mmss(root.duration) : ""
         color: Theme.textMuted
         font.pixelSize: Theme.fontSmall
+        font.features: ({ "tnum": 1 })
     }
 
     HoverHandler {

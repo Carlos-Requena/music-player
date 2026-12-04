@@ -5,6 +5,27 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/i
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Coreografía fluida, indicador deslizante en `Tabs` y `ToastStack`
+
+- **Cambio:** respuesta táctil en `pressed` (`Theme.pressScale`, `Theme.animPress`,
+  `Theme.easeOutCurve`) en `IconButton`, `PillButton`, `TabButton` y `SongTile`; transición de
+  color en `PillButton`, `IconButton` y `TrackRow`; indicador deslizante único en `Tabs`
+  (`externalIndicator` en `TabButton`, sin salto en el primer layout); escala 1,25 del tirador de
+  `Slider` al pasar el ratón o arrastrar (protegiendo `onPositionChanged` con `if (pressed)`);
+  cifras tabulares `tnum` en `TrackRow`; fundido de brillo unificado en `SongTile`; nueva pieza
+  común `ToastStack.qml` (hasta 3 avisos en vidrio denso con base opaca, actualización por `id`,
+  pausa en hover, arrastre hacia abajo y 0 temporizadores en vacío) ([ADR-26](../../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Cómo:** `cargo build --release` sin errores, `TMPDIR=/tmp cargo test` (47/47 en verde),
+  `python3 scripts/docs.py check` en verde, y capturas `--shot` en release (`HOME` temporal,
+  `MUSICPLAYER_SILENT=1`, macOS Retina 1440×900, sin sesión) de Inicio, Opciones › Apariencia
+  (Normal y Compacta), Detalle, «Sonando» con panel de letra/cola, menú contextual, `ToastStack`
+  activo y Cubeta en modo movimiento reducido, todas sin errores ni avisos de QML.
+- **Resultado:** indicador deslizante de `Tabs` correcto en navegación superior, categorías y
+  segmentos de Opciones y pestañas de «Sonando»; `ToastStack` visible y legible sobre la esquina
+  inferior derecha sin solapar `FocusedCaption` ni transparentar texto de detrás.
+- **No verificado:** tacto de `pressed` y arrastre para descartar en `ToastStack` con ratón real;
+  apilado simultáneo de 3 avisos; pausa en hover del temporizador de `ToastStack`; Linux y Windows.
+
 ## 2026-11-21 · `SongTile` y `WheelScroll` (en `master`)
 
 - **Cambio:** `SongTile`, la ficha de canción de la cuadrícula del detalle, y `WheelScroll`, que

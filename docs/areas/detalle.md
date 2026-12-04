@@ -4,7 +4,7 @@ titulo: Detalle e inspeccionar
 resumen: Detalle de un álbum, playlist o artista con Reproducir y Aleatorio, y el modo inspeccionar que gira la caja, la abre y saca el disco.
 archivos: [qml/DetailView.qml, qml/ArtistHero.qml, qml/InspectView.qml]
 opciones: [fichasAlbum, fichasPlaylist]
-adr: [ADR-23]
+adr: [ADR-23, ADR-26]
 ---
 
 # Detalle e inspeccionar
@@ -58,6 +58,12 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 
 ## Reglas y decisiones
 
+- **Entrada única del contenedor y tacto**
+  ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)): `DetailView` entra
+  y sale con opacidad y un desplazamiento corto de 10 px (`Theme.animNormal` / `Theme.animExit`,
+  conservando el último detalle durante la salida), las fichas (`SongTile` y `ZoneCard`) comprimen
+  en `pressed` y las tres tarjetas de `ArtistHero` reaccionan a hover y `pressed` manteniendo el
+  anillo estático.
 - **La cabecera del artista es estática**: el anillo es una `Shape` con tres `PathMultiline`
   (sin textura ni animación) y solo existe con un artista (`Loader` en la cabecera de la lista).
   Las rayas no tienen por qué ser todas del mismo largo: ondulan alrededor del círculo (`rays`).
@@ -119,7 +125,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-21, halo sin recortar y fichas por separado en álbumes y playlists ([historial](../history/verificacion/detalle.md)).
+- **Última verificación:** 2026-12-04, entrada/salida de `DetailView`, respuesta `pressed` en `SongTile`/`ZoneCard` y tarjetas de `ArtistHero` ([historial](../history/verificacion/detalle.md)).
 - **Pruebas:** capturas con `--autoplay --open`, `--related ID`, `--shuffle`, `--detail-at y` e `--inspect flip|open|disc`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** la cuadrícula de canciones con el teclado de verdad y en una ventana

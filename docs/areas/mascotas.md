@@ -4,7 +4,7 @@ titulo: Mascotas
 resumen: Una imagen que cambia de pose según lo que pasa en el reproductor, reacciona unos segundos a lo que haces (pincharla, pasar canción, guardar en una playlist) y puede dar «Me gusta»; carpetas del usuario con PNG por pose.
 archivos: [qml/Mascot.qml]
 opciones: []
-adr: []
+adr: [ADR-26]
 ---
 
 # Mascotas
@@ -47,6 +47,10 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
   «Me gusta», el clic no debe llegar también a la tarjeta que haya debajo.
 - Las rutas las resuelve `Theme.mascotImage` a partir de `AppSettings.mascotaData` (que añade
   `carpeta`).
+- **Compresión táctil desde la base y aterrizaje suave**
+  ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)): al pincharla se
+  comprime desde su base (`origin.y: height`, `yScale: 0.94`) y el saltito aterriza con
+  `Theme.easeOutCurve`; ambos se omiten con `Theme.reducedMotion`.
 - **Cada pose se carga fuera del hilo de la interfaz** (`asynchronous`), con la anterior a la vista
   hasta que llega (`retainWhileLoading`): la pose cambia justo al empezar una pista y un PNG grande
   trababa ese momento.
@@ -80,7 +84,7 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-17, poses cargadas en segundo plano ([historial](../history/verificacion/mascotas.md)).
+- **Última verificación:** 2026-12-04, compresión táctil desde la base y aterrizaje suavizado en `Mascot.qml` ([historial](../history/verificacion/mascotas.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el «Me gusta» de verdad (con sesión y música sonando), la reacción a
   «Guardar en una playlist», Linux.

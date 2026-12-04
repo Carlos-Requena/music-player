@@ -86,7 +86,14 @@ FocusScope {
         WheelScroll { view: flick; behaviorAnimates: true }
         boundsBehavior: Flickable.StopAtBounds
 
-        Behavior on contentY { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
+        Behavior on contentY {
+            enabled: !Theme.reducedMotion
+            NumberAnimation {
+                duration: Theme.animMove
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
+        }
 
         Grid {
             id: grid
@@ -112,13 +119,20 @@ FocusScope {
                     width: root.tile
                     height: root.tile
                     z: lit || focused ? 2 : 1
-                    scale: lit || focused ? 1.045 : 1
+                    scale: (!Theme.reducedMotion && cardTap.pressed ? Theme.pressScale : 1) * (lit || focused ? 1.045 : 1)
 
                     Accessible.role: Accessible.Button
                     Accessible.name: modelData.title + ", " + modelData.subtitle
                     Accessible.onPressAction: root.activated(modelData)
 
-                    Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
+                    Behavior on scale {
+                        enabled: !Theme.reducedMotion
+                        NumberAnimation {
+                            duration: cardTap.pressed ? Theme.animPress : Theme.animFast
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.easeOutCurve
+                        }
+                    }
 
                     // Debajo de la carátula: debe pintarse para dar el color, aunque no se vea. En el
                     // centro, porque por las esquinas redondeadas asomaba.
@@ -222,6 +236,7 @@ FocusScope {
                     }
 
                     TapHandler {
+                        id: cardTap
                         gesturePolicy: TapHandler.ReleaseWithinBounds
                         onTapped: {
                             root.index = card.index

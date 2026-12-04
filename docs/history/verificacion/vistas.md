@@ -5,6 +5,20 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Micro-fundido en `SectionView`, tacto en Muro/Categorías y `scale` GPU en Cubeta
+
+- **Cambio:** micro-fundido de entrada de 140 ms en `SectionView` (omitido en `reducedMotion`);
+  compresión `pressed` y fundido de `opacity` del brillo en `MuroView` y `CategoriasView`;
+  sustitución de `Behavior on width` por `scale` con `transformOrigin: Item.Top` y cifras tabulares
+  `tnum` en el contador de `CubetaView` ([ADR-26](../../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Cómo:** `cargo build --release`, `python3 scripts/docs.py check` y capturas `--shot` en release
+  (`HOME` temporal, `MUSICPLAYER_SILENT=1`) de Inicio en Muro y en Cubeta con `--set movimiento
+  reducido`.
+- **Resultado:** Muro y Cubeta (discos apilados centrados y contador «1 de 40») se ven idénticos
+  en reposo y sin errores de QML.
+- **No verificado:** compresión táctil `pressed` con ratón real; transición al cambiar de sección o
+  pasar discos en Cubeta en movimiento real; `CategoriasView` en captura aparte; Linux y Windows.
+
 ## 2026-11-21 · Fila de arriba sin recortar en una categoría de Explorar, y rueda (en `master`)
 
 - **Fallo:** en una categoría de Explorar con álbumes (el Muro sin etiqueta encima), la carátula

@@ -4,7 +4,7 @@ titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
 archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml]
 opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic]
-adr: [ADR-02, ADR-23, ADR-24]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26]
 ---
 
 # Reproducción y cola
@@ -86,7 +86,14 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
 3. mpv avisa de `time-pos`, `duration`, `pause`, `playback-restart` y `end-file`; `audio.rs` lo
    traduce a `Event` y `Player::on_event` actualiza las propiedades. Al terminar una pista pasa a
    la siguiente y precarga las tres de después.
-4. Al empezar: `plugins::emit(Track)`, `history::start` y la letra ([letra](letra.md)).
+4. Al empezar: `plugins::emit(Track)` (con el contexto de la cola: `album`, `playlist`, `radio`,
+   `lista` o `temporal`), `history::start` y la letra ([letra](letra.md)).
+5. Al dejar de sonar una pista anunciada (otra carga, el final de la cola o reiniciar el motor):
+   `plugins::emit(Ended { saltada, segundos_escuchados })` (`cerrar_escucha`), con `saltada` si no
+   terminó sola y los segundos escuchados de verdad (`seguir_escucha`: solo el avance normal; un
+   salto dentro de la pista no suma). Con «repetir la canción», cada vuelta cierra una escucha y
+   anuncia otra `Track`, así que Last.fm y ListenBrainz cuentan cada vuelta. Lo guarda la
+   [historia](historia.md).
 
 Al arrancar la app, `Player.warmUp` lanza mpv para que la primera pista no pague su arranque.
 Stderr escribe `arranque de pista: N ms` en cada una.
@@ -113,11 +120,14 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   - **Un solo desenfoque** para las tres islas: se captura la franja de la barra y se recorta con la
     forma de las islas (`shapes`); un desenfoque por isla costaba más memoria.
   - **«Me gusta»**: pulsarlo lo da en la cuenta de YouTube Music y pulsarlo otra vez lo quita
-    (`Library.like(id, titulo, gusta)`). Está lleno si la canción está en la sección «Me gusta»,
-    salvo que se acabe de dar o quitar aquí o con la mascota (`likeOverride`, que manda hasta que
-    llega la sección nueva). Mientras va la petición no acepta otro clic (`likePending`): dos
-    peticiones a la vez podían llegar en desorden. Si falla, vuelve a como estaba; el aviso del
-    resultado lo da el menú contextual.
+    (`Library.like(id, titulo, gusta)`), con transición suave de color y un micro-latido único
+    (1,0 → 1,22 → 1,0 en 240 ms, omitido en `Theme.reducedMotion`) al activarlo. Está lleno si la
+    canción está en la sección «Me gusta», salvo que se acabe de dar o quitar aquí o con la mascota
+    (`likeOverride`, que manda hasta que llega la sección nueva). Mientras va la petición no acepta
+    otro clic (`likePending`): dos peticiones a la vez podían llegar en desorden. Si falla, vuelve
+    a como estaba; el aviso del resultado sale en `ToastStack`. Los botones de la barra heredan la
+    compresión táctil `pressed` y la transición de color de `IconButton`
+    ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
   - **Aleatorio** baraja lo que queda de la cola detrás de la que suena (`Player.shuffleQueue`);
     es una acción, no un modo que se active y desactive.
 - `QueueList.qml`: la cola del panel y de «Sonando», con filas `TrackRow`
@@ -163,6 +173,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Siguiente pedida por el usuario (`saltada`) o al acabar la pista | [`next`](../../src/player.rs), [`advance`](../../src/player.rs) |
 | Lanzar mpv | [`spawn`](../../src/audio.rs) |
 | Eventos de mpv | [`read_events`](../../src/audio.rs) |
+| Fin de una escucha y tiempo escuchado | [`cerrar_escucha`](../../src/player.rs), [`seguir_escucha`](../../src/player.rs) |
 | `PATH` ampliado | [`search_path`](../../src/audio.rs) |
 | Lanzar un proceso auxiliar (sin consola en Windows) | [`command`](../../src/audio.rs) |
 | Tubería de mpv en Windows | [`socket_path`](../../src/audio.rs), [`Tuberia`](../../src/tuberia.rs) |
@@ -190,7 +201,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-22, en Windows 11: mpv por la tubería con `--probe play` desde la app instalada y desde `target\release` sin mpv al lado ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-04, respuesta táctil, `ColorAnimation` y micro-latido de «Me gusta» en `PlayerBar` ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros); nada en `player.rs`; se prueban con `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.

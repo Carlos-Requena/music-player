@@ -4,7 +4,7 @@ titulo: Letra sincronizada
 resumen: Letra de LRCLIB, NetEase y Kugou, a elegir, palabra a palabra con los tiempos reales de cada sílaba, al estilo Better Lyrics, con tres calidades y retraso ajustable por canción.
 archivos: [src/lyrics.rs, qml/LyricsView.qml, qml/LyricsTiming.qml]
 opciones: [letraOrigen, letraSinTiempos, letraCalidad, letraTamano, letraFuente, letraPeso, letraAlineacion, letraAnimada, retraso:*, origen:*]
-adr: [ADR-13, ADR-18]
+adr: [ADR-13, ADR-18, ADR-26]
 ---
 
 # Letra sincronizada
@@ -59,6 +59,11 @@ retraso, bajo la propia letra.
   título se limpia antes (`clean_title`: 『』, 「」, paréntesis, «-TV ver.-», el artista delante).
 - **Créditos fuera:** NetEase y Kugou ponen «作词: …» o «Composed by: …» como primeras líneas;
   `without_credits` las quita.
+- **Movimiento reducido (`Theme.reducedMotion`)**
+  ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)): desactiva la
+  cascada entre líneas, el encogimiento de inactivas, la elevación de palabras y la respiración de
+  los puntos de pausa, manteniendo cero `HoverHandler` por línea. `LyricsTiming` aplica compresión
+  táctil `pressed` en sus controles discretos.
 - **Un solo gestor de clics para toda la vista**, que calcula la línea con `childAt`, y **sin
   «hover»**: un gestor por línea sobre contenido animado subía la CPU a ~25 %
   ([TRAMPAS](../TRAMPAS.md#qt-quick-y-qml)).
@@ -150,7 +155,7 @@ Pro con pantalla ProMotion, ventana 1440×900 en Retina, release, audio local
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-21, tamaños de `Theme` en el aviso y el pie de retraso ([historial](../history/verificacion/letra.md)).
+- **Última verificación:** 2026-12-04, respeto de `Theme.reducedMotion` en `LyricsView` y micro-press en `LyricsTiming` ([historial](../history/verificacion/letra.md)).
 - **Pruebas:** `mod tests` de `src/lyrics.rs` (pausas e intro, LRC con palabras, KRC y YRC,
   créditos, limpieza del título, elección por duración, orden de las fuentes).
 - **Sin verificar:** el barrido con el audio real de YouTube (pedía sesión: se midió con un audio

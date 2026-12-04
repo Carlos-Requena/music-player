@@ -70,7 +70,8 @@ Item {
         queued = then || ""
         flashTimer.interval = 1000 * (pose(name).segundos || seconds[name] || 2.5)
         flashTimer.restart()
-        hop.restart()
+        if (!Theme.reducedMotion)
+            hop.restart()
     }
     Timer {
         id: flashTimer
@@ -134,7 +135,7 @@ Item {
     readonly property var current: pose(mood)
     readonly property string source: Theme.mascotImage(current.imagen)
     readonly property real tall: current.alto || baseTall
-    onSourceChanged: hop.restart()
+    onSourceChanged: if (!Theme.reducedMotion) hop.restart()
 
     implicitWidth: image.status === Image.Ready ? tall * image.implicitWidth / image.implicitHeight : tall
     implicitHeight: tall
@@ -205,21 +206,47 @@ Item {
         transform: [
             Scale {
                 origin.x: image.width / 2
+                origin.y: image.height
                 xScale: Theme.mascot && Theme.mascot.espejo ? -1 : 1
+                yScale: !Theme.reducedMotion && mascotTap.pressed ? 0.94 : 1
+
+                Behavior on yScale {
+                    enabled: !Theme.reducedMotion
+                    NumberAnimation {
+                        duration: Theme.animPress
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.easeOutCurve
+                    }
+                }
             },
             Translate { id: lift }
         ]
     }
 
-    // Saltito al cambiar de pose.
+    // Saltito al cambiar de pose, con aterrizaje suavizado.
     SequentialAnimation {
         id: hop
-        NumberAnimation { target: lift; property: "y"; to: -10; duration: 110; easing.type: Easing.OutQuad }
-        NumberAnimation { target: lift; property: "y"; to: 0; duration: 260; easing.type: Easing.OutBounce }
+        NumberAnimation {
+            target: lift
+            property: "y"
+            to: -10
+            duration: Theme.animPress
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+        NumberAnimation {
+            target: lift
+            property: "y"
+            to: 0
+            duration: Theme.animNormal
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
     }
 
     // Se queda el clic: lo que haya debajo (una tarjeta) no lo recibe.
     TapHandler {
+        id: mascotTap
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: root.poke()
     }

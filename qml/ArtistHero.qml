@@ -115,6 +115,26 @@ Item {
             x: Math.max(16, Math.min(root.width - width - 16, root.cx + Math.cos(angle) * reach - width / 2))
             y: Math.max(8, root.cy + Math.sin(angle) * root.ringOuter * 0.82 - height / 2)
             tint: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.72)
+            scale: !Theme.reducedMotion && cardTap.pressed ? Theme.pressScale : 1
+            transform: Translate {
+                y: !Theme.reducedMotion && cardHover.hovered && !cardTap.pressed ? -2 : 0
+                Behavior on y {
+                    enabled: !Theme.reducedMotion
+                    NumberAnimation {
+                        duration: Theme.animFast
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.easeOutCurve
+                    }
+                }
+            }
+            Behavior on scale {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animPress
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
 
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
@@ -129,6 +149,8 @@ Item {
                 color: "transparent"
                 border.width: 1
                 border.color: cardHover.hovered ? Theme.glassBorder : Qt.rgba(1, 1, 1, 0.08)
+
+                Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
             }
 
             FocusRing {
@@ -179,6 +201,16 @@ Item {
                 height: 40
                 radius: height / 2
                 color: root.shade(0.42, 1)
+                scale: !Theme.reducedMotion && cardHover.hovered ? 1.06 : 1
+
+                Behavior on scale {
+                    enabled: !Theme.reducedMotion
+                    NumberAnimation {
+                        duration: Theme.animPress
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.easeOutCurve
+                    }
+                }
 
                 Icon {
                     anchors.centerIn: parent
@@ -201,6 +233,7 @@ Item {
             }
 
             TapHandler {
+                id: cardTap
                 gesturePolicy: TapHandler.ReleaseWithinBounds
                 onTapped: root.play(card.index, false)
             }

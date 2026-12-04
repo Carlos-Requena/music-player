@@ -7,8 +7,20 @@ import app.musicplayer
 Item {
     id: root
 
+    property bool open: false
     property Item backdrop: null
     signal closed()
+
+    property real shown: open ? 1 : 0
+    Behavior on shown {
+        enabled: !Theme.reducedMotion
+        NumberAnimation {
+            duration: root.open ? Theme.animNormal : Theme.animExit
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+    }
+    visible: shown > 0.001
 
     // El panel de la hoja (la mascota se apoya en su borde inferior izquierdo).
     readonly property Item panel: sheet
@@ -56,6 +68,9 @@ Item {
           fallback: "no", options: [{ id: "no", label: "No" }, { id: "si", label: "Sí" }] },
         { cat: "apariencia", key: "desenfoque", label: "Desenfoque", hint: "Desactivarlo ahorra memoria y batería.", fallback: "si",
           options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] },
+        { cat: "apariencia", key: "movimiento", label: "Movimiento",
+          hint: "Reducido desactiva escalas, desplazamientos y cascadas en toda la interfaz.",
+          fallback: "normal", options: [{ id: "normal", label: "Normal" }, { id: "reducido", label: "Reducido" }] },
         { cat: "apariencia", key: "esquinas", label: "Esquinas de las carátulas",
           hint: "Redondeadas: con el radio de la skin. Los artistas van siempre en círculo.",
           fallback: "redondeadas", options: [{ id: "redondeadas", label: "Redondeadas" }, { id: "cuadradas", label: "Cuadradas" }] },
@@ -207,6 +222,18 @@ Item {
         border.width: 1
         border.color: hovered ? Theme.textFaint : (colors.bordeVidrio || Theme.glassBorder)
         clip: true
+        transform: Translate {
+            y: !Theme.reducedMotion && preview.hovered ? -2 : 0
+            Behavior on y {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animPress
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
+        }
+        Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
 
         Image {
             anchors.fill: parent
@@ -268,6 +295,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: Theme.scrim
+        opacity: root.shown
     }
 
     // La rueda no llega al escenario: la lista de opciones la usa si puede desplazarse y, si no
@@ -303,6 +331,7 @@ Item {
         }
     }
 
+    // Sin escalar el vidrio con `backdrop` activo (ADR-26): solo opacidad y desplazamiento suave.
     Glass {
         id: sheet
         anchors.centerIn: parent
@@ -312,6 +341,8 @@ Item {
         radius: Theme.radiusL
         tint: Theme.glassStrong
         backdrop: root.backdrop
+        opacity: root.shown
+        transform: Translate { y: Theme.reducedMotion ? 0 : (1 - root.shown) * 10 }
 
         Item {
             id: header
@@ -673,8 +704,19 @@ Item {
                             }
 
                             TapHandler {
+                                id: skinTap
                                 gesturePolicy: TapHandler.ReleaseWithinBounds
                                 onTapped: AppSettings.elegirSkin(skinCard.modelData.id)
+                            }
+
+                            scale: !Theme.reducedMotion && skinTap.pressed ? Theme.pressScale : 1
+                            Behavior on scale {
+                                enabled: !Theme.reducedMotion
+                                NumberAnimation {
+                                    duration: Theme.animPress
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Theme.easeOutCurve
+                                }
                             }
                         }
                     }
@@ -790,8 +832,19 @@ Item {
                             }
 
                             TapHandler {
+                                id: mascotTap
                                 gesturePolicy: TapHandler.ReleaseWithinBounds
                                 onTapped: AppSettings.elegirMascota(mascotCard.modelData.id)
+                            }
+
+                            scale: !Theme.reducedMotion && mascotTap.pressed ? Theme.pressScale : 1
+                            Behavior on scale {
+                                enabled: !Theme.reducedMotion
+                                NumberAnimation {
+                                    duration: Theme.animPress
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Theme.easeOutCurve
+                                }
                             }
                         }
                     }
@@ -1305,6 +1358,7 @@ Item {
                                         color: band.gain === 0 ? Theme.textMuted : Theme.text
                                         font.pixelSize: Theme.fontSmall
                                         font.weight: Font.DemiBold
+                                        font.features: ({ "tnum": 1 })
                                     }
 
                                     // El deslizador de siempre, girado: arriba sube la banda.
@@ -1391,13 +1445,14 @@ Item {
                         color: effects.boost === 0 ? Theme.textMuted : Theme.text
                         font.pixelSize: Theme.fontBase
                         font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
                     }
                 }
             }
         }
         }
 
-        // Pie de la hoja compacta: la descripción de la opción bajo el ratón.
+        // Pie de la hoja compacta: la descripción de la opción bajo el ratón, con fundido suave.
         Text {
             id: hintBar
             visible: root.compact
@@ -1413,6 +1468,21 @@ Item {
             wrapMode: Text.WordWrap
             maximumLineCount: 2
             elide: Text.ElideRight
+
+            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+            onTextChanged: if (!Theme.reducedMotion && root.compact) hintFade.restart()
+
+            NumberAnimation {
+                id: hintFade
+                target: hintBar
+                property: "opacity"
+                from: 0.45
+                to: 1
+                duration: Theme.animFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
         }
     }
 }
