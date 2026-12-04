@@ -5,6 +5,27 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/h
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Interfaz completa de Historia musical (Estilo 3: Río Cromático)
+
+- **Cómo:** en macOS (Apple Silicon), `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test`
+  (81 pruebas en verde), `python3 scripts/docs.py index && python3 scripts/docs.py check` en verde,
+  comprobación automática de cero emojis Unicode en `qml/*.qml`, y 11 capturas `--shot` aisladas
+  (`HOME=$(mktemp -d) MUSICPLAYER_SILENT=1 --demo-historia`) revisadas visualmente: Río Cromático
+  en Vidrio (`mes` en diciembre y noviembre mediante clic simulado, y `ano`), en Neón (`mes`) y en
+  Grafito (`ano`), Recopilación Mensual en cuadrícula anual y ficha abierta de `2026-03`, Patrones,
+  Hitos, «Tu año 2026» a pantalla completa y Opciones › Reproducción (`Guardar historia local`).
+- **Resultado:** cero errores y cero avisos de QML en stderr en las 11 ejecuciones. La revisión a
+  ojo detectó y corrigió el enfoque inicial del cajón del día en `RioCromatico` (orden de evaluación
+  de `linea.puntos`), el recorte de las etiquetas `00/06/12/18` del reloj circadiano 24 h en
+  `PatronesHitosView`, el factor `× 100` en `comparativa.deltaPorcentaje` (`+98 %` en marzo de 2026),
+  las fechas en los banners de huecos y tres avisos de propiedades QML (`ResumenMesView`,
+  `PatronesHitosView`, `TuAnoView`).
+- **No verificado:** carátulas reales de red, reproducción real vía `Historia.tracksReady`, fichas
+  M2 (`ArtistHero`) y M3 (`NowPlayingView`) con escuchas reales, guardado en disco mediante los
+  diálogos nativos (importar, exportar JSON/CSV y tarjeta PNG), skin Medianoche, modo `ambiente:
+  plano` y `movimiento: reducido` en captura, Linux, Windows y medición de memoria con la sección
+  abierta.
+
 ## 2026-12-04 · Núcleo Rust de la Historia (sin interfaz)
 
 - **Cómo:** en el Mac del propietario (Apple Silicon), rama `t3/historia-musical-nucleo-rust`:

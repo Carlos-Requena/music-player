@@ -225,8 +225,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   en la barra o en Opciones.
 - **[resolucion](resolucion.md)** (`resolver`, `stream`, `daemon` en `--probe`): las sondas sin
   ventana.
-- **[historia](historia.md)** (`historia::sonda`, `historia::activar_demo`): `--probe historia` y
-  `--demo-historia`.
+- **[historia](historia.md)** (`historia::sonda`, `historia::activar_demo`, `HistoriaView`, `TuAnoView`, `Historia`): `--probe historia`, `--demo-historia`, sección Historia, «Tu año», indicador de incógnito en `TopNav` y contador de escucha en `NowPlayingView`.
 - **[sesion](sesion.md)** (`Account`, `login_window`): la cuenta y la ventana de macOS.
 - **[plugins](plugins.md)** (`Plugins`): arranque de los plugins.
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, botones, `Tabs`): la rueda del panel de la temporal y los controles de la ventana.

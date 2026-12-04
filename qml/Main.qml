@@ -8,13 +8,16 @@ Window {
 
     // Sección visible: una de `Catalog.sections` o "buscar" (resultados de búsqueda).
     property string section: "inicio"
-    // El historial cambia al escuchar: se vuelve a pedir cada vez que se abre su sección.
-    onSectionChanged: if (section === "historial") Library.loadHistorial()
+    property bool historiaVisited: false
+    onSectionChanged: if (section === "historial") historiaVisited = true
     // Fuente de Explorar (ListenBrainz o YouTube Music): al cambiarla se vuelve a cargar.
     readonly property string explorarFuente: AppSettings.opcion("explorarFuente", AppSettings.revision)
     onExplorarFuenteChanged: Library.load()
     property bool settingsOpen: false
     property bool inspecting: false
+    property bool tuAnoOpen: false
+    property int tuAnoYear: 0
+    readonly property bool historiaEditing: historiaLoader.item ? historiaLoader.item.editingText : false
     readonly property bool detailOpen: Catalog.detalle !== null
     // Panel de letra y cola: arranca oculto (lo pidió el propietario) y se abre con su botón de la
     // barra. Depuración: `--panel` arranca con él abierto.
@@ -207,6 +210,14 @@ Window {
             minimizeTimer.start()
         if (arg("--section") !== "")
             section = arg("--section")
+        if (arg("--historia-tab") !== "" || arg("--historia-mes") !== "" || arg("--historia-escala") !== "") {
+            section = "historial"
+            if (arg("--historia-tab") === "tuano") {
+                tuAnoYear = 0
+                tuAnoOpen = true
+                Historia.loadTuAno(0)
+            }
+        }
         if (arg("--search") !== "")
             search(arg("--search"))
         // Depuración: `--play ID [--play-title texto]` reproduce esa canción al arrancar.
@@ -293,14 +304,15 @@ Window {
         }
     }
 
-    Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !searchField.editing; onActivated: Player.toggle() }
-    Shortcut { sequence: "V"; enabled: !win.settingsOpen && !win.detailOpen && !searchField.editing; onActivated: win.cycleView() }
-    Shortcut { sequence: "M"; enabled: !win.settingsOpen && !searchField.editing; onActivated: win.showMini() }
-    Shortcut { sequence: "I"; enabled: !win.settingsOpen && !win.detailOpen && !searchField.editing; onActivated: win.inspect(sectionView.currentItem) }
-    Shortcut { sequences: [StandardKey.Find]; enabled: !win.settingsOpen; onActivated: searchField.edit() }
+    Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !searchField.editing && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
+    Shortcut { sequence: "V"; enabled: !win.settingsOpen && !win.detailOpen && !searchField.editing && win.section !== "historial" && !win.tuAnoOpen; onActivated: win.cycleView() }
+    Shortcut { sequence: "M"; enabled: !win.settingsOpen && !searchField.editing && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
+    Shortcut { sequence: "I"; enabled: !win.settingsOpen && !win.detailOpen && !searchField.editing && win.section !== "historial" && !win.tuAnoOpen; onActivated: win.inspect(sectionView.currentItem) }
+    Shortcut { sequences: [StandardKey.Find]; enabled: !win.settingsOpen && !win.tuAnoOpen; onActivated: searchField.edit() }
     Shortcut { sequences: [StandardKey.Preferences]; onActivated: win.settingsOpen = true }
     Shortcut { sequence: "Escape"; enabled: win.settingsOpen; onActivated: win.closeSettings() }
-    Shortcut { sequence: "Escape"; enabled: win.nowOpen && !win.settingsOpen; onActivated: win.nowOpen = false }
+    Shortcut { sequence: "Escape"; enabled: win.tuAnoOpen && !win.settingsOpen; onActivated: win.tuAnoOpen = false }
+    Shortcut { sequence: "Escape"; enabled: win.nowOpen && !win.settingsOpen && !win.tuAnoOpen; onActivated: win.nowOpen = false }
 
     // Sondas de color para el modo ambiente; quedan tapadas por el fondo.
     TintProbe {
@@ -320,7 +332,7 @@ Window {
     Item {
         id: stage
         anchors.fill: parent
-        visible: !nowPlayingView.covering
+        visible: !nowPlayingView.covering && !tuAnoView.covering
         onVisibleChanged: {
             if (visible && !win.settingsOpen && !win.detailOpen && !win.inspecting && !searchField.editing)
                 sectionView.forceActiveFocus()
@@ -370,9 +382,9 @@ Window {
             height: win.height - y - win.barHeight - 2 * Theme.gap
             section: win.section
             view: win.view
-            focus: true
-            // Oculta bajo el detalle: no se pinta ni se transparenta.
-            visible: !win.detailOpen
+            focus: win.section !== "historial"
+            // Oculta bajo el detalle o en Historia (que monta su propia vista): no se pinta ni se transparenta.
+            visible: !win.detailOpen && win.section !== "historial"
 
             onActivated: item => win.choose(item)
             onHinted: (item, on) => on ? win.hint(item) : win.unhint(item)
@@ -476,6 +488,41 @@ Window {
             Behavior on width { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
         }
 
+        // Historia musical: línea temporal (Río Cromático), recopilaciones mensuales, patrones e hitos.
+        Loader {
+            id: historiaLoader
+            active: win.historiaVisited || win.section === "historial"
+            visible: win.section === "historial" && !win.detailOpen
+            x: win.stageX
+            y: 84
+            width: win.stageWidth
+            height: win.height - y - win.barHeight - 2 * Theme.gap
+            focus: visible
+
+            Behavior on width { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
+
+            sourceComponent: HistoriaView {
+                initialTab: {
+                    const t = win.arg("--historia-tab")
+                    if (win.arg("--historia-mes") !== "")
+                        return "meses"
+                    return t === "meses" || t === "patrones" || t === "hitos" ? t : "linea"
+                }
+                initialMes: win.arg("--historia-mes")
+                initialEscala: {
+                    const e = win.arg("--historia-escala")
+                    return e === "ano" || e === "mes" || e === "semana" || e === "dia" ? e : "mes"
+                }
+                onTuAnoRequested: anio => {
+                    win.tuAnoYear = anio
+                    win.tuAnoOpen = true
+                    Historia.loadTuAno(anio)
+                }
+                onNotified: (text, id, error) => toastStack.show(text, id, error)
+                onOpenRelatedRequested: (item, que) => win.openRelated(item, que)
+            }
+        }
+
         // Cabecera de los resultados de búsqueda. Las secciones no llevan cabecera (la navegación
         // ya dice dónde estás); la búsqueda sí, porque ninguna pestaña está elegida (ADR-23).
         Text {
@@ -514,7 +561,7 @@ Window {
         // Estado de la sección cuando aún no hay nada que mostrar.
         EmptyState {
             readonly property bool needsLogin: Catalog.needsAccount(win.section) && !Account.signedIn
-            visible: sectionView.zonas.length === 0 && !win.detailOpen
+            visible: sectionView.zonas.length === 0 && !win.detailOpen && win.section !== "historial"
             x: win.stageX + (win.stageWidth - width) / 2
             y: win.height * 0.36
             width: Math.min(480, win.stageWidth - 2 * Theme.margin)
@@ -677,12 +724,23 @@ Window {
         id: viewSwitcher
         x: win.stageX + win.stageWidth - width - Theme.margin
         y: 16
-        // Con un detalle abierto no cambia nada que se vea: se oculta.
-        visible: !win.detailOpen
+        // Con un detalle abierto o en Historia no cambia nada que se vea: se oculta.
+        visible: !win.detailOpen && win.section !== "historial"
         view: win.view
         onPicked: view => win.setView(view)
 
         Behavior on x { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
+    }
+
+    Connections {
+        target: Historia
+        function onTracksReady(titulo, tracksJson) {
+            Player.playTracks(tracksJson, 0, false)
+            toastStack.show(titulo !== "" ? "Reproduciendo «" + titulo + "»" : "Reproduciendo selección de Historia", "historia", false)
+        }
+        function onAviso(mensaje, esError) {
+            toastStack.show(mensaje, "historia", esError)
+        }
     }
 
     NowPlayingPanel {
@@ -696,7 +754,7 @@ Window {
         opacity: win.showPanel ? 1 : 0
         // Tapado por «Sonando» tampoco se pinta (con su letra en marcha costaba tanto como la de
         // «Sonando»).
-        visible: opacity > 0 && !nowPlayingView.covering
+        visible: opacity > 0 && !nowPlayingView.covering && !tuAnoView.covering
 
         Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
     }
@@ -764,6 +822,16 @@ Window {
             win.inspecting = false
             detailView.forceActiveFocus()
         }
+    }
+
+    TuAnoView {
+        id: tuAnoView
+        anchors.fill: parent
+        z: 8
+        open: win.tuAnoOpen
+        anio: win.tuAnoYear
+        focus: open
+        onCloseRequested: win.tuAnoOpen = false
     }
 
     MiniPlayer {

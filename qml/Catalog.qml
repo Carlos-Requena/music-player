@@ -13,7 +13,7 @@ QtObject {
         { id: "playlists", label: "Playlists", cuenta: true },
         { id: "albumes", label: "Álbumes" },
         { id: "megusta", label: "Me gusta", cuenta: true },
-        { id: "historial", label: "Historial", cuenta: true }
+        { id: "historial", label: "Historia" }
     ]
 
     readonly property var views: [

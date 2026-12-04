@@ -1,0 +1,506 @@
+import QtQuick
+import QtQuick.Dialogs
+import app.musicplayer
+
+// Sección «Historia»: línea temporal (Río Cromático), recopilaciones mensuales, patrones e hitos.
+// Carga cada pestaña bajo demanda y mantiene 0 % CPU en reposo.
+FocusScope {
+    id: root
+
+    property string initialTab: "linea"
+    property string initialMes: ""
+    property string initialEscala: "mes"
+    property bool editingText: false
+
+    signal tuAnoRequested(int anio)
+    signal notified(string text, string id, bool error)
+    signal openRelatedRequested(var item, string que)
+
+    property string tab: initialTab
+    property string escala: initialEscala
+    property string rangoPatrones: "ano"
+
+    property bool loadedLinea: false
+    property bool loadedMeses: false
+    property bool loadedPatrones: false
+    property bool loadedHitos: false
+
+    function parseObj(json) {
+        if (!json || json === "" || json === "{}")
+            return ({})
+        try {
+            return JSON.parse(json)
+        } catch (error) {
+            return ({})
+        }
+    }
+
+    function formatNumber(n) {
+        const value = Math.round(Number(n) || 0)
+        return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F")
+    }
+
+    readonly property var estado: parseObj(Historia.estadoJson)
+    readonly property var lineaData: parseObj(Historia.lineaJson)
+    readonly property var mesesData: parseObj(Historia.mesesJson)
+    readonly property bool estadoListo: Historia.estadoJson !== "" && Historia.estadoJson !== "{}"
+    readonly property int totalEscuchas: estado.escuchas !== undefined ? estado.escuchas : 0
+    readonly property bool isEmpty: estadoListo && totalEscuchas === 0 && !estado.error
+
+    // Año de referencia para el botón «Tu año» (en demo es 2026; en real, el año actual de la historia).
+    readonly property int currentYear: {
+        if (lineaData && lineaData.hoy && lineaData.hoy.length >= 4)
+            return parseInt(lineaData.hoy.slice(0, 4))
+        if (mesesData && mesesData.anio > 0)
+            return mesesData.anio
+        if (estado && estado.desde && estado.desde.length >= 4)
+            return Math.max(parseInt(estado.desde.slice(0, 4)), new Date().getFullYear())
+        return new Date().getFullYear()
+    }
+
+    readonly property string statusSummary: {
+        if (estado.tarea && estado.tarea.texto)
+            return estado.tarea.texto
+        if (estado.error)
+            return "Historia no disponible"
+        const base = formatNumber(totalEscuchas) + " escuchas"
+        return estado.demo ? "Demo · " + base : base
+    }
+
+    function ensureTabLoaded(targetTab) {
+        if (targetTab === "linea" && !loadedLinea) {
+            loadedLinea = true
+            Historia.loadLinea(escala, "", "")
+        } else if (targetTab === "meses" && !loadedMeses) {
+            loadedMeses = true
+            const y = initialMes !== "" && initialMes.length >= 4 ? parseInt(initialMes.slice(0, 4)) : 0
+            Historia.loadMeses(y)
+            if (initialMes !== "")
+                Historia.loadResumenMes(initialMes)
+        } else if (targetTab === "patrones" && !loadedPatrones) {
+            loadedPatrones = true
+            loadPatronesActual()
+        } else if (targetTab === "hitos" && !loadedHitos) {
+            loadedHitos = true
+            Historia.loadHitos()
+        }
+    }
+
+    function loadPatronesActual() {
+        const arg = rangoPatrones === "ano" ? ("ano:" + currentYear)
+                  : rangoPatrones === "90d" ? "90d"
+                  : "todo"
+        Historia.loadPatrones(arg)
+    }
+
+    function selectTab(nextTab) {
+        if (tab === nextTab)
+            return
+        tab = nextTab
+        ensureTabLoaded(nextTab)
+        triggerTabFade()
+    }
+
+    function setEscala(nextEscala) {
+        if (escala === nextEscala)
+            return
+        escala = nextEscala
+        loadedLinea = true
+        const fecha = rioView.currentAnchorDate || ""
+        Historia.loadLinea(escala, fecha, "")
+    }
+
+    function setRangoPatrones(nextRango) {
+        if (rangoPatrones === nextRango)
+            return
+        rangoPatrones = nextRango
+        loadedPatrones = true
+        loadPatronesActual()
+    }
+
+    function jumpToDateInLinea(fechaIso) {
+        escala = "mes"
+        tab = "linea"
+        loadedLinea = true
+        rioView.pendingFocusDate = fechaIso
+        Historia.loadLinea("mes", fechaIso, "")
+        Historia.loadDia(fechaIso)
+        triggerTabFade()
+    }
+
+    function triggerTabFade() {
+        if (Theme.reducedMotion) {
+            tabFade.stop()
+            contentArea.opacity = 1
+            return
+        }
+        tabFade.restart()
+    }
+
+    function openImportDialog() {
+        importDialogLoader.active = true
+        importDialogLoader.item.open()
+    }
+
+    function openExportDialog() {
+        exportDialogLoader.active = true
+        exportDialogLoader.item.open()
+    }
+
+    Component.onCompleted: {
+        // Siempre pedimos al menos la pestaña inicial al abrir Historia.
+        ensureTabLoaded(tab)
+    }
+
+    Connections {
+        target: Historia
+        function onEstadoJsonChanged() {
+            // Al terminar una importación o recibir datos por primera vez, refresca la vista activa.
+            const st = root.parseObj(Historia.estadoJson)
+            if (st.escuchas > 0 && root.tab === "linea" && (!root.lineaData || !root.lineaData.puntos)) {
+                root.loadedLinea = true
+                Historia.loadLinea(root.escala, "", "")
+            }
+        }
+    }
+
+    NumberAnimation {
+        id: tabFade
+        target: contentArea
+        property: "opacity"
+        from: 0
+        to: 1
+        duration: Theme.animFast
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.easeOutCurve
+    }
+
+    // ── Franja superior de Historia (HistoriaBar) ───────────────────────────────────────────
+    Item {
+        id: historiaBar
+        x: Theme.margin
+        y: 0
+        width: parent.width - 2 * Theme.margin
+        height: Theme.hit + 8
+
+        // Izquierda: navegación de pestañas (regla de dos: píldora blanca).
+        Tabs {
+            id: sectionTabs
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            navigate: true
+            well: true
+            current: root.tab
+            tabs: [
+                { id: "linea", label: "Línea" },
+                { id: "meses", label: "Meses" },
+                { id: "patrones", label: "Patrones" },
+                { id: "hitos", label: "Hitos" }
+            ]
+            onPicked: id => root.selectTab(id)
+        }
+
+        // Derecha: selector de escala/rango, «Tu año», estado discreto y acciones.
+        Row {
+            id: rightControls
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+
+            // Selector de escala en Línea (regla de dos: vidrio claro).
+            Tabs {
+                visible: root.tab === "linea" && !root.isEmpty
+                anchors.verticalCenter: parent.verticalCenter
+                navigate: false
+                well: true
+                current: root.escala === "semana" ? "mes" : root.escala
+                tabs: [
+                    { id: "ano", label: "Año" },
+                    { id: "mes", label: "Mes" },
+                    { id: "dia", label: "Día" }
+                ]
+                onPicked: id => root.setEscala(id)
+            }
+
+            // Selector de rango en Patrones (regla de dos: vidrio claro).
+            Tabs {
+                visible: root.tab === "patrones" && !root.isEmpty
+                anchors.verticalCenter: parent.verticalCenter
+                navigate: false
+                well: true
+                current: root.rangoPatrones
+                tabs: [
+                    { id: "ano", label: "Año" },
+                    { id: "90d", label: "90 días" },
+                    { id: "todo", label: "Todo" }
+                ]
+                onPicked: id => root.setRangoPatrones(id)
+            }
+
+            // Botón destacado «Tu año <anio>».
+            Item {
+                id: tuAnoButton
+                visible: !root.isEmpty
+                anchors.verticalCenter: parent.verticalCenter
+                width: tuAnoRow.implicitWidth + 28
+                height: Theme.hit
+                activeFocusOnTab: true
+                scale: !Theme.reducedMotion && tuAnoTap.pressed ? Theme.pressScale : 1
+
+                Behavior on scale {
+                    enabled: !Theme.reducedMotion
+                    NumberAnimation {
+                        duration: Theme.animPress
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.easeOutCurve
+                    }
+                }
+
+                Accessible.role: Accessible.Button
+                Accessible.name: "Abrir Tu año " + root.currentYear
+                Accessible.onPressAction: root.tuAnoRequested(root.currentYear)
+                Keys.onReturnPressed: root.tuAnoRequested(root.currentYear)
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: tuAnoHover.hovered
+                           ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28)
+                           : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16)
+                    border.width: 1
+                    border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.65)
+
+                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                }
+
+                FocusRing {
+                    shown: tuAnoButton.activeFocus
+                    corner: height / 2
+                }
+
+                Row {
+                    id: tuAnoRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        path: Theme.iconSparkle
+                        size: 16
+                        color: Theme.accent
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Tu año " + root.currentYear
+                        color: Theme.text
+                        font.pixelSize: Theme.fontSmall
+                        font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
+                    }
+                }
+
+                HoverHandler {
+                    id: tuAnoHover
+                    cursorShape: Qt.PointingHandCursor
+                }
+
+                TapHandler {
+                    id: tuAnoTap
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                    onTapped: root.tuAnoRequested(root.currentYear)
+                }
+            }
+
+            // Pastilla discreta de estado y total de escuchas.
+            Rectangle {
+                visible: root.estadoListo && historiaBar.width >= 1200
+                anchors.verticalCenter: parent.verticalCenter
+                width: statusRow.implicitWidth + 20
+                height: 32
+                radius: height / 2
+                color: Theme.well
+                border.width: 1
+                border.color: Theme.glassBorder
+
+                Row {
+                    id: statusRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 6
+                        height: 6
+                        radius: width / 2
+                        color: root.estado.error ? Theme.error
+                             : Historia.incognito ? Theme.accent
+                             : root.estado.activa === false ? Theme.textFaint
+                             : Theme.accent
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.statusSummary
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontMini
+                        font.features: ({ "tnum": 1 })
+                    }
+                }
+            }
+
+            IconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: Theme.iconRefresh
+                label: "Sincronizar fuentes de Historia"
+                solid: true
+                onClicked: Historia.syncNow()
+            }
+
+            IconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: Theme.iconImport
+                label: "Importar historial desde archivo"
+                solid: true
+                onClicked: root.openImportDialog()
+            }
+
+            IconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: Theme.iconExport
+                label: "Exportar historia musical"
+                solid: true
+                onClicked: root.openExportDialog()
+            }
+
+            IconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: Theme.iconIncognito
+                label: Historia.incognito ? "Desactivar modo incógnito" : "Activar modo incógnito"
+                solid: true
+                active: Historia.incognito
+                onClicked: Historia.setIncognito(!Historia.incognito)
+            }
+        }
+    }
+
+    // ── Área de contenido principal ─────────────────────────────────────────────────────────
+    Item {
+        id: contentArea
+        x: 0
+        y: historiaBar.height + 12
+        width: parent.width
+        height: parent.height - y
+
+        // Estado vacío cuando no hay ninguna escucha guardada todavía.
+        Item {
+            anchors.fill: parent
+            visible: root.isEmpty
+
+            Column {
+                anchors.centerIn: parent
+                width: Math.min(500, parent.width - 2 * Theme.margin)
+                spacing: 18
+
+                EmptyState {
+                    width: parent.width
+                    icon: Theme.iconWaveform
+                    text: "Tu historia musical aún está vacía. Escucha canciones en el reproductor, sincroniza tus cuentas conectadas o importa tu historial de Google Takeout, Last.fm o ListenBrainz."
+                    action: "Importar archivo"
+                    actionIcon: Theme.iconImport
+                    onTriggered: root.openImportDialog()
+                }
+
+                PillButton {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "Sincronizar ahora"
+                    icon: Theme.iconRefresh
+                    onClicked: Historia.syncNow()
+                }
+            }
+        }
+
+        // 1. Línea temporal — Estilo 3: Río Cromático
+        RioCromatico {
+            id: rioView
+            anchors.fill: parent
+            visible: !root.isEmpty && root.tab === "linea"
+            escala: root.escala
+            onImportRequested: root.openImportDialog()
+            onOpenRelatedRequested: (item, que) => root.openRelatedRequested(item, que)
+            onEscalaChangeRequested: nextEscala => root.setEscala(nextEscala)
+        }
+
+        // 2. Recopilación Mensual
+        ResumenMesView {
+            id: resumenView
+            anchors.fill: parent
+            visible: !root.isEmpty && root.tab === "meses"
+            initialMes: root.initialMes
+            onEditingChanged: editing => root.editingText = editing
+            onDayRequested: fechaIso => root.jumpToDateInLinea(fechaIso)
+            onNotified: (text, id, error) => root.notified(text, id, error)
+        }
+
+        // 3. Patrones
+        PatronesHitosView {
+            id: patronesView
+            anchors.fill: parent
+            visible: !root.isEmpty && root.tab === "patrones"
+            mode: "patrones"
+            onDayRequested: fechaIso => root.jumpToDateInLinea(fechaIso)
+        }
+
+        // 4. Hitos y Memoria
+        PatronesHitosView {
+            id: hitosView
+            anchors.fill: parent
+            visible: !root.isEmpty && root.tab === "hitos"
+            mode: "hitos"
+            onDayRequested: fechaIso => root.jumpToDateInLinea(fechaIso)
+        }
+    }
+
+    // ── Diálogos de archivo (solo existen mientras están abiertos) ──────────────────────────
+    Loader {
+        id: importDialogLoader
+        active: false
+        sourceComponent: FileDialog {
+            title: "Importar historial (Takeout, Last.fm, ListenBrainz o JSON)"
+            fileMode: FileDialog.OpenFile
+            nameFilters: [
+                "Historial musical (*.json *.zip *.csv *.jsonl)",
+                "Todos los archivos (*)"
+            ]
+            onAccepted: {
+                const path = selectedFile.toString()
+                importDialogLoader.active = false
+                if (path !== "")
+                    Historia.importFile(path)
+            }
+            onRejected: importDialogLoader.active = false
+        }
+    }
+
+    Loader {
+        id: exportDialogLoader
+        active: false
+        sourceComponent: FileDialog {
+            title: "Exportar historia musical (JSON o CSV)"
+            fileMode: FileDialog.SaveFile
+            nameFilters: [
+                "JSON (*.json)",
+                "CSV (*.csv)"
+            ]
+            onAccepted: {
+                const path = selectedFile.toString()
+                exportDialogLoader.active = false
+                if (path !== "") {
+                    const fmt = path.toLowerCase().endsWith(".csv") ? "csv" : "json"
+                    Historia.exportHistory(path, fmt)
+                }
+            }
+            onRejected: exportDialogLoader.active = false
+        }
+    }
+}

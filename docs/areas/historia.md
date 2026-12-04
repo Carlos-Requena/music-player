@@ -2,18 +2,18 @@
 area: historia
 titulo: Historia musical
 resumen: Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año».
-archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs]
+archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs, qml/HistoriaView.qml, qml/RioCromatico.qml, qml/ResumenMesView.qml, qml/PatronesHitosView.qml, qml/TuAnoView.qml]
 opciones: [historia]
 adr: [ADR-27, ADR-28]
 ---
 
 # Historia musical
 
-El núcleo (Rust) de la Historia: guarda cada escucha en el disco del propietario, la une con lo
-que saben YouTube Music, Google Takeout, Last.fm y ListenBrainz, y publica en el singleton QML
-`Historia` todo lo que la interfaz necesita (línea temporal, meses, patrones, hitos, «Tu año»).
-La interfaz de la sección es trabajo pendiente (ver [Pendiente](#pendiente)); el contrato con ella
-está en [Interfaz](#interfaz).
+El núcleo (Rust) y la interfaz (Qt 6 / QML) de la Historia: guarda cada escucha en el disco del
+propietario, la une con lo que saben YouTube Music, Google Takeout, Last.fm y ListenBrainz,
+publica en el singleton QML `Historia` todas las consultas y presenta la sección **Historia** con
+el **Río Cromático**, la **Recopilación Mensual**, **Patrones**, **Hitos y Memoria** y **«Tu año»**
+a pantalla completa.
 
 ## Qué hace
 
@@ -293,6 +293,11 @@ los seis con más tiempo).
 | `src/historia/fuentes/lastfm_sync.rs` | Last.fm incremental (F4) |
 | `src/historia/fuentes/listenbrainz_sync.rs` | ListenBrainz incremental y «year in music» (F5) |
 | `src/historia/fuentes/zip.rs` | Lector de ZIP con `flate2` |
+| `qml/HistoriaView.qml` | Contenedor de la sección Historia, franja `HistoriaBar`, carga diferida y diálogos de importar/exportar |
+| `qml/RioCromatico.qml` | Línea temporal «Río Cromático» en `Canvas` estático, picos, huecos explicados y cajón del día con sesiones |
+| `qml/ResumenMesView.qml` | Recopilación mensual: cuadrícula anual de 12 meses, ficha abierta del mes, nota personal y tarjeta PNG |
+| `qml/PatronesHitosView.qml` | Patrones (estratos, reloj 24 h, mapa 7×24, rachas, saltos, diversidad, idiomas, dispositivos) e Hitos y Memoria |
+| `qml/TuAnoView.qml` | Resumen anual «Tu año» a pantalla completa con drag-to-dismiss 1:1 y diapositivas |
 
 ### Dónde está cada cosa
 
@@ -328,31 +333,36 @@ los seis con más tiempo).
   `listenbrainz::{normalize, same_name, main_artist, get, encode}`): el historial de la cuenta, el
   cliente HTTP y la normalización de nombres.
 - **[sesion](sesion.md)** (`account::with_session`): sin sesión no se consulta YouTube Music.
+- **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, piezas comunes): desplazamiento con rueda de PC y controles compartidos.
+- **[personalizacion](personalizacion.md)** (`AppSettings`, `Ambient`): opción `historia`, adaptación a las cuatro skins y fondo ambiente de «Tu año».
+- **[reproduccion](reproduccion.md)** (`Player`): reproducción directa desde la cápsula del tiempo y avisos de pistas listas.
 - **La usan:** [plugins](plugins.md) (`historia::registrar_evento`,
-  `historia::programar_sincronizacion`), [personalizacion](personalizacion.md) (la opción) y
-  `main.rs` (`--probe historia`, `--demo-historia`).
+  `historia::programar_sincronizacion`), [personalizacion](personalizacion.md) (la opción),
+  [ventana](ventana.md) (`HistoriaView`, `TuAnoView`, `TopNav`, `NowPlayingView`),
+  [detalle](detalle.md) (`ArtistHero`) y `main.rs` (`--probe historia`, `--demo-historia`).
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, `cargo test` (también con `TZ` de Tokio, Kiritimati, Los
-  Ángeles y Madrid), `--probe historia` y `--probe historia carga` en release, puente probado con
-  la app real y `--demo-historia`, y una escucha real capturada con `--autoplay`
+- **Última verificación:** 2026-12-04, interfaz completa de Historia (Río Cromático en Vidrio,
+  Neón y Grafito, escalas Mes y Año, Recopilación Mensual en cuadrícula y ficha de `2026-03`,
+  Patrones, Hitos, «Tu año 2026» y Opciones › Reproducción) con `--demo-historia --shot` en
+  release, `cargo build --release` sin avisos, `cargo test` en verde y `docs.py check` limpio
   ([historial](../history/verificacion/historia.md)).
 - **Pruebas:** `mod tests` de `src/historia.rs`, `almacen.rs`, `analitica.rs`, `demo.rs`,
   `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`, `fuentes/ytm_sync.rs`, `fuentes/lastfm_sync.rs`,
-  `fuentes/listenbrainz_sync.rs` y `fuentes/zip.rs`; `filas_del_historial` en `src/ytm.rs`.
+  `fuentes/listenbrainz_sync.rs` y `fuentes/zip.rs`; `filas_del_historial` en `src/ytm.rs`;
+  capturas `--shot` con `--demo-historia`.
 - **Sin verificar:** con sesión real: `FEmusic_history` y sus continuaciones (si colapsa las
   reescuchas, si `utcOffsetMinutes`/`timeZone` cambian el corte de «Hoy»), `remove_history`; un
   Takeout real (el `header` y el prefijo del título en español); Last.fm y ListenBrainz con
-  cuentas reales (el orden de `max_ts` y la ruta de «year in music»); Linux y Windows; la memoria
-  de la app con la sección abierta (no hay interfaz todavía).
+  cuentas reales (el orden de `max_ts` y la ruta de «year in music»); carátulas reales,
+  reproducción real vía `tracksReady`, ficha M2 en `ArtistHero` y M3 en `NowPlayingView` con
+  escuchas reales, exportación de tarjeta PNG y diálogos nativos de archivo, skin Medianoche,
+  Linux y Windows, y medida de memoria en release con la sección abierta.
 - **Historial:** [docs/history/verificacion/historia.md](../history/verificacion/historia.md).
 
 ## Pendiente
 
-- **La interfaz** de la sección (pestañas Línea · Meses · Patrones · Hitos, «Tu año» a pantalla
-  completa, ficha M3 en «Sonando», M2 en la vista de artista), la fila de la opción `historia` en
-  `optionRows` de `SettingsSheet.qml` y el incógnito en la barra: fase siguiente.
 - **La pista que suena al cerrar la app se pierde** (no llega su `Ended`): guardarla al salir.
 - El álbum de lo que suena en esta app (`plugins::Track.album` va vacío: la cola no lo trae).
 - Excluir contextos (P5), unir o separar obras a mano (I8), resumen semanal y estacional (R20,

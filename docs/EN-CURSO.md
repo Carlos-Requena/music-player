@@ -10,28 +10,33 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
-## Historia musical · rama `t3/historia-musical-nucleo-rust`
+## Historia musical y sistema de movimiento · rama `feature/historia-musical`
 
-- **Objetivo:** la sección «Historia» de la propuesta aprobada por el propietario (registro local
-  fusionado, línea temporal, recopilación mensual, patrones, hitos y «Tu año 2026»).
-- **Áreas:** [historia](areas/historia.md) (nueva), [plugins](areas/plugins.md),
-  [reproduccion](areas/reproduccion.md), [catalogo](areas/catalogo.md).
-- **Decisiones tomadas en la conversación:** almacenamiento S-A (diario + SQLite,
-  [ADR-27](decisions/ADR-27-historia-local-con-diario-y-sqlite.md)); fusión por reglas
-  ([ADR-28](decisions/ADR-28-fusion-de-fuentes-de-escucha.md)); sin emojis en lo generado (iconos de
-  `Icon.qml`); preferencia en AGENTES §11.
-- **Hecho:** núcleo Rust completo y verificado (sin commit): `src/historia.rs`,
-  `src/historia/`, hooks en `player.rs`, `plugins.rs`, `settings.rs`, `ytm.rs`, `main.rs`
-  (`--probe historia`, `--demo-historia`) y la documentación.
-- **Falta:** la interfaz (otra fase): `qml/` de la sección con el contrato de
-  [historia, Interfaz](areas/historia.md#interfaz), la fila de la opción `historia` en
-  `SettingsSheet.qml`, el incógnito en la barra, capturas con `--demo-historia`; probar con sesión
-  y cuentas reales; guardar la pista en curso al cerrar la app.
-- **Cómo retomarla:** `git switch t3/historia-musical-nucleo-rust`, leer
+- **Objetivo:** reforzar la interfaz con movimiento («Coreografía fluida», sin emojis) e implantar
+  la sección «Historia» con estilo «Río Cromático» (registro local fusionado con móvil y pasado,
+  línea temporal, recopilación mensual, patrones, hitos y «Tu año 2026»).
+- **Áreas:** [historia](areas/historia.md) (nueva), [interfaz-comun](areas/interfaz-comun.md),
+  [personalizacion](areas/personalizacion.md), [ventana](areas/ventana.md), [vistas](areas/vistas.md),
+  [detalle](areas/detalle.md), [reproduccion](areas/reproduccion.md), [plugins](areas/plugins.md),
+  [catalogo](areas/catalogo.md), [mascotas](areas/mascotas.md), [letra](areas/letra.md).
+- **Decisiones tomadas en la conversación:** movimiento «Coreografía fluida» y cero emojis en la
+  interfaz ([DISENO-Y-MOVIMIENTO.md](DISENO-Y-MOVIMIENTO.md),
+  [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)); almacenamiento S-A
+  diario + SQLite ([ADR-27](decisions/ADR-27-historia-local-con-diario-y-sqlite.md)); fusión por
+  reglas ([ADR-28](decisions/ADR-28-fusion-de-fuentes-de-escucha.md)); estilo «Río Cromático»;
+  preferencias en AGENTES §11.
+- **Hecho:** sistema de movimiento y skill `.agents/skills/qml-motion/SKILL.md`, núcleo Rust
+  completo (`src/historia.rs`, `src/historia/`, hooks en `player.rs`, `plugins.rs`, `settings.rs`,
+  `ytm.rs`, `main.rs`) e interfaz completa (`HistoriaView.qml`, `RioCromatico.qml`,
+  `ResumenMesView.qml`, `PatronesHitosView.qml`, `TuAnoView.qml`, `ToastStack.qml`,
+  micro-integraciones en `ArtistHero.qml`, `NowPlayingView.qml`, `SettingsSheet.qml` y `TopNav.qml`).
+- **Falta:** visto bueno del propietario para cerrar commits/merge a `master`; probar con su sesión
+  real (`FEmusic_history`, Takeout real, Last.fm/ListenBrainz reales); medir memoria en release con
+  Historia abierta; guardar la pista en curso al cerrar la app.
+- **Cómo retomarla:** `git switch feature/historia-musical`, leer
   [areas/historia.md](areas/historia.md) y lanzar
-  `HOME=$(mktemp -d) MUSICPLAYER_SILENT=1 ./target/release/musicplayer --demo-historia`.
-- **Cuidado:** ADR-26 es del worktree paralelo de movimiento: `docs.py check` marca el hueco hasta
-  unir las dos ramas. Un puente cxx-qt no puede ir en `src/historia/mod.rs` (TRAMPAS).
+  `HOME=$(mktemp -d) MUSICPLAYER_SILENT=1 ./target/release/musicplayer --demo-historia --section historial`.
+- **Cuidado:** un puente cxx-qt no puede ir en `src/historia/mod.rs` (TRAMPAS).
 
 ## Versión de Windows · rama `feature/windows`
 

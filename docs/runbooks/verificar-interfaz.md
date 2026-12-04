@@ -38,7 +38,10 @@ HOME="$PRUEBA" MUSICPLAYER_SILENT=1 ./target/release/musicplayer \
 |---|---|
 | `--shot ruta.png` | Captura la ventana y sale |
 | `--delay ms` | Espera antes de capturar (por defecto 1500) |
-| `--section id` | `inicio`, `explorar`, `playlists`, `albumes` o `buscar` |
+| `--section id` | `inicio`, `explorar`, `playlists`, `albumes`, `megusta`, `historial` o `buscar` |
+| `--historia-tab id` | Abre la sección Historia en esa pestaña (`linea`, `meses`, `patrones`, `hitos` o `tuano`) |
+| `--historia-mes AAAA-MM` | Abre la sección Historia directamente en la ficha mensual de ese mes (p. ej. `2026-03`) |
+| `--historia-escala id` | Escala inicial de la línea temporal de Historia (`ano`, `mes`, `semana` o `dia`) |
 | `--index n` | Lleva Lomos, Cubeta o las tarjetas de Explorar al elemento `n` |
 | `--step n` | Mueve la vista `n` elementos (negativo = izquierda) a los `--step-delay` ms (1500 por defecto); con `--delay` se captura en mitad del movimiento |
 | `--search texto` | Busca al arrancar |

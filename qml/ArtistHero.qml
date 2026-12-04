@@ -16,6 +16,34 @@ Item {
 
     signal play(int index, bool shuffle)
 
+    // Ficha M2 de Historia: «La conoces desde… · N escuchas» para el artista abierto.
+    readonly property var artistHistory: {
+        const raw = Historia.artistInfoJson
+        if (!raw || raw === "" || raw === "{}")
+            return null
+        try {
+            const data = JSON.parse(raw)
+            if (!data || !(data.escuchas > 0) || !data.texto)
+                return null
+            if (root.detail && root.detail.title && data.artist
+                    && data.artist.toLowerCase() !== root.detail.title.toLowerCase())
+                return null
+            return data
+        } catch (error) {
+            return null
+        }
+    }
+
+    onDetailChanged: {
+        if (detail && detail.title && detail.title !== "")
+            Historia.lookupArtist(detail.title)
+    }
+
+    Component.onCompleted: {
+        if (detail && detail.title && detail.title !== "")
+            Historia.lookupArtist(detail.title)
+    }
+
     // Medidas: el anillo y el bloque del nombre tienen que caber en el alto disponible.
     readonly property real textBlock: 150
     readonly property real photo: Math.max(150, Math.min(300, width * 0.24, height - textBlock - 260))
@@ -264,6 +292,27 @@ Item {
             text: root.detail && root.detail.subtitle ? root.detail.subtitle : ""
             color: Theme.textMuted
             font.pixelSize: Theme.fontBody
+        }
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.artistHistory !== null
+            spacing: 6
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                path: Theme.iconClock
+                size: 14
+                color: Theme.textFaint
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.artistHistory ? root.artistHistory.texto : ""
+                color: Theme.textFaint
+                font.pixelSize: Theme.fontSmall
+                font.features: ({ "tnum": 1 })
+            }
         }
 
         Row {

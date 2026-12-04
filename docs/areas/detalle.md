@@ -118,6 +118,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   detalle abierto.
 - **[reproduccion](reproduccion.md)** (`Player.playTracks`, `Player.prefetchTracks`): reproducir y
   precargar.
+- **[historia](historia.md)** (`Historia.lookupArtist`, `Historia.artistInfoJson`): línea discreta «La conoces desde…» en `ArtistHero.qml`.
 - **[vistas](vistas.md)** (`MuroView`): la cuadrícula de una categoría de Explorar con álbumes.
 - **[personalizacion](personalizacion.md)** (`AppSettings.opcion`): las opciones `fichasAlbum` y `fichasPlaylist`.
 - **[interfaz-comun](interfaz-comun.md)** (`SongTile`, `WheelScroll`, `Cover`, botones): las fichas de canción, la rueda y las piezas de la cabecera.

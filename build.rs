@@ -45,6 +45,11 @@ const QML_FILES: &[&str] = &[
     "qml/FocusedCaption.qml",
     "qml/EmptyState.qml",
     "qml/ToastStack.qml",
+    "qml/HistoriaView.qml",
+    "qml/RioCromatico.qml",
+    "qml/ResumenMesView.qml",
+    "qml/PatronesHitosView.qml",
+    "qml/TuAnoView.qml",
 ];
 
 /// Singletons QML (tema y datos de ejemplo).

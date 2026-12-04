@@ -33,8 +33,16 @@ FocusScope {
     property real shown: 0
     property bool dragging: false
 
-    Component.onCompleted: shown = open ? 1 : 0
-    onOpenChanged: animateSheet(open ? 1 : 0)
+    Component.onCompleted: {
+        shown = open ? 1 : 0
+        if (open)
+            refreshTrackHistory()
+    }
+    onOpenChanged: {
+        animateSheet(open ? 1 : 0)
+        if (open)
+            refreshTrackHistory()
+    }
 
     function animateSheet(target) {
         sheetAnim.stop()
@@ -140,6 +148,36 @@ FocusScope {
         enabled: root.wantsAnimated
         function onTitleChanged() { Player.buscarAnimada() }
         function onArtistChanged() { Player.buscarAnimada() }
+    }
+
+    // Ficha M3 de Historia: «N.ª escucha · la primera, el …» discreta para la pista que suena.
+    readonly property var trackHistory: {
+        const raw = Historia.trackInfoJson
+        if (!raw || raw === "" || raw === "{}")
+            return null
+        try {
+            const data = JSON.parse(raw)
+            if (!data || !data.texto || data.texto === "")
+                return null
+            return data
+        } catch (error) {
+            return null
+        }
+    }
+
+    function refreshTrackHistory() {
+        if (Player.title !== "" || Catalog.currentVideoId !== "")
+            Historia.lookupTrack(Catalog.currentVideoId, Player.artist, Player.title)
+    }
+
+    Connections {
+        target: Player
+        function onTitleChanged() { root.refreshTrackHistory() }
+        function onArtistChanged() { root.refreshTrackHistory() }
+    }
+    Connections {
+        target: Catalog
+        function onCurrentVideoIdChanged() { root.refreshTrackHistory() }
     }
 
     // Arriba del todo, tapa la ventana entera: lo de debajo no hace falta pintarlo.
@@ -473,6 +511,50 @@ FocusScope {
                     font.pixelSize: Theme.fontBody
                     elide: Text.ElideRight
                 }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: root.trackHistory !== null && Player.title !== ""
+                    spacing: 6
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        path: Theme.iconClock
+                        size: 13
+                        color: Theme.textFaint
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.trackHistory ? root.trackHistory.texto : ""
+                        color: Theme.textFaint
+                        font.pixelSize: Theme.fontMini
+                        font.features: ({ "tnum": 1 })
+                    }
+                }
+            }
+        }
+
+        // En disposición Grande (sin bloque de título), una nota muy sutil centrada en el margen inferior bajo la carátula.
+        Row {
+            visible: !root.showTitle && root.trackHistory !== null && Player.title !== ""
+            x: column.x + (column.width - width) / 2
+            y: column.y + root.art + 10
+            spacing: 6
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                path: Theme.iconClock
+                size: 12
+                color: Theme.textFaint
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.trackHistory ? root.trackHistory.texto : ""
+                color: Theme.textFaint
+                font.pixelSize: Theme.fontMini
+                font.features: ({ "tnum": 1 })
             }
         }
 
