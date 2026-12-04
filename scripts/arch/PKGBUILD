@@ -1,0 +1,94 @@
+# Maintainer: Carlos Requena <https://github.com/Carlos-Requena/music-player>
+# Empaquetado para CachyOS / Arch Linux.
+#
+# Desde el repositorio clonado:
+#   cd scripts/arch && makepkg -si
+#
+# Para compilar desde una etiqueta publicada en GitHub (en vez del árbol local):
+#   USAR_REMOTO=1 makepkg -si
+pkgname=musicplayer
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Cliente de escritorio ligero para YouTube Music (Qt 6 / QML + Rust)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Carlos-Requena/music-player"
+license=('custom')
+depends=(
+  'qt6-base'
+  'qt6-declarative'
+  'qt6-multimedia'
+  'qt6-shadertools'
+  'qt6-wayland'
+  'mpv'
+  'yt-dlp'
+  'deno'
+)
+makedepends=(
+  'rust'
+  'git'
+  'qt6-webengine'
+)
+optdepends=(
+  'qt6-webengine: ventana de inicio de sesión integrada (sin ella, importa cookies del navegador)'
+  'ffmpeg: carátula animada de Apple Music en la pantalla Sonando'
+)
+options=('!lto')
+
+if [ "${USAR_REMOTO:-0}" = "1" ]; then
+  source=("$pkgname-$pkgver::git+${url}.git#tag=v${pkgver}"
+          "musicplayer.desktop")
+  sha256sums=('SKIP' 'SKIP')
+  _srcdir="$pkgname-$pkgver"
+else
+  source=("musicplayer.desktop")
+  sha256sums=('SKIP')
+  _srcdir=""
+fi
+
+_repo_root() {
+  if [ -n "$_srcdir" ]; then
+    printf '%s\n' "$srcdir/$_srcdir"
+  else
+    # Dos niveles arriba de scripts/arch/
+    (cd "$startdir/../.." && pwd)
+  fi
+}
+
+prepare() {
+  local root
+  root="$(_repo_root)"
+  cd "$root"
+  export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable}"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  local root
+  root="$(_repo_root)"
+  cd "$root"
+  export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable}"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  export QMAKE="${QMAKE:-$(command -v qmake6)}"
+  cargo build --frozen --release
+}
+
+check() {
+  local root
+  root="$(_repo_root)"
+  cd "$root"
+  export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable}"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  export QMAKE="${QMAKE:-$(command -v qmake6)}"
+  cargo test --frozen
+}
+
+package() {
+  local root
+  root="$(_repo_root)"
+  install -Dm755 "$srcdir/target/release/musicplayer" "$pkgdir/usr/bin/musicplayer"
+  if "$srcdir/target/release/musicplayer-login" --check >/dev/null 2>&1; then
+    install -Dm755 "$srcdir/target/release/musicplayer-login" "$pkgdir/usr/bin/musicplayer-login"
+  fi
+  install -Dm644 "$root/assets/icon.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/musicplayer.svg"
+  install -Dm644 "$srcdir/musicplayer.desktop" "$pkgdir/usr/share/applications/musicplayer.desktop"
+}

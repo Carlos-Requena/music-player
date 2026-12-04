@@ -5,6 +5,14 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 3: prueba de Discord sin mutar `TMPDIR`
+
+- **Cambio:** extraído `Discord::handshake` en `src/plugins/discord.rs` para conectar la prueba
+  `habla_con_un_discord_simulado` directamente a un socket corto en `/tmp`, eliminando la carrera
+  paralela sobre `TMPDIR` y el error `SUN_LEN` en macOS.
+- **Cómo:** `RUSTFLAGS="-D warnings" cargo build --release` y `cargo test` completo en verde sin
+  definir `TMPDIR`.
+
 ## 2026-11-22 · Discord por tubería con nombre en Windows
 
 - **Cómo:** `cargo build --release` sin avisos y `cargo test` en verde en macOS (M4 Pro); `PATH=$HOME/.cargo/bin:$PATH cargo check --target x86_64-pc-windows-msvc` de `src/plugins/discord.rs` con piezas de relleno.

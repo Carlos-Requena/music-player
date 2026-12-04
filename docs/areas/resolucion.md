@@ -140,7 +140,8 @@ La vía rápida sirve unas 9 de cada 10 pistas.
 
 - **Última verificación:** 2026-12-04, avisos accionables para sesión caducada y errores de `yt-dlp` (`resolver::user_error`, con prueba unitaria); residente con el Python de la app de macOS para distribuir (`--probe resolve`, sin sesión) ([historial](../history/verificacion/resolucion.md)).
 - **Pruebas:** `mod tests` de `src/stream.rs` (elección del mejor audio) y de `src/resolver.rs`
-  (misma canción en otra edición, artista principal, «no disponible», traducción de errores a avisos). El resto, con
+  (misma canción en otra edición, artista principal, «no disponible», traducción de errores a
+  avisos, caducidad `expire=` y caché en memoria). El resto, con
   `--probe fast`, `--probe resolve` (solo el residente) y `--probe playable` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)).
 - **Sin verificar:** Premium 256 kbps con una cuenta Premium real en Linux; en Windows, el
   residente con sesión (`web_music` y cookies), desde la app instalada y con la ventana abierta, y

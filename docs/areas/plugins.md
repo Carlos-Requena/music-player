@@ -89,7 +89,7 @@ Opciones › Plugins. Los controles del sistema (souvlaki) se activan aquí pero
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-22, Discord por tubería en Windows: solo `cargo check` para Windows desde macOS ([historial](../history/verificacion/plugins.md)).
+- **Última verificación:** 2026-12-04, prueba de Discord simulado aislada sin mutar `TMPDIR` (`Discord::handshake` + socket corto en `/tmp`), `cargo test` completo en verde sin variables de entorno extra ([historial](../history/verificacion/plugins.md)).
 - **Pruebas:** `mod tests` de `src/plugins/discord.rs` (cabecera, Discord simulado solo en Unix, actividad) y
   `src/plugins/lastfm.rs` (firma, reglas de scrobble) y `src/plugins/listenbrainz.rs` (datos de la
   escucha). De extremo a extremo:

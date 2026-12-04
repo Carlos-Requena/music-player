@@ -549,4 +549,20 @@ mod tests {
         assert!(user_error("no se encuentra yt-dlp", false).contains("No se encuentra yt-dlp"));
         assert_eq!(user_error("", false), "No se pudo reproducir esta pista.");
     }
+
+    #[test]
+    fn caducidad_y_cache_en_memoria() {
+        let future = now() + 7200;
+        assert_eq!(valid_until(&format!("https://x/videoplayback?expire={future}&itag=251")), future - EXPIRY_MARGIN);
+        assert!(valid_until("https://x/sin-expire") >= now() + 3500);
+
+        let key = "__test_cached_url__";
+        {
+            let mut state = STATE.0.lock().unwrap();
+            state.entries.insert(key.to_owned(), Entry::Ready { url: "https://audio/ok".into(), until: now() + 600 });
+        }
+        assert_eq!(cached(key).as_deref(), Some("https://audio/ok"));
+        forget(key);
+        assert_eq!(cached(key), None);
+    }
 }
