@@ -338,7 +338,7 @@ los seis con más tiempo).
 - **[reproduccion](reproduccion.md)** (`Player`): reproducción directa desde la cápsula del tiempo y avisos de pistas listas.
 - **La usan:** [plugins](plugins.md) (`historia::registrar_evento`,
   `historia::programar_sincronizacion`), [personalizacion](personalizacion.md) (la opción),
-  [ventana](ventana.md) (`HistoriaView`, `TuAnoView`, `TopNav`, `NowPlayingView`),
+  [ventana](ventana.md) (`HistoriaView`, `TuAnoView`, `TopNav`),
   [detalle](detalle.md) (`ArtistHero`) y `main.rs` (`--probe historia`, `--demo-historia`).
 
 ## Estado actual
@@ -356,7 +356,7 @@ los seis con más tiempo).
   reescuchas, si `utcOffsetMinutes`/`timeZone` cambian el corte de «Hoy»), `remove_history`; un
   Takeout real (el `header` y el prefijo del título en español); Last.fm y ListenBrainz con
   cuentas reales (el orden de `max_ts` y la ruta de «year in music»); carátulas reales,
-  reproducción real vía `tracksReady`, ficha M2 en `ArtistHero` y M3 en `NowPlayingView` con
+  reproducción real vía `tracksReady`, ficha M2 en `ArtistHero` con
   escuchas reales, exportación de tarjeta PNG y diálogos nativos de archivo, skin Medianoche,
   Linux y Windows, y medida de memoria en release con la sección abierta.
 - **Historial:** [docs/history/verificacion/historia.md](../history/verificacion/historia.md).

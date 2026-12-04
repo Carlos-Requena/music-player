@@ -5,6 +5,23 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Retirada de la etiqueta de número de escucha en «Sonando»
+
+- **Cambio:** eliminados en `qml/NowPlayingView.qml` los dos bloques visuales de `trackHistory`
+  («Primera escucha» / «N.ª escucha · …») bajo el título y bajo la carátula, así como la propiedad
+  `trackHistory`, `refreshTrackHistory()` y las llamadas a `Historia.lookupTrack(...)`, por
+  petición del propietario. El backend (`Historia.lookupTrack` / `trackInfoJson`) se mantiene
+  intacto.
+- **Cómo:** `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test --release` (en verde),
+  `python3 scripts/docs.py index` y `python3 scripts/docs.py check` limpios, y capturas `--shot` en
+  release (`HOME` temporal, `MUSICPLAYER_SILENT=1`) de «Sonando» con `--now --play dQw4w9WgXcQ
+  --play-title "Never Gonna Give You Up" --panel` en disposiciones Grande y Clásica (además de sin
+  panel).
+- **Resultado:** cero errores de QML, `sonando true` sin `error` (`letra 47`, `cola 50`), sin
+  etiqueta de escucha ni hueco extraño bajo la carátula ni bajo el título/artista.
+- **No verificado:** Linux, Windows, Wayland, sonido real, con sesión real, con historial previo en
+  `Historia` y app empaquetada.
+
 ## 2026-12-04 · `ToastStack`, origen de `ContextMenu` y gesto drag-to-dismiss en «Sonando»
 
 - **Cambio:** conexión de `ToastStack` en `Main.qml` (sustituyendo el `toastBox` de `ContextMenu`,

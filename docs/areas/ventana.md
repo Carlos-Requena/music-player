@@ -42,7 +42,8 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   **Título bajo la carátula** (opción `sonandoTitulo`, Opciones › Vistas), por petición del
   propietario: Automático (por defecto: solo en la Clásica), Siempre o Nunca. En la Grande con
   título, la carátula se encoge lo que ocupa el título (`titleSpace`) para que todo quepa sobre la
-  barra.
+  barra. Sin etiqueta de número de escucha («Primera escucha» / «N.ª escucha») bajo la carátula ni
+  bajo el título, por petición del propietario.
 
   Con el fondo «Fluido» ([personalizacion](personalizacion.md)), la letra y la cola van sin
   recuadro, directamente sobre él.
@@ -227,7 +228,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   en la barra o en Opciones.
 - **[resolucion](resolucion.md)** (`resolver`, `stream`, `daemon` en `--probe`): las sondas sin
   ventana.
-- **[historia](historia.md)** (`historia::sonda`, `historia::activar_demo`, `HistoriaView`, `TuAnoView`, `Historia`): `--probe historia`, `--demo-historia`, sección Historia, «Tu año», indicador de incógnito en `TopNav` y contador de escucha en `NowPlayingView`.
+- **[historia](historia.md)** (`historia::sonda`, `historia::activar_demo`, `HistoriaView`, `TuAnoView`, `Historia`): `--probe historia`, `--demo-historia`, sección Historia, «Tu año» e indicador de incógnito en `TopNav`.
 - **[sesion](sesion.md)** (`Account`, `login_window`): la cuenta y la ventana de macOS.
 - **[plugins](plugins.md)** (`Plugins`): arranque de los plugins.
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, botones, `Tabs`): la rueda del panel de la temporal y los controles de la ventana.
@@ -235,7 +236,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, `ToastStack`, origen de `ContextMenu`, `NowPlayingView` con `easeSheetCurve` y gesto drag-to-dismiss ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-04, retirada de la etiqueta de número de escucha en `NowPlayingView` (disposiciones Grande y Clásica) ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px
