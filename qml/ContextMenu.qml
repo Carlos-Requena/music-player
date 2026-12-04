@@ -402,7 +402,37 @@ Item {
                         }
                     }
                 }
+
+                // S25: bajo las playlists donde guardar, la figura entera del decorado (zona
+                // «guardar»), fundida con el fondo del menú. Solo en esa página.
+                Item {
+                    readonly property bool active: root.page === "listas" && root.opened && Theme.decoradoActivoEn("guardar")
+                    width: parent.width
+                    height: active ? Math.round(150 * Theme.decorScale) : 0
+                    visible: active
+
+                    Decorado {
+                        anchors.fill: parent
+                        anchors.topMargin: 6
+                        zona: "guardar"
+                        align: Qt.AlignHCenter
+                        maxHeight: 150
+                        minHeight: 80
+                        base: 0.85
+                        edge: 0.1
+                        wanted: parent.active
+                    }
+                }
             }
+        }
+
+        // M4: filo prismático de 1 px en el borde superior del menú.
+        Rectangle {
+            visible: Theme.prismOn
+            x: menu.radius
+            width: parent.width - 2 * menu.radius
+            height: 1
+            gradient: Theme.prismGradient
         }
     }
 }

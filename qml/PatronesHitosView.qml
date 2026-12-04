@@ -1456,6 +1456,85 @@ Item {
                 }
             }
 
+            // S18 · Hito destacado: el principal (el primero del muro) en grande, con una franja
+            // prismática a la izquierda y la figura entera del decorado (zona «historia») a la
+            // derecha, dentro de la tarjeta. El texto, en el 60 % izquierdo.
+            Glass {
+                id: featuredHito
+                readonly property var hito: hitosFlick.hitosList.length > 0 ? hitosFlick.hitosList[0] : null
+                readonly property bool art: Theme.decoradoActivoEn("historia")
+                width: parent.width
+                height: Math.round(250 * Math.max(1, Theme.decorScale))
+                radius: Theme.radiusL
+                tint: Theme.glassStrong
+                visible: hito !== null && (art || Theme.prismOn)
+
+                Rectangle {
+                    visible: Theme.prismOn
+                    x: 0
+                    y: Theme.radiusL
+                    width: 3
+                    height: parent.height - 2 * Theme.radiusL
+                    radius: height / 2
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Theme.prismAt(0) }
+                        GradientStop { position: 0.5; color: Theme.prismAt(0.5) }
+                        GradientStop { position: 1; color: Theme.prismAt(1) }
+                    }
+                }
+
+                Column {
+                    x: 32
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: (featuredHito.art ? parent.width * 0.6 : parent.width) - 48
+                    spacing: 8
+
+                    SectionLabel { text: "Hito destacado" }
+
+                    Text {
+                        width: parent.width
+                        text: featuredHito.hito ? featuredHito.hito.titulo || "" : ""
+                        color: Theme.text
+                        font.pixelSize: Theme.fontTitle
+                        font.weight: Font.Bold
+                        font.letterSpacing: Theme.displaySpacing
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
+                        width: parent.width
+                        visible: text !== ""
+                        text: featuredHito.hito ? featuredHito.hito.detalle || "" : ""
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontBody
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
+                        text: featuredHito.hito ? root.shortDate(featuredHito.hito.fecha) : ""
+                        color: Theme.textFaint
+                        font.pixelSize: Theme.fontSmall
+                        font.features: ({ "tnum": 1 })
+                    }
+                }
+
+                Decorado {
+                    x: parent.width * 0.6
+                    y: 12
+                    width: parent.width * 0.4 - 20
+                    height: parent.height - 12
+                    zona: "historia"
+                    align: Qt.AlignHCenter
+                    base: 0.95
+                    edge: 0.08
+                    wanted: featuredHito.visible && root.visible && root.mode === "hitos"
+                }
+            }
+
             // 3. Muro de hitos (M4)
             Column {
                 width: parent.width

@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Decorados por zonas (rama `t3/decorados-por-zona`)
+
+- **Cambio:** Colofón «Fin del álbum» (S9), columna libre de un EP (S10), marca de categoría (S17) y guardián de la Órbita en ventanas anchas (S11).
+- **Cómo y resultado:** capturas `--shot` en release con `HOME` temporal; detalle en el
+  [historial de personalizacion](personalizacion.md) y [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md).
+- **No verificado:** Linux, Windows, con sesión y los gestos temporales (ver personalizacion).
+
 ## 2026-12-04 · Entrada/salida de `DetailView`, tacto en fichas y tarjetas de `ArtistHero`
 
 - **Cambio:** entrada y salida suave de `DetailView` (`opacity` + `Translate y: 10 → 0`, salida más

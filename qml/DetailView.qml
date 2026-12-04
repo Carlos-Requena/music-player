@@ -357,6 +357,52 @@ FocusScope {
             bottomPadding: root.artist ? 40 : 0
             spacing: 22
 
+            // S9 · Colofón: al final de las canciones de un álbum o una playlist, un pie con un
+            // hilo prismático, el recuento y la llama del decorado (zona «detalle») a la derecha.
+            // No sale si la columna libre (S10) ya enseña la figura.
+            Item {
+                readonly property bool active: !root.artist && !root.zona && !root.related && root.tracks.length > 0
+                                               && !freeColumn.roomy
+                width: parent.width
+                height: active ? 160 : 0
+                visible: active
+
+                Rectangle {
+                    x: 8
+                    y: 40
+                    width: Math.min(parent.width * 0.5, 320)
+                    height: 1
+                    color: Theme.glassBorder
+                    gradient: Theme.prismOn ? Theme.prismGradient : null
+                }
+
+                Text {
+                    x: 8
+                    y: 56
+                    width: parent.width * 0.6
+                    text: (root.detail && root.detail.kind === "album" ? "Fin del álbum" : "Fin de la lista")
+                          + " · " + root.tracks.length + (root.tracks.length === 1 ? " canción" : " canciones")
+                          + (root.totalSeconds > 0 ? " · " + Math.round(root.totalSeconds / 60) + " min" : "")
+                    color: Theme.textFaint
+                    font.pixelSize: Theme.fontSmall
+                    elide: Text.ElideRight
+                }
+
+                Decorado {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    y: 8
+                    width: parent.width * 0.35
+                    height: parent.height - 16
+                    zona: "detalle"
+                    recorte: "llama"
+                    maxHeight: 140
+                    base: 0.55
+                    edge: 0.1
+                    wanted: parent.active && root.visible && list.contentY + list.height > list.contentHeight - 200
+                }
+            }
+
             Repeater {
                 model: root.zonas
 
@@ -409,6 +455,41 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // S10 · Columna libre: un sencillo o EP (6 canciones o menos) deja medio escenario vacío bajo
+    // las fichas. Si el hueco pasa del 40 % del alto, la figura (zona «detalle») abajo a la
+    // derecha, en lugar del colofón.
+    Decorado {
+        id: freeColumn
+        readonly property real topY: list.y + list.contentHeight + 12
+        readonly property bool roomy: !root.artist && !root.zona && !root.related && root.tracks.length > 0
+                                      && root.tracks.length <= 6 && root.height - topY > root.height * 0.4
+        x: list.x + list.width * 0.45
+        width: list.width * 0.55 - Theme.margin
+        y: topY
+        height: Math.max(0, root.height - topY - 16)
+        zona: "detalle"
+        minHeight: 160
+        base: 0.4
+        edge: 0.12
+        wanted: roomy && root.visible && !root.wall
+    }
+
+    // S17 · Marca de categoría: al abrir una categoría de Explorar, la llama del decorado arriba a
+    // la derecha, sobre el contenido (nunca encima: termina antes de él).
+    Decorado {
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.margin
+        y: 14
+        width: 120
+        height: 64
+        zona: "detalle"
+        recorte: "llama"
+        valign: Qt.AlignVCenter
+        base: 0.8
+        edge: 0.08
+        wanted: root.zona && root.visible
     }
 
     // Tarjeta de una zona: carátula y título; clic para abrirla, clic derecho para su menú.

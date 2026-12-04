@@ -88,6 +88,25 @@ Glass {
         sourceComponent: LyricsView {}
     }
 
+    // S13: con la cola corta (menos de media lista), el decorado (zona «panel») asoma desde el
+    // borde inferior del panel, fundido hacia arriba, siempre bajo la última fila.
+    Decorado {
+        readonly property real free: queue.height - queue.contentHeight - 16
+        x: root.pad
+        width: root.width - 2 * root.pad
+        height: Math.max(0, Math.min(free, 210 * Theme.decorScale))
+        y: queue.y + queue.height - height
+        zona: "panel"
+        recorte: "cara"
+        align: Qt.AlignHCenter
+        maxHeight: 210
+        minHeight: 110
+        base: 0.55
+        edge: 0.1
+        fadeTop: 0.4
+        wanted: root.visible && root.tab === "cola" && queue.count > 0 && queue.contentHeight < queue.height / 2
+    }
+
     QueueList {
         id: queue
         visible: root.tab === "cola"

@@ -4,7 +4,7 @@ titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
 archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml]
 opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29]
 ---
 
 # Reproducción y cola
@@ -36,6 +36,10 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   cada banda que no esté a 0, `volume` y, si algo sube el nivel, `alimiter` para que no sature.
   Opciones `ecualizador` ("si" lo activa), `ecualizadorBandas` (las diez ganancias separadas por
   comas) y `amplificador` (dB).
+- **Detalles prismáticos** ([ADR-29](../decisions/ADR-29-decorados-en-carpeta.md), opción `prisma` en [personalizacion](personalizacion.md)):
+  con ellos activos, lo escuchado de la barra de progreso (los tres estilos) se pinta con el
+  degradado iridiscente de la llama y «Me gusta» toma su rosa, con un destello del degradado detrás
+  del corazón al darlo (solo con el latido; a 0 en reposo y con movimiento reducido).
 
 ## Reglas y decisiones
 
@@ -196,12 +200,15 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 - **[sesion](sesion.md)** (`account::cookies_copy`): cookies para el gancho de yt-dlp de mpv.
 - El menú de clic derecho de las filas de la cola lo abre `Main.openMenu` ([ventana](ventana.md)).
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, `TrackRow`): la rueda y las filas de la cola y la temporal.
+- **[personalizacion](personalizacion.md)** (`Decorado`, `Prisma`, `Theme.prismOn`): el decorado de la
+  zona «panel» en la cola (`Player.radioLoading`: fila de «Radio sin fin» buscando) y los detalles
+  prismáticos de la barra (progreso, volumen, «Me gusta», saludo al cambiar de canción).
 - **La usan:** [ventana](ventana.md), [vistas](vistas.md), [detalle](detalle.md),
   [letra](letra.md), [catalogo](catalogo.md).
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, respuesta táctil, `ColorAnimation` y micro-latido de «Me gusta» en `PlayerBar` ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-04, detalles prismáticos en la barra de progreso y «Me gusta» (`PlayerBar.qml`) ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros); nada en `player.rs`; se prueban con `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.

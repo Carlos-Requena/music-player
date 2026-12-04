@@ -18,6 +18,13 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   `Player.playItem`, `vista_inicio` → `AppSettings.vistaInicio`).
 - **Invocables con `&self`** y métodos de la implementación no deben colarse dentro del bloque
   `extern "RustQt"`: el generador falla con «Unsupported verbatim input in ForeignItem».
+- **Pruebas con `temp_dir()` que fallan a veces** (`create_dir_all` o `write` dan error solo con
+  `cargo test` completo): la prueba de Discord cambia `TMPDIR` para todo el proceso y luego borra
+  su carpeta, así que otra prueba en paralelo puede crear la suya dentro y perderla. Una prueba
+  nueva usa una carpeta bajo `target/` (`env!("CARGO_MANIFEST_DIR")`, como `decorados_de_carpeta`).
+- **Una propiedad QML llamada `bottom`, `top`, `left`…** choca con una propiedad `FINAL` de `Item`:
+  el programa compila, pero al arrancar QML dice «Cannot override FINAL property» y no carga la
+  ventana. Ponle otro nombre (`barTop` en el decorado de `Main.qml`).
 
 ## Qt Quick y QML
 

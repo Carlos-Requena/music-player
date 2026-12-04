@@ -5,6 +5,24 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Decorados por zonas (rama `t3/decorados-por-zona`)
+
+- **Cambio:** Telón de arranque y vacíos por zonas (S1, S19, S30), búsqueda vacía (S12/S26), «Sonando» (S2, S3, S4, S20, S21, S22, cola corta S13), menú de guardar en playlist (S25, M4), Inspeccionar (S5, S6), mini (S14) y filo de la búsqueda (M9).
+- **Cómo y resultado:** capturas `--shot` en release con `HOME` temporal; detalle en el
+  [historial de personalizacion](personalizacion.md) y [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md).
+- **No verificado:** Linux, Windows, con sesión y los gestos temporales (ver personalizacion).
+
+## 2026-12-04 · Decorados y detalles prismáticos (rama `t3/decorados-ralsei-prisma`)
+
+- **Cambio:** decorado en el escenario vacío (`Main.qml`), en «Sonando» sin música (`NowPlayingView.qml`) y prisma del progreso del mini reproductor; ver [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md) y
+  [personalizacion](../../areas/personalizacion.md). Archivos: `qml/Main.qml`, `qml/NowPlayingView.qml` y `qml/MiniPlayer.qml`.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test --release` y `python3 scripts/docs.py
+  check`; capturas `--shot` en release con `HOME` temporal, `MUSICPLAYER_SILENT=1` y un decorado de
+  prueba (`mezcla: luz`, paleta `prisma`): sección vacía (`--section megusta`), «Sonando» sin música (`--now`) y panel con la letra vacía (`--panel --tab letra`).
+- **Resultado:** el decorado funde sin rectángulo negro ni comerse el sombrero petróleo, no tapa
+  avisos ni controles y desaparece con «Ninguno»; sin errores de QML en la terminal.
+- **No verificado:** Linux, Windows, ventanas pequeñas, con sesión, la app empaquetada.
+
 ## 2026-12-04 · `ToastStack`, origen de `ContextMenu` y gesto drag-to-dismiss en «Sonando»
 
 - **Cambio:** conexión de `ToastStack` en `Main.qml` (sustituyendo el `toastBox` de `ContextMenu`,

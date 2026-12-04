@@ -175,6 +175,24 @@ FocusScope {
         thumb: root.currentItem ? root.currentItem.thumb : ""
     }
 
+    // S7 · Telón lateral (zona «estanterias»): la figura en la banda derecha, pegada arriba y
+    // detrás de las cajas, que la tapan por abajo como un telón. Lejos de la mascota.
+    Decorado {
+        readonly property real floor: root.centerY + root.side * root.centerScale / 2
+        x: root.centerX + root.side * root.centerScale * 0.9
+        width: Math.max(0, root.width - x - Theme.margin)
+        y: 8
+        height: Math.max(0, floor - 8)
+        zona: "estanterias"
+        align: Qt.AlignRight
+        valign: Qt.AlignTop
+        minHeight: 160
+        base: 0.3
+        cap: 0.45
+        edge: 0.12
+        wanted: root.visible && root.items.length > 0
+    }
+
     // Halo de luz en el suelo, bajo la caja elegida.
     RectangularShadow {
         x: root.centerX - width / 2
@@ -188,6 +206,18 @@ FocusScope {
         visible: root.items.length > 0
 
         Behavior on color { ColorAnimation { duration: Theme.animMove } }
+    }
+
+    // Con el prisma, el halo del suelo gana un filo iridiscente quieto bajo la elegida.
+    Rectangle {
+        visible: Theme.prismOn && root.items.length > 0
+        x: root.centerX - width / 2
+        y: root.centerY + root.side * root.centerScale / 2 - height / 2
+        width: root.side * root.centerScale * 0.8
+        height: Math.max(3, root.side * 0.025)
+        radius: height / 2
+        gradient: Theme.prismGradient
+        opacity: 0.6
     }
 
     // Cajas que existen: las que caben a cada lado y unas pocas más, no una por elemento (una

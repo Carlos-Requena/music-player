@@ -35,6 +35,11 @@ pub mod qobject {
         #[qproperty(QString, mascota)]
         #[qproperty(QString, mascota_data)]
         #[qproperty(QString, mascotas)]
+        // Decorado elegido (nombre de su carpeta; vacío = ninguno), su contenido y la lista. Es
+        // escenario: una ilustración quieta en los vacíos y en Opciones, aparte de skin y mascota.
+        #[qproperty(QString, decorado)]
+        #[qproperty(QString, decorado_data)]
+        #[qproperty(QString, decorados)]
         type AppSettings = super::AppSettingsRust;
 
         /// Valor de una opción de disposición ("" si no se ha elegido).
@@ -64,6 +69,14 @@ pub mod qobject {
         /// Carpeta donde el usuario deja sus mascotas (se crea si falta).
         #[qinvokable]
         fn carpeta_mascotas(self: &AppSettings) -> QString;
+
+        /// Pone el decorado `id` ("" = ninguno) y guarda.
+        #[qinvokable]
+        fn elegir_decorado(self: Pin<&mut AppSettings>, id: &QString);
+
+        /// Carpeta donde el usuario deja sus decorados (se crea si falta).
+        #[qinvokable]
+        fn carpeta_decorados(self: &AppSettings) -> QString;
 
         /// Carpeta donde el usuario puede dejar sus skins (se crea si falta).
         #[qinvokable]
@@ -98,6 +111,7 @@ struct Stored {
     vistas: BTreeMap<String, String>,
     skin: String,
     mascota: String,
+    decorado: String,
     opciones: BTreeMap<String, String>,
     // Formato anterior (una clave por sección); se migra al leer.
     #[serde(skip_serializing)]
@@ -116,6 +130,7 @@ impl Default for Stored {
             vistas: BTreeMap::new(),
             skin: "vidrio".into(),
             mascota: String::new(),
+            decorado: String::new(),
             opciones: BTreeMap::new(),
             vista_inicio: None,
             vista_explorar: None,
@@ -267,6 +282,84 @@ fn all_mascots() -> Vec<(String, String)> {
         .collect()
 }
 
+fn decorados_dir() -> Option<PathBuf> {
+    dirs::config_dir().map(|dir| dir.join("musicplayer").join("decorados"))
+}
+
+/// Decorados del usuario: `(id, JSON)`, uno por carpeta `decorados/<id>/` con `decorado.json` y
+/// su imagen. Cuenta si trae `nombre` e `imagen` (texto); se añade `carpeta` como en las mascotas.
+/// Sin carpeta, ninguno.
+fn decorados_en(dir: Option<PathBuf>) -> Vec<(String, String)> {
+    let Some(entries) = dir.and_then(|dir| fs::read_dir(dir).ok()) else { return Vec::new() };
+    let mut folders: Vec<_> = entries.flatten().map(|entry| entry.path()).filter(|path| path.is_dir()).collect();
+    folders.sort();
+    folders
+        .into_iter()
+        .filter_map(|folder| {
+            let id = folder.file_name()?.to_str()?.to_owned();
+            let file = folder.join("decorado.json");
+            let text = fs::read_to_string(&file).ok()?;
+            match serde_json::from_str::<serde_json::Value>(&text) {
+                Ok(mut value) if value["nombre"].is_string() && value["imagen"].is_string() => {
+                    value["carpeta"] = format!("file://{}/", folder.display()).into();
+                    Some((id, value.to_string()))
+                }
+                _ => {
+                    eprintln!("decorado ignorado (falta «nombre» o «imagen», o no es JSON): {}", file.display());
+                    None
+                }
+            }
+        })
+        .collect()
+}
+
+fn all_decorados() -> Vec<(String, String)> {
+    decorados_en(decorados_dir())
+}
+
+/// Lista de decorados para el selector de Opciones y para las zonas con otro decorado
+/// (`decoradoZona:<zona>`): `[{ id, nombre, autor, imagen, imagenes, mezcla, umbral, alto,
+/// prisma, recortes }]`, con las imágenes ya con su carpeta delante (la miniatura se recorta
+/// igual que el decorado). `imagenes` es la imagen propia de cada zona, si el `decorado.json` la
+/// trae (`{ "<zona>": "otra.png" }`).
+fn decorados_list(decorados: &[(String, String)]) -> String {
+    let list: Vec<serde_json::Value> = decorados
+        .iter()
+        .filter_map(|(id, json)| {
+            let value: serde_json::Value = serde_json::from_str(json).ok()?;
+            Some(serde_json::json!({
+                "id": id,
+                "nombre": value["nombre"],
+                "autor": value["autor"],
+                "imagen": preview_image(&value),
+                "imagenes": zone_images(&value),
+                "mezcla": value["mezcla"],
+                "umbral": value["umbral"],
+                "alto": value["alto"],
+                "prisma": value["prisma"],
+                "recortes": value["recortes"],
+            }))
+        })
+        .collect();
+    serde_json::to_string(&list).unwrap_or_default()
+}
+
+/// Imágenes por zona de un decorado (`"imagenes": { "<zona>": "archivo" }`), con su carpeta
+/// delante; las entradas que no son texto se ignoran.
+fn zone_images(value: &serde_json::Value) -> serde_json::Value {
+    let carpeta = value["carpeta"].as_str().unwrap_or_default();
+    let map: serde_json::Map<String, serde_json::Value> = value["imagenes"]
+        .as_object()
+        .map(|images| {
+            images
+                .iter()
+                .filter_map(|(zone, file)| Some((zone.clone(), format!("{carpeta}{}", file.as_str()?).into())))
+                .collect()
+        })
+        .unwrap_or_default();
+    serde_json::Value::Object(map)
+}
+
 /// Ruta de una carpeta del usuario, creándola si falta (Opciones la abre en el gestor de
 /// archivos).
 fn existing(dir: Option<PathBuf>) -> String {
@@ -275,6 +368,7 @@ fn existing(dir: Option<PathBuf>) -> String {
     dir.display().to_string()
 }
 
+/// JSON de la mascota o el decorado `id` de la lista, o vacío si no está (o `id` es "").
 fn mascot_json(mascots: &[(String, String)], id: &str) -> String {
     mascots.iter().find(|(mascot, _)| mascot == id).map(|(_, json)| json.clone()).unwrap_or_default()
 }
@@ -300,8 +394,9 @@ fn skins_list(skins: &[(String, String)]) -> String {
     serde_json::to_string(&list).unwrap_or_default()
 }
 
-/// Imagen que representa una skin (su fondo) o una mascota (su pose «reposo», que puede ser
-/// el nombre del archivo o `{ "imagen": … }`), con la ruta de su carpeta delante.
+/// Imagen que representa una skin (su fondo), una mascota (su pose «reposo», que puede ser
+/// el nombre del archivo o `{ "imagen": … }`) o un decorado (su `imagen`), con la ruta de su
+/// carpeta delante.
 fn preview_image(value: &serde_json::Value) -> String {
     let Some(carpeta) = value["carpeta"].as_str() else { return String::new() };
     let reposo = &value["poses"]["reposo"];
@@ -309,6 +404,7 @@ fn preview_image(value: &serde_json::Value) -> String {
         .as_str()
         .or_else(|| reposo.as_str())
         .or_else(|| reposo["imagen"].as_str())
+        .or_else(|| value["imagen"].as_str())
         .map(|file| format!("{carpeta}{file}"))
         .unwrap_or_default()
 }
@@ -330,6 +426,9 @@ pub struct AppSettingsRust {
     mascota: QString,
     mascota_data: QString,
     mascotas: QString,
+    decorado: QString,
+    decorado_data: QString,
+    decorados: QString,
     vistas: BTreeMap<String, String>,
     opciones: BTreeMap<String, String>,
 }
@@ -345,6 +444,7 @@ impl Default for AppSettingsRust {
         apply_effects(&stored.opciones);
         let skins = all_skins();
         let mascots = all_mascots();
+        let decorados = all_decorados();
         Self {
             revision: 0,
             skin: QString::from(&stored.skin),
@@ -353,6 +453,9 @@ impl Default for AppSettingsRust {
             mascota: QString::from(&stored.mascota),
             mascota_data: QString::from(&mascot_json(&mascots, &stored.mascota)),
             mascotas: QString::from(&skins_list(&mascots)),
+            decorado: QString::from(&stored.decorado),
+            decorado_data: QString::from(&mascot_json(&decorados, &stored.decorado)),
+            decorados: QString::from(&decorados_list(&decorados)),
             vistas: stored.vistas,
             opciones: stored.opciones,
         }
@@ -419,6 +522,10 @@ impl qobject::AppSettings {
         let current = self.mascota().to_string();
         self.as_mut().set_mascotas(QString::from(&skins_list(&mascots)));
         self.as_mut().set_mascota_data(QString::from(&mascot_json(&mascots, &current)));
+        let decorados = all_decorados();
+        let current = self.decorado().to_string();
+        self.as_mut().set_decorados(QString::from(&decorados_list(&decorados)));
+        self.as_mut().set_decorado_data(QString::from(&mascot_json(&decorados, &current)));
     }
 
     fn elegir_mascota(mut self: Pin<&mut Self>, id: &QString) {
@@ -432,6 +539,17 @@ impl qobject::AppSettings {
         QString::from(&existing(mascots_dir()))
     }
 
+    fn elegir_decorado(mut self: Pin<&mut Self>, id: &QString) {
+        let decorados = all_decorados();
+        self.as_mut().set_decorado_data(QString::from(&mascot_json(&decorados, &id.to_string())));
+        self.as_mut().set_decorado(id.clone());
+        self.save();
+    }
+
+    fn carpeta_decorados(&self) -> QString {
+        QString::from(&existing(decorados_dir()))
+    }
+
     fn carpeta_skins(&self) -> QString {
         QString::from(&existing(skins_dir()))
     }
@@ -443,6 +561,7 @@ impl qobject::AppSettings {
             vistas: self.vistas.clone(),
             skin: self.skin().to_string(),
             mascota: self.mascota().to_string(),
+            decorado: self.decorado().to_string(),
             opciones: self.opciones.clone(),
             ..Stored::default()
         };
@@ -484,6 +603,66 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "{\"skin\": \"neon\"}");
         assert!(!path.with_extension("json.nuevo").exists());
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn decorados_de_carpeta() {
+        // Dentro de `target/`, no en `temp_dir()`: la prueba de Discord cambia `TMPDIR` mientras
+        // corren las demás (TRAMPAS).
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join(format!("prueba-decorados-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        // Sin carpeta: ninguno, sin fallar.
+        assert!(decorados_en(Some(dir.clone())).is_empty());
+        assert!(decorados_en(None).is_empty());
+
+        let bueno = dir.join("ralsei-llama");
+        fs::create_dir_all(&bueno).unwrap();
+        fs::write(
+            bueno.join("decorado.json"),
+            r##"{ "nombre": "Ralsei", "imagen": "arte.jpg", "mezcla": "luz", "umbral": 0.06,
+                 "autor": "Artista", "prisma": ["#FFB3D9", "#9EF0FF"],
+                 "imagenes": { "muro": "fin.png", "roto": 3 },
+                 "recortes": { "llama": [0, 0.12, 0.44, 0.44] } }"##,
+        )
+        .unwrap();
+        // Sin «imagen», sin JSON válido o sin decorado.json: se ignoran.
+        let sin_imagen = dir.join("a-sin-imagen");
+        fs::create_dir_all(&sin_imagen).unwrap();
+        fs::write(sin_imagen.join("decorado.json"), r#"{ "nombre": "x" }"#).unwrap();
+        let roto = dir.join("b-roto");
+        fs::create_dir_all(&roto).unwrap();
+        fs::write(roto.join("decorado.json"), "no es json").unwrap();
+        fs::create_dir_all(dir.join("c-vacio")).unwrap();
+
+        let found = decorados_en(Some(dir.clone()));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].0, "ralsei-llama");
+        let value: serde_json::Value = serde_json::from_str(&found[0].1).unwrap();
+        assert_eq!(value["prisma"][1], "#9EF0FF");
+        assert!(value["carpeta"].as_str().unwrap().ends_with("/ralsei-llama/"));
+
+        let list: serde_json::Value = serde_json::from_str(&decorados_list(&found)).unwrap();
+        assert_eq!(list[0]["id"], "ralsei-llama");
+        assert_eq!(list[0]["mezcla"], "luz");
+        assert_eq!(list[0]["umbral"], 0.06);
+        assert!(list[0]["imagen"].as_str().unwrap().ends_with("/ralsei-llama/arte.jpg"));
+        assert!(list[0]["imagenes"]["muro"].as_str().unwrap().ends_with("/ralsei-llama/fin.png"));
+        assert!(list[0]["imagenes"].get("roto").is_none());
+        assert_eq!(list[0]["recortes"]["llama"][2], 0.44);
+
+        assert_eq!(mascot_json(&found, ""), "");
+        assert_eq!(mascot_json(&found, "otro"), "");
+        assert_eq!(mascot_json(&found, "ralsei-llama"), found[0].1);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn preferencias_antiguas_sin_decorado() {
+        let stored: Stored = serde_json::from_str(r#"{ "skin": "neon", "mascota": "ralsei" }"#).unwrap();
+        assert_eq!(stored.decorado, "");
+        assert_eq!(stored.mascota, "ralsei");
     }
 
     #[test]

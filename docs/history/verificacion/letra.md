@@ -5,6 +5,24 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/l
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Decorados por zonas (rama `t3/decorados-por-zona`)
+
+- **Cambio:** Letra vacía en la zona «arranque» y llama pequeña al final de la letra (zona «panel»).
+- **Cómo y resultado:** capturas `--shot` en release con `HOME` temporal; detalle en el
+  [historial de personalizacion](personalizacion.md) y [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md).
+- **No verificado:** Linux, Windows, con sesión y los gestos temporales (ver personalizacion).
+
+## 2026-12-04 · Decorados y detalles prismáticos (rama `t3/decorados-ralsei-prisma`)
+
+- **Cambio:** decorado en la letra vacía (`LyricsView.qml`); ver [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md) y
+  [personalizacion](../../areas/personalizacion.md). Archivos: `qml/LyricsView.qml`.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test --release` y `python3 scripts/docs.py
+  check`; capturas `--shot` en release con `HOME` temporal, `MUSICPLAYER_SILENT=1` y un decorado de
+  prueba (`mezcla: luz`, paleta `prisma`): panel con la letra vacía (`--panel --tab letra`, sin música).
+- **Resultado:** el decorado funde sin rectángulo negro ni comerse el sombrero petróleo, no tapa
+  avisos ni controles y desaparece con «Ninguno»; sin errores de QML en la terminal.
+- **No verificado:** Linux, Windows, ventanas pequeñas, con sesión, la app empaquetada.
+
 ## 2026-12-04 · Respeto de `Theme.reducedMotion` en `LyricsView` y micro-press en `LyricsTiming`
 
 - **Cambio:** `LyricsView` desactiva cascada, encogimiento de líneas inactivas, elevación de

@@ -59,8 +59,17 @@ Glass {
         anchors.fill: parent
         radius: root.radius
         color: "transparent"
-        border.width: input.activeFocus ? 2 : 0
+        border.width: input.activeFocus && !Theme.prismOn ? 2 : 0
         border.color: Theme.text
+    }
+
+    // M9: con el prisma, el foco del campo es un filo iridiscente (más vivo al escribir).
+    Prisma {
+        visible: input.activeFocus && Theme.prismOn
+        anchors.fill: parent
+        radius: root.radius
+        lineWidth: input.text === "" ? 1.5 : 2
+        opacity: input.text === "" ? 0.75 : 1
     }
 
     HoverHandler { cursorShape: Qt.IBeamCursor }

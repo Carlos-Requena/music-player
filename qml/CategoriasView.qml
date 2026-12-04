@@ -184,6 +184,18 @@ FocusScope {
                         Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
                     }
 
+                    // S17: «Recomendados» (la primera, la personal) lleva un filo prismático
+                    // arriba; el brillo al pasar el ratón sigue siendo del color de su carátula.
+                    Rectangle {
+                        visible: Theme.prismOn && card.modelData.title === "Recomendados"
+                        x: card.corner
+                        y: 0
+                        width: parent.width - 2 * card.corner
+                        height: 2
+                        radius: height / 2
+                        gradient: Theme.prismGradient
+                    }
+
                     // Aro de la tarjeta del teclado, como el del Muro.
                     Rectangle {
                         anchors.fill: parent

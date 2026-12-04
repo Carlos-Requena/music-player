@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Decorados por zonas (rama `t3/decorados-por-zona`)
+
+- **Cambio:** Fin del Muro con la figura entera y «Volver arriba» (S23), halo prismático de la elegida (M3), telón de Lomos y halo del suelo (S7), cartel de Cubeta (S8) y filo de «Recomendados» (S17).
+- **Cómo y resultado:** capturas `--shot` en release con `HOME` temporal; detalle en el
+  [historial de personalizacion](personalizacion.md) y [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md).
+- **No verificado:** Linux, Windows, con sesión y los gestos temporales (ver personalizacion).
+
 ## 2026-12-04 · Micro-fundido en `SectionView`, tacto en Muro/Categorías y `scale` GPU en Cubeta
 
 - **Cambio:** micro-fundido de entrada de 140 ms en `SectionView` (omitido en `reducedMotion`);

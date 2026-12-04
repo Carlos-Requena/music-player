@@ -333,6 +333,14 @@ añadas más casos, y actualiza la lista.
   manteniendo el estilo visual propio de la aplicación
   ([DISENO-Y-MOVIMIENTO](DISENO-Y-MOVIMIENTO.md),
   [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **Decorados por zonas**: una ilustración del usuario en carpeta (como las mascotas), recortada
+  por luz y quieta, en los sitios aprobados de las propuestas v1 y v2 (escala generosa de v1; el
+  panel de cola algo menor; Ralsei entero en Hitos, el fin del Muro y guardar en playlist),
+  con perfil Discreto/Equilibrado (por defecto)/En toda la app/Personalizado, presencia, tamaño,
+  lado, modo nocturno y escucha tranquila; **la imagen de cada zona se cambia aparte** (principal,
+  ninguna u otro decorado) sin perder el diseño ni los micro-acentos; y **detalles prismáticos**
+  M1–M11 con «Me gusta» con la llama, «Con decorado» por defecto
+  ([personalizacion](areas/personalizacion.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md)).
 - **Refuerzo de movimiento «Coreografía fluida»**: respuesta táctil en `pressed`, indicador
   deslizante único en `Tabs`, pila de avisos `ToastStack`, drag-to-dismiss 1:1 en «Sonando» y
   opción `movimiento` (`Normal` / `Reducido`), con 0 % CPU en reposo

@@ -124,6 +124,23 @@ Item {
         pixels: 544
     }
 
+    // S11 · Guardián de la Órbita: solo en ventanas anchas (1500 px o más), la figura del
+    // decorado (zona «detalle») en la esquina inferior derecha, fuera del anillo, de la canción
+    // flotante de la derecha y del nombre. No toca el anillo (su color es el de la foto).
+    Decorado {
+        readonly property real startX: Math.max(root.cx + 380, root.cx + root.ringOuter * 0.75)
+        x: startX
+        width: Math.max(0, root.width - startX - Theme.margin)
+        y: root.cy + root.ringOuter * 0.22 + 70
+        height: Math.max(0, root.height - y - 8)
+        zona: "detalle"
+        minHeight: 150
+        base: 0.22
+        cap: 0.3
+        edge: 0.12
+        wanted: root.visible && root.width >= 1500
+    }
+
     // Las tres más escuchadas, alrededor del anillo: arriba a la izquierda, abajo a la
     // izquierda y a la derecha (como la muestra). Con una ventana estrecha se acercan al anillo.
     Repeater {

@@ -101,7 +101,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: root.playing ? "▸" : root.number
+                text: root.playing ? (Theme.prismOn ? "" : "▸") : root.number
                 color: Theme.text
                 font.pixelSize: Theme.fontDisplay
                 font.weight: Font.Bold
@@ -145,6 +145,46 @@ Item {
             border.width: Theme.cursorWidth
             border.color: Theme.text
             visible: root.chosen
+
+            // M3: halo prismático por fuera del aro blanco.
+            Prisma {
+                visible: Theme.prismOn
+                anchors.fill: parent
+                anchors.margins: -4
+                radius: parent.radius + 4
+                lineWidth: 2
+                opacity: 0.9
+            }
+        }
+
+        // M7: la que suena, con tres barras quietas prismáticas (abajo a la derecha de la
+        // carátula, o en el centro con el número en grande).
+        Rectangle {
+            visible: root.playing && Theme.prismOn
+            x: root.numberOnly ? (parent.width - width) / 2 : parent.width - width - 6
+            y: root.numberOnly ? (parent.height - height) / 2 : parent.height - height - 6
+            width: bars.width + 12
+            height: bars.height + 10
+            radius: height / 2
+            color: Theme.scrim
+
+            Row {
+                id: bars
+                anchors.centerIn: parent
+                spacing: 2
+                Repeater {
+                    model: [0.55, 1, 0.75]
+                    Rectangle {
+                        required property real modelData
+                        required property int index
+                        anchors.bottom: parent.bottom
+                        width: root.numberOnly ? 5 : 3
+                        height: (root.numberOnly ? 28 : 14) * modelData
+                        radius: width / 2
+                        color: Theme.prismAt(index / 2)
+                    }
+                }
+            }
         }
 
         // Brillo: reflejo de luz arriba y borde del color de la carátula.
@@ -175,7 +215,7 @@ Item {
         id: caption
         y: root.side + 6
         width: root.side
-        text: (root.playing && !root.numberOnly ? "▸ " : "") + root.title
+        text: (root.playing && !root.numberOnly && !Theme.prismOn ? "▸ " : "") + root.title
         color: root.playing ? Theme.accent : Theme.text
         font.pixelSize: Theme.fontSmall
         font.weight: root.playing || root.chosen ? Font.DemiBold : Font.Normal

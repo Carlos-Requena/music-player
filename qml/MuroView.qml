@@ -117,6 +117,66 @@ FocusScope {
 
         WheelScroll { view: flick; behaviorAnimates: true }
 
+        // S23: fin de la sección. La figura entera del decorado (zona «muro»), fundida con el
+        // fondo, junto al recuento y «Volver arriba». La figura solo se carga con el pie a la
+        // vista.
+        footer: Item {
+            id: muroEnd
+            readonly property bool inView: y - flick.contentY < flick.height
+            readonly property bool painting: inView && root.visible && muroArt.source !== ""
+            onPaintingChanged: Theme.decorFondoPaused = painting
+            Component.onDestruction: if (painting) Theme.decorFondoPaused = false
+            readonly property int total: root.zonas.reduce((sum, zona) => sum + zona.items.length, 0)
+            width: flick.width - root.margin * 2
+            height: root.rows.length > 1 ? Math.round(Math.max(150, 230 * Theme.decorScale)) : 0
+            visible: height > 0
+
+            Decorado {
+                id: muroArt
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.topMargin: 8
+                width: parent.width * 0.42
+                height: parent.height - 8
+                zona: "muro"
+                maxHeight: 230
+                minHeight: 90
+                base: 0.85
+                edge: 0.14
+                fadeTop: 0.18
+                wanted: muroEnd.inView && root.visible
+            }
+
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                x: 0
+                width: parent.width - (muroArt.shown > 0 ? muroArt.width : 0) - 24
+                spacing: 12
+
+                Rectangle {
+                    width: Math.min(parent.width, 260)
+                    height: 1
+                    color: Theme.glassBorder
+                    gradient: Theme.prismOn ? Theme.prismGradient : null
+                }
+
+                Text {
+                    text: muroEnd.total === 1 ? "Fin · 1 elemento" : "Fin · " + muroEnd.total + " elementos"
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.fontSmall
+                }
+
+                PillButton {
+                    text: "Volver arriba"
+                    onClicked: {
+                        root.row = 0
+                        root.col = 0
+                        flick.positionViewAtBeginning()
+                    }
+                }
+            }
+        }
+
         delegate: Column {
             id: rowItem
             required property var modelData
@@ -219,6 +279,16 @@ FocusScope {
                             border.width: Theme.cursorWidth
                             border.color: Theme.text
                             visible: cell.current
+
+                            // M3: por fuera del aro blanco de la elegida, un halo prismático.
+                            Prisma {
+                                visible: Theme.prismOn
+                                anchors.fill: parent
+                                anchors.margins: -4
+                                radius: parent.radius + 4
+                                lineWidth: 2
+                                opacity: 0.9
+                            }
                         }
 
                         // Brillo: reflejo de luz arriba y borde del color de la carátula.

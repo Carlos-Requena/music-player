@@ -99,6 +99,18 @@ FocusScope {
             border.color: Qt.rgba(1, 1, 1, 0.5)
         }
 
+        // S6: con el prisma, la corona plateada entre la etiqueta y el borde es iridiscente
+        // (como un CD de verdad); gira con el disco porque es parte de él.
+        Prisma {
+            visible: Theme.prismOn
+            anchors.fill: parent
+            radius: width / 2
+            lineWidth: disc.diameter * 0.075
+            conical: true
+            angle: 30
+            opacity: 0.35
+        }
+
         Item {
             id: labelMask
             anchors.fill: parent
@@ -287,8 +299,27 @@ FocusScope {
                             anchors.fill: parent
                             transform: Scale { origin.x: booklet.width / 2; xScale: -1 }
 
+                            // S5: el librillo de edición especial, con la cara del decorado
+                            // (zona «inspeccionar») abajo; el texto sube para dejarle sitio.
+                            Decorado {
+                                id: bookletArt
+                                readonly property bool active: Theme.decoradoActivoEn("inspeccionar")
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: parent.height * 0.04
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: parent.width * 0.9
+                                height: parent.height * 0.46
+                                zona: "inspeccionar"
+                                recorte: "cara"
+                                align: Qt.AlignHCenter
+                                base: 0.55
+                                edge: 0.25
+                                wanted: door.inside && root.visible
+                            }
+
                             Column {
                                 anchors.centerIn: parent
+                                anchors.verticalCenterOffset: bookletArt.active ? -parent.height * 0.2 : 0
                                 width: parent.width * 0.78
                                 spacing: root.side * 0.03
 

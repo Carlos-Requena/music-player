@@ -50,6 +50,8 @@ const QML_FILES: &[&str] = &[
     "qml/ResumenMesView.qml",
     "qml/PatronesHitosView.qml",
     "qml/TuAnoView.qml",
+    "qml/Decorado.qml",
+    "qml/Prisma.qml",
 ];
 
 /// Singletons QML (tema y datos de ejemplo).
@@ -57,7 +59,7 @@ const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml"];
 
 /// Sombreadores ya compilados con `scripts/shaders.sh` (qsb). Van en el repositorio para que
 /// compilar no necesite qsb; en QML: `qrc:/qt/qml/app/musicplayer/shaders/<nombre>.qsb`.
-const SHADERS: &[&str] = &["shaders/fluido.frag", "shaders/reflejo.frag", "shaders/redondeo.frag", "shaders/caratula.frag"];
+const SHADERS: &[&str] = &["shaders/fluido.frag", "shaders/reflejo.frag", "shaders/redondeo.frag", "shaders/caratula.frag", "shaders/arte.frag"];
 
 fn main() {
     // Aviso si un sombreador cambió y su .qsb no se volvió a compilar.

@@ -10,6 +10,27 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
+## Decorados por zonas · rama `t3/decorados-por-zona` (incluye la Fase 1 de `t3/decorados-ralsei-prisma`)
+
+- **Objetivo:** la ilustración del propietario (Ralsei) en todos los sitios aprobados de las
+  propuestas v1 y v2, con micro-acentos prismáticos M1–M11 y la imagen de cada zona cambiable
+  aparte ([ADR-29](decisions/ADR-29-decorados-en-carpeta.md)).
+- **Decisiones del propietario:** escala de v1 en Sonando, Lomos/Cubeta, búsqueda, mini e
+  Historia; panel de cola algo menor que v1; Ralsei entero en Hitos, fin del Muro y guardar en
+  playlist; «Me gusta» con la llama (v2); Opciones tal cual; `decoradoZona:<zona>` = principal,
+  ninguno u otro decorado; preferencia en AGENTES §11.
+- **Hecho:** núcleo (`Theme.qml`, `Decorado.qml`, `Prisma.qml`, `shaders/arte.frag`,
+  `src/settings.rs`, `Player.radioLoading`), todos los sitios S1–S30 salvo los descartados, M1–M11,
+  Opciones (filas y «Personalizar cada zona»), documentación, capturas en
+  `propuestas/capturas-decorado-v2/` (fuera de git) y medidas.
+- **Falta:** visto bueno del propietario para commit y merge (y unir con el trabajo paralelo en
+  `Main.qml`, `NowPlayingView.qml`, `DetailView.qml`, `ArtistHero.qml`, `PlayerBar.qml`,
+  `SettingsSheet.qml`); probar en CachyOS y con sesión; capturar los sitios temporales (escucha
+  tranquila, Zen, revelado al arrastrar, latido, saludo).
+- **Cómo retomarla:** `git switch t3/decorados-por-zona`, leer
+  [areas/personalizacion.md](areas/personalizacion.md) y repetir las capturas con un `HOME`
+  temporal con `decorados/ralsei-llama/` y un segundo decorado ([README](../README.md#decorados)).
+
 ## Historia musical y sistema de movimiento · rama `feature/historia-musical`
 
 - **Objetivo:** reforzar la interfaz con movimiento («Coreografía fluida», sin emojis) e implantar

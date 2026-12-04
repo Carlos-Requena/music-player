@@ -2,9 +2,9 @@
 area: personalizacion
 titulo: Opciones, skins y aspecto
 resumen: Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente.
-archivos: [src/settings.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json]
-opciones: [ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento]
-adr: [ADR-11, ADR-17, ADR-23, ADR-26]
+archivos: [src/settings.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json]
+opciones: [ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma]
+adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29]
 ---
 
 # Opciones, skins y aspecto
@@ -49,6 +49,48 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   desactivan escalas táctiles, desplazamientos de entrada, cascadas de la letra y micro-latidos
   ([DISENO-Y-MOVIMIENTO](../DISENO-Y-MOVIMIENTO.md),
   [ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+
+- **Decorados** ([ADR-29](../decisions/ADR-29-decorados-en-carpeta.md)), elegidos por el
+  propietario: una ilustración quieta del usuario (`<config>/musicplayer/decorados/<id>/` con
+  `decorado.json` e imagen; formato en el [README](../../README.md#decorados)), aparte de skin y
+  mascota, con «Ninguno» por defecto, recortada por luz (`shaders/arte.frag`: el negro se vuelve
+  transparente).
+- **Zonas** (`Theme.decorZones`): cada sitio pertenece a una. Arranque y vacíos (telón al arrancar
+  que se retira al llegar el catálogo, secciones vacías, sin red apagada y desaturada, «Sonando» sin
+  música, letra vacía) · Búsqueda (sin texto y sin resultados; el aviso se aparta) · Sonando (margen
+  libre de la disposición Grande a escala generosa, revelado 1:1 al arrastrar, modo Zen) · Escucha
+  tranquila (tras `decoradoTranquila` sin tocar nada) · Inspeccionar (librillo interior) · Lomos y
+  Cubeta (telón lateral derecho, cartel en la pared) · Detalle y fin de álbum (colofón, columna libre
+  de un EP, guardián de la Órbita en ventanas de 1500 px o más, marca de categoría) · Fin del Muro
+  (figura entera fundida junto al recuento y «Volver arriba») · Panel de cola y letra (cola corta,
+  llama al final de la letra, «Radio sin fin» buscando) · Mini reproductor (en pausa) · Historia e
+  Hitos (portada y cierre de «Tu año», tarjeta editorial del mes, Hito destacado con la figura
+  entera, historia vacía) · Opciones y plugins (la hoja, el pie del ecualizador, la cuenta) ·
+  Guardar en playlist (figura bajo las playlists y sello del aviso) · Detrás del contenido (tenue;
+  cede ante el fin del Muro, Lomos/Cubeta, el detalle e Historia).
+- **Dónde se ve** (`decoradoSitios`): Discreto, Equilibrado (por defecto), En toda la app o
+  Personalizado (todas las zonas, salvo las puestas en «Ninguno»). Los valores de la primera versión
+  siguen valiendo: `reposo` = Discreto, `opciones` = Equilibrado, `siempre` = En toda la app.
+  Presencia (`decoradoPresencia`: Sutil ×0,65, Normal, Destacada ×1,3), Tamaño (`decoradoTamano`:
+  Compacto ×0,8, Medio, Amplio ×1,2; nunca más que el hueco), Lado sin mascota (`decoradoLado`:
+  Derecha, Centro solo en los vacíos, Izquierda; con mascota, siempre a la derecha), Modo nocturno
+  (`decoradoNocturno`: de 22:00 a 07:00, un escalón más de presencia) y Escucha tranquila
+  (`decoradoTranquila`: No, 30 s, 45 s, 2 min).
+- **Imagen por zona** (`decoradoZona:<zona>`, sección plegable «Personalizar cada zona», abierta
+  sola con Personalizado): vacío = el principal (si el perfil enciende la zona), `ninguno` = sin
+  imagen en esa zona, o el id de otro decorado de la carpeta (con su propia mezcla y umbral; también
+  enciende la zona fuera del perfil). Un `decorado.json` puede traer además `imagenes:
+  { "<zona>": "otra.png" }` y `recortes: { "llama": [x, y, ancho, alto], "cara": […] }` en
+  fracciones de la imagen; los sitios de recorte usan la figura entera si no los hay. El diseño de
+  la zona y los micro-acentos no dependen de esto.
+- **Detalles prismáticos** (`prisma`: No, Con decorado —por defecto, si el elegido trae `prisma`—,
+  Siempre): degradado quieto de la llama en el progreso y el volumen, «Me gusta», latido y saludo
+  al cambiar de canción en «Sonando» y la barra, el foco (M1), el hilo bajo la píldora de la
+  navegación (M2), el halo de la elegida del Muro (M3), el filo del menú (M4), el sello de «Me
+  gusta» y de guardar (M5, S25), las tres barras de la que suena (M7), el destello de `PillButton`
+  (M8), el filo de la búsqueda (M9), la línea de los avisos (M10), el aro del tirador al arrastrar
+  (M11), las bandas del ecualizador, el canto del CD, el suelo de Lomos, el borde del mini sonando,
+  «Recomendados» y la barra de «Tu año». Aros con `qml/Prisma.qml` (una `Shape` sin textura).
 
 ## Reglas y decisiones
 
@@ -97,6 +139,12 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
 - **Con Opciones abierta, el ratón no llega a lo de debajo**: un `HoverHandler` con `blocking` en
   la capa de la hoja corta el «hover» (brillo del Muro, nombre de abajo, pestañas de la
   navegación); lo de la hoja va encima y sigue reaccionando. Lo pidió el propietario.
+- **El decorado es escenario y no cuesta en reposo** ([ADR-29](../decisions/ADR-29-decorados-en-carpeta.md)):
+  `Decorado.qml` lleva `enabled: false` y ningún gestor de ratón, no anima mientras se ve (solo
+  funde al entrar y salir con `animSheet`/`animExit`, a 0 con movimiento reducido) y solo existe
+  mientras `wanted`: su `Loader` se desactiva al acabar el fundido y la `Image` va sin caché, así
+  que con «Ninguno» o fuera de su sitio no ocupa nada. Va siempre del lado contrario a la mascota
+  (derecha) y debajo del contenido. Un `decorado.json` sin `nombre` o `imagen` se ignora con aviso.
 - **Opciones que tocan Rust** (`calidad`, `historial`, `ytdlp`) se aplican al cargar y al cambiar,
   en `set_opcion`.
 
@@ -116,6 +164,9 @@ En Apariencia, diseño elegido por el propietario con sus muestras:
   Debajo, la descripción de la elegida.
 - **Mascota**: recuadros con su pose de reposo, «Ninguna» vacío y «Añadir…» (borde discontinuo),
   que abre la carpeta de mascotas.
+- **Decorado**: recuadros con la imagen recortada como en la app (la miniatura es otro
+  `Decorado`, solo con la hoja abierta en Apariencia), «Ninguno» con una × y «Añadir…», que abre la
+  carpeta de decorados. Debajo, el nombre del elegido y su autor.
 - **Encabezados con dos botones** (`FolderHeading`): abrir la carpeta del usuario (se crea si
   falta) y recargar.
 
@@ -132,6 +183,8 @@ skin o pose `reposo` de la mascota, con la ruta de su carpeta).
 | Deriva «Siempre» con la ventana minimizada o en el mini | 0,06 s de CPU en 20 s | 2026-11-16, M4 Pro, release |
 | «Fluido» quieto, en Inicio | 0,08 s de CPU en 25 s; 196 MB | 2026-11-16, M4 Pro, release |
 | «Fluido» moviéndose (15 Hz): Inicio / «Sonando» | 2,2 s (~9 %), 317 MB / 2,2 s, 301 MB | 2026-11-16, M4 Pro, release |
+| Búsqueda vacía con decorado (En toda la app) / con «Ninguno» (2880×1800), máximo residente | 302 MB / 296 MB a los 8 s; CPU 0,86 s / 0,79 s a los 8 s y 0,89 s / 0,82 s a los 28 s (0 % en reposo) | 2026-12-04, M4 Pro, release |
+| «Sonando» con música y margen libre / con «Ninguno» | 382 MB / 372 MB máximo residente a los 15 s | 2026-12-04, M4 Pro, release |
 
 Estas medidas se tomaron quitando a mano la condición de que suene música (YouTube pedía sesión).
 
@@ -144,7 +197,10 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | `qml/SettingsSheet.qml` | Hoja de Opciones |
 | `qml/Ambient.qml` | Modo ambiente |
 | `qml/TintProbe.qml` | Color dominante de una carátula |
+| `qml/Decorado.qml` | Decorado: ilustración del usuario recortada por luz, por zonas, quieta y sin clics |
+| `qml/Prisma.qml` | Aro o filo con el degradado prismático, sin textura |
 | `shaders/fluido.frag` (+ `.qsb`) | Sombreador del fondo «Fluido»; se compila con `scripts/shaders.sh` |
+| `shaders/arte.frag` (+ `.qsb`) | Recorte por luz y fundido de bordes del decorado |
 | `skins/*.json` | Las cuatro skins incluidas |
 
 ### Dónde está cada cosa
@@ -163,6 +219,13 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | Fondo «Fluido» y su fundido | [`fluid`](../../qml/Ambient.qml), [`fluido.frag`](../../shaders/fluido.frag) |
 | Datos de las miniaturas | [`skins_list`](../../src/settings.rs), [`preview_image`](../../src/settings.rs) |
 | Miniatura de una skin | [`SkinPreview`](../../qml/SettingsSheet.qml) |
+| Decorados de la carpeta y su lista | [`decorados_en`](../../src/settings.rs), [`decorados_list`](../../src/settings.rs), [`elegir_decorado`](../../src/settings.rs) |
+| Decorado elegido, perfil y zonas | [`decor`](../../qml/Theme.qml), [`decorProfile`](../../qml/Theme.qml), [`decorZoneMap`](../../qml/Theme.qml), [`decoradoFor`](../../qml/Theme.qml), [`decoradoOpacidad`](../../qml/Theme.qml) |
+| Selector «Personalizar cada zona» | [`decorOptions`](../../qml/SettingsSheet.qml) |
+| Aro prismático | [`lineWidth`](../../qml/Prisma.qml), [`conical`](../../qml/Prisma.qml) |
+| Imágenes por zona de un decorado | [`zone_images`](../../src/settings.rs) |
+| Pieza del decorado | [`Decorado`](../../qml/Decorado.qml), [`arte.frag`](../../shaders/arte.frag) |
+| Colores y degradado del prisma | [`prismColors`](../../qml/Theme.qml), [`prismGradient`](../../qml/Theme.qml), [`prismOn`](../../qml/Theme.qml) |
 
 ## Dependencias
 
@@ -182,15 +245,21 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, opción `movimiento`, tokens de movimiento e iconos SVG en `Theme.qml` y transiciones de `SettingsSheet` ([historial](../history/verificacion/personalizacion.md)).
-- **Pruebas:** `preview_image` y `skins_list` en `cargo test`; capturas con `--settings-cat`;
+- **Última verificación:** 2026-12-04, decorados por zonas, imagen por zona y micro-acentos M1–M11 ([historial](../history/verificacion/personalizacion.md)).
+- **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta` y
+  `preferencias_antiguas_sin_decorado` en `cargo test`; capturas con `--settings-cat`;
   `--set clave valor` cambia una opción en marcha y la línea `opciones:` dice si se aplicó.
 - **Sin verificar:** que «Fluido» fluya bien a la vista (la CPU confirma que se redibuja, pero cada
   prueba sacaba otra canción y no se compararon dos fotogramas de la misma carátula); el fundido
   entre carátulas; «Fluido» en Linux (OpenGL/Vulkan) y en Windows; la deriva con música sonando de verdad (YouTube pedía sesión); en Linux;
   «Plano» en una pantalla antigua de verdad (solo en Retina); skins claras (los velos asumen fondo oscuro); la miniatura de una skin de
   carpeta con fondo; abrir la carpeta en Linux (`xdg-open`); la hoja compacta con el teclado (el
-  pie solo sigue al ratón).
+  pie solo sigue al ratón); el decorado en Linux y Windows, con una ventana pequeña, con «Siempre»
+  detrás del Muro lleno y con un PNG transparente (`mezcla: normal`); el destello prismático de
+  «Me gusta» (necesita sesión); la escucha tranquila, el revelado al arrastrar, el modo Zen, el
+  latido y el saludo prismáticos (son temporales y no se capturaron); el modo nocturno a esas
+  horas; la llama del mini en pausa; S25 al guardar de verdad (necesita sesión); `imagenes` por
+  zona en un `decorado.json` (solo en `cargo test`).
 - **Historial:** [docs/history/verificacion/personalizacion.md](../history/verificacion/personalizacion.md).
 
 ## Pendiente

@@ -39,6 +39,21 @@ Item {
         Behavior on color { ColorAnimation { duration: Theme.animFast } }
     }
 
+    // M8: al soltar, un destello prismático dentro de la píldora (nada con movimiento reducido).
+    Rectangle {
+        id: flash
+        anchors.fill: parent
+        radius: height / 2
+        gradient: Theme.prismGradient
+        opacity: 0
+        visible: opacity > 0.001
+    }
+    SequentialAnimation {
+        id: flashAnim
+        NumberAnimation { target: flash; property: "opacity"; to: 0.4; duration: Theme.animPress; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve }
+        NumberAnimation { target: flash; property: "opacity"; to: 0; duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve }
+    }
+
     FocusRing {
         shown: root.activeFocus
         corner: height / 2
@@ -76,6 +91,10 @@ Item {
         id: tap
         enabled: root.enabled
         gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: root.clicked()
+        onTapped: {
+            if (Theme.prismOn && !Theme.reducedMotion)
+                flashAnim.restart()
+            root.clicked()
+        }
     }
 }

@@ -112,6 +112,224 @@ QtObject {
         return name && mascot && mascot.carpeta ? mascot.carpeta + name : ""
     }
 
+    // Decorado elegido en Opciones › Apariencia (`<config>/musicplayer/decorados/<id>/decorado.json`):
+    // una ilustración quieta, aparte de skin y mascota, que se ve en los vacíos y en Opciones
+    // (`qml/Decorado.qml`). `null` si es «Ninguno».
+    readonly property var decor: {
+        try {
+            const data = AppSettings.decoradoData === "" ? null : JSON.parse(AppSettings.decoradoData)
+            return data && typeof data.imagen === "string" && data.imagen !== "" ? data : null
+        } catch (error) {
+            return null
+        }
+    }
+    readonly property bool decorOn: decor !== null
+    readonly property string decorImage: decorOn && decor.carpeta ? decor.carpeta + decor.imagen : ""
+    // Mezcla «luz» (por defecto): el negro de la imagen se vuelve transparente; «normal»: se
+    // respeta el alfa de un PNG transparente.
+    readonly property bool decorLight: !decorOn || decor.mezcla !== "normal"
+    // Luminosidad bajo la que el negro desaparece (0–0,5) y alto en los vacíos (fracción del alto
+    // disponible, 0,2–1).
+    readonly property real decorThreshold: decorOn && typeof decor.umbral === "number"
+        ? Math.max(0, Math.min(0.5, decor.umbral)) : 0.05
+    readonly property real decorHeight: decorOn && typeof decor.alto === "number"
+        ? Math.max(0.2, Math.min(1, decor.alto)) : 0.62
+    // ── Decorado por zonas ──────────────────────────────────────────────────────────────
+    // Cada sitio donde puede salir el decorado pertenece a una zona. El perfil
+    // (`decoradoSitios`) dice qué zonas se encienden con el decorado principal, y cada zona se
+    // puede cambiar aparte (`decoradoZona:<zona>`): vacío = el principal (si el perfil la
+    // enciende), «ninguno» = sin imagen en esa zona, o el id de otro decorado de la carpeta. El
+    // diseño de la zona y los micro-acentos prismáticos no dependen de esto (van con `prisma`).
+    readonly property var decorZones: [
+        { id: "arranque", label: "Arranque y vacíos", hint: "Telón al arrancar, secciones vacías, sin red, «Sonando» sin música y letra vacía." },
+        { id: "busqueda", label: "Búsqueda", hint: "Búsqueda sin texto y sin resultados." },
+        { id: "sonando", label: "Sonando", hint: "Margen libre de «Sonando», revelado al arrastrar y modo Zen." },
+        { id: "tranquila", label: "Escucha tranquila", hint: "Aparece en «Sonando» tras un rato sin tocar nada." },
+        { id: "inspeccionar", label: "Inspeccionar", hint: "Librillo interior de la caja del CD." },
+        { id: "estanterias", label: "Lomos y Cubeta", hint: "Telón lateral de Lomos y cartel de la Cubeta." },
+        { id: "detalle", label: "Detalle y fin de álbum", hint: "Fin del álbum, columna libre de un EP, Órbita y categorías." },
+        { id: "muro", label: "Fin del Muro", hint: "Al llegar al final de una sección en Muro." },
+        { id: "panel", label: "Panel de cola y letra", hint: "Cola corta, fin de la letra y «Radio sin fin»." },
+        { id: "mini", label: "Mini reproductor", hint: "En pausa, a la derecha de los botones." },
+        { id: "historia", label: "Historia e Hitos", hint: "Tu año, resumen mensual, día sin escuchas e Hitos." },
+        { id: "opciones", label: "Opciones y plugins", hint: "Esta hoja, el ecualizador y la cuenta." },
+        { id: "guardar", label: "Guardar en playlist", hint: "Menú de guardar y su aviso." },
+        { id: "fondo", label: "Detrás del contenido", hint: "Muy tenue detrás de las carátulas de la sección." }
+    ]
+    // Zonas que enciende cada perfil (Personalizado: todas, salvo las puestas en «Ninguno»).
+    readonly property var decorProfiles: ({
+        discreto: ["arranque", "busqueda", "muro", "historia"],
+        equilibrado: ["arranque", "busqueda", "sonando", "tranquila", "inspeccionar", "detalle", "muro",
+                      "panel", "historia", "opciones", "guardar"],
+        todo: decorZones.map(zone => zone.id),
+        personal: decorZones.map(zone => zone.id)
+    })
+    // Perfil (opción `decoradoSitios`). Los valores de la primera versión siguen valiendo:
+    // «reposo» = Discreto, «opciones» = Equilibrado, «siempre» = En toda la app.
+    readonly property string decorProfile: {
+        const sites = AppSettings.opcion("decoradoSitios", AppSettings.revision)
+        return sites === "reposo" ? "discreto" : sites === "siempre" ? "todo" : sites === "opciones" ? "equilibrado"
+             : decorProfiles[sites] !== undefined ? sites : "equilibrado"
+    }
+    // Todos los decorados de la carpeta (`AppSettings.decorados`), con sus imágenes ya resueltas.
+    readonly property var decorList: {
+        try {
+            const list = AppSettings.decorados === "" ? [] : JSON.parse(AppSettings.decorados)
+            return Array.isArray(list) ? list : []
+        } catch (error) {
+            return []
+        }
+    }
+    function decorEntry(item, zone) {
+        if (!item || typeof item.imagen !== "string" || item.imagen === "")
+            return null
+        const own = item.imagenes && typeof item.imagenes[zone] === "string" ? item.imagenes[zone] : ""
+        return {
+            id: item.id,
+            source: own !== "" ? own : item.imagen,
+            light: item.mezcla !== "normal",
+            threshold: typeof item.umbral === "number" ? Math.max(0, Math.min(0.5, item.umbral)) : 0.05,
+            crops: item.recortes && typeof item.recortes === "object" ? item.recortes : ({})
+        }
+    }
+    // Lo que pinta cada zona: `{ id, source, light, threshold, crops }` o `null` (sin imagen).
+    readonly property var decorZoneMap: {
+        const rev = AppSettings.revision
+        const lit = decorProfiles[decorProfile]
+        const main = decorList.find(item => item.id === AppSettings.decorado) || null
+        const map = {}
+        for (const zone of decorZones) {
+            const pick = AppSettings.opcion("decoradoZona:" + zone.id, rev)
+            let item = null
+            if (pick === "ninguno")
+                item = null
+            else if (pick !== "")
+                item = decorList.find(other => other.id === pick) || (lit.indexOf(zone.id) >= 0 ? main : null)
+            else if (lit.indexOf(zone.id) >= 0)
+                item = main
+            map[zone.id] = decorEntry(item, zone.id)
+        }
+        return map
+    }
+    function decoradoFor(zone) {
+        return decorZoneMap[zone] || null
+    }
+    function decoradoActivoEn(zone) {
+        return decorZoneMap[zone] ? true : false
+    }
+    // Valor de `decoradoZona:<zona>` para el selector de Opciones ("" = principal).
+    function decoradoZonaElegida(zone) {
+        return AppSettings.opcion("decoradoZona:" + zone, AppSettings.revision)
+    }
+
+    // Presencia (`decoradoPresencia`): multiplica la opacidad de cada sitio. Por la noche
+    // (`decoradoNocturno`), un escalón más.
+    readonly property string decorPresence: {
+        const presence = AppSettings.opcion("decoradoPresencia", AppSettings.revision)
+        return presence === "sutil" || presence === "destacada" ? presence : "normal"
+    }
+    readonly property real decorPresenceFactor: {
+        const steps = ["sutil", "normal", "destacada"]
+        const at = Math.min(2, steps.indexOf(decorPresence) + (decorNight ? 1 : 0))
+        return [0.65, 1, 1.3][at]
+    }
+    // Opacidad de un sitio: su valor base con la presencia, y con tope (1 si no se da).
+    function decoradoOpacidad(zone, base, cap) {
+        return Math.min(cap === undefined ? 1 : cap, base * decorPresenceFactor)
+    }
+    // Tamaño (`decoradoTamano`): multiplica el alto máximo de cada sitio, sin pasar del hueco.
+    readonly property real decorScale: {
+        const size = AppSettings.opcion("decoradoTamano", AppSettings.revision)
+        return size === "compacto" ? 0.8 : size === "amplio" ? 1.2 : 1
+    }
+    function decoradoEscala() {
+        return decorScale
+    }
+    // Lado (`decoradoLado`) cuando no hay mascota; con mascota, siempre a la derecha (ella va a
+    // la izquierda). «Centro» solo en los vacíos: los demás sitios lo toman como derecha.
+    readonly property string decorSide: {
+        const side = AppSettings.opcion("decoradoLado", AppSettings.revision)
+        return mascotOn ? "derecha" : side === "centro" || side === "izquierda" ? side : "derecha"
+    }
+    readonly property int decorAlign: decorSide === "izquierda" ? Qt.AlignLeft : Qt.AlignRight
+    readonly property int decorAlignIdle: decorSide === "izquierda" ? Qt.AlignLeft
+                                        : decorSide === "centro" ? Qt.AlignHCenter : Qt.AlignRight
+    // Escucha tranquila (`decoradoTranquila`): ms sin tocar nada en «Sonando» antes de que
+    // aparezca (0 = nunca).
+    readonly property int decorCalmMs: {
+        const calm = AppSettings.opcion("decoradoTranquila", AppSettings.revision)
+        return calm === "no" ? 0 : calm === "30" ? 30000 : calm === "120" ? 120000 : 45000
+    }
+    // Modo nocturno (`decoradoNocturno`): de 22:00 a 07:00 la presencia sube un escalón. Un
+    // temporizador de un disparo hasta el siguiente cambio de franja: dos despertares al día.
+    readonly property bool decorNightOn: AppSettings.opcion("decoradoNocturno", AppSettings.revision) === "si"
+    property bool decorNight: false
+    function updateNight() {
+        const now = new Date()
+        const hour = now.getHours()
+        decorNight = decorNightOn && (hour >= 22 || hour < 7)
+        if (!decorNightOn) {
+            nightTimer.stop()
+            return
+        }
+        const next = new Date(now)
+        next.setMinutes(0, 5, 0)
+        next.setHours(hour >= 22 ? 24 + 7 : hour < 7 ? 7 : 22)
+        nightTimer.interval = Math.max(60000, next - now)
+        nightTimer.restart()
+    }
+    onDecorNightOnChanged: updateNight()
+    Component.onCompleted: updateNight()
+    property Timer nightTimer: Timer {
+        running: false
+        repeat: false
+        onTriggered: theme.updateNight()
+    }
+    // La zona «fondo» cede cuando otro sitio ya enseña la figura entera en el mismo sitio (el
+    // fin del Muro la pone a verdadero mientras se ve): nunca dos figuras superpuestas.
+    property bool decorFondoPaused: false
+    // Opacidad tenue detrás del contenido (zona «fondo») y en Opciones.
+    readonly property real decorFaint: 0.16
+    readonly property real decorSettings: 0.2
+
+    // Detalles prismáticos (opción `prisma`): la barra de progreso y «Me gusta» con un degradado
+    // iridiscente pastel, quieto. «decorado» (por defecto): solo si el decorado elegido trae su
+    // lista `prisma`; «siempre»: con cualquier decorado o sin él; «no»: nunca.
+    readonly property string prismMode: {
+        const mode = AppSettings.opcion("prisma", AppSettings.revision)
+        return mode === "no" || mode === "siempre" ? mode : "decorado"
+    }
+    function validPrism(list) {
+        return Array.isArray(list) && list.length >= 2 && list.every(c => typeof c === "string" && /^#[0-9A-Fa-f]{6,8}$/.test(c))
+    }
+    readonly property bool decorPrism: decorOn && validPrism(decor.prisma)
+    readonly property bool prismOn: prismMode === "siempre" || (prismMode === "decorado" && decorPrism)
+    // Colores de la llama: los del decorado, los de la skin (`prisma`) o estos.
+    readonly property var prismColors: (decorPrism ? decor.prisma
+        : validPrism(skin.prisma) ? skin.prisma
+        : ["#FFB3D9", "#FFF3C4", "#9EF0FF", "#C9B3FF", "#B8FFD9"]).map(c => Qt.lighter(c, 1))
+    // Color del degradado en `t` (0–1), interpolado entre los de la lista.
+    function prismAt(t) {
+        const list = prismColors
+        const at = Math.max(0, Math.min(1, t)) * (list.length - 1)
+        const i = Math.min(list.length - 2, Math.floor(at))
+        const f = at - i
+        const a = list[i], b = list[i + 1]
+        return Qt.rgba(a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, a.a + (b.a - a.a) * f)
+    }
+    // «Me gusta» con el prisma: el primer color (el rosa de la llama).
+    readonly property color prismHeart: prismColors[0]
+    // Degradado horizontal para rellenos (`Slider`, progreso de `PlayerBar`): cinco paradas
+    // repartidas por la lista, sea cual sea su largo.
+    readonly property Gradient prismGradient: Gradient {
+        orientation: Gradient.Horizontal
+        GradientStop { position: 0; color: theme.prismAt(0) }
+        GradientStop { position: 0.25; color: theme.prismAt(0.25) }
+        GradientStop { position: 0.5; color: theme.prismAt(0.5) }
+        GradientStop { position: 0.75; color: theme.prismAt(0.75) }
+        GradientStop { position: 1; color: theme.prismAt(1) }
+    }
+
     readonly property int radius: skin.radio !== undefined ? skin.radio : 20
     // Borde de los paneles de vidrio pegados a la ventana (barra de reproducción, panel lateral).
     readonly property int gap: 12

@@ -114,6 +114,29 @@ Window {
             }
         }
 
+        // S14: en pausa, la llama del decorado (zona «mini») en el hueco a la derecha de los
+        // botones, como una vela mientras esperas.
+        Decorado {
+            x: 250
+            y: 8
+            width: parent.width - x - 12
+            height: parent.height - 18
+            zona: "mini"
+            recorte: "llama"
+            base: 0.45
+            edge: 0.1
+            wanted: mini.visible && !Player.playing && mini.width >= 340
+        }
+
+        // Sonando: un borde prismático de 1 px alrededor del mini, quieto.
+        Prisma {
+            visible: Theme.prismOn && Player.playing
+            anchors.fill: parent
+            radius: card.radius
+            lineWidth: 1
+            opacity: 0.85
+        }
+
         IconButton {
             anchors.right: parent.right
             anchors.rightMargin: 6
@@ -134,6 +157,7 @@ Window {
             height: 3
             radius: height / 2
             color: Theme.accent
+            gradient: Theme.prismOn ? Theme.prismGradient : null
         }
     }
 
