@@ -16,7 +16,7 @@
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
     fs::{self, File, OpenOptions},
-    io::{BufRead, BufReader, Write},
+    io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
 };
 
@@ -104,9 +104,32 @@ pub struct Importacion {
     pub repetidas: usize,
 }
 
+/// Resultado de sincronizar diarios con una carpeta compartida (Google Drive, iCloud, OneDrive,
+/// Syncthing).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SyncCarpeta {
+    /// Hay carpeta compartida configurada.
+    pub configurada: bool,
+    /// La carpeta existe y es accesible en este momento.
+    pub disponible: bool,
+    /// Diarios de este equipo subidos o extendidos en la carpeta compartida.
+    pub subidos: usize,
+    /// Escuchas nuevas traídas de otros equipos.
+    pub nuevas: usize,
+    /// Escuchas traídas que enriquecieron una escucha ya conocida (p. ej. de YouTube Music).
+    pub fusionadas: usize,
+    /// Borrados de otros equipos aplicados en este índice.
+    pub borradas: usize,
+    /// Notas mensuales o diarias aplicadas desde otros equipos.
+    pub notas: usize,
+    /// Identificadores de equipo presentes en la carpeta compartida.
+    pub equipos: Vec<String>,
+}
+
 pub struct Almacen {
     pub conn: Connection,
     dir: PathBuf,
+    carpeta_compartida: Option<PathBuf>,
     pub equipo: Equipo,
     /// Fechas locales cuyos agregados hay que rehacer al cerrar el lote.
     tocadas: BTreeSet<String>,
@@ -211,22 +234,61 @@ impl Almacen {
         )
         .map_err(sql)?;
         conn.execute_batch(ESQUEMA).map_err(sql)?;
-        Ok(Self { conn, dir: dir.to_owned(), equipo: Equipo::cargar(dir), tocadas: BTreeSet::new() })
+        Ok(Self {
+            conn,
+            dir: dir.to_owned(),
+            carpeta_compartida: None,
+            equipo: Equipo::cargar(dir),
+            tocadas: BTreeSet::new(),
+        })
     }
 
     pub fn dir(&self) -> &Path {
         &self.dir
     }
 
+    pub fn carpeta_compartida(&self) -> Option<&Path> {
+        self.carpeta_compartida.as_deref()
+    }
+
+    /// Configura (o quita, con `None`) la carpeta compartida para sincronizar los `diario-*.jsonl`.
+    /// `historia.sqlite` y `equipo.json` permanecen siempre en local (`self.dir`).
+    pub fn set_carpeta_compartida(&mut self, carpeta: Option<PathBuf>) {
+        self.carpeta_compartida = carpeta.filter(|p| !p.as_os_str().is_empty());
+    }
+
+    fn es_misma_carpeta(&self, carpeta: &Path) -> bool {
+        match (fs::canonicalize(&self.dir), fs::canonicalize(carpeta)) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => self.dir == carpeta,
+        }
+    }
+
+    /// Comprueba si la carpeta compartida existe y se puede leer ahora mismo (p. ej. si Google
+    /// Drive ya está montado y online). Nunca crea la carpeta para no sombrear un punto de montaje.
+    pub fn carpeta_disponible(&self) -> bool {
+        self.carpeta_compartida.as_deref().is_some_and(carpeta_accesible)
+    }
+
+    /// Equipos detectados en la carpeta compartida (vacío si no hay carpeta o no está disponible).
+    pub fn equipos_en_carpeta(&self) -> Vec<String> {
+        let Some(carpeta) = self.carpeta_compartida.as_deref() else { return Vec::new() };
+        if !carpeta_accesible(carpeta) {
+            return Vec::new();
+        }
+        equipos_en_dir(carpeta)
+    }
+
     // -----------------------------------------------------------------------------------------
-    // Diario
+    // Diario y carpeta compartida
 
     fn ruta_diario(&self) -> PathBuf {
         let mes = tiempo::local(tiempo::ahora(), 0).fecha.clave_mes();
         self.dir.join(format!("diario-{}-{mes}.jsonl", self.equipo.id))
     }
 
-    /// Añade registros al diario de este equipo (una sola escritura y `fsync`).
+    /// Añade registros al diario local de este equipo (una sola escritura y `fsync`) y, si hay
+    /// carpeta compartida disponible, replica el nuevo tramo allí sin fallar ni bloquear local.
     fn anotar(&self, registros: &[Registro]) -> Result<()> {
         if registros.is_empty() {
             return Ok(());
@@ -246,25 +308,200 @@ impl Almacen {
             .map_err(|error| format!("historia: abrir {}: {error}", ruta.display()))?;
         archivo.write_all(texto.as_bytes()).map_err(|error| format!("historia: guardar en {}: {error}", ruta.display()))?;
         let _ = archivo.sync_data();
+        self.intentar_subir_diario(&ruta);
         Ok(())
     }
 
-    /// Diarios de la carpeta (de todos los equipos), ordenados por mes y equipo.
+    /// Sube un diario local concreto a la carpeta compartida (mejor esfuerzo: si Drive está
+    /// desconectado o falla la escritura, lo apunta en stderr y se pondrá al día luego).
+    fn intentar_subir_diario(&self, ruta_local: &Path) {
+        let Some(carpeta) = self.carpeta_compartida.as_deref() else { return };
+        if self.es_misma_carpeta(carpeta) || !carpeta_accesible(carpeta) {
+            return;
+        }
+        let Some(nombre) = ruta_local.file_name() else { return };
+        let destino = carpeta.join(nombre);
+        if let Err(error) = subir_diario_a(ruta_local, &destino) {
+            eprintln!("historia: subir {} a {}: {error}", ruta_local.display(), destino.display());
+        }
+    }
+
+    /// Diarios locales y (si está disponible) de la carpeta compartida, deduplicados por nombre
+    /// (gana el archivo más grande) y ordenados por mes y equipo.
     pub fn diarios(&self) -> Vec<PathBuf> {
-        let mut rutas: Vec<(String, PathBuf)> = fs::read_dir(&self.dir)
+        let mut por_nombre: HashMap<String, (String, u64, PathBuf)> = HashMap::new();
+        let mut recoger = |dir: &Path| {
+            for entrada in fs::read_dir(dir).into_iter().flatten().flatten() {
+                let nombre = entrada.file_name().to_string_lossy().into_owned();
+                let Some((equipo, mes)) = parsear_nombre_diario(&nombre) else { continue };
+                let tamano = entrada.metadata().map_or(0, |m| m.len());
+                let orden = format!("{mes}-{equipo}");
+                let ruta = entrada.path();
+                match por_nombre.get(&nombre) {
+                    Some((_, actual, _)) if *actual >= tamano => {}
+                    _ => {
+                        por_nombre.insert(nombre, (orden, tamano, ruta));
+                    }
+                }
+            }
+        };
+        recoger(&self.dir);
+        if let Some(carpeta) = self.carpeta_compartida.as_deref() {
+            if !self.es_misma_carpeta(carpeta) && carpeta_accesible(carpeta) {
+                recoger(carpeta);
+            }
+        }
+        let mut rutas: Vec<(String, PathBuf)> = por_nombre.into_values().map(|(orden, _, ruta)| (orden, ruta)).collect();
+        rutas.sort();
+        rutas.into_iter().map(|(_, ruta)| ruta).collect()
+    }
+
+    /// Sincronización bidireccional incremental, atómica e idempotente con la carpeta compartida:
+    ///
+    /// 1. **Subida (local → compartida):** copia o extiende cada `diario-<mi-equipo>-*.jsonl`
+    ///    local que sea más grande que el de la carpeta compartida (o no exista aún).
+    /// 2. **Bajada (compartida → índice local):** lee solo desde `diario_offset:<nombre>` los
+    ///    diarios de otros equipos (y los propios si el compartido es más grande) procesando solo
+    ///    líneas completas terminadas en `\n`. Si un archivo no creció (`len <= offset`), no se
+    ///    abre (0 ms, 0 % CPU).
+    pub fn sincronizar_carpeta(&mut self) -> Result<SyncCarpeta> {
+        let Some(carpeta) = self.carpeta_compartida.clone() else {
+            return Ok(SyncCarpeta::default());
+        };
+        if self.es_misma_carpeta(&carpeta) {
+            return Ok(SyncCarpeta {
+                configurada: true,
+                disponible: true,
+                equipos: equipos_en_dir(&self.dir),
+                ..SyncCarpeta::default()
+            });
+        }
+        if !carpeta_accesible(&carpeta) {
+            return Ok(SyncCarpeta { configurada: true, disponible: false, ..SyncCarpeta::default() });
+        }
+        let mut resumen = SyncCarpeta { configurada: true, disponible: true, ..SyncCarpeta::default() };
+
+        // 1. Subida: diarios de este equipo.
+        let prefijo = format!("diario-{}-", self.equipo.id);
+        let mut locales: Vec<(String, PathBuf)> = fs::read_dir(&self.dir)
             .into_iter()
             .flatten()
             .flatten()
             .filter_map(|entrada| {
                 let nombre = entrada.file_name().to_string_lossy().into_owned();
-                let resto = nombre.strip_prefix("diario-")?.strip_suffix(".jsonl")?;
-                // `<equipo>-AAAA-MM`: el mes son los 7 últimos caracteres.
-                let mes = resto.get(resto.len().checked_sub(7)?..)?.to_owned();
-                Some((format!("{mes}{resto}"), entrada.path()))
+                if nombre.starts_with(&prefijo) && parsear_nombre_diario(&nombre).is_some() {
+                    Some((nombre, entrada.path()))
+                } else {
+                    None
+                }
             })
             .collect();
-        rutas.sort();
-        rutas.into_iter().map(|(_, ruta)| ruta).collect()
+        locales.sort();
+        for (nombre, origen) in locales {
+            let destino = carpeta.join(&nombre);
+            match subir_diario_a(&origen, &destino) {
+                Ok(true) => resumen.subidos += 1,
+                Ok(false) => {}
+                Err(error) => {
+                    eprintln!("historia: subir {} a {}: {error}", origen.display(), destino.display());
+                    resumen.disponible = false;
+                    return Ok(resumen);
+                }
+            }
+        }
+
+        // 2. Bajada: diarios en la carpeta compartida (otros equipos, o propios más grandes).
+        let mut remotos: Vec<(String, String, String, PathBuf, u64)> = Vec::new();
+        let mut equipos = BTreeSet::new();
+        let Ok(entradas) = fs::read_dir(&carpeta) else {
+            resumen.disponible = false;
+            return Ok(resumen);
+        };
+        for entrada in entradas.flatten() {
+            let nombre = entrada.file_name().to_string_lossy().into_owned();
+            let Some((equipo, mes)) = parsear_nombre_diario(&nombre) else { continue };
+            let orden = format!("{mes}-{equipo}");
+            let equipo = equipo.to_owned();
+            equipos.insert(equipo.clone());
+            let tamano = entrada.metadata().map_or(0, |m| m.len());
+            remotos.push((orden, nombre, equipo, entrada.path(), tamano));
+        }
+        remotos.sort();
+        resumen.equipos = equipos.into_iter().collect();
+
+        for (_, nombre, equipo, ruta, tamano) in remotos {
+            let es_propio = equipo == self.equipo.id;
+            if es_propio {
+                let tamano_local = fs::metadata(self.dir.join(&nombre)).map_or(0, |m| m.len());
+                if tamano <= tamano_local {
+                    continue;
+                }
+            }
+            let clave_offset = format!("diario_offset:{nombre}");
+            let offset = self.estado_i64(&clave_offset).max(0) as u64;
+            if tamano <= offset {
+                continue;
+            }
+            let (registros, nuevo_offset) = match leer_lineas_completas_desde(&ruta, offset) {
+                Ok(leido) => leido,
+                Err(error) => {
+                    eprintln!("historia: leer diario compartido {}: {error}", ruta.display());
+                    continue;
+                }
+            };
+            if nuevo_offset == offset {
+                continue;
+            }
+            self.conn.execute_batch("BEGIN").map_err(sql)?;
+            let mut y_usadas = HashSet::new();
+            let mut fallo: Option<String> = None;
+            let mut nuevas_archivo = 0usize;
+            let mut fusionadas_archivo = 0usize;
+            let mut borradas_archivo = 0usize;
+            let mut notas_archivo = 0usize;
+            for registro in registros {
+                let paso = match registro {
+                    Registro::Escucha(escucha) => {
+                        if escucha.uid.is_empty() || self.ya_indexada(&escucha.uid).unwrap_or(false) {
+                            Ok(())
+                        } else {
+                            self.indexar_con_y(&escucha, if es_propio { None } else { Some(&mut y_usadas) }).map(|(_, fusionada)| {
+                                if fusionada {
+                                    fusionadas_archivo += 1;
+                                } else {
+                                    nuevas_archivo += 1;
+                                }
+                            })
+                        }
+                    }
+                    Registro::Borrar { uids } => self.aplicar_borrado(&uids).map(|n| borradas_archivo += n),
+                    Registro::Nota { clave, texto, ts } => self.aplicar_nota(&clave, &texto, ts).map(|cambio| {
+                        if cambio {
+                            notas_archivo += 1;
+                        }
+                    }),
+                };
+                if let Err(error) = paso {
+                    fallo = Some(error);
+                    break;
+                }
+            }
+            if fallo.is_none() {
+                if let Err(error) = self.poner_estado(&clave_offset, &nuevo_offset.to_string()) {
+                    fallo = Some(error);
+                }
+            }
+            if let Some(error) = fallo {
+                self.cerrar_lote(false)?;
+                return Err(error);
+            }
+            self.cerrar_lote(true)?;
+            resumen.nuevas += nuevas_archivo;
+            resumen.fusionadas += fusionadas_archivo;
+            resumen.borradas += borradas_archivo;
+            resumen.notas += notas_archivo;
+        }
+        Ok(resumen)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -451,6 +688,64 @@ impl Almacen {
 
     /// Indexa una cruda: la une a la escucha que ya estaba o crea una. Devuelve `(id, fusionada)`.
     fn indexar(&mut self, cruda: &Escucha) -> Result<(i64, bool)> {
+        self.indexar_con_y(cruda, None)
+    }
+
+    /// Busca una escucha ya indexada con fuente `Y` que represente la misma entrada de YouTube
+    /// Music observada desde otro equipo (dos equipos consultan el mismo historial con distinto
+    /// `consulta` en el `uid`).
+    fn buscar_y_duplicada(&self, nueva: &Escucha, excluir: &HashSet<i64>) -> Result<Option<Escucha>> {
+        if nueva.fuentes != fusion::Y {
+            return Ok(None);
+        }
+        if !nueva.feedback_token.is_empty() {
+            let mut consulta = self
+                .conn
+                .prepare_cached(&format!(
+                    "SELECT {COLUMNAS} FROM escuchas WHERE feedback_token = ?1 AND (fuentes & 2) != 0"
+                ))
+                .map_err(sql)?;
+            let filas = consulta.query_map([&nueva.feedback_token], escucha_de_fila).map_err(sql)?;
+            for fila in filas {
+                let fila = fila.map_err(sql)?;
+                if !excluir.contains(&fila.id) {
+                    return Ok(Some(fila));
+                }
+            }
+        }
+        if !nueva.video_id.is_empty() {
+            let bajo = nueva.inicio_min - 180;
+            let alto = nueva.inicio_max + 180;
+            let mut consulta = self
+                .conn
+                .prepare_cached(&format!(
+                    "SELECT {COLUMNAS} FROM escuchas WHERE video_id = ?1 AND (fuentes & 2) != 0 \
+                     AND inicio_min <= ?3 AND inicio_max >= ?2"
+                ))
+                .map_err(sql)?;
+            let filas = consulta.query_map(params![nueva.video_id, bajo, alto], escucha_de_fila).map_err(sql)?;
+            let mut mejor: Option<(i64, i64, Escucha)> = None;
+            for fila in filas {
+                let fila = fila.map_err(sql)?;
+                if excluir.contains(&fila.id) {
+                    continue;
+                }
+                let dist = fusion::distancia(nueva, &fila);
+                let delta = (nueva.inicio - fila.inicio).abs();
+                if mejor.as_ref().is_none_or(|(d, dt, _)| (dist, delta) < (*d, *dt)) {
+                    mejor = Some((dist, delta, fila));
+                }
+            }
+            if let Some((_, _, escucha)) = mejor {
+                return Ok(Some(escucha));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Indexa una cruda; con `y_excluir = Some(...)` (cruda `Y` llegada de otro equipo), evita
+    /// duplicar la misma escucha de YouTube Music ya consultada por este equipo.
+    fn indexar_con_y(&mut self, cruda: &Escucha, y_excluir: Option<&mut HashSet<i64>>) -> Result<(i64, bool)> {
         let mut cruda = cruda.clone();
         cruda.marcar_origen();
         let candidatas = self.candidatas(&cruda)?;
@@ -462,7 +757,21 @@ impl Almacen {
                 fusion::fusionar(&mut vieja, &cruda);
                 (vieja, true)
             }
-            None => (cruda.clone(), false),
+            None => {
+                if let Some(excluir) = y_excluir {
+                    if let Some(mut vieja) = self.buscar_y_duplicada(&cruda, excluir)? {
+                        let fecha_vieja = tiempo::local(vieja.inicio, vieja.desfase).fecha.iso();
+                        self.tocadas.insert(fecha_vieja);
+                        fusion::fusionar(&mut vieja, &cruda);
+                        excluir.insert(vieja.id);
+                        (vieja, true)
+                    } else {
+                        (cruda.clone(), false)
+                    }
+                } else {
+                    (cruda.clone(), false)
+                }
+            }
         };
         let obra = if fusionada {
             self.conn
@@ -591,11 +900,12 @@ impl Almacen {
     // -----------------------------------------------------------------------------------------
     // Reconstruir, borrar, notas y estado
 
-    /// Vacía el índice y lo rehace desde todos los diarios de la carpeta. Devuelve cuántas
-    /// crudas se leyeron. Los cursores de sincronización (`sync_estado`) se conservan.
+    /// Vacía el índice y lo rehace desde todos los diarios (locales y de la carpeta compartida si
+    /// está disponible). Devuelve cuántas crudas se leyeron. Los cursores de fuentes en red
+    /// (`sync_estado`) se conservan y los offsets de diarios compartidos se actualizan.
     pub fn reconstruir(&mut self) -> Result<usize> {
         let diarios = self.diarios();
-        // Primera pasada: lo borrado no vuelve.
+        // Primera pasada: lo borrado no vuelve (en ningún equipo).
         let mut borradas = HashSet::new();
         for ruta in &diarios {
             leer_diario(ruta, |registro| {
@@ -607,12 +917,19 @@ impl Almacen {
         self.conn
             .execute_batch(
                 "BEGIN; DELETE FROM escuchas; DELETE FROM obras; DELETE FROM pistas; DELETE FROM crudas; \
-                 DELETE FROM dias; DELETE FROM resumenes; DELETE FROM notas;",
+                 DELETE FROM dias; DELETE FROM resumenes; DELETE FROM notas; \
+                 DELETE FROM sync_estado WHERE clave LIKE 'diario_offset:%';",
             )
             .map_err(sql)?;
         let mut leidas = 0;
         let mut error = None;
+        // Qué equipos ya aportaron una cruda `Y` a cada escucha, para deduplicar `Y` entre
+        // equipos distintos sin colapsar dos reescuchas reales del mismo equipo.
+        let mut y_por_equipo: HashMap<String, HashSet<i64>> = HashMap::new();
         for ruta in &diarios {
+            let nombre = ruta.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let equipo = parsear_nombre_diario(&nombre).map(|(e, _)| e.to_owned()).unwrap_or_default();
+            let y_equipo = y_por_equipo.entry(equipo).or_default();
             // Registro a registro, sin guardar el diario en memoria.
             leer_diario(ruta, |registro| {
                 if error.is_some() {
@@ -626,15 +943,37 @@ impl Almacen {
                         .map_err(sql),
                     Registro::Escucha(escucha) => {
                         leidas += 1;
-                        if self.ya_indexada(&escucha.uid).unwrap_or(false) { Ok(()) } else { self.indexar(&escucha).map(|_| ()) }
+                        if self.ya_indexada(&escucha.uid).unwrap_or(false) {
+                            Ok(())
+                        } else {
+                            let es_y = escucha.fuentes == fusion::Y;
+                            self.indexar_con_y(&escucha, if es_y { Some(y_equipo) } else { None }).map(|(id, _)| {
+                                if es_y {
+                                    y_equipo.insert(id);
+                                }
+                            })
+                        }
                     }
-                    Registro::Nota { clave, texto, ts } => self.poner_nota(&clave, &texto, ts),
+                    Registro::Nota { clave, texto, ts } => self.poner_nota(&clave, &texto, ts).map(|_| ()),
                     Registro::Borrar { .. } => Ok(()),
                 };
                 if let Err(fallo) = resultado {
                     error = Some(fallo);
                 }
             });
+            if error.is_none() {
+                // Si el diario leído viene de la carpeta compartida, anotamos su offset de líneas
+                // completas para que la siguiente sincronización no relea lo ya indexado.
+                if let Some(carpeta) = self.carpeta_compartida.as_deref() {
+                    if ruta.parent() == Some(carpeta) {
+                        if let Ok(offset) = offset_lineas_completas(ruta) {
+                            if let Err(fallo) = self.poner_estado(&format!("diario_offset:{nombre}"), &offset.to_string()) {
+                                error = Some(fallo);
+                            }
+                        }
+                    }
+                }
+            }
         }
         if let Some(error) = error {
             self.cerrar_lote(false)?;
@@ -642,6 +981,44 @@ impl Almacen {
         }
         self.cerrar_lote(true)?;
         Ok(leidas)
+    }
+
+    /// Aplica un `Registro::Borrar` recibido desde otro equipo (sin volver a anotarlo en el diario
+    /// local). Devuelve cuántas escuchas se quitaron del índice.
+    fn aplicar_borrado(&mut self, uids: &[String]) -> Result<usize> {
+        let mut ids = BTreeSet::new();
+        for uid in uids {
+            if uid.is_empty() {
+                continue;
+            }
+            let existente: Option<Option<i64>> = self
+                .conn
+                .prepare_cached("SELECT escucha_id FROM crudas WHERE uid = ?1")
+                .and_then(|mut c| c.query_row([uid], |f| f.get(0)).optional())
+                .map_err(sql)?;
+            if let Some(Some(id)) = existente {
+                ids.insert(id);
+            }
+            self.conn
+                .prepare_cached("INSERT OR REPLACE INTO crudas (uid, escucha_id) VALUES (?1, NULL)")
+                .and_then(|mut c| c.execute([uid]))
+                .map_err(sql)?;
+        }
+        let mut borradas = 0usize;
+        for id in ids {
+            let fila: Option<(i64, i32)> = self
+                .conn
+                .query_row("SELECT inicio, desfase FROM escuchas WHERE id = ?1", [id], |f| Ok((f.get(0)?, f.get(1)?)))
+                .optional()
+                .map_err(sql)?;
+            if let Some((inicio, desfase)) = fila {
+                self.tocadas.insert(tiempo::local(inicio, desfase).fecha.iso());
+                self.conn.execute("DELETE FROM escuchas WHERE id = ?1", [id]).map_err(sql)?;
+                self.conn.execute("UPDATE crudas SET escucha_id = NULL WHERE escucha_id = ?1", [id]).map_err(sql)?;
+                borradas += 1;
+            }
+        }
+        Ok(borradas)
     }
 
     /// Quita una escucha del índice y lo apunta en el diario (no vuelve al reimportar). Devuelve
@@ -673,18 +1050,35 @@ impl Almacen {
         Ok(Some(token).filter(|t| !t.is_empty()))
     }
 
-    fn poner_nota(&self, clave: &str, texto: &str, ts: i64) -> Result<()> {
-        if texto.trim().is_empty() {
-            self.conn.execute("DELETE FROM notas WHERE clave = ?1", [clave]).map_err(sql)?;
-        } else {
+    /// Aplica una nota si `ts` es igual o más reciente que la guardada (LWW). Una nota vacía se
+    /// guarda como `""` con su `ts` para que un borrado reciente gane a notas más antiguas al
+    /// sincronizar o reconstruir. Devuelve `true` si cambió el texto.
+    fn poner_nota(&self, clave: &str, texto: &str, ts: i64) -> Result<bool> {
+        let actual: Option<(String, i64)> = self
+            .conn
+            .query_row("SELECT texto, actualizado FROM notas WHERE clave = ?1", [clave], |f| Ok((f.get(0)?, f.get(1)?)))
+            .optional()
+            .map_err(sql)?;
+        if let Some((_, prev_ts)) = &actual {
+            if ts < *prev_ts {
+                return Ok(false);
+            }
+        }
+        let limpia = if texto.trim().is_empty() { "" } else { texto };
+        self.conn
+            .execute("INSERT OR REPLACE INTO notas (clave, texto, actualizado) VALUES (?1, ?2, ?3)", params![clave, limpia, ts])
+            .map_err(sql)?;
+        Ok(actual.as_ref().map(|(t, _)| t.as_str()) != Some(limpia))
+    }
+
+    fn aplicar_nota(&self, clave: &str, texto: &str, ts: i64) -> Result<bool> {
+        let cambio = self.poner_nota(clave, texto, ts)?;
+        if cambio {
             self.conn
-                .execute(
-                    "INSERT OR REPLACE INTO notas (clave, texto, actualizado) VALUES (?1, ?2, ?3)",
-                    params![clave, texto, ts],
-                )
+                .execute("DELETE FROM resumenes WHERE clave = ?1", [format!("mes:{}", &clave[..clave.len().min(7)])])
                 .map_err(sql)?;
         }
-        Ok(())
+        Ok(cambio)
     }
 
     /// Guarda la nota de un mes (`AAAA-MM`) o un día (`AAAA-MM-DD`); vacía la quita.
@@ -777,6 +1171,168 @@ impl Almacen {
         }
         out
     }
+}
+
+/// Extrae `(equipo, mes)` de un nombre de archivo `diario-<equipo>-AAAA-MM.jsonl`.
+fn parsear_nombre_diario(nombre: &str) -> Option<(&str, &str)> {
+    let resto = nombre.strip_prefix("diario-")?.strip_suffix(".jsonl")?;
+    // `<equipo>-AAAA-MM`: los últimos 8 caracteres son `-AAAA-MM`.
+    if resto.len() <= 8 {
+        return None;
+    }
+    let corte = resto.len() - 8;
+    if resto.as_bytes()[corte] != b'-' {
+        return None;
+    }
+    let equipo = &resto[..corte];
+    let mes = &resto[corte + 1..];
+    if mes.len() == 7 && mes.as_bytes()[4] == b'-' && mes.bytes().enumerate().all(|(i, b)| i == 4 || b.is_ascii_digit()) {
+        Some((equipo, mes))
+    } else {
+        None
+    }
+}
+
+fn carpeta_accesible(carpeta: &Path) -> bool {
+    carpeta.is_dir() && fs::read_dir(carpeta).is_ok()
+}
+
+fn equipos_en_dir(dir: &Path) -> Vec<String> {
+    let mut equipos = BTreeSet::new();
+    for entrada in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let nombre = entrada.file_name().to_string_lossy().into_owned();
+        if let Some((equipo, _)) = parsear_nombre_diario(&nombre) {
+            equipos.insert(equipo.to_owned());
+        }
+    }
+    equipos.into_iter().collect()
+}
+
+/// Comprueba byte a byte si `destino` (de tamaño `len`) es prefijo exacto de `origen`.
+fn es_prefijo(origen: &Path, destino: &Path, len: u64) -> io::Result<bool> {
+    let mut a = File::open(origen)?;
+    let mut b = File::open(destino)?;
+    let mut restante = len;
+    let mut buf_a = [0u8; 8192];
+    let mut buf_b = [0u8; 8192];
+    while restante > 0 {
+        let pedir = (restante as usize).min(buf_a.len());
+        a.read_exact(&mut buf_a[..pedir])?;
+        b.read_exact(&mut buf_b[..pedir])?;
+        if buf_a[..pedir] != buf_b[..pedir] {
+            return Ok(false);
+        }
+        restante -= pedir as u64;
+    }
+    Ok(true)
+}
+
+/// Copia atómicamente `origen` a `destino` escribiendo primero en un temporal oculto `.tmp-*.part`
+/// (que nunca coincide con `diario-*.jsonl`) y renombrándolo al terminar.
+fn copiar_atomico(origen: &Path, destino: &Path) -> io::Result<()> {
+    let nombre = destino.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "diario".to_owned());
+    let tmp = destino.with_file_name(format!(".tmp-{nombre}-{}.part", std::process::id()));
+    let resultado = (|| -> io::Result<()> {
+        let mut src = File::open(origen)?;
+        let mut dst = File::create(&tmp)?;
+        io::copy(&mut src, &mut dst)?;
+        dst.sync_data()?;
+        drop(dst);
+        fs::rename(&tmp, destino)?;
+        Ok(())
+    })();
+    if resultado.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    resultado
+}
+
+/// Sube o extiende `origen` en `destino`. Devuelve `Ok(true)` si se escribieron bytes nuevos.
+/// Nunca trunca `destino` si ya es igual o más grande que `origen`.
+fn subir_diario_a(origen: &Path, destino: &Path) -> io::Result<bool> {
+    let src_len = fs::metadata(origen)?.len();
+    if src_len == 0 {
+        return Ok(false);
+    }
+    match fs::metadata(destino) {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            copiar_atomico(origen, destino)?;
+            Ok(true)
+        }
+        Err(err) => Err(err),
+        Ok(dst_meta) => {
+            let dst_len = dst_meta.len();
+            if dst_len >= src_len {
+                return Ok(false);
+            }
+            if es_prefijo(origen, destino, dst_len)? {
+                let mut src = File::open(origen)?;
+                src.seek(SeekFrom::Start(dst_len))?;
+                let mut dst = OpenOptions::new().append(true).open(destino)?;
+                io::copy(&mut src, &mut dst)?;
+                dst.sync_data()?;
+            } else {
+                copiar_atomico(origen, destino)?;
+            }
+            Ok(true)
+        }
+    }
+}
+
+/// Lee desde `offset` todas las líneas completas terminadas en `\n` de un diario y devuelve los
+/// registros válidos junto con el nuevo desplazamiento en bytes. Una última línea sin `\n` (p. ej.
+/// Google Drive aún sincronizando) se deja sin consumir para la próxima pasada.
+fn leer_lineas_completas_desde(ruta: &Path, offset: u64) -> io::Result<(Vec<Registro>, u64)> {
+    let mut archivo = File::open(ruta)?;
+    archivo.seek(SeekFrom::Start(offset))?;
+    let mut lector = BufReader::new(archivo);
+    let mut buf = Vec::new();
+    let mut pos = offset;
+    let mut registros = Vec::new();
+    loop {
+        buf.clear();
+        let n = lector.read_until(b'\n', &mut buf)?;
+        if n == 0 {
+            break;
+        }
+        if !buf.ends_with(b"\n") {
+            // Línea incompleta: no avanzamos el offset para reintentar cuando termine de llegar.
+            break;
+        }
+        let linea_pos = pos;
+        pos += n as u64;
+        let texto = match std::str::from_utf8(&buf) {
+            Ok(t) => t.trim(),
+            Err(error) => {
+                eprintln!("historia: {} (offset {linea_pos}): UTF-8 inválido: {error}", ruta.display());
+                continue;
+            }
+        };
+        if texto.is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<Registro>(texto) {
+            Ok(registro) => registros.push(registro),
+            Err(error) => eprintln!("historia: {} (offset {linea_pos}): {error}", ruta.display()),
+        }
+    }
+    Ok((registros, pos))
+}
+
+/// Desplazamiento en bytes hasta el final de la última línea terminada en `\n`.
+fn offset_lineas_completas(ruta: &Path) -> io::Result<u64> {
+    let mut lector = BufReader::new(File::open(ruta)?);
+    let mut buf = Vec::new();
+    let mut pos = 0u64;
+    loop {
+        buf.clear();
+        let n = lector.read_until(b'\n', &mut buf)?;
+        if n == 0 || !buf.ends_with(b"\n") {
+            break;
+        }
+        pos += n as u64;
+    }
+    Ok(pos)
 }
 
 /// Lee un diario línea a línea; las líneas ilegibles (p. ej. una escritura cortada) se saltan.
@@ -898,5 +1454,359 @@ pub mod tests {
     fn colores_estables() {
         assert_eq!(color_de("yoasobi"), color_de("yoasobi"));
         assert_eq!(color_de("x").len(), 7);
+    }
+
+    /// Carpeta temporal dentro de `target/` (aislada de `TMPDIR`, que tocan las pruebas de Discord).
+    struct TemporalTarget(PathBuf);
+
+    impl TemporalTarget {
+        fn new(nombre: &str) -> Self {
+            static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("test-historia-sync");
+            let ruta = base.join(format!("{nombre}-{}-{seq}", std::process::id()));
+            let _ = fs::remove_dir_all(&ruta);
+            fs::create_dir_all(&ruta).unwrap();
+            Self(ruta)
+        }
+    }
+
+    impl Drop for TemporalTarget {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn abrir_equipo(dir: &Path, id: &str, tipo: &str) -> Almacen {
+        fs::create_dir_all(dir).unwrap();
+        let equipo = Equipo { id: id.to_owned(), tipo: tipo.to_owned() };
+        fs::write(dir.join("equipo.json"), serde_json::to_string_pretty(&equipo).unwrap()).unwrap();
+        Almacen::abrir(dir).unwrap()
+    }
+
+    fn escucha_en_equipo(
+        equipo_id: &str,
+        dispositivo: &str,
+        inicio: i64,
+        titulo: &str,
+        artista: &str,
+        video: &str,
+        segundos: u32,
+        saltada: bool,
+        contexto: &str,
+    ) -> Escucha {
+        let mut e = Escucha::exacta(L, format!("L:{equipo_id}:{inicio}:{video}"), inicio, 60);
+        e.titulo = titulo.into();
+        e.artista = artista.into();
+        e.video_id = video.into();
+        e.duracion = 210.0;
+        e.segundos = segundos;
+        e.saltada = saltada;
+        e.completada = !saltada || segundos >= 105;
+        e.dispositivo = dispositivo.into();
+        e.contexto = contexto.into();
+        e.contexto_id = format!("ctx-{contexto}");
+        e.marcar_origen();
+        e
+    }
+
+    #[test]
+    fn sync_mac_y_windows_sin_duplicar_y_conservando_campos() {
+        let raiz = TemporalTarget::new("mac-win");
+        let dir_mac = raiz.0.join("local-mac");
+        let dir_win = raiz.0.join("local-win");
+        let drive = raiz.0.join("google-drive");
+        fs::create_dir_all(&drive).unwrap();
+
+        let mut mac = abrir_equipo(&dir_mac, "mac-aaaaaa", "mac");
+        let mut win = abrir_equipo(&dir_win, "windows-bbbbbb", "windows");
+
+        // Escucha en Mac ANTES de activar carpeta compartida (verifica copia inicial completa).
+        let t0 = tiempo::parse_iso("2026-12-01T10:00:00Z").unwrap();
+        mac.registrar(escucha_en_equipo("mac-aaaaaa", "mac", t0, "Lemon", "Kenshi Yonezu", "v1", 205, false, "album"))
+            .unwrap();
+        // Escucha en Windows ANTES de activar carpeta compartida (con salto y contexto radio).
+        let t1 = tiempo::parse_iso("2026-12-01T14:30:00Z").unwrap();
+        win.registrar(escucha_en_equipo("windows-bbbbbb", "windows", t1, "アイドル", "YOASOBI", "v2", 42, true, "radio"))
+            .unwrap();
+
+        // Ambos activan la misma carpeta compartida.
+        mac.set_carpeta_compartida(Some(drive.clone()));
+        win.set_carpeta_compartida(Some(drive.clone()));
+
+        let r_mac1 = mac.sincronizar_carpeta().unwrap();
+        assert!(r_mac1.configurada && r_mac1.disponible);
+        assert_eq!(r_mac1.subidos, 1);
+        assert_eq!(r_mac1.nuevas, 0);
+
+        let r_win1 = win.sincronizar_carpeta().unwrap();
+        assert_eq!(r_win1.subidos, 1);
+        assert_eq!(r_win1.nuevas, 1);
+        assert_eq!(r_win1.equipos, vec!["mac-aaaaaa", "windows-bbbbbb"]);
+
+        let r_mac2 = mac.sincronizar_carpeta().unwrap();
+        assert_eq!(r_mac2.subidos, 0);
+        assert_eq!(r_mac2.nuevas, 1);
+
+        // Segunda sincronización sin cambios: 0 ms, 0 cambios.
+        let r_mac3 = mac.sincronizar_carpeta().unwrap();
+        assert_eq!((r_mac3.subidos, r_mac3.nuevas, r_mac3.fusionadas), (0, 0, 0));
+
+        // En Google Drive SOLO viven archivos `diario-*.jsonl`, nunca SQLite ni `equipo.json`.
+        assert!(!drive.join("historia.sqlite").exists());
+        assert!(!drive.join("equipo.json").exists());
+        let en_drive: Vec<String> = fs::read_dir(&drive)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(en_drive.len(), 2);
+        assert!(en_drive.iter().all(|n| n.starts_with("diario-") && n.ends_with(".jsonl")));
+
+        // Ambos índices tienen exactamente las 2 escuchas con sus metadatos intactos.
+        let foto = |a: &Almacen| -> Vec<(i64, String, String, i64, bool, String)> {
+            let mut c = a
+                .conn
+                .prepare("SELECT inicio, titulo, dispositivo, segundos, saltada, contexto FROM escuchas ORDER BY inicio")
+                .unwrap();
+            c.query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?, f.get(4)?, f.get(5)?)))
+                .unwrap()
+                .flatten()
+                .collect()
+        };
+        let esperado = vec![
+            (t0, "Lemon".to_owned(), "mac".to_owned(), 205, false, "album".to_owned()),
+            (t1, "アイドル".to_owned(), "windows".to_owned(), 42, true, "radio".to_owned()),
+        ];
+        assert_eq!(foto(&mac), esperado);
+        assert_eq!(foto(&win), esperado);
+    }
+
+    #[test]
+    fn sync_fusiona_con_youtube_music_de_ambos_equipos_sin_duplicar() {
+        let raiz = TemporalTarget::new("mac-win-ytm");
+        let drive = raiz.0.join("google-drive");
+        fs::create_dir_all(&drive).unwrap();
+
+        let mut mac = abrir_equipo(&raiz.0.join("mac"), "mac-aaaaaa", "mac");
+        let mut win = abrir_equipo(&raiz.0.join("win"), "windows-bbbbbb", "windows");
+        mac.set_carpeta_compartida(Some(drive.clone()));
+        win.set_carpeta_compartida(Some(drive.clone()));
+
+        let t = tiempo::parse_iso("2026-12-02T19:00:00Z").unwrap();
+
+        // 1) Mac consulta YouTube Music ANTES de que llegue el diario de Windows y ve la escucha
+        //    como un intervalo estimado (dispositivo "movil").
+        let mut y_mac = cruda(Y, &format!("Y:{}:0:v1", t + 300), t - 60, "夜に駆ける", "YOASOBI", "v1");
+        y_mac.inicio_min = t - 900;
+        y_mac.inicio_max = t + 300;
+        y_mac.precision = Precision::Intervalo;
+        y_mac.feedback_token = "tok-shared-1".into();
+        mac.importar(vec![y_mac]).unwrap();
+        assert_eq!(mac.total_escuchas(), 1);
+
+        // 2) En realidad esa canción sonó en Windows (exacta, 195 s, playlist) y Windows también
+        //    consultó YouTube Music (con otro timestamp de consulta en su `uid`).
+        win.registrar(escucha_en_equipo("windows-bbbbbb", "windows", t, "夜に駆ける", "YOASOBI", "v1", 195, false, "playlist"))
+            .unwrap();
+        let mut y_win = cruda(Y, &format!("Y:{}:0:v1", t + 420), t, "夜に駆ける", "YOASOBI", "v1");
+        y_win.inicio_min = t - 600;
+        y_win.inicio_max = t + 420;
+        y_win.precision = Precision::Intervalo;
+        y_win.feedback_token = "tok-shared-1".into();
+        win.importar(vec![y_win]).unwrap();
+        assert_eq!(win.total_escuchas(), 1);
+
+        // 3) Ambos sincronizan con Drive: Mac recibe la escucha exacta de Windows y la fusiona
+        //    sobre su `Y` (sin duplicar con la `Y` de Windows); Windows recibe la `Y` de Mac sin
+        //    duplicar tampoco.
+        let r_mac = mac.sincronizar_carpeta().unwrap();
+        assert_eq!(r_mac.nuevas, 0);
+        assert!(r_mac.fusionadas >= 1);
+        assert_eq!(mac.total_escuchas(), 1);
+
+        let r_win = win.sincronizar_carpeta().unwrap();
+        assert_eq!(r_win.nuevas, 0);
+        assert_eq!(win.total_escuchas(), 1);
+
+        // Comprobar que Mac enriqueció la escucha con todos los datos exactos de Windows.
+        let (inicio, precision, fuentes, dispositivo, segundos, contexto): (i64, i64, i64, String, i64, String) = mac
+            .conn
+            .query_row(
+                "SELECT inicio, precision, fuentes, dispositivo, segundos, contexto FROM escuchas",
+                [],
+                |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?, f.get(4)?, f.get(5)?)),
+            )
+            .unwrap();
+        assert_eq!(inicio, t);
+        assert_eq!(precision, Precision::Exacta.numero());
+        assert_eq!(fuentes as u8, L | Y);
+        assert_eq!(dispositivo, "windows");
+        assert_eq!(segundos, 195);
+        assert_eq!(contexto, "playlist");
+
+        // Y reconstruir en cualquiera de los dos equipos mantiene 1 sola escucha idéntica.
+        mac.reconstruir().unwrap();
+        win.reconstruir().unwrap();
+        assert_eq!(mac.total_escuchas(), 1);
+        assert_eq!(win.total_escuchas(), 1);
+    }
+
+    #[test]
+    fn sync_propaga_notas_y_borrados_entre_equipos() {
+        let raiz = TemporalTarget::new("mac-win-notas-borrar");
+        let drive = raiz.0.join("google-drive");
+        fs::create_dir_all(&drive).unwrap();
+
+        let mut mac = abrir_equipo(&raiz.0.join("mac"), "mac-aaaaaa", "mac");
+        let mut win = abrir_equipo(&raiz.0.join("win"), "windows-bbbbbb", "windows");
+        mac.set_carpeta_compartida(Some(drive.clone()));
+        win.set_carpeta_compartida(Some(drive.clone()));
+
+        let t0 = tiempo::parse_iso("2026-12-03T11:00:00Z").unwrap();
+        let t1 = t0 + 600;
+        mac.registrar(escucha_en_equipo("mac-aaaaaa", "mac", t0, "Canción A", "Artista", "vA", 180, false, "album"))
+            .unwrap();
+        mac.registrar(escucha_en_equipo("mac-aaaaaa", "mac", t1, "Canción B", "Artista", "vB", 190, false, "album"))
+            .unwrap();
+
+        // Windows sincroniza y recibe las 2 escuchas de Mac.
+        win.sincronizar_carpeta().unwrap();
+        assert_eq!(win.total_escuchas(), 2);
+
+        // En Windows borramos la primera escucha y escribimos una nota del mes.
+        let id_primera: i64 = win.conn.query_row("SELECT id FROM escuchas WHERE video_id = 'vA'", [], |f| f.get(0)).unwrap();
+        win.borrar(id_primera).unwrap();
+        win.guardar_nota("2026-12", "Escuchado en diciembre desde Windows").unwrap();
+        assert_eq!(win.total_escuchas(), 1);
+
+        // Mac sincroniza: la escucha borrada en Windows también desaparece en Mac y llega la nota.
+        let r_mac = mac.sincronizar_carpeta().unwrap();
+        assert_eq!(r_mac.borradas, 1);
+        assert_eq!(r_mac.notas, 1);
+        assert_eq!(mac.total_escuchas(), 1);
+        let titulo_restante: String = mac.conn.query_row("SELECT titulo FROM escuchas", [], |f| f.get(0)).unwrap();
+        assert_eq!(titulo_restante, "Canción B");
+        let nota_mac: String = mac.conn.query_row("SELECT texto FROM notas WHERE clave = '2026-12'", [], |f| f.get(0)).unwrap();
+        assert_eq!(nota_mac, "Escuchado en diciembre desde Windows");
+
+        // Una nota más antigua no sobrescribe una más reciente.
+        assert!(!mac.poner_nota("2026-12", "Nota vieja", 1).unwrap());
+        let nota_sigue: String = mac.conn.query_row("SELECT texto FROM notas WHERE clave = '2026-12'", [], |f| f.get(0)).unwrap();
+        assert_eq!(nota_sigue, "Escuchado en diciembre desde Windows");
+    }
+
+    #[test]
+    fn sync_incremental_linea_incompleta_y_carpeta_offline() {
+        let raiz = TemporalTarget::new("mac-win-offline-parcial");
+        let drive_inexistente = raiz.0.join("drive-aun-no-montado");
+
+        let mut mac = abrir_equipo(&raiz.0.join("mac"), "mac-aaaaaa", "mac");
+        mac.set_carpeta_compartida(Some(drive_inexistente.clone()));
+
+        // Con Google Drive no montado / offline: registrar localmente funciona y no crea el montaje.
+        let t0 = tiempo::parse_iso("2026-12-03T18:00:00Z").unwrap();
+        mac.registrar(escucha_en_equipo("mac-aaaaaa", "mac", t0, "Offline 1", "Eve", "vOff1", 170, false, "lista"))
+            .unwrap();
+        assert!(!drive_inexistente.exists(), "no debe crear una carpeta falsa sobre un montaje desmontado");
+        assert!(!mac.carpeta_disponible());
+        let r_off = mac.sincronizar_carpeta().unwrap();
+        assert!(r_off.configurada && !r_off.disponible);
+        assert_eq!(r_off.subidos, 0);
+
+        // Google Drive se monta ahora: Mac sube automáticamente lo acumulado offline.
+        fs::create_dir_all(&drive_inexistente).unwrap();
+        assert!(mac.carpeta_disponible());
+        let r_on = mac.sincronizar_carpeta().unwrap();
+        assert!(r_on.disponible);
+        assert_eq!(r_on.subidos, 1);
+
+        // Simulamos que Google Drive está a mitad de sincronizar un diario de Windows: una línea
+        // completa con `\n` seguida de una segunda línea cortada SIN `\n`.
+        let diario_win = drive_inexistente.join("diario-windows-bbbbbb-2026-12.jsonl");
+        let e1 = escucha_en_equipo("windows-bbbbbb", "windows", t0 + 300, "Completa", "Vaundy", "vC1", 200, false, "album");
+        let e2 = escucha_en_equipo("windows-bbbbbb", "windows", t0 + 600, "A medias", "Vaundy", "vC2", 180, false, "album");
+        let l1 = format!("{}\n", serde_json::to_string(&Registro::Escucha(Box::new(e1))).unwrap());
+        let l2_completa = format!("{}\n", serde_json::to_string(&Registro::Escucha(Box::new(e2))).unwrap());
+        let corte = l2_completa.len() / 2;
+        fs::write(&diario_win, format!("{l1}{}", &l2_completa[..corte])).unwrap();
+
+        // Primera sincronización: lee solo la línea 1 completa y deja el offset justo tras `\n`.
+        let r1 = mac.sincronizar_carpeta().unwrap();
+        assert_eq!(r1.nuevas, 1);
+        assert_eq!(mac.total_escuchas(), 2);
+        assert_eq!(mac.estado_i64("diario_offset:diario-windows-bbbbbb-2026-12.jsonl") as usize, l1.len());
+
+        // Sin cambios: no avanza ni falla.
+        let r2 = mac.sincronizar_carpeta().unwrap();
+        assert_eq!(r2.nuevas, 0);
+
+        // Google Drive termina de entregar el resto de la línea 2 (incluido el `\n`): ahora sí entra.
+        let mut f = OpenOptions::new().append(true).open(&diario_win).unwrap();
+        f.write_all(&l2_completa.as_bytes()[corte..]).unwrap();
+        drop(f);
+
+        let r3 = mac.sincronizar_carpeta().unwrap();
+        assert_eq!(r3.nuevas, 1);
+        assert_eq!(mac.total_escuchas(), 3);
+        assert_eq!(
+            mac.estado_i64("diario_offset:diario-windows-bbbbbb-2026-12.jsonl") as usize,
+            l1.len() + l2_completa.len()
+        );
+    }
+
+    #[test]
+    fn reconstruir_recupera_el_cien_por_cien_de_ambos_equipos() {
+        let raiz = TemporalTarget::new("mac-win-reconstruir");
+        let drive = raiz.0.join("google-drive");
+        fs::create_dir_all(&drive).unwrap();
+
+        let mut mac = abrir_equipo(&raiz.0.join("mac"), "mac-aaaaaa", "mac");
+        let mut win = abrir_equipo(&raiz.0.join("win"), "windows-bbbbbb", "windows");
+        mac.set_carpeta_compartida(Some(drive.clone()));
+        win.set_carpeta_compartida(Some(drive.clone()));
+
+        let base = tiempo::parse_iso("2026-11-15T12:00:00Z").unwrap();
+        for i in 0..5 {
+            mac.registrar(escucha_en_equipo("mac-aaaaaa", "mac", base + i * 500, &format!("Mac {i}"), "YOASOBI", &format!("vm{i}"), 180, false, "album"))
+                .unwrap();
+            win.registrar(escucha_en_equipo("windows-bbbbbb", "windows", base + 250 + i * 500, &format!("Win {i}"), "Eve", &format!("vw{i}"), 160, i == 2, "playlist"))
+                .unwrap();
+        }
+        win.guardar_nota("2026-11", "Nota compartida").unwrap();
+        mac.sincronizar_carpeta().unwrap();
+        win.sincronizar_carpeta().unwrap();
+        assert_eq!(mac.total_escuchas(), 10);
+
+        // Borramos una escucha en Mac y sincronizamos.
+        let borrar_id: i64 = mac.conn.query_row("SELECT id FROM escuchas WHERE video_id = 'vw0'", [], |f| f.get(0)).unwrap();
+        mac.borrar(borrar_id).unwrap();
+        win.sincronizar_carpeta().unwrap();
+        assert_eq!(mac.total_escuchas(), 9);
+        assert_eq!(win.total_escuchas(), 9);
+
+        // Simulamos pérdida total de `historia.sqlite` en Mac y reconstruimos desde diarios locales + Drive.
+        let dir_mac = raiz.0.join("mac");
+        drop(mac);
+        for sobra in ["historia.sqlite", "historia.sqlite-wal", "historia.sqlite-shm"] {
+            let _ = fs::remove_file(dir_mac.join(sobra));
+        }
+        let mut mac = Almacen::abrir(&dir_mac).unwrap();
+        mac.set_carpeta_compartida(Some(drive.clone()));
+        assert_eq!(mac.total_escuchas(), 0);
+
+        let leidas = mac.reconstruir().unwrap();
+        assert_eq!(leidas, 9);
+        assert_eq!(mac.total_escuchas(), 9);
+        let dispositivos: Vec<(String, i64)> = {
+            let mut c = mac.conn.prepare("SELECT dispositivo, COUNT(*) FROM escuchas GROUP BY dispositivo ORDER BY dispositivo").unwrap();
+            c.query_map([], |f| Ok((f.get(0)?, f.get(1)?))).unwrap().flatten().collect()
+        };
+        assert_eq!(dispositivos, vec![("mac".to_owned(), 5), ("windows".to_owned(), 4)]);
+        let nota: String = mac.conn.query_row("SELECT texto FROM notas WHERE clave = '2026-11'", [], |f| f.get(0)).unwrap();
+        assert_eq!(nota, "Nota compartida");
+        // Tras reconstruir, el offset del diario de Windows ya quedó apuntado: la siguiente sync no relee nada.
+        let r = mac.sincronizar_carpeta().unwrap();
+        assert_eq!((r.nuevas, r.fusionadas, r.borradas, r.notas), (0, 0, 0, 0));
     }
 }

@@ -117,6 +117,14 @@ pub mod qobject {
         #[qinvokable]
         fn sync_now(self: Pin<&mut Historia>);
 
+        /// Comprueba la carpeta compartida (solo disco, sin red) y actualiza el índice si hay cambios.
+        #[qinvokable]
+        fn sync_folder_now(self: Pin<&mut Historia>);
+
+        /// Configura (o quita, si está vacía) la carpeta compartida de diarios y sincroniza ya.
+        #[qinvokable]
+        fn set_sync_folder(self: Pin<&mut Historia>, ruta: &QString);
+
         /// Importa un Takeout, una exportación de Last.fm o ListenBrainz, o el propio formato.
         #[qinvokable]
         fn import_file(self: Pin<&mut Historia>, ruta: &QString);
@@ -165,6 +173,8 @@ type Tarea = Box<dyn FnOnce(&mut Motor) + Send>;
 static TRABAJO: LazyLock<Mutex<Option<mpsc::Sender<Tarea>>>> = LazyLock::new(Default::default);
 /// El singleton, para avisarle de lo que pasa sin que lo pida (escuchas nuevas, sincronización).
 static QT: LazyLock<Mutex<Option<CxxQtThread<qobject::Historia>>>> = LazyLock::new(Default::default);
+/// Carpeta compartida configurada (`historiaCarpeta`), p. ej. una carpeta dentro de Google Drive.
+static CARPETA_COMPARTIDA: LazyLock<Mutex<Option<PathBuf>>> = LazyLock::new(Default::default);
 
 /// Segundos mínimos escuchados para guardar una escucha de esta app.
 pub const MINIMO_SEGUNDOS: u32 = 10;
@@ -192,6 +202,87 @@ pub fn set_activa(activa: bool) {
 
 pub fn activa() -> bool {
     ACTIVA.load(Ordering::Relaxed)
+}
+
+fn carpeta_compartida_actual() -> Option<PathBuf> {
+    CARPETA_COMPARTIDA.lock().ok().and_then(|g| g.clone())
+}
+
+/// Aplica la opción `historiaCarpeta` (vacío = solo local). Con `avisar_usuario = true` (cuando
+/// la cambia el usuario en Opciones), sincroniza de inmediato en el hilo de la historia y emite un
+/// aviso breve con el resultado.
+pub fn set_carpeta_compartida(ruta: &str, avisar_usuario: bool) {
+    let limpia = normalizar_ruta(ruta);
+    let nueva = if limpia.is_empty() { None } else { Some(PathBuf::from(&limpia)) };
+    if let Ok(mut guard) = CARPETA_COMPARTIDA.lock() {
+        *guard = nueva.clone();
+    }
+    if demo_activa() {
+        return;
+    }
+    let hilo_ya_abierto = TRABAJO.lock().ok().is_some_and(|t| t.is_some());
+    if !avisar_usuario && !hilo_ya_abierto {
+        return;
+    }
+    enviar(move |motor| {
+        let Ok(almacen) = motor.almacen() else {
+            if avisar_usuario {
+                avisar("No se pudo abrir la historia.".to_owned(), true);
+            }
+            return;
+        };
+        almacen.set_carpeta_compartida(nueva.clone());
+        if nueva.is_none() {
+            motor.publicar_estado();
+            if avisar_usuario {
+                avisar("Sincronización por carpeta compartida desactivada.".to_owned(), false);
+            }
+            return;
+        }
+        match almacen.sincronizar_carpeta() {
+            Ok(r) => {
+                if r.disponible && (r.nuevas + r.fusionadas + r.borradas + r.notas + r.subidos > 0) {
+                    let _ = almacen.poner_estado("sync:ultima", &tiempo::ahora().to_string());
+                }
+                motor.publicar_estado();
+                if avisar_usuario {
+                    let mensaje = if !r.disponible {
+                        "Carpeta guardada (sin conexión; se sincronizará al montarse).".to_owned()
+                    } else if let Some(texto) = resumen_sync_carpeta(&r) {
+                        format!("Sincronizado con carpeta compartida: {texto}.")
+                    } else if r.subidos > 0 {
+                        "Diarios copiados a la carpeta compartida.".to_owned()
+                    } else {
+                        "Carpeta compartida al día.".to_owned()
+                    };
+                    avisar(mensaje, false);
+                }
+            }
+            Err(error) => {
+                motor.publicar_estado();
+                if avisar_usuario {
+                    avisar(error, true);
+                } else {
+                    eprintln!("historia: sincronizar carpeta compartida: {error}");
+                }
+            }
+        }
+    });
+}
+
+fn resumen_sync_carpeta(r: &almacen::SyncCarpeta) -> Option<String> {
+    let mut trozos = Vec::new();
+    let total_escuchas = r.nuevas + r.fusionadas;
+    if total_escuchas > 0 {
+        trozos.push(format!("{} {}", total_escuchas, if total_escuchas == 1 { "escucha nueva" } else { "escuchas nuevas" }));
+    }
+    if r.borradas > 0 {
+        trozos.push(format!("{} {}", r.borradas, if r.borradas == 1 { "borrada" } else { "borradas" }));
+    }
+    if r.notas > 0 {
+        trozos.push(format!("{} {}", r.notas, if r.notas == 1 { "nota" } else { "notas" }));
+    }
+    if trozos.is_empty() { None } else { Some(trozos.join(", ")) }
 }
 
 /// Carpeta de la historia: `<datos>/musicplayer/historia/` (o `MUSICPLAYER_HISTORIA_DIR`; en la
@@ -275,6 +366,14 @@ impl Motor {
                 let inicio = Instant::now();
                 let crudas = demo::generar(&mut almacen)?;
                 eprintln!("historia: demostración con {crudas} escuchas en {} ms ({})", inicio.elapsed().as_millis(), dir.display());
+            } else {
+                let carpeta = carpeta_compartida_actual();
+                almacen.set_carpeta_compartida(carpeta);
+                if almacen.carpeta_compartida().is_some() {
+                    if let Err(error) = almacen.sincronizar_carpeta() {
+                        eprintln!("historia: sincronizar carpeta compartida al abrir: {error}");
+                    }
+                }
             }
             self.almacen = Some(almacen);
         }
@@ -283,22 +382,32 @@ impl Motor {
 
     fn estado(&mut self) -> Value {
         let tarea = self.tarea.clone();
-        let (escuchas, desde, equipo, por_fuente, dir, cursores) = match self.almacen() {
-            Ok(almacen) => (
-                almacen.total_escuchas(),
-                almacen.primera_fecha().map(|f| f.iso()),
-                json!({ "id": almacen.equipo.id, "tipo": almacen.equipo.tipo, "etiqueta": almacen::dispositivo_etiqueta(&almacen.equipo.tipo).0 }),
-                almacen.por_fuente(),
-                almacen.dir().display().to_string(),
-                [
-                    almacen.estado_i64("ytm:ultima"),
-                    almacen.estado_i64("ytm:pausa_hasta"),
-                    almacen.estado_i64(lastfm_sync::CLAVE_CURSOR),
-                    almacen.estado_i64(listenbrainz_sync::CLAVE_CURSOR),
-                    almacen.estado_i64("takeout:ultima"),
-                    almacen.estado_i64("sync:ultima"),
-                ],
-            ),
+        let (escuchas, desde, equipo, por_fuente, dir, cursores, carpeta_info) = match self.almacen() {
+            Ok(almacen) => {
+                let carpeta_ruta = almacen.carpeta_compartida().map(|p| p.display().to_string()).unwrap_or_default();
+                let disponible = almacen.carpeta_disponible();
+                let equipos = if disponible { almacen.equipos_en_carpeta() } else { Vec::new() };
+                (
+                    almacen.total_escuchas(),
+                    almacen.primera_fecha().map(|f| f.iso()),
+                    json!({ "id": almacen.equipo.id, "tipo": almacen.equipo.tipo, "etiqueta": almacen::dispositivo_etiqueta(&almacen.equipo.tipo).0 }),
+                    almacen.por_fuente(),
+                    almacen.dir().display().to_string(),
+                    [
+                        almacen.estado_i64("ytm:ultima"),
+                        almacen.estado_i64("ytm:pausa_hasta"),
+                        almacen.estado_i64(lastfm_sync::CLAVE_CURSOR),
+                        almacen.estado_i64(listenbrainz_sync::CLAVE_CURSOR),
+                        almacen.estado_i64("takeout:ultima"),
+                        almacen.estado_i64("sync:ultima"),
+                    ],
+                    json!({
+                        "carpeta": carpeta_ruta,
+                        "disponible": disponible,
+                        "equipos": equipos,
+                    }),
+                )
+            }
             Err(error) => return json!({ "error": error, "activa": activa(), "incognito": INCOGNITO.load(Ordering::Relaxed) }),
         };
         let lastfm = plugins::lastfm_lectura();
@@ -314,6 +423,7 @@ impl Motor {
             "directorio": dir,
             "equipo": equipo,
             "ultimaSincronizacion": cursores[5],
+            "carpetaCompartida": carpeta_info,
             "fuentes": {
                 "local": { "conectada": true, "escuchas": n(fusion::L) },
                 "youtube": { "conectada": sesion, "escuchas": n(fusion::Y), "ultima": cursores[0], "pausaHasta": cursores[1] },
@@ -422,7 +532,8 @@ fn cerrar(pista: plugins::Track, inicio: i64, incognito: bool, saltada: bool, se
 // Sincronización (F2, F4, F5)
 
 /// Arranca la sincronización automática: la primera, 60 s después de abrir la app; luego cada
-/// 45 min si no suena nada en la app. Una sola vez por proceso.
+/// 45 min si no suena nada en la app (la carpeta compartida también se comprueba en disco aunque
+/// esté sonando: es una lectura local rápida sin red). Una sola vez por proceso.
 pub fn programar_sincronizacion() {
     if PROGRAMADA.swap(true, Ordering::Relaxed) || demo_activa() {
         return;
@@ -434,13 +545,35 @@ pub fn programar_sincronizacion() {
             thread::sleep(CADA_SINCRONIZACION);
             if !REPRODUCIENDO.load(Ordering::Relaxed) {
                 sincronizar(false);
+            } else {
+                sincronizar_solo_carpeta();
             }
         }
     });
 }
 
-/// Consulta las fuentes conectadas: lee los cursores en el hilo de la historia, descarga en otro
-/// hilo y vuelve a indexar en el de la historia.
+/// Comprobación rápida de la carpeta compartida en disco (sin red ni YouTube): solo publica
+/// estado si hubo cambios.
+fn sincronizar_solo_carpeta() {
+    if demo_activa() || !activa() || carpeta_compartida_actual().is_none() {
+        return;
+    }
+    enviar(|motor| {
+        let Ok(almacen) = motor.almacen() else { return };
+        match almacen.sincronizar_carpeta() {
+            Ok(r) if r.nuevas + r.fusionadas + r.borradas + r.notas > 0 => {
+                let _ = almacen.poner_estado("sync:ultima", &tiempo::ahora().to_string());
+                motor.publicar_estado();
+            }
+            Ok(_) => {}
+            Err(error) => eprintln!("historia: sincronizar carpeta compartida: {error}"),
+        }
+    });
+}
+
+/// Consulta las fuentes conectadas: primero sincroniza la carpeta compartida en disco (para que
+/// las escuchas exactas de otros equipos anclen YouTube Music), lee los cursores en el hilo de la
+/// historia, descarga en otro hilo y vuelve a indexar en el de la historia.
 fn sincronizar(pedida: bool) {
     if demo_activa() {
         if pedida {
@@ -454,9 +587,11 @@ fn sincronizar(pedida: bool) {
     let lastfm = plugins::lastfm_lectura();
     let listenbrainz = plugins::listenbrainz_user();
     let youtube = crate::account::with_session(|_| ()).is_some();
-    if lastfm.is_none() && listenbrainz.is_none() && !youtube {
+    let tiene_carpeta = carpeta_compartida_actual().is_some();
+    let hay_red = lastfm.is_some() || listenbrainz.is_some() || youtube;
+    if !hay_red && !tiene_carpeta {
         if pedida {
-            avisar("No hay fuentes conectadas: inicia sesión o conecta Last.fm o ListenBrainz.".to_owned(), false);
+            avisar("No hay fuentes conectadas: inicia sesión, elige una carpeta compartida o conecta Last.fm o ListenBrainz.".to_owned(), false);
         }
         return;
     }
@@ -466,6 +601,42 @@ fn sincronizar(pedida: bool) {
         }
         let ahora = tiempo::ahora();
         let Ok(almacen) = motor.almacen() else { return };
+        // Primero la carpeta compartida (disco local, sin gastar red): así las escuchas exactas de
+        // otros equipos ya están indexadas antes de consultar YouTube Music.
+        let mut parte_carpeta: Option<String> = None;
+        let mut carpeta_subidos = 0usize;
+        let mut carpeta_offline = false;
+        if almacen.carpeta_compartida().is_some() {
+            match almacen.sincronizar_carpeta() {
+                Ok(r) => {
+                    carpeta_offline = r.configurada && !r.disponible;
+                    carpeta_subidos = r.subidos;
+                    if let Some(resumen) = resumen_sync_carpeta(&r) {
+                        parte_carpeta = Some(format!("Carpeta compartida: {resumen}"));
+                    }
+                }
+                Err(error) => eprintln!("historia: sincronizar carpeta compartida: {error}"),
+            }
+        }
+        if !hay_red {
+            if !carpeta_offline {
+                let _ = almacen.poner_estado("sync:ultima", &ahora.to_string());
+            }
+            motor.publicar_estado();
+            if pedida || parte_carpeta.is_some() {
+                let mensaje = if carpeta_offline {
+                    "Carpeta compartida sin conexión ahora mismo.".to_owned()
+                } else if let Some(texto) = parte_carpeta {
+                    texto
+                } else if carpeta_subidos > 0 {
+                    "Diarios copiados a la carpeta compartida.".to_owned()
+                } else {
+                    "Historia al día.".to_owned()
+                };
+                avisar(mensaje, false);
+            }
+            return;
+        }
         let plan_ytm = if youtube { Some(ytm_sync::preparar(almacen, ahora)) } else { None };
         let cursor_lastfm = almacen.estado_i64(lastfm_sync::CLAVE_CURSOR);
         let cursor_lb = match almacen.estado_i64(listenbrainz_sync::CLAVE_CURSOR) {
@@ -496,7 +667,7 @@ fn sincronizar(pedida: bool) {
             };
             enviar(move |motor| {
                 motor.tarea = None;
-                let resultado = aplicar_sincronizacion(motor, ahora, ytm, lastfm, lb, estadisticas, anio);
+                let resultado = aplicar_sincronizacion(motor, ahora, parte_carpeta, ytm, lastfm, lb, estadisticas, anio);
                 match resultado {
                     Ok(texto) => {
                         if pedida || !texto.is_empty() {
@@ -516,6 +687,7 @@ type Bajada<T> = Option<Result<T, String>>;
 fn aplicar_sincronizacion(
     motor: &mut Motor,
     ahora: i64,
+    parte_carpeta: Option<String>,
     ytm: Bajada<ytm_sync::Descarga>,
     lastfm: Bajada<lastfm_sync::Descarga>,
     lb: Bajada<listenbrainz_sync::Descarga>,
@@ -524,6 +696,9 @@ fn aplicar_sincronizacion(
 ) -> Result<String, String> {
     let almacen = motor.almacen()?;
     let mut partes = Vec::new();
+    if let Some(texto) = parte_carpeta {
+        partes.push(texto);
+    }
     let mut errores = Vec::new();
     // Primero las exactas (Last.fm, ListenBrainz): así anclan los intervalos de YouTube Music.
     match lastfm {
@@ -579,29 +754,71 @@ fn aplicar_sincronizacion(
 // ---------------------------------------------------------------------------------------------
 // Importar
 
+/// Normaliza una ruta o URL `file://` (de `FileDialog`/`FolderDialog` en macOS, Linux o Windows)
+/// a una ruta nativa del sistema, sin barra final sobrante.
+fn normalizar_ruta_para(texto: &str, es_windows: bool) -> String {
+    let texto = texto.trim();
+    if texto.is_empty() {
+        return String::new();
+    }
+    let (es_url, sin_esquema) = if let Some(resto) = texto.strip_prefix("file://localhost") {
+        (true, resto)
+    } else if let Some(resto) = texto.strip_prefix("file://") {
+        (true, resto)
+    } else {
+        (false, texto)
+    };
+    let decodificada = if es_url {
+        let bytes = sin_esquema.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'%' && i + 2 < bytes.len() {
+                if let Ok(byte) = u8::from_str_radix(&sin_esquema[i + 1..i + 3], 16) {
+                    out.push(byte);
+                    i += 3;
+                    continue;
+                }
+            }
+            out.push(bytes[i]);
+            i += 1;
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    } else {
+        sin_esquema.to_owned()
+    };
+    let mut ruta = if es_windows && es_url {
+        if decodificada.starts_with('/')
+            && decodificada.as_bytes().get(1).is_some_and(u8::is_ascii_alphabetic)
+            && decodificada.get(2..3) == Some(":")
+        {
+            decodificada[1..].replace('/', "\\")
+        } else if !decodificada.starts_with('/') {
+            // Ruta UNC (`file://servidor/carpeta` → `\\servidor\carpeta`).
+            format!("\\\\{}", decodificada.replace('/', "\\"))
+        } else {
+            decodificada.replace('/', "\\")
+        }
+    } else {
+        decodificada
+    };
+    // Quitar barra final sobrante (conservando `/` o `C:\`).
+    while ruta.len() > 1 && (ruta.ends_with('/') || (es_windows && ruta.ends_with('\\'))) {
+        if es_windows && ruta.len() == 3 && ruta.as_bytes()[1] == b':' {
+            break;
+        }
+        ruta.pop();
+    }
+    ruta
+}
+
+pub fn normalizar_ruta(texto: &str) -> String {
+    normalizar_ruta_para(texto, cfg!(windows))
+}
+
 /// Ruta local de lo que da QML (puede ser una URL `file://`, con `%20`…).
 fn ruta_local(texto: &str) -> PathBuf {
-    let sin_esquema = texto.strip_prefix("file://").unwrap_or(texto);
-    let bytes = sin_esquema.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(byte) = u8::from_str_radix(&sin_esquema[i + 1..i + 3], 16) {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    let ruta = String::from_utf8_lossy(&out).into_owned();
-    // En Windows, `file:///C:/…` deja una barra de más.
-    if cfg!(windows) && ruta.starts_with('/') && ruta.get(2..3) == Some(":") {
-        return PathBuf::from(&ruta[1..]);
-    }
-    PathBuf::from(ruta)
+    PathBuf::from(normalizar_ruta(texto))
 }
 
 fn importar(ruta: PathBuf) {
@@ -783,6 +1000,19 @@ impl qobject::Historia {
         let (escala, fecha, filtro) = (escala.to_string(), fecha_iso.to_string(), filtro_json.to_string());
         self.pedir(Pedido::Linea, move |motor| {
             let hoy = hoy();
+            let mut cambio = false;
+            if !demo_activa() {
+                if let Ok(almacen) = motor.almacen() {
+                    if almacen.carpeta_compartida().is_some() {
+                        if let Ok(r) = almacen.sincronizar_carpeta() {
+                            cambio = r.nuevas + r.fusionadas + r.borradas + r.notas > 0;
+                        }
+                    }
+                }
+            }
+            if cambio {
+                motor.publicar_estado();
+            }
             analitica::linea(&motor.almacen()?.conn, &escala, &fecha, &filtro, hoy)
         });
     }
@@ -844,6 +1074,14 @@ impl qobject::Historia {
 
     fn sync_now(self: Pin<&mut Self>) {
         sincronizar(true);
+    }
+
+    fn sync_folder_now(self: Pin<&mut Self>) {
+        sincronizar_solo_carpeta();
+    }
+
+    fn set_sync_folder(self: Pin<&mut Self>, ruta: &QString) {
+        set_carpeta_compartida(&ruta.to_string(), true);
     }
 
     fn import_file(self: Pin<&mut Self>, ruta: &QString) {
@@ -1085,5 +1323,17 @@ mod tests {
     fn rutas_de_qml() {
         assert_eq!(ruta_local("file:///tmp/mi%20takeout.zip"), PathBuf::from("/tmp/mi takeout.zip"));
         assert_eq!(ruta_local("/tmp/a.json"), PathBuf::from("/tmp/a.json"));
+        // macOS (Google Drive en CloudStorage con espacios y barra final).
+        assert_eq!(
+            normalizar_ruta_para("file:///Users/carlos/Library/CloudStorage/GoogleDrive-c@gmail.com/Mi%20unidad/Historia/", false),
+            "/Users/carlos/Library/CloudStorage/GoogleDrive-c@gmail.com/Mi unidad/Historia"
+        );
+        // Windows: unidad de Google Drive (`G:\Mi unidad\Historia`) y ruta UNC.
+        assert_eq!(normalizar_ruta_para("file:///G:/Mi%20unidad/Historia/", true), "G:\\Mi unidad\\Historia");
+        assert_eq!(normalizar_ruta_para("file:///G:/", true), "G:\\");
+        assert_eq!(normalizar_ruta_para("file://nas/Musica/Historia/", true), "\\\\nas\\Musica\\Historia");
+        // Ruta normal con `%` literal (no es URL `file://`): no se altera.
+        assert_eq!(normalizar_ruta_para("/tmp/100% musica", false), "/tmp/100% musica");
+        assert_eq!(normalizar_ruta_para("   ", false), "");
     }
 }

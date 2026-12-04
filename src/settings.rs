@@ -341,6 +341,10 @@ impl Default for AppSettingsRust {
         crate::resolver::set_premium(stored.opciones.get("calidad").map(String::as_str) == Some("premium"));
         crate::history::set_enabled(stored.opciones.get("historial").map(String::as_str) != Some("no"));
         crate::historia::set_activa(stored.opciones.get("historia").map(String::as_str) != Some("no"));
+        crate::historia::set_carpeta_compartida(
+            stored.opciones.get("historiaCarpeta").map(String::as_str).unwrap_or(""),
+            false,
+        );
         crate::library::set_explorar_youtube(stored.opciones.get("explorarFuente").map(String::as_str) == Some("youtube"));
         apply_effects(&stored.opciones);
         let skins = all_skins();
@@ -380,22 +384,29 @@ impl qobject::AppSettings {
     }
 
     fn set_opcion(mut self: Pin<&mut Self>, clave: &QString, valor: &QString) {
-        match clave.to_string().as_str() {
-            "ytdlp" => crate::daemon::set_enabled(valor.to_string() != "no"),
-            "calidad" => crate::resolver::set_premium(valor.to_string() == "premium"),
-            "historial" => crate::history::set_enabled(valor.to_string() != "no"),
-            "historia" => crate::historia::set_activa(valor.to_string() != "no"),
-            "explorarFuente" => crate::library::set_explorar_youtube(valor.to_string() == "youtube"),
+        let clave_str = clave.to_string();
+        let valor_str = if clave_str == "historiaCarpeta" {
+            crate::historia::normalizar_ruta(&valor.to_string())
+        } else {
+            valor.to_string()
+        };
+        match clave_str.as_str() {
+            "ytdlp" => crate::daemon::set_enabled(valor_str != "no"),
+            "calidad" => crate::resolver::set_premium(valor_str == "premium"),
+            "historial" => crate::history::set_enabled(valor_str != "no"),
+            "historia" => crate::historia::set_activa(valor_str != "no"),
+            "historiaCarpeta" => crate::historia::set_carpeta_compartida(&valor_str, true),
+            "explorarFuente" => crate::library::set_explorar_youtube(valor_str == "youtube"),
             _ => {}
         }
         // Vacío = valor por defecto: se borra la clave (así no se acumulan, p. ej., los retrasos
         // de letra a cero de cada canción).
-        if valor.is_empty() {
-            self.as_mut().rust_mut().opciones.remove(&clave.to_string());
+        if valor_str.is_empty() {
+            self.as_mut().rust_mut().opciones.remove(&clave_str);
         } else {
-            self.as_mut().rust_mut().opciones.insert(clave.to_string(), valor.to_string());
+            self.as_mut().rust_mut().opciones.insert(clave_str.clone(), valor_str);
         }
-        if matches!(clave.to_string().as_str(), "ecualizador" | "ecualizadorBandas" | "amplificador") {
+        if matches!(clave_str.as_str(), "ecualizador" | "ecualizadorBandas" | "amplificador") {
             apply_effects(&self.opciones);
         }
         let revision = *self.revision() + 1;

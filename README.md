@@ -173,8 +173,21 @@ En **Opciones › Plugins**:
   Explorar de YouTube Music (novedades, listas de éxitos y ánimos). Con las dos fuentes, Explorar
   empieza por **Recomendados**: las canciones que YouTube Music te propone en su Inicio.
 
-La sección **Historial** (con sesión) muestra lo que has escuchado en tu cuenta de YouTube Music,
-por días.
+La sección **Historia** guarda tu historial musical en local (lo que escuchas en la app, el móvil
+por YouTube Music, Takeout, Last.fm o ListenBrainz) con línea temporal, recopilaciones mensuales,
+patrones, hitos y «Tu año».
+
+### Sincronizar la Historia entre Mac y Windows (Google Drive)
+
+Cada equipo escribe únicamente sus propios diarios (`diario-<equipo>-AAAA-MM.jsonl`) y mantiene su
+índice SQLite en local, así que puedes compartirlos sin corrupción ni conflictos con **Google Drive
+para escritorio** (también funciona con iCloud, OneDrive o Syncthing):
+
+1. Crea una carpeta en tu Google Drive (p. ej. `Mi unidad/Musica/Historia`).
+2. En **macOS** y en **Windows**, abre **Opciones › Reproducción › Carpeta compartida de historia**,
+   pulsa **Elegir…** y selecciona esa misma carpeta (`~/Library/CloudStorage/GoogleDrive-…/Mi unidad/…`
+   en macOS y `G:\Mi unidad\…` en Windows). Los diarios locales se copian solos y las escuchas,
+   borrados y notas de ambos equipos se unifican automáticamente.
 
 La configuración de los plugins (con el secreto y la sesión de Last.fm y el token de
 ListenBrainz) se guarda en

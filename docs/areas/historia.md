@@ -3,7 +3,7 @@ area: historia
 titulo: Historia musical
 resumen: Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año».
 archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs, qml/HistoriaView.qml, qml/RioCromatico.qml, qml/ResumenMesView.qml, qml/PatronesHitosView.qml, qml/TuAnoView.qml]
-opciones: [historia]
+opciones: [historia, historiaCarpeta]
 adr: [ADR-27, ADR-28]
 ---
 
@@ -25,6 +25,10 @@ a pantalla completa.
   hora estimada), Google Takeout (`T`), Last.fm (`F`) y ListenBrainz (`B`), sin duplicar: la
   misma escucha vista por varias fuentes es una sola, con todas sus fuentes
   ([ADR-28](../decisions/ADR-28-fusion-de-fuentes-de-escucha.md)).
+- **Sincroniza entre equipos por carpeta compartida** (opción `historiaCarpeta`, pensado para
+  Google Drive en macOS y Windows, y compatible con iCloud, OneDrive y Syncthing): solo los
+  diarios `diario-<equipo>-AAAA-MM.jsonl` se intercambian en la carpeta elegida; `historia.sqlite`
+  y `equipo.json` se quedan siempre en local.
 - **Calcula** la línea temporal por año, mes, semana y día con sesiones, la recopilación de cada
   mes, los patrones (reloj de 24 h, mapa de calor, rachas, saltos, idiomas, dispositivos…), los
   hitos y «Tal día como hoy», y «Tu año». Exporta a JSON y CSV.
@@ -33,7 +37,13 @@ a pantalla completa.
 
 - **Diario de solo añadir por equipo + índice SQLite reconstruible** en
   `<datos>/musicplayer/historia/` ([ADR-27](../decisions/ADR-27-historia-local-con-diario-y-sqlite.md)).
-  Son datos del propietario ([AGENTES §7](../AGENTES.md#7-norma-los-datos-del-propietario-no-se-tocan)):
+  `historia.sqlite` (y sus `-wal`/`-shm`) y `equipo.json` permanecen **siempre** en local: nunca
+  se escriben en Google Drive ni en carpetas compartidas. Con `historiaCarpeta`, los diarios
+  locales se escriben primero en local y solo los `diario-*.jsonl` se replican y leen de forma
+  incremental (por desplazamiento `diario_offset:<nombre>`, solo líneas completas terminadas en
+  `\n`). Si la carpeta compartida aún no está montada o está sin conexión, no falla ni crea
+  carpetas sobre el punto de montaje y se pone al día automáticamente en cuanto vuelve a estar
+  disponible. Son datos del propietario ([AGENTES §7](../AGENTES.md#7-norma-los-datos-del-propietario-no-se-tocan)):
   las pruebas usan `HOME` temporal, `MUSICPLAYER_HISTORIA_DIR`, `--probe historia` o la
   demostración, que siempre van a carpetas temporales.
 - **Un solo hilo es dueño de la conexión SQLite** (`historia`); el hilo de Qt nunca espera. La red
@@ -77,7 +87,17 @@ a pantalla completa.
 5. **Last.fm y ListenBrainz (F4, F5).** Lectura incremental con cursor en `sync_estado`
    (`lastfm:ultimo_uts`, `listenbrainz:ultimo_ts`); se indexan antes que YouTube Music para que
    sus horas exactas anclen los intervalos. «Year in music» de ListenBrainz, una vez por semana.
-6. **Consultas.** `analitica.rs` lee SQLite y devuelve JSON; las recopilaciones de meses cerrados y
+6. **Carpeta compartida entre equipos.** `Almacen::sincronizar_carpeta` sube los tramos nuevos de
+   cada `diario-<mi-equipo>-*.jsonl` local a `historiaCarpeta` (añadiendo por la cola si el
+   prefijo coincide, o con copia atómica `.tmp-*.part` + renombrado si es nuevo) y baja de forma
+   incremental desde `diario_offset:<nombre>` los diarios de otros equipos (y los propios si el
+   compartido es más grande). Si el tamaño en disco no ha crecido (`len <= offset`), no abre el
+   archivo (0 ms, 0 % CPU). Aplica escuchas (deduplicando también `Y` consultado por ambos
+   equipos), borrados (`Registro::Borrar`) y notas por marca de tiempo más reciente
+   (`Registro::Nota`). `diarios()` combina local y carpeta compartida (deduplicando por nombre y
+   tomando el más grande), por lo que `reconstruir()` rehace el índice completo de todos los
+   equipos.
+7. **Consultas.** `analitica.rs` lee SQLite y devuelve JSON; las recopilaciones de meses cerrados y
    la lista de hitos se guardan hechas en `resumenes` (claves `mes:AAAA-MM`, `hitos`).
 
 ### Tablas del índice
@@ -110,7 +130,8 @@ propiedad descarta las respuestas de peticiones anteriores. Los errores de lectu
 | `loadDia(fechaIso)` · `loadMeses(anio)` · `loadResumenMes("AAAA-MM")` · `loadHitos()` · `loadTuAno(anio)` | | `anio` ≤ 0 = el de hoy |
 | `loadPatrones(rango)` | | `todo`, `ano:2026`, `mes:2026-11`, `90d` o vacío (el año de hoy) |
 | `requestPeriodTracks(tipo, clave)` | | `dia` (`AAAA-MM-DD`), `sesion` (`s-<id>`), `mes` (`AAAA-MM`), `ano` (`AAAA`), `recuerdo` (fecha): emite `tracksReady`, o `aviso` si no hay nada reproducible |
-| `syncNow()` · `importFile(ruta)` · `exportHistory(ruta, "json"\|"csv")` | | `ruta` puede ser una URL `file://` (la de un `FileDialog`) |
+| `syncNow()` · `syncFolderNow()` · `importFile(ruta)` · `exportHistory(ruta, "json"\|"csv")` | | `syncFolderNow()` comprueba solo la carpeta compartida en disco (sin red); `ruta` puede ser una URL `file://` (macOS, Linux o Windows) |
+| `setSyncFolder(ruta)` | | Configura (o quita si está vacía) la carpeta compartida en esta sesión y sincroniza al momento (para que dure, `AppSettings.setOpcion("historiaCarpeta", ruta)`) |
 | `saveMonthNote("AAAA-MM" o "AAAA-MM-DD", nota)` | | Vacía la borra |
 | `setIncognito(bool)` · `setEnabled(bool)` | | `setEnabled` no guarda la opción: para que dure, `AppSettings.setOpcion("historia", activo ? "" : "no")` |
 | `lookupArtist(artista)` · `lookupTrack(videoId, artista, titulo)` | | Fichas M2 y M3 |
@@ -241,11 +262,12 @@ los seis con más tiempo).
 ### `estadoJson`
 
 `activa`, `incognito`, `demo`, `escuchas`, `desde` (primera fecha o `null`), `directorio`,
-`equipo` {`id`, `tipo`, `etiqueta`}, `ultimaSincronizacion` (UTC), `tarea` ({`tipo`
-`sync`|`importar`, `texto`} o `null`) y `fuentes`: `local` {`conectada`, `escuchas`}, `youtube`
-{`conectada` (hay sesión), `escuchas`, `ultima`, `pausaHasta`}, `takeout` {`escuchas`, `ultima`},
-`lastfm` {`conectada`, `usuario`, `escuchas`, `cursor`}, `listenbrainz` {`conectada`, `usuario`,
-`escuchas`, `cursor`}. Si la historia no se puede abrir: {`error`, `activa`, `incognito`}.
+`equipo` {`id`, `tipo`, `etiqueta`}, `ultimaSincronizacion` (UTC), `carpetaCompartida` {`carpeta`,
+`disponible`, `equipos`}, `tarea` ({`tipo` `sync`|`importar`, `texto`} o `null`) y `fuentes`:
+`local` {`conectada`, `escuchas`}, `youtube` {`conectada` (hay sesión), `escuchas`, `ultima`,
+`pausaHasta`}, `takeout` {`escuchas`, `ultima`}, `lastfm` {`conectada`, `usuario`, `escuchas`,
+`cursor`}, `listenbrainz` {`conectada`, `usuario`, `escuchas`, `cursor`}. Si la historia no se
+puede abrir: {`error`, `activa`, `incognito`}.
 
 ### `artistInfoJson` y `trackInfoJson`
 
@@ -309,6 +331,7 @@ los seis con más tiempo).
 | Respuesta a QML con su contador | [`pedir`](../../src/historia.rs) |
 | Sincronización automática y a mano | [`programar_sincronizacion`](../../src/historia.rs), [`sincronizar`](../../src/historia.rs) |
 | Opción `historia` | [`set_activa`](../../src/historia.rs) |
+| Opción `historiaCarpeta` y sincronización en disco | [`set_carpeta_compartida`](../../src/historia.rs), [`sincronizar_carpeta`](../../src/historia/almacen.rs) |
 | Carpeta de la historia | [`directorio`](../../src/historia.rs) |
 | Esquema SQLite | [`ESQUEMA`](../../src/historia/almacen.rs) |
 | Registrar e importar | [`registrar`](../../src/historia/almacen.rs), [`importar`](../../src/historia/almacen.rs) |
@@ -343,22 +366,24 @@ los seis con más tiempo).
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, interfaz completa de Historia (Río Cromático en Vidrio,
-  Neón y Grafito, escalas Mes y Año, Recopilación Mensual en cuadrícula y ficha de `2026-03`,
-  Patrones, Hitos, «Tu año 2026» y Opciones › Reproducción) con `--demo-historia --shot` en
-  release, `cargo build --release` sin avisos, `cargo test` en verde y `docs.py check` limpio
-  ([historial](../history/verificacion/historia.md)).
-- **Pruebas:** `mod tests` de `src/historia.rs`, `almacen.rs`, `analitica.rs`, `demo.rs`,
-  `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`, `fuentes/ytm_sync.rs`, `fuentes/lastfm_sync.rs`,
-  `fuentes/listenbrainz_sync.rs` y `fuentes/zip.rs`; `filas_del_historial` en `src/ytm.rs`;
-  capturas `--shot` con `--demo-historia`.
-- **Sin verificar:** con sesión real: `FEmusic_history` y sus continuaciones (si colapsa las
-  reescuchas, si `utcOffsetMinutes`/`timeZone` cambian el corte de «Hoy»), `remove_history`; un
-  Takeout real (el `header` y el prefijo del título en español); Last.fm y ListenBrainz con
-  cuentas reales (el orden de `max_ts` y la ruta de «year in music»); carátulas reales,
-  reproducción real vía `tracksReady`, ficha M2 en `ArtistHero` con
-  escuchas reales, exportación de tarjeta PNG y diálogos nativos de archivo, skin Medianoche,
-  Linux y Windows, y medida de memoria en release con la sección abierta.
+- **Última verificación:** 2026-12-04, sincronización bidireccional de diarios por carpeta
+  compartida (`historiaCarpeta`) con pruebas multi-equipo Mac/Windows, `cargo build --release` sin
+  avisos, `TMPDIR=/tmp cargo test --release` en verde, `docs.py check` limpio y capturas `--shot`
+  de Opciones › Reproducción (sin configurar, conectada y sin conexión) e Historia con carpeta
+  compartida ([historial](../history/verificacion/historia.md)).
+- **Pruebas:** `mod tests` de `src/historia.rs`, `almacen.rs` (incluye sincronización Mac/Windows,
+  fusión con `Y` de ambos equipos, notas y borrados, línea incompleta sin `\n`, carpeta offline y
+  `reconstruir()`), `analitica.rs`, `demo.rs`, `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`,
+  `fuentes/ytm_sync.rs`, `fuentes/lastfm_sync.rs`, `fuentes/listenbrainz_sync.rs` y
+  `fuentes/zip.rs`; `filas_del_historial` en `src/ytm.rs`; capturas `--shot`.
+- **Sin verificar:** sincronización real sobre Google Drive para escritorio en macOS y en Windows
+  (y compilación/ejecución real en Windows); con sesión real: `FEmusic_history` y sus
+  continuaciones (si colapsa las reescuchas, si `utcOffsetMinutes`/`timeZone` cambian el corte de
+  «Hoy»), `remove_history`; un Takeout real (el `header` y el prefijo del título en español);
+  Last.fm y ListenBrainz con cuentas reales (el orden de `max_ts` y la ruta de «year in music»);
+  carátulas reales, reproducción real vía `tracksReady`, ficha M2 en `ArtistHero` con escuchas
+  reales, exportación de tarjeta PNG y diálogos nativos de archivo y carpeta, skin Medianoche,
+  Linux y medida de memoria en release con la sección abierta.
 - **Historial:** [docs/history/verificacion/historia.md](../history/verificacion/historia.md).
 
 ## Pendiente

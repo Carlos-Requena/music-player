@@ -321,9 +321,12 @@ añadas más casos, y actualiza la lista.
 - **Iniciar sesión con una ventana propia** (WebKit del sistema en macOS, WebView2 en Windows, Qt
   WebEngine opcional en Linux) y, como alternativa, importar del navegador; sin disfrazar el agente
   de usuario ([sesion](areas/sesion.md)).
-- **Historia musical local**: cada escucha (de la app, del móvil por YouTube Music, Takeout,
-  Last.fm o ListenBrainz) en un diario propio con un índice SQLite, fusionada sin duplicados y sin
-  emojis en lo que genera ([historia](areas/historia.md),
+- **Historia musical local y sincronizada por carpeta compartida**: cada escucha (de la app, del
+  móvil por YouTube Music, Takeout, Last.fm o ListenBrainz) va en un diario propio por equipo con
+  un índice SQLite local, fusionada sin duplicados y sin emojis en lo que genera; opcionalmente se
+  sincronizan solo los `diario-*.jsonl` entre macOS y Windows mediante una carpeta compartida
+  (`historiaCarpeta`: Google Drive, iCloud, OneDrive o Syncthing), dejando `historia.sqlite` y
+  `equipo.json` siempre en local ([historia](areas/historia.md),
   [ADR-27](decisions/ADR-27-historia-local-con-diario-y-sqlite.md),
   [ADR-28](decisions/ADR-28-fusion-de-fuentes-de-escucha.md)).
 - **Windows con instalador `.exe`** (Inno Setup, por usuario, con mpv, yt-dlp y deno dentro), del
