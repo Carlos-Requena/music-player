@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/c
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 1: guardar álbumes, álbum en pistas, sesión caducada y Explorar sin ListenBrainz
+
+- **Cambio:** `ytm::save_album` y `ytm::remove_album` + `Library.saveAlbum` / `albumGuardado` + `Catalog.isLiked` / `isSavedAlbum`; `ytm::Track.album` poblado en `item_track`, `track_row` y `panel_tracks`; aviso de sesión caducada ante 401/403 con sesión en `ytm::post_client`; `set_playlist_cover` normaliza URLs Windows vía `historia::ruta_local`; Explorar sin cuenta ListenBrainz añade «Álbumes más escuchados» (`/stats/sitewide/releases`) y «Según tus «Me gusta»» con sesión.
+- **Cómo:** `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test` en verde (incluye `dedupe_albumes_por_artista_y_titulo` y álbum en `pista_de_una_cancion_de_zona`) y `--probe explore` sin sesión (14 álbumes más escuchados + 30 canciones).
+- **Sin verificar:** `save_album`/`remove_album`, `like`/`remove_like` y «Según tus «Me gusta»» con sesión real; `set_playlist_cover` en Windows.
+
 ## 2026-11-21 · Recomendados en Explorar y categorías como detalle (en `master`)
 
 - **Cambio:** `ytm::recomendados` (filas de canciones del Inicio, reconocidas por su forma),

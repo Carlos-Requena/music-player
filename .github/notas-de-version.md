@@ -5,7 +5,7 @@
 | Windows 10 (1809 o posterior) u 11, 64 bits | `Reproductor-…-instalador.exe` (o `Reproductor-…-windows-portable.zip`, para usarla sin instalar) |
 | macOS 15 o posterior, con Apple Silicon (M1 o posterior) | `Reproductor-…-macos-arm64.dmg` |
 
-Todo lo que necesita (Qt, mpv, yt-dlp, deno) va dentro: no hay que instalar nada más.
+Todo lo que necesita (Qt, mpv, yt-dlp, deno y, en Windows, ffmpeg para la carátula animada) va dentro: no hay que instalar nada más.
 
 ### La primera vez
 

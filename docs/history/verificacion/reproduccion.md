@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 1: recuperación de mpv, cierre limpio y álbum en controles multimedia
+
+- **Cambio:** `audio::Event::Exited`, `Mpv::alive`, `mpv_generation` y reinicio automático una vez en `start_stream` / `Event::Exited` si `mpv` termina inesperadamente; `PlayerRust::drop` cierra la escucha local al salir; `publish_media` y `announce` propagan `album`.
+- **Cómo:** `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test` en verde y prueba `--autoplay --then-next` con `MUSICPLAYER_SILENT=1` en `HOME` aislado (`arranque de pista: 471 ms`, `sonando true`, sin `error`, captura revisada).
+- **Sin verificar:** caída forzada de `mpv` en marcha en Windows y Linux.
+
 ## 2026-12-04 · App de macOS para distribuir: QtMultimedia dentro y compilación como en Actions
 
 - **Cambio:** `crear-app-macos.sh` completa tras `macdeployqt` los frameworks de Qt que este no

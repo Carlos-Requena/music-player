@@ -226,6 +226,15 @@ fn skins_dir() -> Option<PathBuf> {
     dirs::config_dir().map(|dir| dir.join("musicplayer").join("skins"))
 }
 
+/// Convierte una carpeta local en una URL `file://` terminada en `/` válida también en Windows.
+fn dir_url(folder: impl AsRef<std::path::Path>) -> String {
+    let mut url = crate::animada::file_url(folder.as_ref());
+    if !url.ends_with('/') {
+        url.push('/');
+    }
+    url
+}
+
 /// Todas las skins válidas: `(id, JSON)`. Una del usuario con el mismo id que una incluida
 /// la sustituye. Las del usuario pueden ser un archivo `<id>.json` o una carpeta `<id>/` con
 /// `skin.json` y sus imágenes (fondo, poses de la mascota); a estas se les añade la clave
@@ -252,7 +261,7 @@ fn all_skins() -> Vec<(String, String)> {
         match serde_json::from_str::<serde_json::Value>(&text) {
             Ok(mut value) if value["nombre"].is_string() && value["colores"].is_object() => {
                 if let Some(folder) = &folder {
-                    value["carpeta"] = format!("file://{}/", folder.display()).into();
+                    value["carpeta"] = dir_url(folder).into();
                 }
                 skins.retain(|(existing, _)| existing != id);
                 skins.push((id.to_owned(), value.to_string()));
@@ -281,7 +290,7 @@ fn all_mascots() -> Vec<(String, String)> {
             let text = fs::read_to_string(&file).ok()?;
             match serde_json::from_str::<serde_json::Value>(&text) {
                 Ok(mut value) if value["nombre"].is_string() && !value["poses"]["reposo"].is_null() => {
-                    value["carpeta"] = format!("file://{}/", folder.display()).into();
+                    value["carpeta"] = dir_url(folder).into();
                     Some((id, value.to_string()))
                 }
                 _ => {
@@ -312,7 +321,7 @@ fn decorados_en(dir: Option<PathBuf>) -> Vec<(String, String)> {
             let text = fs::read_to_string(&file).ok()?;
             match serde_json::from_str::<serde_json::Value>(&text) {
                 Ok(mut value) if value["nombre"].is_string() && value["imagen"].is_string() => {
-                    value["carpeta"] = format!("file://{}/", folder.display()).into();
+                    value["carpeta"] = dir_url(folder).into();
                     Some((id, value.to_string()))
                 }
                 _ => {

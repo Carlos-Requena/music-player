@@ -17,22 +17,9 @@ Lo marcado **(decidir)** necesita una decisión del propietario antes de empezar
    purgar ramas/worktrees antiguos ya unidos y registrar en las fichas de área las verificaciones ya
    hechas por el propietario en Windows y Linux.
 
-## Hito 1 · Arreglos clave y paridad diaria (`v0.2.0`)
+## Hito 1 · Arreglos clave y paridad diaria (`v0.2.0`) · hecho en `feature/hito-1-paridad-diaria`
 
-3. **Carátula animada en Windows**: corregir el formato de la URL local `file:///` en
-   `src/player.rs`, incluir `ffmpeg.exe` y `ffprobe.exe` en el instalador y el `.zip` portátil de
-   Windows (`scripts/crear-instalador-windows.ps1` y `.github/workflows/publicar.yml`), y verificar
-   la reproducción con Qt Multimedia en Windows ([ventana](areas/ventana.md)).
-4. **Historia sin pérdidas y metadatos completos**: guardar en
-   [Historia](areas/historia.md) la pista en curso al cerrar la app (cuando no llega `Ended`) y
-   propagar el álbum real en `plugins::Track.album`.
-5. **Acciones de biblioteca y Explorar**: guardar/quitar álbumes en la biblioteca, dar o quitar
-   «Me gusta» desde el menú contextual (hoy desde la barra y la mascota) y reforzar Explorar sin
-   cuenta de ListenBrainz con una zona de LB Radio sembrada con «Me gusta»
-   ([catalogo](areas/catalogo.md), [ADR-19](decisions/ADR-19-explorar-con-listenbrainz.md)).
-6. **Resiliencia en uso diario**: avisos claros y accionables cuando caduca la sesión o `yt-dlp`
-   falla por cambios de YouTube, y recuperación limpia si el proceso `mpv` se cierra de forma
-   inesperada ([resolucion](areas/resolucion.md), [reproduccion](areas/reproduccion.md)).
+- Carátula animada en Windows (`animada::file_url`, borrado previo a `fs::rename`, `ffmpeg.exe`/`ffprobe.exe` y `plugins\multimedia` en el instalador/portable de Windows), cierre limpio de Historia al salir + `album` en `plugins::Track`, guardar álbumes y «Me gusta» en menú contextual, Explorar sin cuenta ListenBrainz y resiliencia de sesión/`yt-dlp`/`mpv`: implementados y verificados en macOS (pendiente prueba en Windows real y con sesión real).
 
 ## Hito 2 · Opciones simplificadas y vistas de colecciones (`v0.3.0`)
 
@@ -120,7 +107,5 @@ estos puntos, no lo empeores ([AGENTES §10](AGENTES.md#10-deuda-conocida-no-la-
   proceso ([TRAMPAS.md](TRAMPAS.md#compilación-y-cxx-qt)).
 - **Sin pruebas de lo que habla con la red** (`ytm.rs`, `library.rs`, `resolver.rs`, `player.rs`):
   dependen de `--probe` y de capturas (cubierto en Hito 3).
-- **Carátula animada rota en Windows:** URL `file://` mal formada en `src/player.rs` y ausencia de
-  `ffmpeg.exe` en el paquete por defecto (cubierto en Hito 1).
 - **Verificaciones sin registrar:** varias fichas aún marcan «sin registrar» o no recogen las
   pruebas recientes en Windows y Linux; se actualizan al tocar cada área.

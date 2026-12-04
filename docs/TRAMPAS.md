@@ -195,6 +195,11 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   `RectangularShadow` es de Qt 6.9. Hace falta Qt 6.9 o superior también en Windows.
 - **PowerShell 5.1 lee los `.ps1` sin BOM como ANSI:** las tildes salen mal. Guarda
   `scripts/crear-instalador-windows.ps1` en UTF-8 **con BOM**.
+- **URLs `file://` en Windows:** `format!("file://{}", path.display())` produce `file://C:\...`, que
+  Qt interpreta como host en vez de ruta local (la carátula animada o las carpetas de skins fallan
+  en silencio). Usa `animada::file_url` (`file:///C:/...` y espacios/`%`/`#`/`?` codificados).
+- **`fs::rename` falla en Windows si el destino existe:** borra antes el archivo destino con
+  `let _ = fs::remove_file(destino)` al mover temporales (como en `src/animada.rs`).
 - **`cargo check --target x86_64-pc-windows-msvc` desde macOS** necesita el Rust de rustup (el de
   Homebrew no trae ese destino): `PATH=$HOME/.cargo/bin:$PATH cargo check -p musicplayer-login
   --target x86_64-pc-windows-msvc`. El reproductor entero no se puede comprobar así: su `build.rs`

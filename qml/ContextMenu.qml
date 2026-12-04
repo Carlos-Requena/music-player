@@ -104,6 +104,15 @@ Item {
         // Lo que se parece a la canción: la pestaña «Relacionado» de YouTube Music.
         if (isSong && item.videoId)
             out.push({ id: "relacionado", label: "Relacionado", icon: Theme.iconRelated })
+        if (Account.signedIn && isSong && item.videoId) {
+            const liked = Catalog.isLiked(item.videoId)
+            out.push({ id: "megusta", label: liked ? "Quitar «Me gusta»" : "Me gusta", icon: Theme.iconHeart, checked: liked })
+        }
+        if (Account.signedIn && item.kind === "album" && item.playlistId) {
+            const saved = Catalog.isSavedAlbum(item)
+            out.push({ id: "guardarAlbum", label: saved ? "Quitar de tu biblioteca" : "Guardar álbum en biblioteca",
+                       icon: saved ? Theme.iconCheck : Theme.iconPlus, checked: saved })
+        }
         out.push({ id: "temporal", label: isSong ? "Añadir a la lista temporal" : "Añadir todo a la lista temporal", icon: Theme.iconTemporal })
         if (canSave)
             out.push({ id: "page:listas", label: "Guardar en una playlist", icon: Theme.iconSaveList, more: true })
@@ -197,6 +206,10 @@ Item {
             notify("«" + target.title + "» quitada de la cola")
         } else if (action === "album" || action === "artista" || action === "relacionado") {
             root.relatedRequested(target, action === "album" ? "album" : action === "artista" ? "artist" : "related")
+        } else if (action === "megusta") {
+            Library.like(target.videoId, target.title, !Catalog.isLiked(target.videoId))
+        } else if (action === "guardarAlbum") {
+            Library.saveAlbum(target.playlistId, target.title, !Catalog.isSavedAlbum(target))
         } else if (action === "temporal") {
             Player.addToTemporal(JSON.stringify(target))
             notify(isSongItem(target) ? "«" + target.title + "» añadida a la lista temporal"
@@ -220,6 +233,9 @@ Item {
         }
         function onGustado(mensaje, error) {
             root.notify(mensaje, "megusta", error)
+        }
+        function onAlbumGuardado(mensaje, error) {
+            root.notify(mensaje, "album", error)
         }
         function onAviso(mensaje) {
             root.notify(mensaje, "", false)
@@ -354,7 +370,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             path: entry.modelData.icon
                             size: 18
-                            filled: entry.modelData.id === "play"
+                            filled: entry.modelData.id === "play" || (entry.modelData.id === "megusta" && entry.modelData.checked === true)
                             color: entry.modelData.checked ? Theme.accent : Theme.text
                         }
 

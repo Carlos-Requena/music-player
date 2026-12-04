@@ -207,6 +207,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 - **[letra](letra.md)** (`lyrics::fetch`): pedir la letra al empezar.
 - **[historial](historial.md)** (`history::start`, `history::watched`): avisos de escucha.
 - **[plugins](plugins.md)** (`plugins::emit`, `plugins::media_enabled`): repartir lo que pasa.
+- **[historia](historia.md)** (`historia::cerrar_y_volcar`): guardar la escucha en curso en disco al salir (`PlayerRust::drop`).
 - **[sesion](sesion.md)** (`account::cookies_copy`): cookies para el gancho de yt-dlp de mpv.
 - El menú de clic derecho de las filas de la cola lo abre `Main.openMenu` ([ventana](ventana.md)).
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, `TrackRow`): la rueda y las filas de la cola y la temporal.
@@ -218,7 +219,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, app de macOS para distribuir: mpv de la app, sin Homebrew y con los auxiliares en cuarentena (`--autoplay`, `sonando true`); 2026-12-04, tinte dinámico, micro-transición de título/artista y detalles prismáticos en `PlayerBar.qml`, con prueba `--play` + `MUSICPLAYER_DEBUG_AUDIO` (`sonando true`, sin error) ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-04, recuperación automática de `mpv` tras cierre inesperado (`audio::Event::Exited`, `Mpv::alive`, `mpv_generation` y reintento en `start_stream`), `PlayerRust::drop` para guardar la escucha al salir, `album` en `publish_media` y `announce`, y URL `file:///` vía `animada::file_url`; `--autoplay` con `MUSICPLAYER_SILENT=1` (`arranque de pista: 471 ms`, `sonando true`, sin `error`) y captura revisada ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros); nada en `player.rs`; se prueban con `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.

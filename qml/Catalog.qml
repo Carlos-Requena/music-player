@@ -131,6 +131,48 @@ QtObject {
     // Portadas cambiadas en esta sesión (`playlistId` → imagen local), hasta que YouTube
     // Music devuelva la nueva.
     property var portadas: ({})
+    // Cambios recientes de «Me gusta» (`videoId` → bool) y álbumes guardados (`playlistId` → bool)
+    // hasta que llegue la sección actualizada desde la red.
+    property var likedOverrides: ({})
+    property var savedAlbumOverrides: ({})
+
+    onMegustaChanged: likedOverrides = ({})
+    onAlbumesChanged: savedAlbumOverrides = ({})
+
+    readonly property Connections libraryWatch: Connections {
+        target: Library
+        function onGustado(mensaje, error, videoId, gusta) {
+            if (!error && videoId !== "") {
+                const copy = Object.assign({}, catalog.likedOverrides)
+                copy[videoId] = gusta
+                catalog.likedOverrides = copy
+            }
+        }
+        function onAlbumGuardado(mensaje, error, playlistId, guardado) {
+            if (!error && playlistId !== "") {
+                const copy = Object.assign({}, catalog.savedAlbumOverrides)
+                copy[playlistId] = guardado
+                catalog.savedAlbumOverrides = copy
+            }
+        }
+    }
+
+    function isLiked(videoId) {
+        if (!videoId)
+            return false
+        if (likedOverrides[videoId] !== undefined)
+            return likedOverrides[videoId]
+        return megusta.some(zona => zona.items.some(item => item.videoId === videoId))
+    }
+
+    function isSavedAlbum(item) {
+        if (!item || item.kind !== "album" || !item.playlistId)
+            return false
+        if (savedAlbumOverrides[item.playlistId] !== undefined)
+            return savedAlbumOverrides[item.playlistId]
+        return albumes.some(zona => zona.titulo === "Tus álbumes"
+                                    && zona.items.some(i => i.playlistId === item.playlistId))
+    }
 
     function setPortada(playlistId, source) {
         const copy = Object.assign({}, portadas)

@@ -306,6 +306,8 @@ fn download(variant: &str, target: &Path) -> bool {
     }
     if !seamless(&copy, target) {
         eprintln!("animada: sin fundido de bucle; se guarda el vídeo tal cual");
+        // En Windows `fs::rename` falla si el destino existe.
+        let _ = fs::remove_file(target);
         if fs::rename(&copy, target).is_err() {
             return false;
         }
@@ -409,8 +411,12 @@ fn ffmpeg(args: &[String], output: &Path) -> bool {
             Err(_) => break None,
         }
     };
-    if status.is_some_and(|status| status.success()) && fs::rename(&part, output).is_ok() {
-        return true;
+    if status.is_some_and(|status| status.success()) {
+        // En Windows `fs::rename` falla si el archivo de destino ya existía de un intento previo.
+        let _ = fs::remove_file(output);
+        if fs::rename(&part, output).is_ok() {
+            return true;
+        }
     }
     let mut detail = String::new();
     if let Some(mut stderr) = child.stderr.take() {
@@ -495,6 +501,40 @@ pub fn find(title: &str, artist: &str, video_id: &str) -> Option<PathBuf> {
     found.map(|(_, path)| path)
 }
 
+/// Convierte una ruta local (Unix, unidad de Windows o UNC) en una URL `file://` válida para Qt.
+/// En Windows `format!("file://{}", path.display())` deja `file://C:\...`, que Qt interpreta como
+/// nombre de servidor en lugar de ruta local; hace falta `file:///C:/...` y codificar `%`, `#`, `?`
+/// y espacios.
+pub fn file_url(path: &Path) -> String {
+    file_url_from_str(&path.to_string_lossy())
+}
+
+fn file_url_from_str(raw: &str) -> String {
+    let mut normalized = raw.replace('\\', "/");
+    let prefix = if normalized.starts_with("//") {
+        // Ruta UNC (`\\servidor\carpeta\archivo` → `file://servidor/carpeta/archivo`).
+        normalized = normalized.trim_start_matches('/').to_owned();
+        "file://"
+    } else if normalized.starts_with('/') {
+        "file://"
+    } else {
+        // Unidad de Windows (`C:/Users/...` → `file:///C:/Users/...`).
+        "file:///"
+    };
+    let mut out = String::with_capacity(prefix.len() + normalized.len() + 8);
+    out.push_str(prefix);
+    for ch in normalized.chars() {
+        match ch {
+            '%' => out.push_str("%25"),
+            ' ' => out.push_str("%20"),
+            '#' => out.push_str("%23"),
+            '?' => out.push_str("%3F"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -548,5 +588,21 @@ mod tests {
 #EXT-X-STREAM-INF:BANDWIDTH=3343184,CODECS=\"avc1.64001f\",RESOLUTION=960x960\nhttps://v/960b.m3u8\n\
 #EXT-X-STREAM-INF:BANDWIDTH=3553318,CODECS=\"avc1.640020\",RESOLUTION=1080x1080\nhttps://v/1080.m3u8\n";
         assert_eq!(pick_variant(master).as_deref(), Some("https://v/960b.m3u8"));
+    }
+
+    #[test]
+    fn url_local_valida_en_unix_y_windows() {
+        assert_eq!(
+            file_url_from_str("/Users/carlos/Caches/musicplayer/animadas/123-bucle.mp4"),
+            "file:///Users/carlos/Caches/musicplayer/animadas/123-bucle.mp4"
+        );
+        assert_eq!(
+            file_url_from_str(r"C:\Users\Carlos Requena\AppData\Local\musicplayer\animadas\123#1-bucle.mp4"),
+            "file:///C:/Users/Carlos%20Requena/AppData/Local/musicplayer/animadas/123%231-bucle.mp4"
+        );
+        assert_eq!(
+            file_url_from_str(r"\\nas\Musica\123-bucle.mp4"),
+            "file://nas/Musica/123-bucle.mp4"
+        );
     }
 }

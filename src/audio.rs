@@ -37,6 +37,8 @@ pub enum Event {
     Ended,
     /// mpv no pudo abrir o reproducir la pista.
     Failed,
+    /// El proceso mpv cerró su conexión IPC inesperadamente.
+    Exited,
     /// Nivel del audio que suena, de 0 (silencio) a 1 (muy fuerte); solo llega mientras se
     /// pide con `Mpv::watch_level`.
     Level(f64),
@@ -353,6 +355,11 @@ impl Mpv {
 
     /// Carga una URL: la de audio ya resuelta, tal cual la dejó `resolver` (con `lavf://` delante
     /// si debe leerla ffmpeg), o la de la página (la resuelve el gancho de yt-dlp de mpv: lento).
+    /// Indica si el proceso mpv sigue vivo.
+    pub fn alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
     pub fn load(&mut self, url: &str) -> io::Result<()> {
         self.command(json!(["loadfile", url, "replace"]))?;
         self.set_pause(false)
@@ -483,7 +490,10 @@ fn read_events(socket: Ipc, on_event: impl Fn(Event)) {
     loop {
         line.clear();
         match reader.read_line(&mut line) {
-            Ok(0) | Err(_) => break,
+            Ok(0) | Err(_) => {
+                on_event(Event::Exited);
+                break;
+            }
             Ok(_) => {}
         }
         let Ok(message) = serde_json::from_str::<Message>(&line) else { continue };

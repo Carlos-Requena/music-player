@@ -38,7 +38,7 @@ y los deja en un **borrador** de publicación que el propietario revisa y public
 
 | Archivo | Lo crea | Dentro |
 |---|---|---|
-| `Reproductor-<v>-instalador.exe` | `scripts/crear-instalador-windows.ps1` | Programa, Qt, mpv, yt-dlp, deno y Python embebido ([ADR-24](../decisions/ADR-24-version-de-windows.md), [ADR-25](../decisions/ADR-25-yt-dlp-residente-en-windows.md)) |
+| `Reproductor-<v>-instalador.exe` | `scripts/crear-instalador-windows.ps1` | Programa, Qt, mpv, yt-dlp, deno, ffmpeg y Python embebido ([ADR-24](../decisions/ADR-24-version-de-windows.md), [ADR-25](../decisions/ADR-25-yt-dlp-residente-en-windows.md)) |
 | `Reproductor-<v>-windows-portable.zip` | el mismo script, con `-Portable` | La misma carpeta, para usarla sin instalar |
 | `Reproductor-<v>-macos-arm64.dmg` | `scripts/crear-app-macos.sh --distribuible` | `Reproductor.app` con Qt y, en `Contents/Helpers`, mpv oficial, deno y Python con yt-dlp |
 

@@ -240,12 +240,14 @@ fn to_songs(recordings: &[Recording]) -> Vec<(Recording, Item)> {
 }
 
 fn track(recording: &Recording, item: &Item) -> Track {
+    let parsed = ytm::item_track(item.clone());
     Track {
         title: item.title.clone(),
-        artist: if recording.artist.is_empty() { item.subtitle.clone() } else { recording.artist.clone() },
+        artist: if recording.artist.is_empty() { parsed.artist } else { recording.artist.clone() },
+        album: parsed.album,
         thumb: item.thumb.clone(),
         video_id: item.video_id.clone(),
-        duration: recording.duration,
+        duration: if recording.duration > 0.0 { recording.duration } else { parsed.duration },
     }
 }
 
@@ -397,6 +399,56 @@ fn sitewide_top() -> Result<Vec<Recording>> {
         .collect())
 }
 
+/// Álbumes más escuchados esta semana en todo ListenBrainz (no necesita cuenta).
+fn sitewide_releases() -> Result<Vec<Item>> {
+    let Some(page) = get(&format!("/stats/sitewide/releases?range=week&count={}", NEWS * 2), None)? else {
+        return Ok(Vec::new());
+    };
+    let entries = page.pointer("/payload/releases").and_then(Value::as_array).cloned().unwrap_or_default();
+    let wanted = dedupe_releases(&entries, NEWS);
+    let mut out = Vec::new();
+    for chunk in wanted.chunks(PARALLEL) {
+        let found: Vec<Option<Item>> = thread::scope(|scope| {
+            let running: Vec<_> = chunk
+                .iter()
+                .map(|(key, title, artist)| scope.spawn(move || find(key, title, artist, true)))
+                .collect();
+            running.into_iter().map(|handle| handle.join().ok().flatten()).collect()
+        });
+        out.extend(found.into_iter().flatten().filter(|item| !item.playlist_id.is_empty()));
+    }
+    Ok(out)
+}
+
+/// Filtra duplicados por artista y título normalizados en las listas de álbumes de ListenBrainz
+/// (el mismo disco suele salir varias veces con distinto `release_mbid`).
+fn dedupe_releases(entries: &[Value], limit: usize) -> Vec<(String, String, String)> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for entry in entries {
+        let title = entry["release_name"].as_str().unwrap_or_default().trim();
+        let artist = entry["artist_name"].as_str().unwrap_or_default().trim();
+        if title.is_empty() || artist.is_empty() {
+            continue;
+        }
+        let sig = (normalize(artist), normalize(title));
+        if sig.0.is_empty() || sig.1.is_empty() || !seen.insert(sig) {
+            continue;
+        }
+        let mbid = entry["release_mbid"].as_str().unwrap_or_default();
+        let key = if mbid.is_empty() {
+            format!("release-texto:{artist} — {title}")
+        } else {
+            format!("release:{mbid}")
+        };
+        out.push((key, title.to_owned(), artist.to_owned()));
+        if out.len() >= limit {
+            break;
+        }
+    }
+    out
+}
+
 /// Novedades ya publicadas de los artistas que escucha el usuario, como álbumes de YouTube Music.
 fn fresh_releases(user: &str) -> Result<Vec<Item>> {
     let path = format!("/user/{}/fresh_releases?past=true&future=false", encode(user));
@@ -493,6 +545,8 @@ pub fn explorar(user: Option<&str>, mut publish: impl FnMut(&[Zone])) -> Result<
         add(&mut zones, made_for_you);
         add(&mut zones, recommended(user).map(|recordings| song_zone("Recomendado para ti", &recordings)));
         add(&mut zones, fresh_releases(user).map(|items| Zone { titulo: "Novedades de tus artistas".to_owned(), items }));
+    } else {
+        add(&mut zones, sitewide_releases().map(|items| Zone { titulo: "Álbumes más escuchados".to_owned(), items }));
     }
     add(&mut zones, sitewide_top().map(|recordings| song_zone("Lo más escuchado esta semana", &recordings)));
     save_found();
@@ -553,5 +607,18 @@ mod tests {
         let today = today();
         assert_eq!(today.len(), 10);
         assert!(today.as_str() > "2026-01-01");
+    }
+
+    #[test]
+    fn dedupe_albumes_por_artista_y_titulo() {
+        let entries = vec![
+            serde_json::json!({ "artist_name": "BTS", "release_name": "ARIRANG", "release_mbid": "m1" }),
+            serde_json::json!({ "artist_name": "BTS", "release_name": "ARIRANG", "release_mbid": "m2" }),
+            serde_json::json!({ "artist_name": "Agust D", "release_name": "D-DAY", "release_mbid": "" }),
+        ];
+        let deduped = dedupe_releases(&entries, 10);
+        assert_eq!(deduped.len(), 2);
+        assert_eq!(deduped[0].0, "release:m1");
+        assert_eq!(deduped[1].0, "release-texto:Agust D — D-DAY");
     }
 }

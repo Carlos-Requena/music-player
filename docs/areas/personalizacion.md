@@ -251,6 +251,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 - **[plugins](plugins.md)** (`Plugins`): la pestaña Plugins.
 - **[catalogo](catalogo.md)** (`Catalog`): `Catalog.parse` para listas JSON de skins, mascotas y decorados en Opciones.
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, `Tabs`, botones): la rueda y los controles de la hoja de Opciones.
+- **[ventana](ventana.md)** (`animada::file_url`): convierte rutas de carpetas de skins, mascotas y decorados en URLs `file:///` válidas también en Windows.
 - **La usan:** todas (por `Theme` y `AppSettings`); [mascotas](mascotas.md) lee la elegida con
   `Theme.mascotImage`.
 

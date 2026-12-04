@@ -484,6 +484,31 @@ pub fn registrar_evento(evento: &plugins::Event) {
     }
 }
 
+/// Cierra la pista que estuviera sonando al salir de la aplicación y espera a que el hilo local
+/// de Historia escriba el diario y SQLite antes de que termine el proceso.
+pub fn cerrar_y_volcar(saltada: bool, segundos_escuchados: u32) {
+    if let Ok(mut captura) = CAPTURA.lock() {
+        REPRODUCIENDO.store(false, Ordering::Relaxed);
+        if let Some(pista) = captura.pista.take() {
+            cerrar(pista, captura.inicio, captura.incognito, saltada, segundos_escuchados);
+        }
+    }
+    volcar();
+}
+
+/// Espera (hasta 2 s) a que terminen todas las tareas ya encoladas en el hilo local de Historia.
+/// Si el hilo no llegó a arrancarse, vuelve al instante sin crear ninguno.
+pub fn volcar() {
+    let canal = TRABAJO.lock().ok().and_then(|guard| guard.clone());
+    let Some(canal) = canal else { return };
+    let (tx, rx) = mpsc::sync_channel::<()>(1);
+    if canal.send(Box::new(move |_| {
+        let _ = tx.send(());
+    })).is_ok() {
+        let _ = rx.recv_timeout(std::time::Duration::from_secs(2));
+    }
+}
+
 /// Escucha de esta app a partir de una pista que acaba de sonar.
 pub fn escucha_local(pista: &plugins::Track, inicio: i64, saltada: bool, segundos: u32, equipo: &str) -> Escucha {
     let mut escucha = Escucha::exacta(fusion::L, format!("L:{equipo}:{inicio}:{}", pista.video_id), inicio, tiempo::desfase_local(inicio));
@@ -817,7 +842,7 @@ pub fn normalizar_ruta(texto: &str) -> String {
 }
 
 /// Ruta local de lo que da QML (puede ser una URL `file://`, con `%20`…).
-fn ruta_local(texto: &str) -> PathBuf {
+pub fn ruta_local(texto: &str) -> PathBuf {
     PathBuf::from(normalizar_ruta(texto))
 }
 
