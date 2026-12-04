@@ -27,10 +27,10 @@ esta ficha), no se copia con otro nombre.
 | `TabButton` | Una pestaña o un segmento con respuesta táctil en `pressed`; la agrupa `Tabs` (`externalIndicator`) y `CategoryBar` la usa suelta (con renombrar y clic derecho) |
 | `FocusRing` | Aro de foco del teclado: 2 px del color del texto, separado 3 px del control |
 | `TrackRow` | Fila de canción (número o miniatura, título, artista, duración con cifras tabulares `tnum`, «suena», elegida, arrastrándose): detalle, cola y temporal. Solo dibuja; los gestos los pone quien la usa |
-| `SongTile` | Ficha de canción de la cuadrícula del detalle: carátula pequeña (o el número en grande sobre `tint`, `numberOnly`) con el título debajo, número en la esquina, «suena», elegida (aro), compresión `pressed` y brillo con fundido al pasar el ratón. Solo dibuja, como `TrackRow` |
-| `WheelScroll` | Rueda del ratón con muescas para una vista vertical (`view`): 120 px por muesca, animado y acumulando las seguidas; el trackpad y la rueda fina de macOS (`pixelDelta`) siguen con la vista. `behaviorAnimates` si la vista ya anima `contentY` |
+| `SongTile` | Ficha de canción de la cuadrícula del detalle: carátula pequeña (o el número en grande sobre `tint`, `numberOnly`) con el título debajo, número en la esquina, «suena», elegida (aro con fundido de opacidad), compresión `pressed` y brillo con fundido suave al entrar y salir |
+| `WheelScroll` | Rueda del ratón con muescas para una vista vertical (`view`): 120 px por muesca, animado con `Theme.easeOutCurve` y acumulando las seguidas; el trackpad y la rueda fina de macOS (`pixelDelta`) siguen con la vista. `behaviorAnimates` si la vista ya anima `contentY` |
 | `SectionLabel` | Etiqueta de sección en mayúsculas espaciadas |
-| `FocusedCaption` | Nombre y subtítulo del elemento enfocado (Muro, Lomos, Cubeta) |
+| `FocusedCaption` | Nombre y subtítulo del elemento enfocado (Muro, Lomos, Cubeta) con micro-transición vertical al cambiar de título (omitida en `Theme.reducedMotion`) |
 | `EmptyState` | Aviso de algo vacío: icono, frase y botón opcional (secciones sin sesión, búsqueda, temporal) |
 | `ToastStack` | Pila compacta de hasta 3 avisos breves estilo Sonner en vidrio denso (`Theme.glassStrong`, sin `backdrop`), actualización en su sitio por `id`, pausa en hover, arrastre hacia abajo para cerrar y 0 temporizadores en vacío |
 
@@ -104,7 +104,7 @@ esta ficha), no se copia con otro nombre.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, microinteracciones, indicador deslizante en `Tabs` y `ToastStack` ([historial](../history/verificacion/interfaz-comun.md)).
+- **Última verificación:** 2026-12-04, micro-transición en `FocusedCaption`, fundido del aro y halo en `SongTile` y `Theme.easeOutCurve` en `WheelScroll` ([historial](../history/verificacion/interfaz-comun.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el sombreador de `Cover` en Linux (OpenGL y Vulkan) y en una pantalla sin
   Retina; el foco de teclado (`FocusRing`) en las pestañas con el teclado de verdad (las capturas no

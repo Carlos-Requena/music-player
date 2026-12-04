@@ -5,6 +5,18 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Tokens `animColor`/`shiftS`/`rioContinuousFlow`, armonización por skin y fila `rioFlujo`
+
+- **Cambio:** nuevos tokens en `Theme.qml` (`animColor`, `shiftS`, `rioContinuousFlow`,
+  `isGrafito`, `isNeon`, `isMedianoche`, `harmonizeRiverColor`) y nueva fila `Flujo del Río
+  Cromático` (`rioFlujo`: `Continuo` / `Solo al interactuar`) en `SettingsSheet.qml` › Apariencia.
+- **Cómo:** `cargo build --release`, `TMPDIR=/tmp cargo test --release`, `python3 scripts/docs.py
+  check` y capturas `--shot` en release (`opciones-apariencia-rioflujo.png` y `rio-plano-sin-flujo.png`
+  con `rioFlujo: "no"` verificado en la línea `opciones:`).
+- **Resultado:** la fila `Flujo del Río Cromático` se integra limpiamente en Opciones › Apariencia
+  y `rioFlujo: "no"` detiene el reloj del río al vuelo sin errores de QML.
+- **No verificado:** conmutación interactiva de `rioFlujo` en modo hoja compacta y Linux/Windows.
+
 ## 2026-12-04 · Tokens de movimiento, opción `movimiento`, catálogo SVG y `SettingsSheet`
 
 - **Cambio:** tokens de movimiento en `Theme.qml` (`reducedMotion`, `animPress`, `animFast`,

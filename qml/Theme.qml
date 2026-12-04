@@ -120,6 +120,10 @@ QtObject {
     // ── Movimiento e interacción (ADR-26) ────────────────────────────────────────────────
     // Opción `movimiento` (Opciones › Apariencia): «normal» (por defecto) o «reducido».
     readonly property bool reducedMotion: AppSettings.opcion("movimiento", AppSettings.revision) === "reducido"
+    // Flujo continuo del Río Cromático (opción `rioFlujo`, Opciones › Apariencia): «continuo»
+    // (por defecto) o «no» (solo al interactuar, 0 % CPU en reposo). Con movimiento reducido se
+    // apaga siempre.
+    readonly property bool rioContinuousFlow: !reducedMotion && AppSettings.opcion("rioFlujo", AppSettings.revision) !== "no"
     // Duraciones (ms): pasan a 0 con movimiento reducido.
     readonly property int animPress: reducedMotion ? 0 : 110
     readonly property int animFast: reducedMotion ? 0 : 160
@@ -127,6 +131,9 @@ QtObject {
     readonly property int animExit: reducedMotion ? 0 : 150
     readonly property int animMove: reducedMotion ? 0 : 320
     readonly property int animSheet: reducedMotion ? 0 : 420
+    readonly property int animColor: reducedMotion ? 0 : 420
+    // Desplazamiento direccional corto al cambiar de sección o pestaña.
+    readonly property real shiftS: reducedMotion ? 0 : 14
     // Curvas `Easing.BezierSpline`: salida rápida y asentamiento suave.
     readonly property var easeOutCurve: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
     readonly property var easeInOutCurve: [0.77, 0.0, 0.175, 1.0, 1.0, 1.0]
@@ -134,6 +141,29 @@ QtObject {
     // Escalas táctiles y de entrada (nunca 0).
     readonly property real pressScale: 0.97
     readonly property real enterScale: 0.96
+
+    // Perfiles cromáticos derivados de la skin activa (para los sombreadores de Órbita y Río).
+    readonly property bool isGrafito: ambient <= 0.35 && radius <= 8
+    readonly property bool isNeon: ambient >= 1.2
+    readonly property bool isMedianoche: !isGrafito && !isNeon && ground.b > ground.r * 1.4 && accent.b > 0.85
+
+    // Armoniza un color de pista/artista al carácter visual de la skin activa.
+    function harmonizeRiverColor(sourceColor, intensity) {
+        const c = Qt.color(sourceColor || accent)
+        const inten = Math.max(0, Math.min(1, Number(intensity) || 0))
+        const h = c.hslHue < 0 ? 0.6 : c.hslHue
+        const s = c.hslSaturation
+        const l = c.hslLightness
+        if (isGrafito)
+            return Qt.hsla(h, Math.min(0.18, s * 0.32), 0.34 + inten * 0.24, 1)
+        if (isNeon)
+            return Qt.hsla(h, Math.min(1.0, Math.max(0.68, s * 1.35)), Math.max(0.46, Math.min(0.64, l + 0.05)), 1)
+        if (isMedianoche) {
+            const shiftedH = h + (0.62 - h) * (0.18 * (1 - inten))
+            return Qt.hsla((shiftedH + 1) % 1, Math.min(0.95, Math.max(0.48, s * 1.12)), Math.max(0.42, Math.min(0.62, l + inten * 0.06)), 1)
+        }
+        return Qt.hsla(h, Math.min(0.92, Math.max(0.50, s * 1.15)), Math.max(0.44, Math.min(0.60, l + 0.02)), 1)
+    }
 
     // ── Medidas comunes (ADR-23) ─────────────────────────────────────────────────────────
     // Ningún componente escribe a mano un tamaño de letra, un radio ni un color: los toma de

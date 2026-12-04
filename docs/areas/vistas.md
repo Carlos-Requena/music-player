@@ -53,11 +53,13 @@ skin.
 
 ## Reglas y decisiones
 
-- **Coreografía fluida** ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)):
-  `SectionView` aplica un micro-fundido de entrada de 140 ms (omitido en `Theme.reducedMotion`),
-  `MuroView` y `CategoriasView` aplican compresión táctil en `pressed` y fundido suave del brillo,
-  y `CubetaView` anima `scale` en GPU en lugar de `width` y usa cifras tabulares `tnum` en su
-  contador.
+- **Coreografía fluida y micro-reactividad** ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)):
+  `SectionView` desliza direccionalmente (`±Theme.shiftS`) y funde en `Theme.animFast` (omitido en
+  `Theme.reducedMotion`); `MuroView` suaviza el aro de selección (`opacity`) y el halo
+  `RectangularShadow` al entrar y salir; `CategoriasView` añade micro-inclinación 2.5D en GPU bajo
+  el puntero (atenuada en Grafito, omitida en reducido); `LomosView` respeta `Theme.reducedMotion`,
+  usa `Theme.animMove`/`Theme.easeOutCurve` y cifras tabulares `tnum`; y `CubetaView` anima `scale`
+  en GPU con `tnum` en su contador.
 - **Vistas por sección**, preferencia del propietario ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario));
   los valores por defecto están en `DEFAULT_VIEWS` de `src/settings.rs`.
 - **Contrato de una vista:** propiedad `zonas`, `currentItem` y `signal activated(var item)`; si
@@ -163,7 +165,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, micro-fundido de `SectionView`, compresión táctil en Muro/Categorías y `scale` GPU en Cubeta ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-04, deslizamiento direccional en `SectionView`, fundido del aro/halo en `MuroView`, micro-inclinación 2.5D en `CategoriasView` y `reducedMotion` en `LomosView` ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de

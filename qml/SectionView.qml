@@ -7,6 +7,8 @@ FocusScope {
 
     property string section: "inicio"
     property string view: "muro"
+    // Dirección del cambio de pestaña en `TopNav` (+1 derecha, -1 izquierda, 0 neutro).
+    property int slideDir: 0
 
     readonly property var zonas: Catalog.zonas(section)
     // Las primeras canciones sueltas de la sección quedan resueltas de antemano.
@@ -59,26 +61,39 @@ FocusScope {
         if (Theme.reducedMotion) {
             fadeAnim.stop()
             loader.opacity = 1
+            loaderSlide.x = 0
             return
         }
         fadeAnim.restart()
     }
 
-    NumberAnimation {
+    ParallelAnimation {
         id: fadeAnim
-        target: loader
-        property: "opacity"
-        from: 0
-        to: 1
-        duration: 140
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Theme.easeOutCurve
+        NumberAnimation {
+            target: loader
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Theme.animFast
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+        NumberAnimation {
+            target: loaderSlide
+            property: "x"
+            from: root.slideDir * Theme.shiftS
+            to: 0
+            duration: Theme.animFast
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
     }
 
     Loader {
         id: loader
         anchors.fill: parent
         focus: true
+        transform: Translate { id: loaderSlide; x: 0 }
         // Explorar en Muro: una tarjeta por categoría en vez de todas sus carátulas.
         sourceComponent: root.view === "lomos" ? lomos
                        : root.view === "cubeta" ? cubeta

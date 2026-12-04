@@ -3,7 +3,7 @@ area: historia
 titulo: Historia musical
 resumen: Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año».
 archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs, qml/HistoriaView.qml, qml/RioCromatico.qml, qml/ResumenMesView.qml, qml/PatronesHitosView.qml, qml/TuAnoView.qml]
-opciones: [historia]
+opciones: [historia, rioFlujo]
 adr: [ADR-27, ADR-28]
 ---
 
@@ -28,6 +28,16 @@ a pantalla completa.
 - **Calcula** la línea temporal por año, mes, semana y día con sesiones, la recopilación de cada
   mes, los patrones (reloj de 24 h, mapa de calor, rachas, saltos, idiomas, dispositivos…), los
   hitos y «Tal día como hoy», y «Tu año». Exporta a JSON y CSV.
+- **Río Cromático GPU («Orgánica y Fluida») y opción `rioFlujo`**: `RioCromatico.qml` empaqueta el
+  perfil Catmull-Rom actual y anterior en un `Canvas` oculto de `128×3 px` (`~1,5 KB`) y lo pinta en
+  GPU con `shaders/rio.frag` (morfismo real de forma y color al cambiar escala o periodo,
+  antialiasing con corrección de pendiente, profundidad vertical sedosa, núcleo luminoso, rayado
+  móvil limpio, crestas elásticas bajo el puntero con seguimiento 1:1 al arrastrar, destello puntual
+  en picos/hitos y adaptación a las cuatro skins + modo `Plano`). Una `TintProbe` compartida del día
+  activo tiñe el halo y el cajón del día, con despliegue fluido de sesiones. La opción `rioFlujo`
+  (Opciones › Apariencia: **Continuo** por defecto o **Solo al interactuar** `"no"`) controla la
+  corriente suave (~18 Hz, aislada del vidrio de `PlayerBar` mediante `stageBackdrop`); apagada, con
+  `Theme.reducedMotion` o fuera de Historia › Línea, el reloj se detiene a 0 % CPU en reposo.
 
 ## Reglas y decisiones
 
@@ -276,6 +286,9 @@ los seis con más tiempo).
 | 87 844 escuchas: recopilación de un mes · línea (mes, semana, día) · patrones del año · «Tu año» · hitos | 68 ms · 0,3–0,4 ms · 73 ms · 79 ms · 61 ms (la primera línea tras indexar: 158 ms, recalcula los hitos) | Igual |
 | 87 844 escuchas: reconstruir desde los diarios · exportar CSV | 2,8 s · 179 ms | Igual |
 | 87 844 escuchas en disco | `historia.sqlite` 27 MB; diario 28,5 MB (108 120 crudas) | Igual |
+| Historia abierta (`--demo-historia`, 1440×900 Retina) con `rioFlujo: "no"` (reposo) | 0,05–0,06 s de CPU en 25 s (~0,2 %); 253 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
+| Historia abierta (`--demo-historia`, 1440×900 Retina) con `rioFlujo: "continuo"` (~18 Hz, `stageBackdrop` aislado) | 1,18–1,33 s de CPU en 25 s (~4,7–5,3 %); 383–387 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
+| Inicio en reposo con `rioFlujo: "continuo"` | 0,05 s de CPU en 25 s (~0,2 %); 241 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
 
 ## Archivos
 
@@ -293,8 +306,9 @@ los seis con más tiempo).
 | `src/historia/fuentes/lastfm_sync.rs` | Last.fm incremental (F4) |
 | `src/historia/fuentes/listenbrainz_sync.rs` | ListenBrainz incremental y «year in music» (F5) |
 | `src/historia/fuentes/zip.rs` | Lector de ZIP con `flate2` |
-| `qml/HistoriaView.qml` | Contenedor de la sección Historia, franja `HistoriaBar`, carga diferida y diálogos de importar/exportar |
-| `qml/RioCromatico.qml` | Línea temporal «Río Cromático» en `Canvas` estático, picos, huecos explicados y cajón del día con sesiones |
+| `qml/HistoriaView.qml` | Contenedor de la sección Historia, franja `HistoriaBar`, carga diferida, deslizamiento direccional y diálogos de importar/exportar |
+| `qml/RioCromatico.qml` | Línea temporal «Río Cromático» GPU (`shaders/rio.frag`, textura `128×3 px` Catmull-Rom, flujo configurable `rioFlujo`), picos, huecos y cajón del día fluido |
+| `shaders/rio.frag` (+ `.qsb`) | Sombreador fluido del Río Cromático (4 skins + `Plano`, morfismo, crestas elásticas, rayado móvil y destello); se compila con `scripts/shaders.sh` |
 | `qml/ResumenMesView.qml` | Recopilación mensual: cuadrícula anual de 12 meses, ficha abierta del mes, nota personal y tarjeta PNG |
 | `qml/PatronesHitosView.qml` | Patrones (estratos, reloj 24 h, mapa 7×24, rachas, saltos, diversidad, idiomas, dispositivos) e Hitos y Memoria |
 | `qml/TuAnoView.qml` | Resumen anual «Tu año» a pantalla completa con drag-to-dismiss 1:1 y diapositivas |
@@ -343,10 +357,10 @@ los seis con más tiempo).
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, interfaz completa de Historia (Río Cromático en Vidrio,
-  Neón y Grafito, escalas Mes y Año, Recopilación Mensual en cuadrícula y ficha de `2026-03`,
-  Patrones, Hitos, «Tu año 2026» y Opciones › Reproducción) con `--demo-historia --shot` en
-  release, `cargo build --release` sin avisos, `cargo test` en verde y `docs.py check` limpio
+- **Última verificación:** 2026-12-04, Río Cromático GPU (`shaders/rio.frag.qsb`) y opción
+  `rioFlujo` en Vidrio, Grafito, Neón, Medianoche, modo `Plano` sin flujo y escala `Año` con
+  `--demo-historia --shot` en release, medidas de CPU/memoria en release, `cargo build --release`
+  sin avisos, `TMPDIR=/tmp cargo test --release` en verde y `docs.py check` limpio
   ([historial](../history/verificacion/historia.md)).
 - **Pruebas:** `mod tests` de `src/historia.rs`, `almacen.rs`, `analitica.rs`, `demo.rs`,
   `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`, `fuentes/ytm_sync.rs`, `fuentes/lastfm_sync.rs`,
@@ -355,10 +369,10 @@ los seis con más tiempo).
 - **Sin verificar:** con sesión real: `FEmusic_history` y sus continuaciones (si colapsa las
   reescuchas, si `utcOffsetMinutes`/`timeZone` cambian el corte de «Hoy»), `remove_history`; un
   Takeout real (el `header` y el prefijo del título en español); Last.fm y ListenBrainz con
-  cuentas reales (el orden de `max_ts` y la ruta de «year in music»); carátulas reales,
-  reproducción real vía `tracksReady`, ficha M2 en `ArtistHero` y M3 en `NowPlayingView` con
-  escuchas reales, exportación de tarjeta PNG y diálogos nativos de archivo, skin Medianoche,
-  Linux y Windows, y medida de memoria en release con la sección abierta.
+  cuentas reales (el orden de `max_ts` y la ruta de «year in music»); carátulas reales en la sonda
+  `dayProbe`, reproducción real vía `tracksReady`, ficha M2 en `ArtistHero` y M3 en
+  `NowPlayingView` con escuchas reales, exportación de tarjeta PNG y diálogos nativos de archivo,
+  arrastre interactivo real con ratón sobre el río y Linux/Windows.
 - **Historial:** [docs/history/verificacion/historia.md](../history/verificacion/historia.md).
 
 ## Pendiente

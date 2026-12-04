@@ -68,12 +68,14 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   `qml/`; una línea que lo necesite lleva `// fijo: <motivo>`.
 - **Tokens de movimiento e iconos SVG en `Theme.qml`**
   ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)): duraciones
-  (`animPress`, `animFast`, `animNormal`, `animExit`, `animMove`, `animSheet`), curvas
-  `BezierSpline` (`easeOutCurve`, `easeInOutCurve`, `easeSheetCurve`), escalas (`pressScale`,
-  `enterScale`) y `reducedMotion`. Todos los iconos de la aplicación son trazos SVG en caja `24×24`
-  declarados en `Theme.qml` (cero emojis). En `SettingsSheet`, la hoja entra con opacidad y un
-  desplazamiento corto sin escalar el `Glass` con `backdrop` activo, y `SkinPreview` se eleva
-  levemente al pasar el ratón.
+  (`animPress`, `animFast`, `animNormal`, `animExit`, `animMove`, `animSheet`, `animColor`),
+  desplazamiento `shiftS`, curvas `BezierSpline` (`easeOutCurve`, `easeInOutCurve`,
+  `easeSheetCurve`), escalas (`pressScale`, `enterScale`), `reducedMotion`, `rioContinuousFlow` y
+  armonización por skin (`harmonizeRiverColor`, `isGrafito`, `isNeon`, `isMedianoche`). Todos los
+  iconos de la aplicación son trazos SVG en caja `24×24` declarados en `Theme.qml` (cero emojis).
+  En `SettingsSheet`, la hoja entra con opacidad y un desplazamiento corto sin escalar el `Glass`
+  con `backdrop` activo, `SkinPreview` se eleva levemente al pasar el ratón y Apariencia incluye
+  la fila `Flujo del Río Cromático` (`rioFlujo`, área [historia](historia.md)).
 - **Opción nueva**: [runbooks/nueva-opcion.md](../runbooks/nueva-opcion.md). Vacío = valor por
   defecto (`fallback` de su fila).
 - **`TintProbe` (Canvas)** necesita su propio `loadImage` y su `Timer`, y estar dentro de la zona
@@ -182,7 +184,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, opción `movimiento`, tokens de movimiento e iconos SVG en `Theme.qml` y transiciones de `SettingsSheet` ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-04, nuevos tokens (`animColor`, `shiftS`, `rioContinuousFlow`, `harmonizeRiverColor`) en `Theme.qml` y fila `rioFlujo` en `SettingsSheet` › Apariencia ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image` y `skins_list` en `cargo test`; capturas con `--settings-cat`;
   `--set clave valor` cambia una opción en marcha y la línea `opciones:` dice si se aplicó.
 - **Sin verificar:** que «Fluido» fluya bien a la vista (la CPU confirma que se redibuja, pero cada

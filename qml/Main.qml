@@ -8,8 +8,31 @@ Window {
 
     // Sección visible: una de `Catalog.sections` o "buscar" (resultados de búsqueda).
     property string section: "inicio"
+    property string prevSection: "inicio"
+    property int sectionDir: 0
     property bool historiaVisited: false
-    onSectionChanged: if (section === "historial") historiaVisited = true
+    onSectionChanged: {
+        const order = Catalog.sections.map(s => s.id)
+        const prevIdx = order.indexOf(prevSection)
+        const nextIdx = order.indexOf(section)
+        sectionDir = (prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx)
+                     ? (nextIdx > prevIdx ? 1 : -1)
+                     : 0
+        prevSection = section
+        if (section === "historial") {
+            historiaVisited = true
+            triggerHistoriaEnter()
+        }
+    }
+    function triggerHistoriaEnter() {
+        if (Theme.reducedMotion) {
+            historiaEnterAnim.stop()
+            historiaLoader.opacity = 1
+            historiaSlide.x = 0
+            return
+        }
+        historiaEnterAnim.restart()
+    }
     // Fuente de Explorar (ListenBrainz o YouTube Music): al cambiarla se vuelve a cargar.
     readonly property string explorarFuente: AppSettings.opcion("explorarFuente", AppSettings.revision)
     onExplorarFuenteChanged: Library.load()
@@ -295,7 +318,8 @@ Window {
                         "| error", Player.error, "| tinte", playingProbe.tint, "| letra", Catalog.lyrics.length, "| cola", Catalog.parse(Player.queue).length, "| calidad", Player.calidad)
             console.log("opciones: clic", Theme.singleClick ? "uno" : "doble", "| esquinas", Theme.roundCovers ? "redondeadas" : "cuadradas",
                         "| barra", Theme.barStyle, "| vista", win.view, "| panel", win.panelLeft ? "izquierda" : "derecha",
-                        "| movimiento", Theme.reducedMotion ? "reducido" : "normal")
+                        "| movimiento", Theme.reducedMotion ? "reducido" : "normal",
+                        "| rioFlujo", Theme.rioContinuousFlow ? "continuo" : "no")
             const target = miniPlayer.visible ? miniPlayer.contentItem : win.contentItem
             target.grabToImage(result => {
                 result.saveToFile(win.arg("--shot"))
@@ -338,41 +362,57 @@ Window {
                 sectionView.forceActiveFocus()
         }
 
-        Ambient {
+        // Fondo aislado del escenario (modo ambiente + imagen de la skin): `PlayerBar` captura solo
+        // esta capa para que animar el Río Cromático u otras vistas no fuerce a recalcular el
+        // desenfoque de vidrio de la barra a cada fotograma.
+        Item {
+            id: stageBackdrop
             anchors.fill: parent
-            intensity: Theme.ambient
-            stageTint: stageProbe.tint
-            playingTint: playingProbe.tint
-            stageCenter: win.stageX + win.stageWidth / 2
-            playingCenter: win.showPanel ? win.panelX + win.panelWidth / 2 : win.width * 0.9
-            // Con «Sonando» abierta se mueve el suyo; este, tapado, se queda quieto.
-            moving: Theme.ambientMotion === "siempre" && !win.nowOpen
-            thumb: stageProbe.thumb
-            // Detrás de las carátulas de la sección: más oscuro que en «Sonando».
-            fluidDarken: 0.5
-        }
 
-        // Fondo de imagen de la skin (si lo trae), sobre el modo ambiente. Se decodifica al
-        // tamaño de la ventana, no al de la imagen original, en escalones de 256 px: al
-        // redimensionar la ventana no se vuelve a decodificar a cada píxel.
-        Image {
-            readonly property int step: 256
-            anchors.fill: parent
-            visible: Theme.backdrop !== ""
-            source: Theme.backdrop
-            sourceSize: Qt.size(Math.ceil(win.width * Screen.devicePixelRatio / step) * step,
-                                Math.ceil(win.height * Screen.devicePixelRatio / step) * step)
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            opacity: Theme.backdropOpacity
-
-            Rectangle {
+            Ambient {
                 anchors.fill: parent
-                visible: Theme.backdropVeil > 0
-                color: Theme.ground
-                opacity: Theme.backdropVeil
+                intensity: Theme.ambient
+                stageTint: stageProbe.tint
+                playingTint: playingProbe.tint
+                stageCenter: win.stageX + win.stageWidth / 2
+                playingCenter: win.showPanel ? win.panelX + win.panelWidth / 2 : win.width * 0.9
+                // Con «Sonando» abierta se mueve el suyo; este, tapado, se queda quieto.
+                moving: Theme.ambientMotion === "siempre" && !win.nowOpen
+                thumb: stageProbe.thumb
+                // Detrás de las carátulas de la sección: más oscuro que en «Sonando».
+                fluidDarken: 0.5
+            }
+
+            // Fondo de imagen de la skin (si lo trae), sobre el modo ambiente. Se decodifica al
+            // tamaño de la ventana, no al de la imagen original, en escalones de 256 px: al
+            // redimensionar la ventana no se vuelve a decodificar a cada píxel.
+            Image {
+                readonly property int step: 256
+                anchors.fill: parent
+                visible: Theme.backdrop !== ""
+                source: Theme.backdrop
+                sourceSize: Qt.size(Math.ceil(win.width * Screen.devicePixelRatio / step) * step,
+                                    Math.ceil(win.height * Screen.devicePixelRatio / step) * step)
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                opacity: Theme.backdropOpacity
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: Theme.backdropVeil > 0
+                    color: Theme.ground
+                    opacity: Theme.backdropVeil
+                }
             }
         }
+
+        // Contenido de la sección activa: retrocede con profundidad (scale 0.985 + atenuación)
+        // mientras `DetailView` emerge por delante y se oculta al llegar a `shown >= 0.999`.
+        Item {
+            id: stageContent
+            anchors.fill: parent
+            scale: Theme.reducedMotion ? 1 : 1 - 0.015 * detailView.shown
+            opacity: Theme.reducedMotion ? (win.detailOpen ? 0 : 1) : 1 - 0.35 * detailView.shown
 
         SectionView {
             id: sectionView
@@ -382,9 +422,11 @@ Window {
             height: win.height - y - win.barHeight - 2 * Theme.gap
             section: win.section
             view: win.view
+            slideDir: win.sectionDir
             focus: win.section !== "historial"
-            // Oculta bajo el detalle o en Historia (que monta su propia vista): no se pinta ni se transparenta.
-            visible: !win.detailOpen && win.section !== "historial"
+            // Visible durante el retroceso de profundidad al abrir/cerrar detalle; oculta cuando
+            // el detalle ya cubre la escena o en Historia.
+            visible: detailView.shown < 0.999 && win.section !== "historial"
 
             onActivated: item => win.choose(item)
             onHinted: (item, on) => on ? win.hint(item) : win.unhint(item)
@@ -489,15 +531,38 @@ Window {
         }
 
         // Historia musical: línea temporal (Río Cromático), recopilaciones mensuales, patrones e hitos.
+        ParallelAnimation {
+            id: historiaEnterAnim
+            NumberAnimation {
+                target: historiaLoader
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.animFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
+            NumberAnimation {
+                target: historiaSlide
+                property: "x"
+                from: win.sectionDir * Theme.shiftS
+                to: 0
+                duration: Theme.animFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
+        }
+
         Loader {
             id: historiaLoader
             active: win.historiaVisited || win.section === "historial"
-            visible: win.section === "historial" && !win.detailOpen
+            visible: win.section === "historial" && detailView.shown < 0.999
             x: win.stageX
             y: 84
             width: win.stageWidth
             height: win.height - y - win.barHeight - 2 * Theme.gap
             focus: visible
+            transform: Translate { id: historiaSlide; x: 0 }
 
             Behavior on width { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
 
@@ -540,28 +605,10 @@ Window {
             elide: Text.ElideRight
         }
 
-        // Velo bajo el detalle: deja ver el modo ambiente pero lo separa del contenido. Cubre toda
-        // la ventana (también tras la navegación), sin el corte recto que quedaba bajo ella.
-        Rectangle {
-            anchors.fill: parent
-            opacity: win.detailOpen ? 1 : 0
-            visible: opacity > 0.001
-            color: Theme.scrim
-
-            Behavior on opacity {
-                enabled: !Theme.reducedMotion
-                NumberAnimation {
-                    duration: win.detailOpen ? Theme.animNormal : Theme.animExit
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.easeOutCurve
-                }
-            }
-        }
-
         // Estado de la sección cuando aún no hay nada que mostrar.
         EmptyState {
             readonly property bool needsLogin: Catalog.needsAccount(win.section) && !Account.signedIn
-            visible: sectionView.zonas.length === 0 && !win.detailOpen && win.section !== "historial"
+            visible: sectionView.zonas.length === 0 && detailView.shown < 0.999 && win.section !== "historial"
             x: win.stageX + (win.stageWidth - width) / 2
             y: win.height * 0.36
             width: Math.min(480, win.stageWidth - 2 * Theme.margin)
@@ -578,6 +625,25 @@ Window {
             onTriggered: {
                 settingsSheet.category = "cuenta"
                 win.settingsOpen = true
+            }
+        }
+        } // fin stageContent
+
+        // Velo bajo el detalle: deja ver el modo ambiente pero lo separa del contenido. Cubre toda
+        // la ventana (también tras la navegación), sin el corte recto que quedaba bajo ella.
+        Rectangle {
+            anchors.fill: parent
+            opacity: win.detailOpen ? 1 : 0
+            visible: opacity > 0.001
+            color: Theme.scrim
+
+            Behavior on opacity {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: win.detailOpen ? Theme.animNormal : Theme.animExit
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
             }
         }
     }
@@ -801,7 +867,10 @@ Window {
         height: win.barHeight
         x: (win.width - width) / 2
         y: win.height - height - Theme.gap
-        backdrop: win.nowOpen ? nowPlayingView.backdrop : stage
+        // Captura solo el fondo aislado (`stageBackdrop`) para que el flujo continuo del Río
+        // Cromático no obligue a recalcular el desenfoque de vidrio de la barra.
+        backdrop: win.nowOpen ? nowPlayingView.backdrop : stageBackdrop
+        tint: playingProbe.tint
         lyricsOn: win.lyricsOn
         onExpandRequested: win.nowOpen = !win.nowOpen
         onLyricsToggled: win.lyricsOn = !win.lyricsOn

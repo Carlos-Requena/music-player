@@ -5,6 +5,20 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Deslizamiento direccional, fundido de foco/halo, 2.5D en Explorar y `reducedMotion` en Lomos
+
+- **Cambio:** deslizamiento direccional (`±Theme.shiftS` en `Theme.animFast`) en `SectionView`;
+  fundido suave del aro de foco (`opacity`) y del halo `RectangularShadow` en `MuroView`;
+  micro-inclinación 2.5D GPU y fundido del aro en `CategoriasView`; respeto de
+  `Theme.reducedMotion`, `Theme.animMove`/`Theme.easeOutCurve`, acumulación de rueda y `tnum` en
+  `LomosView`.
+- **Cómo:** `cargo build --release`, `python3 scripts/docs.py check` y capturas `--shot` en release
+  (`HOME` temporal, `MUSICPLAYER_SILENT=1`) de Inicio (`inicio-reproduciendo-vidrio.png`) y Explorar
+  (`explorar-categorias-vidrio.png`).
+- **Resultado:** Muro y Categorías limpios, sin cortes ni avisos de QML.
+- **No verificado:** micro-inclinación 2.5D interactiva con ratón real sobre tarjetas de Explorar;
+  desplazamiento en vivo de `LomosView` con rueda física y `movimiento: reducido`; Linux y Windows.
+
 ## 2026-12-04 · Micro-fundido en `SectionView`, tacto en Muro/Categorías y `scale` GPU en Cubeta
 
 - **Cambio:** micro-fundido de entrada de 140 ms en `SectionView` (omitido en `reducedMotion`);

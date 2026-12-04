@@ -27,7 +27,8 @@ FocusScope {
     }
     opacity: shown
     visible: shown > 0.001 && !suppressed
-    transform: Translate { y: Theme.reducedMotion ? 0 : (1 - root.shown) * 10 }
+    scale: Theme.reducedMotion ? 1 : 0.985 + 0.015 * root.shown
+    transform: Translate { y: Theme.reducedMotion ? 0 : (1 - root.shown) * 16 }
     onOpenChanged: if (open && !suppressed) forceActiveFocus()
     onSuppressedChanged: if (open && !suppressed) forceActiveFocus()
     onShownChanged: if (shown <= 0.001 && Catalog.detalle === null) lastDetail = null
@@ -47,8 +48,12 @@ FocusScope {
     readonly property bool zona: detail !== null && detail.kind === "zona"
     readonly property real totalSeconds: tracks.reduce((sum, track) => sum + (track.duration || 0), 0)
     property int current: 0
-    // Color dominante de la foto o carátula (la sonda de la ventana).
+    // Color dominante de la foto o carátula (la sonda de la ventana), con transición suave.
     property color tint: Theme.neutralTint
+    Behavior on tint {
+        enabled: !Theme.reducedMotion
+        ColorAnimation { duration: Theme.animColor; easing.type: Easing.OutCubic }
+    }
     // Hueco alrededor de la cuadrícula para el halo de la ficha bajo el ratón (`SongTile`: desenfoque
     // de 28 px) y el aro de la elegida: la lista recorta lo que sale de ella.
     readonly property real glowRoom: 36
@@ -266,6 +271,7 @@ FocusScope {
                     detail: root.detail
                     tracks: root.tracks
                     tint: root.tint
+                    scrollY: Math.max(0, list.contentY - list.originY)
                     onPlay: (index, shuffle) => root.play(index, shuffle)
                 }
             }
@@ -423,11 +429,25 @@ FocusScope {
         Accessible.name: modelData.title
 
         // Los artistas, siempre en círculo.
-        Cover {
+        Item {
             width: card.side
             height: card.side
-            thumb: card.modelData.thumb
-            radius: card.modelData.kind === "artist" ? width / 2 : Theme.coverRadius(width)
+
+            Cover {
+                anchors.fill: parent
+                thumb: card.modelData.thumb
+                radius: card.modelData.kind === "artist" ? width / 2 : Theme.coverRadius(width)
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: card.modelData.kind === "artist" ? width / 2 : Theme.coverRadius(width)
+                color: "transparent"
+                border.width: 1.5
+                border.color: zoneHover.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.45) : "transparent"
+
+                Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
+            }
         }
 
         Text {
@@ -439,7 +459,10 @@ FocusScope {
             elide: Text.ElideRight
         }
 
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        HoverHandler {
+            id: zoneHover
+            cursorShape: Qt.PointingHandCursor
+        }
 
         // Clic derecho: menú con «Añadir a la lista temporal».
         TapHandler {
@@ -453,6 +476,17 @@ FocusScope {
         }
 
         scale: !Theme.reducedMotion && zoneTap.pressed ? Theme.pressScale : 1
+        transform: Translate {
+            y: !Theme.reducedMotion && zoneHover.hovered && !zoneTap.pressed ? -3 : 0
+            Behavior on y {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
+        }
         Behavior on scale {
             enabled: !Theme.reducedMotion
             NumberAnimation {

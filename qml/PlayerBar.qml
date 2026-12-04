@@ -13,6 +13,16 @@ Item {
 
     property bool lyricsOn: true
     property Item backdrop: null
+    // Tinte dominante de la pista actual (`playingProbe.tint`), con transición cromática suave.
+    property color tint: Theme.neutralTint
+    Behavior on tint {
+        enabled: !Theme.reducedMotion
+        ColorAnimation { duration: Theme.animColor; easing.type: Easing.OutCubic }
+    }
+    readonly property color trackAccent: Theme.isGrafito ? Theme.accent : Theme.glow(tint)
+    readonly property real tintStrength: Player.title !== "" && !Theme.ambientFlat
+        ? (Theme.isGrafito ? 0.06 : Theme.isNeon ? 0.20 : 0.14)
+        : 0
     signal lyricsToggled()
     signal miniRequested()
     // Pulsar en cualquier sitio de la barra que no sea un control abre la pantalla «Sonando».
@@ -106,12 +116,49 @@ Item {
         }
 
         Column {
+            id: trackMeta
             anchors.left: cover.right
             anchors.leftMargin: 12
             anchors.right: heart.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             spacing: 1
+            transform: Translate { id: metaShift; y: 0 }
+
+            Connections {
+                target: Player
+                function onTitleChanged() {
+                    if (Theme.reducedMotion || Player.title === "") {
+                        metaAnim.stop()
+                        trackMeta.opacity = 1
+                        metaShift.y = 0
+                        return
+                    }
+                    metaAnim.restart()
+                }
+            }
+
+            ParallelAnimation {
+                id: metaAnim
+                NumberAnimation {
+                    target: trackMeta
+                    property: "opacity"
+                    from: 0.4
+                    to: 1
+                    duration: Theme.animPress
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+                NumberAnimation {
+                    target: metaShift
+                    property: "y"
+                    from: 5
+                    to: 0
+                    duration: Theme.animPress
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
 
             Text {
                 id: titleText
@@ -391,6 +438,20 @@ Item {
                 id: left
                 width: Math.min(320, 9 + now.natural + 8)
 
+                // Reflejo cromático sutil de la pista actual en la isla izquierda.
+                Rectangle {
+                    anchors.fill: parent
+                    radius: left.radius
+                    visible: root.tintStrength > 0
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: Qt.rgba(root.trackAccent.r, root.trackAccent.g, root.trackAccent.b, root.tintStrength) }
+                        GradientStop { position: 0.72; color: "transparent" }
+                    }
+                    border.width: 1
+                    border.color: Qt.rgba(root.trackAccent.r, root.trackAccent.g, root.trackAccent.b, root.tintStrength * 1.8)
+                }
+
                 NowPlaying {
                     id: now
                     x: 9
@@ -462,6 +523,18 @@ Item {
 
             ExpandTap {}
 
+            // Reflejo cromático sutil de la pista actual en el extremo izquierdo de la barra.
+            Rectangle {
+                anchors.fill: parent
+                radius: bar.radius
+                visible: root.tintStrength > 0
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.rgba(root.trackAccent.r, root.trackAccent.g, root.trackAccent.b, root.tintStrength * 0.85) }
+                    GradientStop { position: 0.36; color: "transparent" }
+                }
+            }
+
             NowPlaying {
                 id: now
                 x: 14
@@ -512,6 +585,17 @@ Item {
 
             ExpandTap {}
 
+            Rectangle {
+                anchors.fill: parent
+                radius: bar.radius
+                visible: root.tintStrength > 0
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.rgba(root.trackAccent.r, root.trackAccent.g, root.trackAccent.b, root.tintStrength * 0.85) }
+                    GradientStop { position: 0.34; color: "transparent" }
+                }
+            }
+
             // Posición: una línea fina en el borde de arriba, del color de acento. Se puede
             // pulsar o arrastrar (la zona sensible es más alta que la línea) y, con el foco,
             // las flechas mueven 5 s.
@@ -537,6 +621,15 @@ Item {
                     height: progressArea.containsMouse || progressArea.pressed || progress.activeFocus ? 5 : 3
                     radius: height / 2
                     color: Theme.control
+
+                    Behavior on height {
+                        enabled: !Theme.reducedMotion
+                        NumberAnimation {
+                            duration: Theme.animPress
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.easeOutCurve
+                        }
+                    }
 
                     Rectangle {
                         width: parent.width * progress.ratio

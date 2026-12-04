@@ -115,11 +115,49 @@ FocusScope {
                     readonly property color glow: Theme.glow(probe.tint)
                     // Opción `esquinas`.
                     readonly property real corner: Theme.coverRadius(width)
+                    // Micro-inclinación 2.5D sutil bajo el puntero (atenuada en Grafito, 0 en reducido).
+                    readonly property real tiltGain: Theme.reducedMotion ? 0 : (Theme.isGrafito ? 0.35 : 1.0)
+                    readonly property real normX: cardHover.hovered && width > 0
+                        ? Math.max(-1, Math.min(1, (cardHover.point.position.x / width) * 2 - 1)) : 0
+                    readonly property real normY: cardHover.hovered && height > 0
+                        ? Math.max(-1, Math.min(1, (cardHover.point.position.y / height) * 2 - 1)) : 0
+                    readonly property real tiltX: -normY * 4.2 * tiltGain
+                    readonly property real tiltY: normX * 4.8 * tiltGain
 
                     width: root.tile
                     height: root.tile
                     z: lit || focused ? 2 : 1
                     scale: (!Theme.reducedMotion && cardTap.pressed ? Theme.pressScale : 1) * (lit || focused ? 1.045 : 1)
+                    transform: [
+                        Rotation {
+                            origin.x: card.width / 2
+                            origin.y: card.height / 2
+                            axis { x: 1; y: 0; z: 0 }
+                            angle: card.tiltX
+                            Behavior on angle {
+                                enabled: !Theme.reducedMotion
+                                NumberAnimation {
+                                    duration: Theme.animPress
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Theme.easeOutCurve
+                                }
+                            }
+                        },
+                        Rotation {
+                            origin.x: card.width / 2
+                            origin.y: card.height / 2
+                            axis { x: 0; y: 1; z: 0 }
+                            angle: card.tiltY
+                            Behavior on angle {
+                                enabled: !Theme.reducedMotion
+                                NumberAnimation {
+                                    duration: Theme.animPress
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Theme.easeOutCurve
+                                }
+                            }
+                        }
+                    ]
 
                     Accessible.role: Accessible.Button
                     Accessible.name: modelData.title + ", " + modelData.subtitle
@@ -192,7 +230,17 @@ FocusScope {
                         color: "transparent"
                         border.width: Theme.cursorWidth
                         border.color: Theme.text
-                        visible: card.focused
+                        opacity: card.focused ? 1 : 0
+                        visible: opacity > 0.001
+
+                        Behavior on opacity {
+                            enabled: !Theme.reducedMotion
+                            NumberAnimation {
+                                duration: Theme.animFast
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.easeOutCurve
+                            }
+                        }
                     }
 
                     Column {
@@ -226,6 +274,7 @@ FocusScope {
                     }
 
                     HoverHandler {
+                        id: cardHover
                         cursorShape: Qt.PointingHandCursor
                         onHoveredChanged: {
                             if (hovered)

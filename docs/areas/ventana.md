@@ -152,8 +152,14 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   (Opciones, el menú) lo siguen capturando oculto.
 - **El vidrio de la barra, en «Sonando», desenfoca solo su fondo** (`NowPlayingView.backdrop`,
   el ambiente), no la letra ni la carátula: si no, cada paso del barrido de la letra obligaba a
-  rehacer el desenfoque de la barra. Por eso el ambiente de «Sonando» va fuera de `sheet`, subiendo
-  con ella.
+  rehacer el desenfoque de la barra. En el escenario principal ocurre igual: `stageBackdrop` aísla
+  `Ambient` y la imagen de skin para que el flujo continuo del Río Cromático (ni ninguna vista
+  animada) no obligue a recalcular el desenfoque de `PlayerBar`.
+- **Retroceso de profundidad y navegación direccional**: al abrir `DetailView`, `stageContent`
+  retrocede (`scale: 0,985`, atenuación suave) hasta que `detailView.shown >= 0,999`, momento en
+  que la vista trasera se oculta; cambiar de sección desliza `SectionView` y `historiaLoader`
+  (`±Theme.shiftS`) en la dirección de `TopNav`; en `NowPlayingView`, alternar entre Letra y Cola
+  transiciona en opacidad y `Translate x` (`tabProgress`).
 
 ## Cómo funciona
 
@@ -235,7 +241,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, `ToastStack`, origen de `ContextMenu`, `NowPlayingView` con `easeSheetCurve` y gesto drag-to-dismiss ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-04, aislamiento `stageBackdrop`, retroceso de profundidad bajo `DetailView`, navegación direccional y transición Letra↔Cola en `NowPlayingView` ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px

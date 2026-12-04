@@ -117,8 +117,12 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   comparten los tres; el alto que reserva la ventana es `Theme.barHeight`. Pulsar en una isla fuera de los controles abre «Sonando»
   ([ventana](ventana.md)), preferencia del propietario; los controles se quedan su clic porque
   usan `ReleaseWithinBounds`. El botón de reproducir late mientras la pista se resuelve.
-  - **Un solo desenfoque** para las tres islas: se captura la franja de la barra y se recorta con la
-    forma de las islas (`shapes`); un desenfoque por isla costaba más memoria.
+  - **Un solo desenfoque** para las tres islas: se captura la franja de `stageBackdrop` (o
+    `NowPlayingView.backdrop`) y se recorta con la forma de las islas (`shapes`); un desenfoque por
+    isla costaba más memoria. La isla izquierda (y el extremo izquierdo en Clásica y Compacta)
+    recibe el tinte suave de la pista actual (`tint` con `ColorAnimation`), el bloque de título y
+    artista hace un micro-deslizamiento vertical al cambiar de canción y el trazo de progreso de
+    Compacta suaviza su altura en hover/foco.
   - **«Me gusta»**: pulsarlo lo da en la cuenta de YouTube Music y pulsarlo otra vez lo quita
     (`Library.like(id, titulo, gusta)`), con transición suave de color y un micro-latido único
     (1,0 → 1,22 → 1,0 en 240 ms, omitido en `Theme.reducedMotion`) al activarlo. Está lleno si la
@@ -201,7 +205,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, respuesta táctil, `ColorAnimation` y micro-latido de «Me gusta» en `PlayerBar` ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-04, tinte dinámico en `PlayerBar`, micro-transición de título/artista y prueba con `--play` + `MUSICPLAYER_DEBUG_AUDIO` (`sonando true`, sin error) ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros); nada en `player.rs`; se prueban con `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.

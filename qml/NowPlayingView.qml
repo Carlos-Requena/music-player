@@ -115,6 +115,16 @@ FocusScope {
     // Pestaña de la derecha. Sin letra solo existe «Cola».
     property string tab: "letra"
     readonly property string shownTab: hasLyrics ? tab : "cola"
+    // Transición suave Letra (0) ↔ Cola (1) acompañando el deslizamiento de `Tabs`.
+    property real tabProgress: shownTab === "cola" ? 1 : 0
+    Behavior on tabProgress {
+        enabled: !Theme.reducedMotion
+        NumberAnimation {
+            duration: Theme.animFast
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+    }
     // Letra/Cola: en «grande», a la altura de la carátula; en «clásica», del borde a la barra.
     readonly property real sideTop: big ? artTop : sideMargin
     readonly property real sideBottom: big ? artTop + root.art : bottomEdge
@@ -582,13 +592,14 @@ FocusScope {
 
         Rectangle {
             id: lyricsBox
-            opacity: root.sideShown
-            visible: root.shownTab === "letra" && opacity > 0.01
+            opacity: root.sideShown * (1 - root.tabProgress)
+            visible: opacity > 0.01
             x: root.sideX
             y: root.sideTop + root.tabsHeight + 12
             width: root.sideWidth
             height: root.sideBottom - y
             radius: Theme.radiusL
+            transform: Translate { x: Theme.reducedMotion ? 0 : -10 * root.tabProgress }
             // Con el fondo «Fluido», la letra y la cola van sobre él, sin recuadro (como en
             // Better Lyrics).
             color: Theme.ambientFluid ? "transparent" : Theme.well
@@ -599,7 +610,7 @@ FocusScope {
             // existe mientras la pantalla está abierta o subiendo y con la letra a la derecha (ver
             // el panel lateral); se crea al pulsar, mientras sube.
             Loader {
-                active: (root.open || root.visible) && root.sideShown > 0 && root.shownTab === "letra"
+                active: (root.open || root.visible) && root.sideShown > 0 && root.tabProgress < 0.99
                 asynchronous: true
                 x: 24
                 y: 12
@@ -614,13 +625,14 @@ FocusScope {
 
         Rectangle {
             id: queueBox
-            opacity: root.sideShown
-            visible: root.shownTab === "cola" && opacity > 0.01
+            opacity: root.sideShown * root.tabProgress
+            visible: opacity > 0.01
             x: root.sideX
             y: root.sideTop + root.tabsHeight + 12
             width: root.sideWidth
             height: root.sideBottom - y
             radius: Theme.radiusL
+            transform: Translate { x: Theme.reducedMotion ? 0 : 10 * (1 - root.tabProgress) }
             // Con el fondo «Fluido», la letra y la cola van sobre él, sin recuadro (como en
             // Better Lyrics).
             color: Theme.ambientFluid ? "transparent" : Theme.well
