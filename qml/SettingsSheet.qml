@@ -70,6 +70,12 @@ Item {
         { cat: "apariencia", key: "caratulaCalidad", label: "Carátula de «Sonando»",
           hint: "Máxima: al tamaño que ocupa en pantalla (hasta 2400 px); tarda hasta un segundo más la primera vez y usa más memoria. Alta: 1200 px.",
           fallback: "maxima", options: [{ id: "maxima", label: "Máxima" }, { id: "alta", label: "Alta" }] },
+        { cat: "apariencia", key: "zenRespiracion", label: "Respiración en Zen",
+          hint: "Cuánto respira la carátula en el modo Zen. Suave es leve y ambiental; Marcada se nota más; No la deja quieta.",
+          fallback: "suave", options: [{ id: "suave", label: "Suave" }, { id: "marcada", label: "Marcada" }, { id: "no", label: "No" }] },
+        { cat: "apariencia", key: "zenRitmo", label: "Ritmo de la respiración",
+          hint: "Con la música: más amplia y algo más rápida en los pasajes fuertes (mpv mide el nivel solo mientras respira). Pausado: siempre igual, lenta.",
+          fallback: "musica", options: [{ id: "musica", label: "Con la música" }, { id: "pausado", label: "Pausado" }] },
         { cat: "apariencia", key: "caratulaAnimada", label: "Carátula animada",
           hint: "En «Sonando», el vídeo de la carátula de Apple Music si el álbum lo tiene (se busca en Apple y se guarda, unos 6 MB por álbum). Necesita ffmpeg; con el vídeo a la vista, unos 10–15 MB y ~17 % de CPU más.",
           fallback: "no", options: [{ id: "no", label: "No" }, { id: "si", label: "Sí" }] },
@@ -139,12 +145,15 @@ Item {
           fallback: "listenbrainz", options: [{ id: "listenbrainz", label: "ListenBrainz" }, { id: "youtube", label: "YouTube Music" }] },
         { cat: "vistas", key: "caratulas", label: "Carátulas del Muro", fallback: "medianas",
           options: [{ id: "pequenas", label: "Pequeñas" }, { id: "medianas", label: "Medianas" }, { id: "grandes", label: "Grandes" }] },
+        { cat: "vistas", key: "detalleAlbum", label: "Detalle de un álbum",
+          hint: "Clásica: carátula a la izquierda y cuadrícula de fichas. Escenario focal: pista elegida al centro con anillo radial y tarjetas vecinas.",
+          fallback: "clasica", options: [{ id: "clasica", label: "Clásica" }, { id: "focal", label: "Escenario focal" }] },
         { cat: "vistas", key: "fichasAlbum", label: "Canciones de un álbum",
           hint: "Número: el número de pista en grande sobre el color de la carátula (en un álbum todas son la misma). Carátula: con su número en una esquina.",
           fallback: "numero", options: [{ id: "numero", label: "Número" }, { id: "caratula", label: "Carátula" }] },
         { cat: "vistas", key: "fichasPlaylist", label: "Canciones de una playlist",
-          hint: "Carátula: la de cada canción, con su número en una esquina. Número: el número de pista en grande sobre el color de la playlist.",
-          fallback: "caratula", options: [{ id: "caratula", label: "Carátula" }, { id: "numero", label: "Número" }] },
+          hint: "Automático: si varias pistas seguidas comparten carátula, solo la primera la enseña y las demás muestran su número teñido del color de ese volumen. Carátula: todas con imagen. Número: todas con el número en grande.",
+          fallback: "auto", options: [{ id: "auto", label: "Automático" }, { id: "caratula", label: "Carátula" }, { id: "numero", label: "Número" }] },
         { cat: "vistas", key: "brillo", label: "Brillo al pasar el ratón",
           hint: "Las carátulas del Muro y las tarjetas de Explorar crecen y brillan con el color de su carátula. Con el teclado, la elegida sigue marcada.",
           fallback: "si", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] }
@@ -789,53 +798,6 @@ Item {
                         text: "Cancelar"
                         onClicked: accountSection.importing = false
                     }
-                }
-            }
-
-            Column {
-                visible: root.category === "vistas"
-                width: parent.width
-                spacing: 12
-
-                Heading { text: "Vista de cada sección" }
-
-                Repeater {
-                    model: Catalog.sections
-
-                    Item {
-                        id: sectionRow
-                        required property var modelData
-
-                        // `revision` cambia con cada elección: hace que la fila se actualice.
-                        readonly property string value: {
-                            return AppSettings.vista(modelData.id, AppSettings.revision)
-                        }
-
-                        width: parent.width
-                        height: Theme.hit + 8
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: sectionRow.modelData.label
-                            color: Theme.text
-                            font.pixelSize: Theme.fontBody
-                            font.weight: Font.DemiBold
-                        }
-
-                        Segmented {
-                            anchors.right: parent.right
-                            options: Catalog.views
-                            value: sectionRow.value
-                            onPicked: id => AppSettings.setVista(sectionRow.modelData.id, id)
-                        }
-                    }
-                }
-
-                Text {
-                    visible: !root.compact
-                    text: "También puedes alternar la vista con el selector de arriba a la derecha o con la tecla V."
-                    color: Theme.textMuted
-                    font.pixelSize: Theme.fontSmall
                 }
             }
 

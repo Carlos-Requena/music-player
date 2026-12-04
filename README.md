@@ -5,12 +5,11 @@ Cliente de escritorio ligero para YouTube Music en macOS, Linux (CachyOS) y Wind
 URLs de audio las obtiene **yt-dlp**. No usa Electron ni un navegador embebido.
 
 Aspecto por defecto: ventana de vidrio con modo ambiente (el fondo toma el color de la
-carátula), letra sincronizada palabra a palabra, y tres formas de recorrer la biblioteca:
+carátula), letra sincronizada palabra a palabra, y cuatro formas de recorrer la biblioteca:
 
-| Vista | Qué es | Por defecto en |
+| Vista | Qué es | Sección |
 |---|---|---|
-| **Lomos** | Estantería de cajas en 3D: la elegida de frente y más grande, sus vecinas giradas hacia ella y el resto como lomos, con reflejo en el suelo y halo de color | Playlists, Álbumes |
-| **Cubeta** | Pasar discos de uno en uno, como en una tienda | — |
+| **Mesa de luz** | Carátulas esparcidas en dos filas sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color, con la regleta de colores debajo | Playlists, Álbumes |
 | **Muro** | Cuadrícula de carátulas por zonas; en Explorar, una tarjeta por categoría («Recomendados», «Álbumes y singles nuevos»…) que brilla al pasar el ratón y se abre al pulsarla | Inicio, Explorar, Me gusta, Historial |
 
 En el Muro y en Explorar, lo que está bajo el ratón brilla con el color de su carátula
@@ -21,9 +20,8 @@ Apariencia › «Esquinas de las carátulas»); los artistas, siempre en círcul
 hacen largas, «Compacta», arriba en Opciones, quita las descripciones (salen abajo al pasar el
 ratón).
 
-Cada sección puede usar cualquier vista (Opciones → «Vista de cada sección», el selector de
-arriba a la derecha o la tecla `V`). La letra y la cola van en un panel lateral que se puede
-poner a la izquierda o a la derecha, o cerrar con el botón de la barra.
+Cada sección usa su vista fija (Muro o Mesa de luz). La letra y la cola van en un panel lateral que
+se puede poner a la izquierda o a la derecha, o cerrar con el botón de la barra.
 
 > Cliente **no oficial**: depende de cómo YouTube sirva su contenido. Cuando YouTube cambia
 > algo, suele bastar con actualizar yt-dlp.
@@ -42,8 +40,8 @@ En **Opciones**:
 
 - **Aspecto**: skins Vidrio, Medianoche, Grafito y Neón, más las tuyas.
 - **Disposición**: panel de letra y cola a la izquierda o a la derecha, modo ambiente,
-  desenfoque (desactivarlo ahorra memoria y batería) y tamaño de las carátulas del Muro.
-- **Vista de cada sección**: Lomos, Cubeta o Muro.
+  desenfoque (desactivarlo ahorra memoria y batería), detalle de álbum (Clásica o Escenario focal) y
+  tamaño de las carátulas del Muro.
 - **Barra de reproducción** (Apariencia): Islas, Clásica o Compacta.
 
 ### Crear una skin
@@ -166,8 +164,9 @@ clics. Se elige en **Opciones › Apariencia › Decorado** («Ninguno» la quit
 - **Personalizar cada zona** (plegable): en cada zona, el decorado principal, ninguno u otro de tus
   decorados. Así puedes quitar la imagen solo de una zona, o poner otra, sin perder el diseño ni
   los detalles prismáticos.
-- En «Sonando», el botón **Zen** oculta letra y cola y deja la carátula con el decorado al lado
-  (Esc vuelve).
+- En «Sonando», el botón **Zen** quita todo menos la carátula, que respira suavemente con la
+  música (sin decorado). Esc, un clic fuera de la carátula o «Salir de Zen» (asoma al mover el
+  ratón) vuelven.
 
 Cada decorado es una carpeta en `decorados/` junto a la de skins
 (`~/Library/Application Support/musicplayer/decorados/<id>/` en macOS,
@@ -329,7 +328,6 @@ siguientes, unos 10 s.
 | En el detalle | `↑ ↓` elegir canción, `Intro` reproducir, `S` aleatorio, `I` inspeccionar, `Esc` volver. Con el ratón, un clic elige la canción y el doble la hace sonar (en la cola, la temporal y el Muro también); Opciones › Reproducción › «Clic en una canción» › «Un clic» la hace sonar al primero, y en el Muro el nombre de lo que tienes bajo el ratón sale abajo |
 | Inspeccionar una caja | `I` sobre un álbum o playlist: `← →` girar (contraportada con las canciones), `Espacio` abrir, `D` sacar el disco, `Intro` reproducir, `Esc` salir |
 | Pausa / reanudar | `Espacio` |
-| Cambiar de vista | `V` o el selector de arriba a la derecha |
 | Buscar | `⌘F` / `Ctrl+F` o el campo «Buscar» |
 | Opciones | `⌘,` / `Ctrl+,` o el botón de ajustes |
 | Mini reproductor | `M` o el botón junto al volumen; `Esc` o la flecha vuelven a la ventana completa |

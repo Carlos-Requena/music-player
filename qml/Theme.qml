@@ -143,7 +143,7 @@ QtObject {
     readonly property var decorZones: [
         { id: "arranque", label: "Arranque y vacíos", hint: "Telón al arrancar, secciones vacías, sin red, «Sonando» sin música y letra vacía." },
         { id: "busqueda", label: "Búsqueda", hint: "Búsqueda sin texto y sin resultados." },
-        { id: "sonando", label: "Sonando", hint: "Margen libre de «Sonando», revelado al arrastrar y modo Zen." },
+        { id: "sonando", label: "Sonando", hint: "Margen libre de «Sonando» y revelado al arrastrar." },
         { id: "tranquila", label: "Escucha tranquila", hint: "Aparece en «Sonando» tras un rato sin tocar nada." },
         { id: "inspeccionar", label: "Inspeccionar", hint: "Librillo interior de la caja del CD." },
         { id: "estanterias", label: "Lomos y Cubeta", hint: "Telón lateral de Lomos y cartel de la Cubeta." },
@@ -437,6 +437,22 @@ QtObject {
     readonly property int rowCover: 40
     // Aro del elemento elegido en una rejilla (Muro): más grueso que el de foco de un control.
     readonly property int cursorWidth: 3
+    // Elegida en una rejilla (Muro, fichas del detalle): crece (`chosenScale` en el Muro,
+    // `chosenTileScale` en las fichas), lleva el aro blanco a `ringGap` px por fuera y, con el
+    // prisma, el halo prismático otros `ringGap` más allá. Bajo el ratón crece `litScale`.
+    readonly property int ringGap: 4
+    readonly property real chosenScale: 1.12
+    readonly property real chosenTileScale: 1.06
+    readonly property real litScale: 1.045
+    // Lo que sobresale por cada lado una carátula de lado `side` elegida a escala `scale`, con su
+    // aro (y su prisma): el hueco que deben dejarle vecinas, etiquetas y títulos.
+    function selectReach(side, scale) {
+        return Math.ceil(side * (scale - 1) / 2 + (prismOn ? 2 : 1) * ringGap * scale)
+    }
+    // Lo que sobresale por cada lado una carátula bajo el ratón (`litScale`).
+    function litReach(side) {
+        return Math.ceil(side * (litScale - 1) / 2)
+    }
 
     // Sube cada vez que una ventana vuelve tras ocultarse o minimizarse. Al ocultarla se
     // liberan sus gráficos (window.cpp) y las `Shape` con CurveRenderer no se vuelven a
@@ -482,6 +498,7 @@ QtObject {
     readonly property string iconFolder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
     readonly property string iconPlug: "M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0z M12 17v4"
     readonly property string iconLomos: "M4 5v14 M8 5v14 M11 5h9v14h-9z"
+    readonly property string iconMesa: "M8 4h8v8H8z M3 19l3-5h12l3 5H3z"
     readonly property string iconCubeta: "M4 9h16v11H4z M6 6h12 M8 3h8"
     readonly property string iconMuro: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"
     readonly property string iconAlbum: "M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0z M14 12a2 2 0 1 1-4 0a2 2 0 0 1 4 0z"

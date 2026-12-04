@@ -85,11 +85,6 @@ Window {
         return at >= 0 && at + 1 < args.length ? args[at + 1] : ""
     }
 
-    function setView(view) {
-        AppSettings.setVista(section, view)
-        sectionView.forceActiveFocus()
-    }
-
     // Elegir algo: una canción suena; un álbum, playlist o artista abre su detalle.
     function choose(item) {
         if (!item)
@@ -163,11 +158,6 @@ Window {
             inspecting = true
             inspectView.forceActiveFocus()
         }
-    }
-
-    function cycleView() {
-        const order = ["lomos", "cubeta", "muro"]
-        setView(order[(order.indexOf(view) + 1) % order.length])
     }
 
     // Mini reproductor: la ventana grande se oculta (y libera su memoria gráfica).
@@ -315,7 +305,8 @@ Window {
         onTriggered: {
             console.log("estado:", Player.title, "|", Player.artist, "| pos", Player.position.toFixed(1),
                         "| dur", Player.duration, "| cargando", Player.loading, "| sonando", Player.playing,
-                        "| error", Player.error, "| tinte", playingProbe.tint, "| letra", Catalog.lyrics.length, "| cola", Catalog.parse(Player.queue).length, "| calidad", Player.calidad)
+                        "| error", Player.error, "| tinte", playingProbe.tint, "| letra", Catalog.lyrics.length, "| cola", Catalog.parse(Player.queue).length, "| calidad", Player.calidad,
+                        "| nivel", Player.nivel.toFixed(2), "| zen", nowPlayingView.zen ? (nowPlayingView.breathing ? "respira" : "quieto") : "no")
             console.log("opciones: clic", Theme.singleClick ? "uno" : "doble", "| esquinas", Theme.roundCovers ? "redondeadas" : "cuadradas",
                         "| barra", Theme.barStyle, "| vista", win.view, "| panel", win.panelLeft ? "izquierda" : "derecha",
                         "| movimiento", Theme.reducedMotion ? "reducido" : "normal",
@@ -329,14 +320,23 @@ Window {
     }
 
     Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !searchField.editing && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
-    Shortcut { sequence: "V"; enabled: !win.settingsOpen && !win.detailOpen && !searchField.editing && win.section !== "historial" && !win.tuAnoOpen; onActivated: win.cycleView() }
     Shortcut { sequence: "M"; enabled: !win.settingsOpen && !searchField.editing && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
     Shortcut { sequence: "I"; enabled: !win.settingsOpen && !win.detailOpen && !searchField.editing && win.section !== "historial" && !win.tuAnoOpen; onActivated: win.inspect(sectionView.currentItem) }
     Shortcut { sequences: [StandardKey.Find]; enabled: !win.settingsOpen && !win.tuAnoOpen; onActivated: searchField.edit() }
     Shortcut { sequences: [StandardKey.Preferences]; onActivated: win.settingsOpen = true }
     Shortcut { sequence: "Escape"; enabled: win.settingsOpen; onActivated: win.closeSettings() }
     Shortcut { sequence: "Escape"; enabled: win.tuAnoOpen && !win.settingsOpen; onActivated: win.tuAnoOpen = false }
-    Shortcut { sequence: "Escape"; enabled: win.nowOpen && !win.settingsOpen && !win.tuAnoOpen; onActivated: win.nowOpen = false }
+    // En Zen, Esc sale primero de Zen; la siguiente pulsación cierra «Sonando».
+    Shortcut {
+        sequence: "Escape"
+        enabled: win.nowOpen && !win.settingsOpen && !win.tuAnoOpen
+        onActivated: {
+            if (nowPlayingView.zen)
+                nowPlayingView.zen = false
+            else
+                win.nowOpen = false
+        }
+    }
 
     // Sondas de color para el modo ambiente; quedan tapadas por el fondo.
     TintProbe {
@@ -797,8 +797,7 @@ Window {
     // Cuenta: abre las opciones; relleno cuando hay sesión.
     IconButton {
         id: accountButton
-        // Junto al selector de vista; sin él (con un detalle abierto), en su sitio.
-        x: win.stageX + win.stageWidth - Theme.margin - width - (viewSwitcher.visible ? viewSwitcher.width + 12 : 0)
+        x: win.stageX + win.stageWidth - Theme.margin - width
         y: 20
         icon: Theme.iconAccount
         label: Account.signedIn ? "Cuenta: " + Account.name : "Iniciar sesión"
@@ -823,18 +822,6 @@ Window {
             Player.restartEngine()
             Library.load()
         }
-    }
-
-    ViewSwitcher {
-        id: viewSwitcher
-        x: win.stageX + win.stageWidth - width - Theme.margin
-        y: 16
-        // Con un detalle abierto o en Historia no cambia nada que se vea: se oculta.
-        visible: !win.detailOpen && win.section !== "historial"
-        view: win.view
-        onPicked: view => win.setView(view)
-
-        Behavior on x { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
     }
 
     Connections {
@@ -873,7 +860,17 @@ Window {
         side: win.lyricsOn
         bottomInset: win.barHeight + 2 * Theme.gap
         onCloseRequested: win.nowOpen = false
+        // Depuración: `--zen` arranca con «Sonando» abierta en modo Zen.
+        Component.onCompleted: {
+            if (win.args.indexOf("--zen") >= 0) {
+                win.nowOpen = true
+                zen = true
+            }
+        }
     }
+
+    // Modo Zen: la barra y la mascota se apagan con él (solo queda la carátula).
+    readonly property real zenChrome: 1 - nowPlayingView.zenShown
 
     // Mascota (Opciones › Mascota), asomada sobre el borde izquierdo de la barra. Con las
     // opciones abiertas se pasa a la esquina inferior izquierda de su panel, bajo las
@@ -886,6 +883,8 @@ Window {
         width: win.width
         height: win.settingsOpen ? win.height : playerBar.y
         clip: !win.settingsOpen
+        opacity: win.zenChrome
+        visible: opacity > 0.01
 
         Loader {
             id: mascotLoader
@@ -906,6 +905,8 @@ Window {
         height: win.barHeight
         x: (win.width - width) / 2
         y: win.height - height - Theme.gap
+        opacity: win.zenChrome
+        visible: opacity > 0.01
         // Captura solo el fondo aislado (`stageBackdrop`) para que el flujo continuo del Río
         // Cromático no obligue a recalcular el desenfoque de vidrio de la barra.
         backdrop: win.nowOpen ? nowPlayingView.backdrop : stageBackdrop

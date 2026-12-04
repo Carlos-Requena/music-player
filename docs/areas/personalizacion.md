@@ -58,7 +58,7 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
 - **Zonas** (`Theme.decorZones`): cada sitio pertenece a una. Arranque y vacíos (telón al arrancar
   que se retira al llegar el catálogo, secciones vacías, sin red apagada y desaturada, «Sonando» sin
   música, letra vacía) · Búsqueda (sin texto y sin resultados; el aviso se aparta) · Sonando (margen
-  libre de la disposición Grande a escala generosa, revelado 1:1 al arrastrar, modo Zen) · Escucha
+  libre de la disposición Grande a escala generosa, revelado 1:1 al arrastrar; en Zen no hay decorado) · Escucha
   tranquila (tras `decoradoTranquila` sin tocar nada) · Inspeccionar (librillo interior) · Lomos y
   Cubeta (telón lateral derecho, cartel en la pared) · Detalle y fin de álbum (colofón, columna libre
   de un EP, guardián de la Órbita en ventanas de 1500 px o más, marca de categoría) · Fin del Muro
@@ -210,7 +210,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | Concepto | Símbolo |
 |---|---|
 | Leer y guardar una opción | [`opcion`](../../src/settings.rs), [`set_opcion`](../../src/settings.rs) |
-| Vistas por defecto | [`DEFAULT_VIEWS`](../../src/settings.rs) |
+| Vistas fijas por sección | [`FIXED_VIEWS`](../../src/settings.rs) |
 | Skins incluidas | [`BUILTIN_SKINS`](../../src/settings.rs) |
 | Juntar skins incluidas y del usuario | [`all_skins`](../../src/settings.rs) |
 | Color con valor por defecto | [`pick`](../../qml/Theme.qml) |
@@ -240,7 +240,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 - **[reproduccion](reproduccion.md)** (`Player.playing`): la deriva del ambiente solo avanza
   mientras suena.
 - **[plugins](plugins.md)** (`Plugins`): la pestaña Plugins.
-- **[catalogo](catalogo.md)** (`Catalog`): secciones en «Vista de cada sección».
+- **[catalogo](catalogo.md)** (`Catalog`): `Catalog.parse` para listas JSON de skins, mascotas y decorados en Opciones.
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, `Tabs`, botones): la rueda y los controles de la hoja de Opciones.
 - **La usan:** todas (por `Theme` y `AppSettings`); [mascotas](mascotas.md) lee la elegida con
   `Theme.mascotImage`.
@@ -258,7 +258,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
   carpeta con fondo; abrir la carpeta en Linux (`xdg-open`); la hoja compacta con el teclado (el
   pie solo sigue al ratón); el decorado en Linux y Windows, con una ventana pequeña, con «Siempre»
   detrás del Muro lleno y con un PNG transparente (`mezcla: normal`); el destello prismático de
-  «Me gusta» (necesita sesión); la escucha tranquila, el revelado al arrastrar, el modo Zen, el
+  «Me gusta» (necesita sesión); la escucha tranquila, el revelado al arrastrar, el
   latido y el saludo prismáticos (son temporales y no se capturaron); el modo nocturno a esas
   horas; la llama del mini en pausa; S25 al guardar de verdad (necesita sesión); `imagenes` por
   zona en un `decorado.json` (solo en `cargo test`).

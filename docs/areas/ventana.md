@@ -3,7 +3,7 @@ area: ventana
 titulo: Ventana y navegación
 resumen: Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho.
 archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml]
-opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada]
+opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada, zenRespiracion, zenRitmo]
 adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29]
 ---
 
@@ -15,9 +15,8 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 ## Qué hace
 
 - **Navegación superior** en píldoras (`TopNav`, con `Tabs`: la sección elegida en blanco) y
-  **búsqueda** (`SearchField`). Los botones sueltos de arriba (Opciones, cuenta, selector de
-  vista) y el contenido de cada sección empiezan en el mismo margen (`Theme.margin`). El selector
-  de vista se oculta con un detalle abierto, donde no cambia nada.
+  **búsqueda** (`SearchField`). Los botones sueltos de arriba (Opciones y cuenta) y el contenido de
+  cada sección empiezan en el mismo margen (`Theme.margin`).
 - **Resultados de búsqueda con cabecera** («Resultados de «…»», `searchHeading`): es la única
   sección que la lleva, porque ninguna pestaña de la navegación está elegida
   ([ADR-23](../decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md)).
@@ -59,6 +58,26 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   (`Main.openPlayingMenu`: la pista de la cola con su `queueIndex`), con «Ir al álbum», «Ver
   artista» y «Relacionado»; elegir una de ellas baja «Sonando» y abre el detalle.
 
+  **Modo Zen** (botón «Zen» arriba a la derecha), por petición del propietario: **quita todo menos
+  la carátula**. Se apagan con `zenShown` la barra de reproducción y la mascota (`Main.zenChrome`),
+  la flecha de cerrar, «Sonando», el título, la letra y la cola; la carátula crece (`zenArt`) y va
+  al centro de la ventana entera sobre el fondo ambiente. **Sin decorado** (ni el margen libre, ni
+  la escucha tranquila, ni el revelado al arrastrar). **Respira acorde a la música**, leve y
+  ambiental por defecto: un ciclo orgánico (dos senos, `breath`) mueve la escala de la carátula y el
+  halo (`RectangularShadow`, que no existe con el fondo «Plano»). Su amplitud y su ritmo los marca
+  el nivel del audio (`Player.nivel`, suavizado en `energy`, con un leve `pulse` en los golpes):
+  mpv lo mide con un filtro fijo al final de `af` (`@nivel`, `audio::with_meter`), sin cambiar `af`
+  en caliente, y solo lo manda por el socket mientras Zen respira (`Player.medirNivel`). Opciones
+  (Opciones › Apariencia): **Respiración en Zen** (`zenRespiracion`: **Suave**, por defecto, ±1,2 %
+  y de ~8 s a ~4 s por respiro; **Marcada**, ±3 % y de ~6 s a ~2 s; **No**, quieta) y **Ritmo de
+  la respiración** (`zenRitmo`: **Con la música**, por defecto, o **Pausado**, ritmo fijo y lento
+  sin medir el nivel). Un `Timer` a 20 Hz que solo corre con Zen a la vista, la ventana visible y
+  la música sonando, y que se asienta y se para en pausa (0 % CPU); quieta con
+  `Theme.reducedMotion`. **Salir**: Esc (el `Shortcut`
+  de `Main.qml` sale primero de Zen y solo la segunda pulsación cierra «Sonando»), un clic fuera de
+  la carátula (pulsarla sigue haciéndola «latir») o «Salir de Zen», que solo asoma al mover el
+  ratón y se esconde tras `zenRevealMs` (2 s) quieto. `--zen` arranca en Zen, para capturas.
+
   Sin letra ni cola (botón del panel), la carátula va al centro. Se redondea con `Cover.radius`,
   sin capas, con el radio de la opción `esquinas` (`artRadius`). Se cierra con ⌄ en el mismo sitio
   que «Volver» del detalle (arriba a la izquierda, en el margen de página); sus pestañas Letra y
@@ -92,8 +111,13 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
      seguidos. Si no se puede recodificar, se guarda la copia tal cual.
 
   El resultado de cada canción (con álbum o «no tiene») queda en `animadas/indice.json`: a Apple se
-  le pregunta una vez (un «no tiene» se vuelve a mirar a los 30 días). El vídeo lo pinta
-  `MotionCover.qml` (Qt Multimedia) dentro de un `Loader` que solo existe con «Sonando» a la vista:
+  le pregunta una vez (un «no tiene» se vuelve a mirar a los 30 días). En `Player::load`,
+  `clear_animada()` limpia el estado y sube `animada_token` **antes** de emitir `index`/`title`/
+  `artist` (`NowPlayingView` agrupa las señales con `Qt.callLater` en una sola llamada a
+  `buscar_animada`, que además incluye `video_id` y sube el token en cada búsqueda nueva), para que
+  al cambiar de pista nunca se descarte la búsqueda recién pedida. El vídeo lo pinta
+  `MotionCover.qml` (Qt Multimedia, sincronizado también en `onMediaStatusChanged`) dentro de un
+  `Loader` que solo existe con «Sonando» a la vista:
   si falta Qt Multimedia, solo falla la animación. `--probe animada <título> <artista> [videoId]`
   prueba la búsqueda sin ventana.
 - **Mini reproductor**: ventana pequeña siempre encima; la grande se oculta mientras tanto
@@ -247,13 +271,14 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, aislamiento `stageBackdrop`, retroceso de profundidad bajo `DetailView`, navegación direccional, transición Letra↔Cola, retirada de la etiqueta de número de escucha en `NowPlayingView` y decorados por zonas en `Main`, `NowPlayingView` y `MiniPlayer` ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-04, arreglo de la carátula animada al pasar de canción (`clear_animada()` antes de setters en `src/player.rs`, `Qt.callLater` en `NowPlayingView.qml`, `sync()` en `MotionCover.qml`) con `--autoplay --then-next --now --set caratulaAnimada si`; también modo Zen con respiración acorde a la música y barra superior sin selector de vista ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px
   mientras carga (en las capturas la grande ya estaba); que el teclado vuelva a la sección al
   cerrar «Sonando»; la carátula animada en Linux y en la app empaquetada, sin Qt Multimedia
-  instalado, y con la disposición Clásica.
+  instalado, y con la disposición Clásica; la respiración de Zen en movimiento (una captura es un
+  fotograma), «Salir de Zen» al mover el ratón de verdad y Esc en Zen con el teclado de verdad.
 - **Historial:** [docs/history/verificacion/ventana.md](../history/verificacion/ventana.md).
 
 ## Pendiente

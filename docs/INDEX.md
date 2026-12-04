@@ -35,7 +35,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | Área | Qué es | Opciones | ADR |
 |---|---|---|---|
 | [Catálogo de YouTube Music](areas/catalogo.md) | Secciones (Inicio, Explorar, Álbumes, Playlists, Me gusta, Historial), búsqueda, detalle abierto y categorías de playlists, pedidos a InnerTube (Explorar, a ListenBrainz si se elige) y publicados como JSON. | `categoria`, `categorias`, `explorarFuente` | [ADR-04](decisions/ADR-04-json-hacia-qml.md), [ADR-06](decisions/ADR-06-canciones-por-la-pagina-de-la-lista.md), [ADR-09](decisions/ADR-09-cache-de-secciones-en-disco.md), [ADR-19](decisions/ADR-19-explorar-con-listenbrainz.md), [ADR-20](decisions/ADR-20-fuente-de-explorar-a-elegir.md), [ADR-22](decisions/ADR-22-explorar-por-categorias-con-recomendados.md) |
-| [Detalle e inspeccionar](areas/detalle.md) | Detalle de un álbum, playlist o artista con Reproducir y Aleatorio, y el modo inspeccionar que gira la caja, la abre y saca el disco. | `fichasAlbum`, `fichasPlaylist` | [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md) |
+| [Detalle e inspeccionar](areas/detalle.md) | Detalle de un álbum, playlist o artista con Reproducir y Aleatorio, y el modo inspeccionar que gira la caja, la abre y saca el disco. | `detalleAlbum`, `fichasAlbum`, `fichasPlaylist` | [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md) |
 | [Historia musical](areas/historia.md) | Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año». | `historia`, `historiaCarpeta`, `rioFlujo` | [ADR-27](decisions/ADR-27-historia-local-con-diario-y-sqlite.md), [ADR-28](decisions/ADR-28-fusion-de-fuentes-de-escucha.md) |
 | [Registro de escuchas](areas/historial.md) | Apunta en el historial de YouTube Music lo que suena, con los mismos avisos que manda su reproductor, sin retrasar el arranque. | `historial` | [ADR-12](decisions/ADR-12-historial-con-los-avisos-del-reproductor.md) |
 | [Piezas comunes de la interfaz](areas/interfaz-comun.md) | Vidrio, carátula, icono, botones, deslizador, pestañas y campo de texto que usan todas las pantallas. | — | [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md) |
@@ -46,8 +46,8 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [Reproducción y cola](areas/reproduccion.md) | Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte. | `barra`, `ecualizador`, `ecualizadorBandas`, `amplificador`, `clic` | [ADR-02](decisions/ADR-02-mpv-en-proceso-aparte.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-24](decisions/ADR-24-version-de-windows.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md) |
 | [Resolución del audio y arranque instantáneo](areas/resolucion.md) | Obtiene la URL de audio de cada pista (vía rápida, yt-dlp residente o yt-dlp) con caché y precarga, para que suene en décimas de segundo. | `calidad`, `ytdlp` | [ADR-03](decisions/ADR-03-via-rapida-y-yt-dlp-de-respaldo.md), [ADR-05](decisions/ADR-05-precarga-de-urls.md), [ADR-08](decisions/ADR-08-yt-dlp-residente.md), [ADR-24](decisions/ADR-24-version-de-windows.md), [ADR-25](decisions/ADR-25-yt-dlp-residente-en-windows.md) |
 | [Sesión de YouTube Music](areas/sesion.md) | Iniciar sesión (ventana propia o cookies del navegador), guardar solo las cookies de youtube.com y firmar las peticiones con SAPISIDHASH. | — | [ADR-07](decisions/ADR-07-inicio-de-sesion-en-proceso-aparte.md), [ADR-24](decisions/ADR-24-version-de-windows.md) |
-| [Ventana y navegación](areas/ventana.md) | Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho. | `panel`, `sonando`, `sonandoTitulo`, `caratulaCalidad`, `caratulaAnimada` | [ADR-10](decisions/ADR-10-mini-reproductor-oculta-la-ventana.md), [ADR-21](decisions/ADR-21-caratula-animada-de-apple-music.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md) |
-| [Vistas de las secciones](areas/vistas.md) | Muro, Lomos y Cubeta, elegibles por sección, y el selector que las alterna al vuelo. | `caratulas`, `brillo` | [ADR-14](decisions/ADR-14-lomos-con-matrices-propias.md), [ADR-22](decisions/ADR-22-explorar-por-categorias-con-recomendados.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md) |
+| [Ventana y navegación](areas/ventana.md) | Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho. | `panel`, `sonando`, `sonandoTitulo`, `caratulaCalidad`, `caratulaAnimada`, `zenRespiracion`, `zenRitmo` | [ADR-10](decisions/ADR-10-mini-reproductor-oculta-la-ventana.md), [ADR-21](decisions/ADR-21-caratula-animada-de-apple-music.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md) |
+| [Vistas de las secciones](areas/vistas.md) | Muro y Mesa de luz fijadas por sección (con Lomos y Cubeta disponibles para pruebas), sin selector de cambio en la interfaz. | `caratulas`, `brillo` | [ADR-14](decisions/ADR-14-lomos-con-matrices-propias.md), [ADR-22](decisions/ADR-22-explorar-por-categorias-con-recomendados.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md) |
 <!-- /generado -->
 
 ## Archivo → área
@@ -60,6 +60,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`login/src/login_linux.cpp`](../login/src/login_linux.cpp) | [Sesión de YouTube Music](areas/sesion.md) |
 | [`login/src/login_windows.rs`](../login/src/login_windows.rs) | [Sesión de YouTube Music](areas/sesion.md) |
 | [`login/src/main.rs`](../login/src/main.rs) | [Sesión de YouTube Music](areas/sesion.md) |
+| [`qml/AlbumFocalHero.qml`](../qml/AlbumFocalHero.qml) | [Detalle e inspeccionar](areas/detalle.md) |
 | [`qml/Ambient.qml`](../qml/Ambient.qml) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`qml/ArtistHero.qml`](../qml/ArtistHero.qml) | [Detalle e inspeccionar](areas/detalle.md) |
 | [`qml/Catalog.qml`](../qml/Catalog.qml) | [Catálogo de YouTube Music](areas/catalogo.md) |
@@ -83,6 +84,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`qml/LyricsView.qml`](../qml/LyricsView.qml) | [Letra sincronizada](areas/letra.md) |
 | [`qml/Main.qml`](../qml/Main.qml) | [Ventana y navegación](areas/ventana.md) |
 | [`qml/Mascot.qml`](../qml/Mascot.qml) | [Mascotas](areas/mascotas.md) |
+| [`qml/MesaView.qml`](../qml/MesaView.qml) | [Vistas de las secciones](areas/vistas.md) |
 | [`qml/MiniPlayer.qml`](../qml/MiniPlayer.qml) | [Ventana y navegación](areas/ventana.md) |
 | [`qml/MotionCover.qml`](../qml/MotionCover.qml) | [Ventana y navegación](areas/ventana.md) |
 | [`qml/MuroView.qml`](../qml/MuroView.qml) | [Vistas de las secciones](areas/vistas.md) |
@@ -184,6 +186,7 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 | `decoradoTranquila` | Escucha tranquila (decorado) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | `decoradoZona:*` | — (interna) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | `desenfoque` | Desenfoque (apariencia) | [Opciones, skins y aspecto](areas/personalizacion.md) |
+| `detalleAlbum` | Detalle de un álbum (vistas) | [Detalle e inspeccionar](areas/detalle.md) |
 | `ecualizador` | — (interna) | [Reproducción y cola](areas/reproduccion.md) |
 | `ecualizadorBandas` | — (interna) | [Reproducción y cola](areas/reproduccion.md) |
 | `esquinas` | Esquinas de las carátulas (apariencia) | [Opciones, skins y aspecto](areas/personalizacion.md) |
@@ -211,6 +214,8 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 | `sonando` | Pantalla Sonando (vistas) | [Ventana y navegación](areas/ventana.md) |
 | `sonandoTitulo` | Título en Sonando (vistas) | [Ventana y navegación](areas/ventana.md) |
 | `ytdlp` | yt-dlp residente (reproduccion) | [Resolución del audio y arranque instantáneo](areas/resolucion.md) |
+| `zenRespiracion` | Respiración en Zen (apariencia) | [Ventana y navegación](areas/ventana.md) |
+| `zenRitmo` | Ritmo de la respiración (apariencia) | [Ventana y navegación](areas/ventana.md) |
 <!-- /generado -->
 
 ## Dependencias entre áreas

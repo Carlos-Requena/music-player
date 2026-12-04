@@ -82,8 +82,8 @@ pub mod qobject {
         #[qinvokable]
         fn carpeta_skins(self: &AppSettings) -> QString;
 
-        /// Devuelve la vista ("muro", "lomos" o "cubeta") de una sección. `revision`, como en
-        /// `opcion`.
+        /// Devuelve la vista ("muro", "lomos", "mesa" o "cubeta") de una sección. `revision`,
+        /// como en `opcion`.
         #[qinvokable]
         fn vista(self: &AppSettings, seccion: &QString, revision: i32) -> QString;
 
@@ -93,12 +93,12 @@ pub mod qobject {
     }
 }
 
-/// Vista de cada sección si el usuario no ha elegido otra.
-const DEFAULT_VIEWS: &[(&str, &str)] = &[
+/// Vista fija de cada sección (sin selector en la interfaz).
+const FIXED_VIEWS: &[(&str, &str)] = &[
     ("inicio", "muro"),
     ("explorar", "muro"),
-    ("playlists", "lomos"),
-    ("albumes", "lomos"),
+    ("playlists", "mesa"),
+    ("albumes", "mesa"),
     ("megusta", "muro"),
     ("historial", "muro"),
     ("buscar", "muro"),
@@ -430,6 +430,8 @@ pub struct AppSettingsRust {
     decorado_data: QString,
     decorados: QString,
     vistas: BTreeMap<String, String>,
+    /// Sobrescrituras en memoria solo para pruebas (`--set-vista`); no se guardan ni pisan disco.
+    vistas_sesion: BTreeMap<String, String>,
     opciones: BTreeMap<String, String>,
 }
 
@@ -461,6 +463,7 @@ impl Default for AppSettingsRust {
             decorado_data: QString::from(&mascot_json(&decorados, &stored.decorado)),
             decorados: QString::from(&decorados_list(&decorados)),
             vistas: stored.vistas,
+            vistas_sesion: BTreeMap::new(),
             opciones: stored.opciones,
         }
     }
@@ -469,17 +472,16 @@ impl Default for AppSettingsRust {
 impl qobject::AppSettings {
     fn vista(&self, seccion: &QString, _revision: i32) -> QString {
         let seccion = seccion.to_string();
-        let chosen = self.vistas.get(&seccion).map(String::as_str).or_else(|| {
-            DEFAULT_VIEWS.iter().find(|(name, _)| *name == seccion).map(|(_, view)| *view)
+        let chosen = self.vistas_sesion.get(&seccion).map(String::as_str).or_else(|| {
+            FIXED_VIEWS.iter().find(|(name, _)| *name == seccion).map(|(_, view)| *view)
         });
         QString::from(chosen.unwrap_or("muro"))
     }
 
     fn set_vista(mut self: Pin<&mut Self>, seccion: &QString, vista: &QString) {
-        self.as_mut().rust_mut().vistas.insert(seccion.to_string(), vista.to_string());
+        self.as_mut().rust_mut().vistas_sesion.insert(seccion.to_string(), vista.to_string());
         let revision = *self.revision() + 1;
         self.as_mut().set_revision(revision);
-        self.save();
     }
 
     fn opcion(&self, clave: &QString, _revision: i32) -> QString {

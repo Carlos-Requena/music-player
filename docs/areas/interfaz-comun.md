@@ -47,7 +47,11 @@ esta ficha), no se copia con otro nombre.
 - **Foco con `FocusRing`, fuera del control**: un borde interior blanco no se veía sobre lo
   elegido ni sobre el botón principal (blancos), por eso `PillButton` lo ponía en acento. Ahora es
   el mismo en todo. En las rejillas (Muro, Explorar), el elemento del teclado lleva un aro de
-  `Theme.cursorWidth` (3 px) y el brillo de color es solo del ratón.
+  `Theme.cursorWidth` (3 px) y el brillo de color es solo del ratón. La elegida crece
+  (`Theme.chosenScale` en el Muro, `Theme.chosenTileScale` en `SongTile`), con el aro a
+  `Theme.ringGap` y el prisma otro `ringGap` por fuera; lo que sobresale lo da
+  `Theme.selectReach(lado, escala)` (y lo de una carátula bajo el ratón, `Theme.litReach`): con eso
+  se calculan los huecos para que nunca pise vecinas, etiquetas ni títulos.
 - **`TrackRow`**: «suena» = título en acento y ▸ (en lugar del número o sobre la miniatura);
   elegida = vidrio claro. Qué hace un clic lo decide la opción `clic` (`Theme.singleClick`), que
   aplica quien la usa. Quien pone un `MouseArea` encima (la cola) le pasa `hovered`.
@@ -106,7 +110,7 @@ esta ficha), no se copia con otro nombre.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, micro-transición en `FocusedCaption`, fundido del aro y halo en `SongTile`, `Theme.easeOutCurve` en `WheelScroll` y propiedad `prism` de `Slider` / `Prisma.qml` ([historial](../history/verificacion/interfaz-comun.md)).
+- **Última verificación:** 2026-12-04, medidas de la elegida en rejillas en `Theme` (`ringGap`, `chosenScale`, `chosenTileScale`, `litScale`, `selectReach`, `litReach`) y título de `SongTile` bajo su aro; también micro-transición en `FocusedCaption`, fundido del aro y halo en `SongTile`, `Theme.easeOutCurve` en `WheelScroll` y propiedad `prism` de `Slider` / `Prisma.qml` ([historial](../history/verificacion/interfaz-comun.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el sombreador de `Cover` en Linux (OpenGL y Vulkan) y en una pantalla sin
   Retina; el foco de teclado (`FocusRing`) en las pestañas con el teclado de verdad (las capturas no

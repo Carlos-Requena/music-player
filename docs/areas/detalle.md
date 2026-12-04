@@ -2,8 +2,8 @@
 area: detalle
 titulo: Detalle e inspeccionar
 resumen: Detalle de un álbum, playlist o artista con Reproducir y Aleatorio, y el modo inspeccionar que gira la caja, la abre y saca el disco.
-archivos: [qml/DetailView.qml, qml/ArtistHero.qml, qml/InspectView.qml]
-opciones: [fichasAlbum, fichasPlaylist]
+archivos: [qml/DetailView.qml, qml/ArtistHero.qml, qml/AlbumFocalHero.qml, qml/InspectView.qml]
+opciones: [detalleAlbum, fichasAlbum, fichasPlaylist]
 adr: [ADR-23, ADR-26]
 ---
 
@@ -24,18 +24,29 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   suena música (0 % CPU en reposo y con `Theme.reducedMotion`). Alrededor flotan sus tres canciones
   más escuchadas con jerarquía orbital, estado «sonando ahora» y micro-inclinación 2.5D en GPU; al
   bajar, los tres planos (foto, anillo y tarjetas) hacen paralaje ligado al scroll hacia la lista de
-  canciones y la discografía. Un álbum o playlist sigue con la carátula y su información a la
-  izquierda y las canciones a la derecha.
+  canciones y la discografía.
+- **Álbum en dos disposiciones a elegir en Opciones › Vistas** (opción `detalleAlbum`, sin selector
+  rápido sobre el álbum):
+  - **Clásica** (por defecto): la carátula y su información a la izquierda y la cuadrícula de
+    canciones a la derecha (la misma que en playlists).
+  - **Escenario focal** (`AlbumFocalHero`): ocupa todo el ancho con la carátula protagonista y la
+    pista elegida al centro sobre el anillo polar GPU (`shaders/orbita.frag`), flanqueada por las
+    tarjetas satélite 2.5D de la pista anterior y la siguiente; debajo, una rejilla compacta de
+    píldoras (`FocalTrackPill`) permite saltar a cualquier pista al instante.
 - **Canciones en cuadrícula** (`SongTile`), como el Muro de Inicio pero con fichas pequeñas (~110
   px, tantas columnas como quepan) y el título debajo, por petición del propietario: en un
   artista, bajo la cabecera «Órbita», a todo el ancho; en un álbum, playlist, «Relacionado» o
   categoría, a la derecha de la carátula. La elegida lleva el aro blanco y crece un poco; bajo el
   ratón, el brillo del Muro (opción `brillo`). Flechas en las cuatro direcciones.
 - **Fichas de álbumes y playlists**, cada uno con su opción, a elegir por el propietario:
-  «Número» (el número de pista en grande sobre el color de la carátula) o «Carátula» (la de cada
-  canción con el número en una esquina). Un álbum va con «Número» por defecto (`fichasAlbum`: todas
-  sus carátulas son la misma) y una playlist con «Carátula» (`fichasPlaylist`). Un artista,
-  «Relacionado» y una categoría van siempre con carátula y sin número.
+  - En álbumes (`fichasAlbum`): **Número** (por defecto: número de pista en grande sobre el color
+    del álbum, pues todas sus carátulas son la misma) o **Carátula** (con el número en una esquina).
+  - En playlists (`fichasPlaylist`): **Automático** (por defecto, «Fichas tipográficas
+    inteligentes»: si varias pistas seguidas comparten carátula —p. ej. volúmenes de una BSO—, solo
+    la primera enseña su carátula y las siguientes muestran su número en grande teñido con el color
+    de ese bloque, muestreado en segundo plano por una única sonda secuencial `runTintProber` de
+    8×8 px sobre miniaturas de 60 px que se sueltan al instante), **Carátula** o **Número**.
+  - Un artista, «Relacionado» y una categoría van siempre con carátula y sin número.
 - **El halo no se corta**: la lista deja `glowRoom` (36 px) alrededor de la cuadrícula, y junto a la
   carátula empieza antes y llega al borde de la ventana para que las fichas queden en su sitio.
 - **Relacionado** (`DetailView.related`, `kind` "related"): como un álbum, con la carátula de la
@@ -87,6 +98,11 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   elijas suena al momento.
 - **La tapa se abre con un pliegue plano** (`Scale` en X), no con una `Rotation`: las rotaciones de
   más de ~70° acercan la pieza a la cámara y la agrandan ([TRAMPAS](../TRAMPAS.md#qt-quick-y-qml)).
+- **El aro de la ficha elegida nunca tapa su título** (petición del propietario): `SongTile` pone
+  el título por debajo de lo que sobresale la carátula elegida con su aro y su prisma (`reach`,
+  `Theme.selectReach(side, Theme.chosenTileScale)`), y la cuadrícula separa fichas y filas con
+  `tileGap`, calculado con ese mismo alcance más lo que crece una vecina bajo el ratón. En un
+  artista, la primera fila baja `tileReach` bajo «Canciones».
 
 ## Medidas
 
@@ -100,6 +116,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 |---|---|
 | `qml/DetailView.qml` | Detalle con la lista de canciones y la discografía |
 | `qml/ArtistHero.qml` | Cabecera «Órbita» («Escenario Vivo») de un artista: foto con latido, anillo polar GPU y tres satélites 2.5D |
+| `qml/AlbumFocalHero.qml` | Cabecera «Escenario focal» de un álbum: carátula central sobre anillo polar GPU y satélites Anterior/Siguiente 2.5D |
 | `qml/InspectView.qml` | Caja 3D: girar, abrir, sacar el disco |
 | `shaders/orbita.frag` (+ `.qsb`) | Sombreador polar de 168 rayas, abanico, halo y onda de latido; se compila con `scripts/shaders.sh` |
 
@@ -111,9 +128,10 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 | Tarjeta de las tiras y de la cuadrícula de una categoría | [`ZoneCard`](../../qml/DetailView.qml), [`wall`](../../qml/DetailView.qml) |
 | Medidas de la cabecera del artista | [`photo`](../../qml/ArtistHero.qml), [`ringOuter`](../../qml/ArtistHero.qml) |
 | Anillo polar GPU, latido y tono | [`orbitaShader`](../../qml/ArtistHero.qml), [`beat`](../../qml/ArtistHero.qml), [`shade`](../../qml/ArtistHero.qml) |
+| Cabecera «Escenario focal» y píldoras de pista | [`focalRing`](../../qml/AlbumFocalHero.qml), [`focalAlbum`](../../qml/DetailView.qml), [`FocalTrackPill`](../../qml/DetailView.qml) |
 | Margen de la cuadrícula | [`inset`](../../qml/DetailView.qml) |
 | Columnas, lado de la ficha y filas | [`columns`](../../qml/DetailView.qml), [`tileSide`](../../qml/DetailView.qml), [`tileRows`](../../qml/DetailView.qml) |
-| Número o carátula (`fichasAlbum`, `fichasPlaylist`) | [`numbered`](../../qml/DetailView.qml), [`numberOnly`](../../qml/DetailView.qml) |
+| Número, automático o carátula (`fichasAlbum`, `fichasPlaylist`) | [`numbered`](../../qml/DetailView.qml), [`fichasMode`](../../qml/DetailView.qml), [`trackMeta`](../../qml/DetailView.qml), [`runTintProber`](../../qml/DetailView.qml) |
 | Bajar el detalle en pruebas (`--detail-at`) | [`scrollTo`](../../qml/DetailView.qml) |
 | Girar la caja | [`turn`](../../qml/InspectView.qml) |
 | Abrir la tapa | [`toggleOpen`](../../qml/InspectView.qml) |
@@ -127,13 +145,13 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   precargar.
 - **[historia](historia.md)** (`Historia.lookupArtist`, `Historia.artistInfoJson`): línea discreta «La conoces desde…» en `ArtistHero.qml`.
 - **[vistas](vistas.md)** (`MuroView`): la cuadrícula de una categoría de Explorar con álbumes.
-- **[personalizacion](personalizacion.md)** (`AppSettings.opcion`): las opciones `fichasAlbum` y `fichasPlaylist`.
+- **[personalizacion](personalizacion.md)** (`AppSettings.opcion`): las opciones `detalleAlbum`, `fichasAlbum` y `fichasPlaylist`.
 - **[interfaz-comun](interfaz-comun.md)** (`SongTile`, `WheelScroll`, `Cover`, botones): las fichas de canción, la rueda y las piezas de la cabecera.
 - **La usan:** [ventana](ventana.md).
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, cabecera «Órbita» («Escenario Vivo» con `shaders/orbita.frag.qsb`, hover en abanico + color dual sobre `アイドル` y paralaje con `--detail-at 260` en `YOASOBI`) y `DetailView` ([historial](../history/verificacion/detalle.md)).
+- **Última verificación:** 2026-12-04, «Fichas tipográficas inteligentes» en playlists (`fichasPlaylist = auto` por defecto, `runTintProber` de 8×8 px por volumen repetido, `SongTile` con transición suave de tinte y borde sutil) y «Escenario focal» en álbumes elegible únicamente en Opciones › Vistas (`detalleAlbum`, sin selector rápido sobre el álbum); también título libre del aro y el prisma (`SongTile.reach`) y cabecera «Órbita» ([historial](../history/verificacion/detalle.md)).
 - **Pruebas:** capturas con `--autoplay --open`, `--related ID`, `--shuffle`, `--detail-at y` e `--inspect flip|open|disc`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** la cuadrícula de canciones con el teclado de verdad y en una ventana

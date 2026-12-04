@@ -5,6 +5,69 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Arreglo de carátula animada al pasar de canción
+
+- **Fallo:** al avanzar a la siguiente canción con «Sonando» abierta, la carátula animada no
+  arrancaba hasta bajar y volver a abrir la vista grande. En `Player::load`, `clear_animada()`
+  incrementaba `animada_token` después de emitir `set_title`/`set_artist`, descartando la búsqueda
+  recién pedida desde QML.
+- **Cambio:** `src/player.rs` llama a `clear_animada()` antes de `set_index`/`set_title`/
+  `set_artist`, incluye `video_id` en `animada_pedida` e incrementa `animada_token` en cada nueva
+  petición de `buscar_animada()`; `qml/NowPlayingView.qml` agrupa los cambios seguidos de `load()`
+  con `Qt.callLater` (`requestAnimated`, escuchando también `onIndexChanged`); `qml/MotionCover.qml`
+  sincroniza reproducción/pausa (`sync()`) en `Component.onCompleted`, `onRunChanged`,
+  `onSourceChanged` y `onMediaStatusChanged` (`LoadedMedia`/`BufferedMedia`).
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (88/88 en verde),
+  `python3 scripts/docs.py check` y prueba con `--section inicio --autoplay --autoplay-delay 3500
+  --then-next 6000 --now --set caratulaAnimada si --delay 14000` (`HOME` temporal,
+  `MUSICPLAYER_SILENT=1`).
+- **Resultado:** ambos arranques en 56 ms y 18 ms, la siguiente pista (`Last Christmas`) termina con
+  `sonando true` y sin `error` ni avisos de QML.
+- **No verificado:** transición real en vídeo entre dos pistas con carátula animada de Apple Music
+  en caché (p. ej. *DELTARUNE Piano Collections*) en pantalla, pausa/reanudación sobre vídeo real,
+  Linux, Windows y app empaquetada.
+
+## 2026-12-04 · Respiración de Zen acorde a la música, leve y configurable
+
+- **Cambio:** `src/audio.rs`: medidor de nivel fijo al final de `af` (`@nivel`, `with_meter`,
+  `level_from_db`), `Mpv::watch_level` (observa `af-metadata/nivel` solo cuando se pide) y
+  `Event::Level`. `src/player.rs`: propiedad `nivel` e invocable `medir_nivel`; el medidor se pone
+  aunque no haya ecualizador. `qml/NowPlayingView.qml`: la respiración toma amplitud y ritmo del
+  nivel suavizado (`energy`, `pulse`) y las opciones `zenRespiracion` (Suave por defecto, Marcada,
+  No) y `zenRitmo` (Con la música por defecto, Pausado); `qml/SettingsSheet.qml`: sus filas;
+  `qml/Main.qml`: `nivel` y `zen` en la línea `estado:`.
+- **Cómo:** antes, mpv 0.42 a mano con un WAV sintético y la cadena ecualizador + medidor (23
+  medidas en 2 s). En release con `HOME` temporal y `MUSICPLAYER_SILENT=1`: `--section inicio
+  --autoplay --autoplay-delay 4000 --zen` (también con `--panel`, con el ecualizador encendido en
+  `settings.json` y con `zenRitmo: pausado`); captura de Opciones › Apariencia con `--settings-at
+  1350`; CPU acumulada de la app durante 30 s con «Sonando» abierta, con y sin Zen.
+- **Resultado:** `sonando true`, sin `error`, `nivel 0.43` y `zen respira`; con ecualizador,
+  `nivel 0.46`; en Pausado, `nivel 0.00` (no se mide) y `zen respira`. Con el panel lateral abierto,
+  en Zen solo queda la carátula. CPU de la app: 0,8 % en «Sonando» y 1,5 % con Zen respirando
+  (M4 Pro). Las dos filas nuevas se ven en Opciones.
+- **No verificado:** el movimiento a ojo con música real (las capturas son fotogramas), la CPU del
+  propio mpv con el medidor, Linux y Windows, y la app empaquetada.
+
+## 2026-12-04 · Modo Zen: solo la carátula, que respira
+
+- **Cambio:** `qml/NowPlayingView.qml`: en Zen se apagan la flecha, «Sonando», el título, la letra
+  y la cola; la carátula pasa a `zenArt` y se centra en la ventana entera; sin decorado (`marginArt`,
+  escucha tranquila, revelado al arrastrar y el de arranque); respiración (`breath`, `breathScale`,
+  `Timer` a 20 Hz solo con Zen, ventana visible y música sonando) en la carátula y el halo; «Salir de
+  Zen» asoma al mover el ratón y se esconde a los 2 s; un clic fuera de la carátula sale de Zen.
+  `bigPixels` usa el mayor de los dos lados para no pedir otra carátula al entrar. `qml/Main.qml`:
+  barra y mascota con `zenChrome`, Esc sale antes de Zen y `--zen`. `qml/Theme.qml`: la zona
+  «sonando» ya no menciona Zen.
+- **Cómo:** capturas `--shot` en release (`HOME` temporal, `MUSICPLAYER_SILENT=1`) con `--section
+  inicio --autoplay --autoplay-delay 4000 --zen`, y la misma con un clic simulado en (60, 450) a los
+  13 s.
+- **Resultado:** `sonando true` sin `error`; en Zen solo queda la carátula centrada con su halo
+  sobre el ambiente (sin barra, mascota, decorado ni botones); tras el clic fuera vuelve «Sonando»
+  normal con barra, «Zen» y la flecha. Sin errores de QML.
+- **No verificado:** la respiración en movimiento y su CPU medida, «Salir de Zen» al mover el
+  ratón de verdad, Esc con el teclado de verdad, el fondo «Plano», la disposición Clásica, Linux y
+  Windows.
+
 ## 2026-12-04 · Retirada de la etiqueta de número de escucha en «Sonando»
 
 - **Cambio:** eliminados en `qml/NowPlayingView.qml` los dos bloques visuales de `trackHistory`

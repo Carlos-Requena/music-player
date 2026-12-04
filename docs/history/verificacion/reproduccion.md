@@ -5,6 +5,19 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Orden de `clear_animada()` en `Player::load`
+
+- **Cambio:** en `src/player.rs`, `clear_animada()` se ejecuta antes de emitir `set_index`,
+  `set_title` y `set_artist`, `animada_pedida` incluye `video_id` y `buscar_animada()` incrementa
+  `animada_token` en cada nueva búsqueda.
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (88/88 en verde) y prueba
+  `--section inicio --autoplay --autoplay-delay 3500 --then-next 6000 --now --set caratulaAnimada
+  si` (`HOME` temporal, `MUSICPLAYER_SILENT=1`).
+- **Resultado:** pista 1 (56 ms) y pista 2 (18 ms) arrancan limpias con `sonando true`, sin `error`
+  y cola de 75 pistas.
+- **No verificado:** cambio de pista con dos álbumes con vídeo animado de Apple Music en vivo,
+  sonido real, Linux y Windows.
+
 ## 2026-12-04 · Tinte sutil de la pista actual y micro-transición de metadatos en `PlayerBar`
 
 - **Cambio:** recepción de `tint` (`playingProbe.tint` con `ColorAnimation`) en `PlayerBar.qml` para

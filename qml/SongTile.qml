@@ -16,8 +16,12 @@ Item {
     // Mayor que 0: el número de pista (en la esquina, o en grande con `numberOnly`).
     property int number: 0
     property bool numberOnly: false
-    // Color del álbum, para el fondo de las fichas con número.
+    // Color del álbum (o del volumen en modo automático), para el fondo de las fichas con número.
     property color tint: Theme.neutralTint
+    Behavior on tint {
+        enabled: !Theme.reducedMotion
+        ColorAnimation { duration: Theme.animColor; easing.type: Easing.OutCubic }
+    }
     property real side: 110
     property bool playing: false
     // Elegida con el clic o el teclado: aro blanco, como en el Muro.
@@ -30,9 +34,12 @@ Item {
     // Bajo el ratón, con la opción `brillo`: crece y brilla con el color de su carátula.
     readonly property bool lit: hover.hovered && Theme.hoverGlow
     readonly property real corner: Theme.coverRadius(side)
+    // Lo que sobresale la carátula elegida (escala, aro y prisma) por cada lado: el título va por
+    // debajo de ese hueco, así ni el aro ni el prisma lo tapan nunca.
+    readonly property real reach: Theme.selectReach(side, Theme.chosenTileScale)
 
     width: side
-    height: side + 6 + caption.height
+    height: caption.y + caption.height
     z: chosen ? 3 : lit ? 2 : 1
 
     Accessible.role: Accessible.Button
@@ -42,7 +49,7 @@ Item {
         id: art
         width: root.side
         height: root.side
-        scale: (!Theme.reducedMotion && root.pressed ? Theme.pressScale : 1) * (root.chosen ? 1.06 : root.lit ? 1.04 : 1)
+        scale: (!Theme.reducedMotion && root.pressed ? Theme.pressScale : 1) * (root.chosen ? Theme.chosenTileScale : root.lit ? Theme.litScale : 1)
 
         Behavior on scale {
             enabled: !Theme.reducedMotion
@@ -98,11 +105,13 @@ Item {
             load: root.load && !root.numberOnly
         }
 
-        // Número en grande sobre el color del álbum, de más claro arriba a más oscuro abajo.
+        // Número en grande sobre el color del álbum (o del volumen), de más claro arriba a más oscuro abajo.
         Rectangle {
             anchors.fill: parent
             visible: root.numberOnly
             radius: root.corner
+            border.width: 1
+            border.color: Theme.glassBorder
             gradient: Gradient {
                 GradientStop { position: 0.0; color: Qt.lighter(root.tint, 1.35) }
                 GradientStop { position: 1.0; color: Qt.darker(root.tint, 1.6) }
@@ -114,6 +123,7 @@ Item {
                 color: Theme.text
                 font.pixelSize: Theme.fontDisplay
                 font.weight: Font.Bold
+                font.features: ({ "tnum": 1 })
             }
         }
 
@@ -148,8 +158,8 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            anchors.margins: -4
-            radius: root.corner + 4
+            anchors.margins: -Theme.ringGap
+            radius: root.corner + Theme.ringGap
             color: "transparent"
             border.width: Theme.cursorWidth
             border.color: Theme.text
@@ -169,8 +179,8 @@ Item {
             Prisma {
                 visible: Theme.prismOn
                 anchors.fill: parent
-                anchors.margins: -4
-                radius: parent.radius + 4
+                anchors.margins: -Theme.ringGap
+                radius: parent.radius + Theme.ringGap
                 lineWidth: 2
                 opacity: 0.9
             }
@@ -232,7 +242,7 @@ Item {
     // Título; la que suena, en acento y con ▸ (salvo con el número en grande, que ya lo lleva).
     Text {
         id: caption
-        y: root.side + 6
+        y: root.side + root.reach + 4
         width: root.side
         text: (root.playing && !root.numberOnly && !Theme.prismOn ? "▸ " : "") + root.title
         color: root.playing ? Theme.accent : Theme.text

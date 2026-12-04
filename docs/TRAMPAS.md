@@ -90,7 +90,13 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   margen va en `leftMargin` de la lista (el Muro salía pegado al borde).
 - **Un `Loader` que pone propiedades en `onLoaded`** las pone después del `Component.onCompleted`
   del componente: un `MediaPlayer` que llama a `play()` al crearse no tiene aún su `source` y no
-  arranca. Arráncalo también en `onSourceChanged` (`MotionCover.qml`).
+  arranca, y en macOS puede terminar de cargarse tras `play()`. Arráncalo en `Component.onCompleted`,
+  `onSourceChanged` y `onMediaStatusChanged` (`LoadedMedia`/`BufferedMedia`) (`MotionCover.qml`).
+- **Limpiar un token después de emitir `set_*` descarta la petición nueva:** en `src/player.rs`,
+  llamar a `clear_animada()` (que incrementa `animada_token`) después de `set_title`/`set_artist`
+  hacía que QML pidiera la carátula con el token viejo y se descartara al instante al cambiar de
+  canción. Limpia el estado y el token **antes** de emitir los setters, sube el token en cada
+  búsqueda nueva y agrupa las señales seguidas en QML con `Qt.callLater`.
 - **Vídeo con `layer` y `MultiEffect`** (máscara de esquinas): ~20 MB y ~5 % de CPU más, porque la
   capa se rehace en cada fotograma. Un `ShaderEffect` propio sobre la textura (`redondeo.frag`).
 - **Letra en japonés o chino:** partir la línea por espacios deja una sola «palabra» enorme que se

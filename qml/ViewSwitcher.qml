@@ -1,7 +1,7 @@
 import QtQuick
 import app.musicplayer
 
-// Selector rápido de la vista (Lomos, Cubeta, Muro) de la sección actual.
+// Selector rápido de la vista (Lomos, Mesa de luz, Cubeta, Muro) de la sección actual.
 Glass {
     id: root
 
@@ -22,6 +22,13 @@ Glass {
             label: "Vista Lomos"
             active: root.view === "lomos"
             onClicked: root.picked("lomos")
+        }
+
+        IconButton {
+            icon: Theme.iconMesa
+            label: "Vista Mesa de luz"
+            active: root.view === "mesa"
+            onClicked: root.picked("mesa")
         }
 
         IconButton {
