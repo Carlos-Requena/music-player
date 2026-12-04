@@ -47,7 +47,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [Resolución del audio y arranque instantáneo](areas/resolucion.md) | Obtiene la URL de audio de cada pista (vía rápida, yt-dlp residente o yt-dlp) con caché y precarga, para que suene en décimas de segundo. | `calidad`, `ytdlp` | [ADR-03](decisions/ADR-03-via-rapida-y-yt-dlp-de-respaldo.md), [ADR-05](decisions/ADR-05-precarga-de-urls.md), [ADR-08](decisions/ADR-08-yt-dlp-residente.md), [ADR-24](decisions/ADR-24-version-de-windows.md), [ADR-25](decisions/ADR-25-yt-dlp-residente-en-windows.md) |
 | [Sesión de YouTube Music](areas/sesion.md) | Iniciar sesión (ventana propia o cookies del navegador), guardar solo las cookies de youtube.com y firmar las peticiones con SAPISIDHASH. | — | [ADR-07](decisions/ADR-07-inicio-de-sesion-en-proceso-aparte.md), [ADR-24](decisions/ADR-24-version-de-windows.md) |
 | [Ventana y navegación](areas/ventana.md) | Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho. | `panel`, `sonando`, `sonandoTitulo`, `caratulaCalidad`, `caratulaAnimada`, `zenRespiracion`, `zenRitmo` | [ADR-10](decisions/ADR-10-mini-reproductor-oculta-la-ventana.md), [ADR-21](decisions/ADR-21-caratula-animada-de-apple-music.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md) |
-| [Vistas de las secciones](areas/vistas.md) | Muro y Mesa de luz fijadas por sección (con Lomos y Cubeta disponibles para pruebas), sin selector de cambio en la interfaz. | `caratulas`, `brillo` | [ADR-14](decisions/ADR-14-lomos-con-matrices-propias.md), [ADR-22](decisions/ADR-22-explorar-por-categorias-con-recomendados.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md) |
+| [Vistas de las secciones](areas/vistas.md) | Muro fijo en la mayoría de secciones; Playlists y Álbumes eligen en Opciones › Vistas entre Baldas (por defecto), Lomos y Mesa de luz. | `vistaColecciones`, `caratulas`, `brillo` | [ADR-14](decisions/ADR-14-lomos-con-matrices-propias.md), [ADR-22](decisions/ADR-22-explorar-por-categorias-con-recomendados.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md) |
 <!-- /generado -->
 
 ## Archivo → área
@@ -63,6 +63,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`qml/AlbumFocalHero.qml`](../qml/AlbumFocalHero.qml) | [Detalle e inspeccionar](areas/detalle.md) |
 | [`qml/Ambient.qml`](../qml/Ambient.qml) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`qml/ArtistHero.qml`](../qml/ArtistHero.qml) | [Detalle e inspeccionar](areas/detalle.md) |
+| [`qml/BaldasView.qml`](../qml/BaldasView.qml) | [Vistas de las secciones](areas/vistas.md) |
 | [`qml/Catalog.qml`](../qml/Catalog.qml) | [Catálogo de YouTube Music](areas/catalogo.md) |
 | [`qml/CategoriasView.qml`](../qml/CategoriasView.qml) | [Vistas de las secciones](areas/vistas.md) |
 | [`qml/CategoryBar.qml`](../qml/CategoryBar.qml) | [Catálogo de YouTube Music](areas/catalogo.md) |
@@ -214,6 +215,7 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 | `rioFlujo` | Flujo del Río Cromático (apariencia) | [Historia musical](areas/historia.md) |
 | `sonando` | Pantalla Sonando (vistas) | [Ventana y navegación](areas/ventana.md) |
 | `sonandoTitulo` | Título en Sonando (vistas) | [Ventana y navegación](areas/ventana.md) |
+| `vistaColecciones` | Vista de Álbumes y Playlists (vistas) | [Vistas de las secciones](areas/vistas.md) |
 | `ytdlp` | yt-dlp residente (reproduccion) | [Resolución del audio y arranque instantáneo](areas/resolucion.md) |
 | `zenRespiracion` | Respiración en Zen (apariencia) | [Ventana y navegación](areas/ventana.md) |
 | `zenRitmo` | Ritmo de la respiración (apariencia) | [Ventana y navegación](areas/ventana.md) |

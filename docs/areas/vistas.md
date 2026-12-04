@@ -1,24 +1,27 @@
 ---
 area: vistas
 titulo: Vistas de las secciones
-resumen: Muro y Mesa de luz fijadas por sección (con Lomos y Cubeta disponibles para pruebas), sin selector de cambio en la interfaz.
-archivos: [qml/SectionView.qml, qml/MuroView.qml, qml/CategoriasView.qml, qml/LomosView.qml, qml/MesaView.qml, qml/CubetaView.qml, qml/ViewSwitcher.qml]
-opciones: [caratulas, brillo]
+resumen: Muro fijo en la mayoría de secciones; Playlists y Álbumes eligen en Opciones › Vistas entre Baldas (por defecto), Lomos y Mesa de luz.
+archivos: [qml/SectionView.qml, qml/MuroView.qml, qml/CategoriasView.qml, qml/LomosView.qml, qml/BaldasView.qml, qml/MesaView.qml, qml/CubetaView.qml, qml/ViewSwitcher.qml]
+opciones: [vistaColecciones, caratulas, brillo]
 adr: [ADR-14, ADR-22, ADR-23, ADR-26]
 ---
 
 # Vistas de las secciones
 
-Cómo se recorre cada sección. El reparto es fijo por sección (definido en `FIXED_VIEWS` de
-`src/settings.rs`, sin selector rápido, sin tecla `V` ni filas de cambio en Opciones).
+Cómo se recorre cada sección. Inicio, Explorar, Me gusta, Historial y Búsqueda usan **Muro** fijo
+(sin selector superior ni tecla `V`); Playlists y Álbumes eligen entre **Baldas** (por defecto),
+**Lomos** y **Mesa de luz** en Opciones › Vistas (`vistaColecciones`, `FIXED_VIEWS` en
+`src/settings.rs`).
 
 ## Qué hace
 
 | Vista | Qué es | Sección |
 |---|---|---|
 | **Muro** | Cuadrícula de carátulas por zonas, la enfocada ampliada; en Explorar, una tarjeta por categoría | Inicio, Explorar, Me gusta, Historial, Búsqueda |
-| **Mesa de luz** | Carátulas esparcidas en dos filas al tresbolillo sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color y las demás le abren un claro, de modo que la anterior y la siguiente se ven enteras; debajo, la regleta de colores | Playlists, Álbumes |
-| **Lomos** | Estantería 3D: la elegida de frente y más grande, sus vecinas giradas hacia ella, el resto como lomos; reflejo en el suelo y halo de color | Solo `--set-vista lomos` |
+| **Baldas** | Pared de hasta tres baldas iluminadas de lomos 3D a la derecha con atril protagonista a la izquierda (sin tapar jamás ningún otro lomo) y regleta de colores con caché debajo | Playlists, Álbumes (por defecto, `vistaColecciones`) |
+| **Lomos** | Estantería 3D: la elegida de frente y más grande, sus vecinas giradas hacia ella, el resto como lomos; reflejo en el suelo y halo de color | Playlists, Álbumes (opción en Opciones › Vistas) |
+| **Mesa de luz** | Carátulas esparcidas en dos filas al tresbolillo sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color y las demás le abren un claro, de modo que la anterior y la siguiente se ven enteras; debajo, la regleta de colores | Playlists, Álbumes (opción en Opciones › Vistas) |
 | **Cubeta** | Discos de uno en uno, como en una caja de tienda | Solo `--set-vista cubeta` |
 
 Tamaño de las carátulas del Muro: opción `caratulas`. Sus esquinas, la opción `esquinas`
@@ -63,10 +66,11 @@ skin.
   el puntero (atenuada en Grafito, omitida en reducido); `LomosView` respeta `Theme.reducedMotion`,
   usa `Theme.animMove`/`Theme.easeOutCurve` y cifras tabulares `tnum`; y `CubetaView` anima `scale`
   en GPU con `tnum` en su contador.
-- **Vistas fijas por sección**, preferencia del propietario ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario)):
-  `FIXED_VIEWS` en `src/settings.rs` fija Muro en Inicio, Explorar, Me gusta, Historial y Búsqueda,
-  y Mesa de luz en Playlists y Álbumes, sin selector para cambiarlas en la interfaz (`set_vista`
-  solo actúa en memoria para pruebas con `--set-vista`).
+- **Vistas por sección**, preferencia del propietario ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario)):
+  `FIXED_VIEWS` en `src/settings.rs` fija Muro en Inicio, Explorar, Me gusta, Historial y Búsqueda
+  sin selector rápido en la barra ni tecla `V`; Playlists y Álbumes eligen en Opciones › Vistas
+  (`vistaColecciones`) entre **Baldas** (por defecto), **Lomos** y **Mesa de luz** (`set_vista`
+  queda solo en memoria para pruebas con `--set-vista`).
 - **Contrato de una vista:** propiedad `zonas`, `currentItem` y `signal activated(var item)`; si
   sigue el puntero, `signal hinted(var item, bool on)` (al entrar y salir de un elemento) para que
   la ventana lo precargue.
@@ -118,6 +122,18 @@ skin.
 - Anillo: la caja `k` muestra el elemento `at = k + ring · round((pos − k) / ring)`; al avanzar
   uno solo cambia de elemento la caja que sale por un extremo, ya fuera de la vista.
 
+### Pared de baldas (`BaldasView.qml`)
+
+- **Sin bloquear ningún disco:** separa la carátula protagonista a la izquierda (atril de hasta
+  340 px con halo ambiental, título, subtítulo, «Abrir» e «Inspeccionar») de la pared de hasta tres
+  baldas iluminadas a la derecha (`shelfCount`: 1, 2 o 3 según tamaño de la colección), con
+  desplazamiento horizontal suave si una balda rebasa el ancho disponible.
+- **Lomos 3D ligeros y con caché compartida:** cada lomo se pinta en GPU con iluminación lateral,
+  reflejo en el cristal de la balda y su color sacado de `AppSettings.tintes()`
+  (`<caché>/musicplayer/tintes.json`, compartido con Mesa de luz), sin cargar decenas de imágenes ni
+  crear sondas por elemento. Al elegir un lomo, se eleva levemente, abre 5 px a sus dos contiguos e
+  ilumina la balda bajo él; `↑`/`↓` saltan entre baldas y `←`/`→` recorren cada balda.
+
 ### Mesa de luz
 
 - Cada carta es un plano proyectado con su matriz 4×4 (`cardMatrix`: giro fijo sobre la mesa,
@@ -165,6 +181,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 | `qml/MuroView.qml` | Cuadrícula por zonas |
 | `qml/CategoriasView.qml` | Explorar en Muro: una tarjeta por categoría, con brillo al pasar el ratón |
 | `qml/LomosView.qml` | Estantería 3D |
+| `qml/BaldasView.qml` | Pared de hasta tres baldas de lomos con atril lateral y regleta de colores |
 | `qml/MesaView.qml` | Mesa de luz en perspectiva con regleta de colores |
 | `qml/CubetaView.qml` | Discos de uno en uno |
 | `qml/ViewSwitcher.qml` | Selector rápido de vista |
@@ -175,6 +192,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 | Concepto | Símbolo |
 |---|---|
 | Matriz de cada cara | [`faceMatrix`](../../qml/LomosView.qml) |
+| Pared de baldas, atril y salto entre filas | [`shelfCount`](../../qml/BaldasView.qml), [`heroCol`](../../qml/BaldasView.qml), [`stepRow`](../../qml/BaldasView.qml) |
 | Matriz de cada carta y regleta de colores | [`cardMatrix`](../../qml/MesaView.qml), [`regleta`](../../qml/MesaView.qml) |
 | Claro de la elegida y sitio de cada carta en la Mesa | [`slotX`](../../qml/MesaView.qml), [`clearing`](../../qml/MesaView.qml) |
 | Tintes guardados de la regleta | [`tintCache`](../../qml/MesaView.qml), [`tintKey`](../../qml/MesaView.qml) |
@@ -203,7 +221,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, «Mesa de luz» con claro alrededor de la elegida (vecinas siempre visibles), cartas al tresbolillo con aire, esquinas de `Theme.coverRadius`, profundidad por distancia, y regleta con tintes guardados en caché ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-04, nueva vista «Pared de baldas» (`qml/BaldasView.qml`, hasta 3 baldas de lomos 3D con atril protagonista a la izquierda sin bloquear ningún otro disco y regleta con caché compartida) y opción `vistaColecciones` en Opciones › Vistas (`Lomos | Baldas | Mesa de luz`, `Baldas` por defecto); el resto de secciones fijas en Muro sin selector superior ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de
