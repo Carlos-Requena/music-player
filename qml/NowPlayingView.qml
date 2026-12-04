@@ -28,20 +28,93 @@ FocusScope {
 
     signal closeRequested()
 
-    // S22 · Modo Zen: sin letra ni cola, la carátula a la izquierda y el decorado (zona
-    // «sonando») a la derecha. Lo quitan Esc y el mismo botón.
+    // Modo Zen (elegido por el propietario): fuera todo menos la carátula, centrada en la ventana
+    // sobre el fondo ambiente, y una respiración suave mientras suena. Sin decorado, sin barra
+    // ni mascota (las oculta `Main.qml` con `zenShown`), sin letra, cola, título ni botones en
+    // reposo. Al mover el ratón asoma «Salir de Zen» y se esconde tras `zenRevealMs` quieto.
+    // Salen Esc, ese botón y un clic fuera de la carátula (pulsarla sigue haciéndola «latir»).
     property bool zen: false
     property real zenShown: zen ? 1 : 0
     Behavior on zenShown {
         enabled: !Theme.reducedMotion
         NumberAnimation { duration: Theme.animSheet; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOutCurve }
     }
+    // Lo que no es la carátula: 1 fuera de Zen, 0 dentro.
+    readonly property real chrome: 1 - zenShown
+    readonly property int zenRevealMs: 2000
+    property bool zenRevealed: false
+    onZenChanged: zenRevealed = false
+    Timer {
+        id: zenRevealTimer
+        interval: root.zenRevealMs
+        onTriggered: root.zenRevealed = zenButton.hovered
+    }
+    HoverHandler {
+        enabled: root.zen
+        property point last
+        onPointChanged: {
+            const p = point.position
+            if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 2)
+                return
+            last = p
+            root.zenRevealed = true
+            zenRevealTimer.restart()
+        }
+    }
+
+    // Respiración de Zen, acorde a la música: un ciclo orgánico (dos senos de periodos sin
+    // múltiplo común) que mueve la escala de la carátula y el halo. Lo marca el nivel del audio
+    // (`Player.nivel`, que mide mpv solo mientras Zen respira: `Player.medirNivel`), suavizado en
+    // `energy`: en un pasaje tranquilo respira hondo y despacio (~6 s) y poco; en uno fuerte, más
+    // amplio y más deprisa, con un leve pulso en los golpes. Un `Timer` a 20 Hz solo mientras
+    // Zen está a la vista y suena; en pausa la respiración se asienta y el temporizador se para
+    // (0 % CPU). Quieta con movimiento reducido. Opciones: `zenRespiracion` (Suave, por defecto:
+    // leve y ambiental; Marcada; No) y `zenRitmo` (Con la música, por defecto; Pausado: ritmo
+    // fijo y lento, sin medir el nivel).
+    readonly property string breathStyle: AppSettings.opcion("zenRespiracion", AppSettings.revision) || "suave"
+    readonly property bool breathMarked: breathStyle === "marcada"
+    readonly property bool breathFollowsMusic: AppSettings.opcion("zenRitmo", AppSettings.revision) !== "pausado"
+    readonly property bool windowShown: Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
+    readonly property bool breathing: zen && open && visible && windowShown && Player.playing && !Theme.reducedMotion
+                                      && breathStyle !== "no"
+    readonly property bool measuring: breathing && breathFollowsMusic
+    onMeasuringChanged: Player.medirNivel(measuring)
+    Component.onDestruction: Player.medirNivel(false)
+    readonly property real breathDepth: breathMarked ? 0.03 : 0.012
+    property real breathPhase: 0
+    // Nivel suavizado (0–1): sube rápido y baja despacio, como una envolvente.
+    property real energy: 0
+    // Golpe: lo que el nivel instantáneo supera a la envolvente (0–1).
+    property real pulse: 0
+    property real breathAmount: breathing ? 1 : 0
+    Behavior on breathAmount {
+        enabled: !Theme.reducedMotion
+        NumberAnimation { duration: Theme.animSheet * 2; easing.type: Easing.InOutSine }
+    }
+    // De -1 a 1, irregular como un respiro, más amplio cuanto más suena.
+    readonly property real breath: breathAmount > 0.001
+        ? (0.7 * Math.sin(breathPhase) + 0.3 * Math.sin(breathPhase * 1.618 + 0.9)) * breathAmount * (0.35 + 0.65 * energy)
+        : 0
+    readonly property real breathScale: 1 + breathDepth * breath + (breathMarked ? 0.012 : 0.004) * pulse * breathAmount
+    Timer {
+        interval: 50
+        repeat: true
+        running: root.breathing || (root.breathAmount > 0.001 && !Theme.reducedMotion && root.visible)
+        onTriggered: {
+            // Pausado: una energía media fija y sin golpes.
+            const level = !root.breathing ? 0 : root.breathFollowsMusic ? Player.nivel : 0.5
+            root.energy += (level - root.energy) * (level > root.energy ? 0.25 : 0.06)
+            root.pulse += (Math.min(1, Math.max(0, level - root.energy) * 4) * (root.breathFollowsMusic ? 1 : 0) - root.pulse) * 0.5
+            // Suave: de ~8 s (tranquilo) a ~4 s (fuerte) por respiro; Marcada: de ~6 s a ~2 s.
+            root.breathPhase += root.breathMarked ? 0.05 + 0.09 * root.energy : 0.04 + 0.04 * root.energy
+        }
+    }
 
     // S4 · Escucha tranquila: tras `Theme.decorCalmMs` sin mover el ratón ni pulsar teclas con
     // «Sonando» abierta, el decorado aparece en el margen libre (zona «tranquila»). Un solo
     // temporizador de un disparo; se reinicia al mover el ratón (solo si de verdad se movió).
     property bool calm: false
-    readonly property bool calmArmed: open && Player.title !== "" && Theme.decorCalmMs > 0
+    readonly property bool calmArmed: open && !zen && Player.title !== "" && Theme.decorCalmMs > 0
                                       && Theme.decoradoActivoEn("tranquila")
     function wake() {
         calm = false
@@ -137,22 +210,25 @@ FocusScope {
     readonly property real sideMargin: Theme.margin
     readonly property real bottomEdge: height - bottomInset + Theme.gap - sideMargin
     readonly property real sideWidth: big ? Math.max(380, Math.min(460, width * 0.3)) : width * 0.55 - 200
-    readonly property real art: big
+    readonly property real baseArt: big
         ? Math.max(200, Math.min(bottomEdge - artTop - titleSpace, width - 2 * edge - gutter - sideWidth, 1000))
         : Math.max(200, Math.min((height - bottomInset) * 0.68, width * 0.45 - 80, 680))
-    readonly property real groupLeft: Math.max(edge, (width - root.art - gutter - sideWidth) / 2)
-    // Sin letra ni cola, la carátula va al centro.
+    // En Zen, la carátula sola en el centro de la ventana entera (sin barra debajo), con aire
+    // alrededor para la respiración y el halo.
+    readonly property real zenPad: Math.max(64, height * 0.1)
+    readonly property real zenArt: Math.max(200, Math.min(height - 2 * zenPad, width - 2 * edge, 1100))
+    // Lado de la carátula en pantalla, de la disposición normal a la de Zen.
     // (`root.art`: dentro de este archivo, `art` a secas es la carátula, que tiene ese id.)
-    readonly property real artLeft: ((big ? groupLeft : width * 0.45 - root.art) * sideShown
-                                    + (width - root.art) / 2 * (1 - sideShown)) * (1 - zenShown)
-                                    + zenLeft * zenShown
-    // En Zen, carátula y decorado (80 % del lado de la carátula) centrados juntos.
-    readonly property real zenArtWidth: root.art * 0.8
-    readonly property real zenLeft: Math.max(edge, (width - root.art - gutter - zenArtWidth) / 2)
+    readonly property real art: baseArt + (zenArt - baseArt) * zenShown
+    readonly property real groupLeft: Math.max(edge, (width - baseArt - gutter - sideWidth) / 2)
+    // Sin letra ni cola (o en Zen), la carátula va al centro.
+    readonly property real artLeft: ((big ? groupLeft : width * 0.45 - baseArt) * sideShown
+                                    + (width - baseArt) / 2 * (1 - sideShown)) * (1 - zenShown)
+                                    + (width - root.art) / 2 * zenShown
     readonly property real artRight: artLeft + root.art
     // Esquinas de la carátula (opción `esquinas`).
     readonly property real artRadius: Theme.coverRadius(root.art)
-    readonly property real sideX: (big ? groupLeft + root.art + gutter : width * 0.45 + 100) + 60 * (1 - sideShown)
+    readonly property real sideX: (big ? groupLeft + baseArt + gutter : width * 0.45 + 100) + 60 * (1 - sideShown)
     readonly property real tabsHeight: Theme.hit + 8
     // Pestaña de la derecha. Sin letra solo existe «Cola».
     property string tab: "letra"
@@ -169,7 +245,7 @@ FocusScope {
     }
     // Letra/Cola: en «grande», a la altura de la carátula; en «clásica», del borde a la barra.
     readonly property real sideTop: big ? artTop : sideMargin
-    readonly property real sideBottom: big ? artTop + root.art : bottomEdge
+    readonly property real sideBottom: big ? artTop + baseArt : bottomEdge
     readonly property bool hasLyrics: Catalog.lyrics.length > 0
     // Carátula grande (opción `caratulaCalidad`): «Máxima» (por defecto) la pide al tamaño que
     // ocupa en pantalla, en píxeles físicos, entre 1200 y 2400 y en escalones de 400 para no
@@ -180,7 +256,7 @@ FocusScope {
     readonly property bool maxCover: AppSettings.opcion("caratulaCalidad", AppSettings.revision) !== "alta"
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     readonly property int bigPixels: maxCover
-        ? Math.max(1200, Math.min(2400, Math.ceil(root.art * dpr / 400) * 400))
+        ? Math.max(1200, Math.min(2400, Math.ceil(Math.max(baseArt, zenArt) * dpr / 400) * 400))
         : 1200
     readonly property string bigThumb: {
         const video = Player.thumb.match(/^https:\/\/i\.ytimg\.com\/vi\/([^\/]+)\//)
@@ -191,15 +267,21 @@ FocusScope {
 
     // Carátula animada de Apple Music (opción `caratulaAnimada`, desactivada por defecto): con la
     // pantalla a la vista se pide la de lo que suena (`Player.buscarAnimada`, que no repite una
-    // pista ya pedida) y, si llega, un vídeo en bucle tapa la carátula fija.
+    // pista ya pedida) y, si llega, un vídeo en bucle tapa la carátula fija. `Qt.callLater` agrupa
+    // los cambios seguidos de `load()` (index, title, artist) en una sola petición coherente.
     readonly property bool animated: AppSettings.opcion("caratulaAnimada", AppSettings.revision) === "si"
     readonly property bool wantsAnimated: animated && root.visible && Player.title !== ""
-    onWantsAnimatedChanged: if (wantsAnimated) Player.buscarAnimada()
+    function requestAnimated() {
+        if (wantsAnimated)
+            Qt.callLater(() => { if (root.wantsAnimated) Player.buscarAnimada() })
+    }
+    onWantsAnimatedChanged: requestAnimated()
     Connections {
         target: Player
         enabled: root.wantsAnimated
-        function onTitleChanged() { Player.buscarAnimada() }
-        function onArtistChanged() { Player.buscarAnimada() }
+        function onIndexChanged() { root.requestAnimated() }
+        function onTitleChanged() { root.requestAnimated() }
+        function onArtistChanged() { root.requestAnimated() }
     }
 
     // Arriba del todo, tapa la ventana entera: lo de debajo no hace falta pintarlo.
@@ -234,7 +316,7 @@ FocusScope {
         minHeight: 60
         smoothLevel: false
         strength: Math.min(0.75, (1 - root.shown) / 0.25 * 0.75) * Theme.decoradoOpacidad("sonando", 1, 1)
-        wanted: root.dragging
+        wanted: root.dragging && !root.zen
     }
 
     // El mismo fondo ambiente que el resto de secciones, teñido por la carátula. Fuera de `sheet`
@@ -374,6 +456,9 @@ FocusScope {
                 root.finishDrag(velocityY)
             } else if (tapTriggersBeat) {
                 root.beat()
+            } else if (root.zen) {
+                // En Zen, un clic fuera de la carátula sale de Zen.
+                root.zen = false
             }
         }
 
@@ -404,6 +489,11 @@ FocusScope {
         TapHandler {
             acceptedButtons: Qt.AllButtons
             gesturePolicy: TapHandler.ReleaseWithinBounds
+            // En Zen, un clic fuera de la carátula (aquí, abajo) sale de Zen.
+            onTapped: (eventPoint, button) => {
+                if (root.zen && button === Qt.LeftButton)
+                    root.zen = false
+            }
         }
         MouseArea {
             anchors.fill: parent
@@ -429,6 +519,8 @@ FocusScope {
         IconButton {
             x: Theme.margin
             y: 20
+            opacity: root.chrome
+            visible: opacity > 0.01
             icon: Theme.iconDown
             label: "Cerrar la pantalla Sonando"
             solid: true
@@ -438,6 +530,8 @@ FocusScope {
         SectionLabel {
             x: root.artRight - root.art / 2 - width / 2
             y: 34
+            opacity: root.chrome
+            visible: opacity > 0.01
             text: "Sonando"
         }
 
@@ -448,20 +542,25 @@ FocusScope {
             x: root.artLeft
             width: root.art
             height: root.art + root.titleSpace
-            y: root.big ? root.artTop : Math.max(96, (root.height - root.bottomInset - height) / 2 + 42)
+            // En Zen, centrada en el alto de la ventana entera.
+            y: (root.big ? root.artTop : Math.max(96, (root.height - root.bottomInset - height) / 2 + 42)) * root.chrome
+               + (root.height - root.art) / 2 * root.zenShown
 
             // Halo del color de la carátula detrás de ella. En el ambiente «Plano» no: es un
             // degradado más.
+            // En Zen respira con la carátula: crece y se aviva un poco al inspirar.
             RectangularShadow {
                 visible: !Theme.ambientFlat
                 x: art.x
                 y: art.y + root.art * 0.04
                 width: root.art
                 height: root.art
+                scale: root.breathScale
                 radius: root.artRadius
-                blur: root.art * 0.18
-                spread: root.art * 0.02
+                blur: root.art * (0.18 + 0.03 * root.breath)
+                spread: root.art * (0.02 + 0.01 * root.breath)
                 color: Qt.rgba(Math.min(1, tint.tint.r * 1.4), Math.min(1, tint.tint.g * 1.4), Math.min(1, tint.tint.b * 1.4), 0.85)
+                opacity: 1 - 0.12 * root.zenShown * (1 - root.breath)
             }
 
             Item {
@@ -469,7 +568,7 @@ FocusScope {
                 x: (parent.width - width) / 2
                 width: root.art
                 height: root.art
-                scale: (0.94 + 0.06 * root.shown) * root.beatScale
+                scale: (0.94 + 0.06 * root.shown) * root.beatScale * root.breathScale
 
                 // Mientras llega la grande (a máxima calidad tarda hasta un segundo la primera
                 // vez), la de la barra de reproducción ampliada: es la misma URL y el mismo
@@ -502,7 +601,7 @@ FocusScope {
                     anchors.margins: root.art * 0.06
                     zona: "arranque"
                     align: Qt.AlignHCenter
-                    wanted: root.visible && Player.title === ""
+                    wanted: root.visible && Player.title === "" && !root.zen
                 }
 
                 // Carátula animada: solo existe con la pantalla a la vista y un vídeo para lo que
@@ -582,7 +681,8 @@ FocusScope {
 
             Column {
                 id: info
-                visible: root.showTitle
+                visible: root.showTitle && opacity > 0.01
+                opacity: root.chrome
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: root.art + 28
                 width: parent.width + 56
@@ -613,38 +713,48 @@ FocusScope {
         // S2 · Margen libre (disposición Grande): el grupo carátula + letra va centrado y deja un
         // margen a la derecha; si mide al menos 220 px, la figura (zona «sonando») ocupa ese
         // margen, del alto de la carátula, pegada abajo. Con el panel cerrado, al lado derecho de
-        // la carátula centrada. S4: tras un rato sin tocar nada, sube (zona «tranquila»). S22: en
-        // Zen, a la derecha de la carátula. Nunca detrás de la letra: se mide el hueco real.
+        // la carátula centrada. S4: tras un rato sin tocar nada, sube (zona «tranquila»). Nunca
+        // detrás de la letra: se mide el hueco real. En Zen no hay decorado.
         Decorado {
             id: marginArt
-            readonly property real freeLeft: root.zenShown > 0.5 ? root.artRight + root.gutter
-                : root.sideShown > 0.5 ? root.sideX + root.sideWidth + 24 : root.artRight + 24
+            readonly property real freeLeft: root.sideShown > 0.5 ? root.sideX + root.sideWidth + 24 : root.artRight + 24
             readonly property bool roomy: root.width - Theme.margin - freeLeft >= 220
             x: freeLeft
             width: Math.max(0, root.width - Theme.margin - freeLeft)
-            y: root.big || root.zen ? root.artTop : column.y
-            height: root.art
-            zona: root.calm && !root.zen && Theme.decoradoActivoEn("tranquila") ? "tranquila" : "sonando"
-            align: root.zen ? Qt.AlignLeft : Theme.decorAlign
-            maxHeight: root.zen ? root.art : 0
+            y: root.big ? root.artTop : column.y
+            height: root.baseArt
+            zona: root.calm && Theme.decoradoActivoEn("tranquila") ? "tranquila" : "sonando"
+            align: Theme.decorAlign
             minHeight: 160
-            base: root.zen ? 0.95 : root.calm ? 0.62 : root.sideShown > 0.5 ? 0.35 : 0.42
-            cap: root.zen ? 1 : 0.62
+            base: root.calm ? 0.62 : root.sideShown > 0.5 ? 0.35 : 0.42
+            cap: 0.62
             edge: 0.1
-            wanted: root.visible && Player.title !== "" && (root.big || root.zen) && roomy
-                    && (root.zen || root.calm || Theme.decoradoActivoEn("sonando"))
+            wanted: root.visible && !root.zen && Player.title !== "" && root.big && roomy
+                    && (root.calm || Theme.decoradoActivoEn("sonando"))
         }
 
-        // Botón discreto «Zen» arriba a la derecha (S22).
+        // Botón discreto «Zen» arriba a la derecha (S22). En Zen solo asoma al mover el ratón.
         PillButton {
-            visible: Player.title !== ""
+            id: zenButton
+            readonly property bool hovered: zenHover.hovered
+            visible: Player.title !== "" && opacity > 0.01
+            opacity: !root.zen || root.zenRevealed || hovered ? 1 : 0
+            Behavior on opacity {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animNormal
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
             anchors.right: parent.right
             anchors.rightMargin: Theme.margin
             y: 20
             icon: Theme.iconSparkle
             text: root.zen ? "Salir de Zen" : "Zen"
-            Accessible.description: "Oculta la letra y la cola; Esc vuelve"
+            Accessible.description: "Deja solo la carátula; Esc o un clic fuera de ella vuelven"
             onClicked: root.zen = !root.zen
+            HoverHandler { id: zenHover }
         }
 
         // ---- Derecha: pestañas Letra (solo si la hay) y Cola ----

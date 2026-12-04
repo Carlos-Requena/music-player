@@ -37,6 +37,9 @@ pub enum Event {
     Ended,
     /// mpv no pudo abrir o reproducir la pista.
     Failed,
+    /// Nivel del audio que suena, de 0 (silencio) a 1 (muy fuerte); solo llega mientras se
+    /// pide con `Mpv::watch_level`.
+    Level(f64),
 }
 
 /// Frecuencias (Hz) de las diez bandas del ecualizador: una por octava, como los clásicos.
@@ -47,6 +50,31 @@ pub const EQ_LIMIT: f64 = 12.0;
 /// Cadena de filtros de audio de mpv (`af`) que piden el ecualizador y el amplificador; vacía
 /// si no hay ninguno. La pone `settings` y la aplica `Player` al arrancar mpv y al cambiarla.
 static EFFECTS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// Medidor de nivel que va siempre al final de los filtros de audio, con su etiqueta: así la
+/// respiración del modo Zen lee el nivel (`af-metadata/nivel`) sin cambiar `af` en caliente,
+/// que reiniciaría la cadena del ecualizador. Mide cada 4 bloques de audio (~12 veces por
+/// segundo); mpv solo lo manda por el socket mientras se observa.
+const LEVEL_METER: &str = "@nivel:lavfi=[astats=metadata=1:reset=4:measure_perchannel=none:measure_overall=RMS_level]";
+
+/// La cadena de efectos (`effects_chain`, puede estar vacía) con el medidor de nivel detrás.
+pub fn with_meter(chain: &str) -> String {
+    if chain.is_empty() {
+        LEVEL_METER.to_owned()
+    } else {
+        format!("{chain},{LEVEL_METER}")
+    }
+}
+
+/// Nivel de 0 a 1 a partir del RMS en dB que da el medidor: -36 dB (casi silencio) es 0 y
+/// -6 dB (un pasaje muy fuerte) es 1. El silencio total (`-inf`) también es 0.
+pub fn level_from_db(db: f64) -> f64 {
+    if db.is_finite() {
+        ((db + 36.0) / 30.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
 
 /// Cadena de filtros para unas ganancias por banda (dB, en el orden de `EQ_BANDS`; las que
 /// falten cuentan como 0) y un amplificador (dB). Las bandas a 0 no se añaden; si algo sube el
@@ -162,6 +190,9 @@ const NO_MPV: &str = "no se encuentra mpv";
 #[cfg(windows)]
 const NO_MPV: &str = "no se encuentra mpv.exe (instala la app o ponlo junto al programa o en el PATH)";
 
+/// Identificador de la observación del nivel (las demás propiedades usan del 1 al 5).
+const LEVEL_ID: u64 = 6;
+
 pub struct Mpv {
     child: Child,
     socket: Ipc,
@@ -256,9 +287,20 @@ impl Mpv {
         self.command(json!(["set_property", "loop-file", if on { "inf" } else { "no" }]))
     }
 
-    /// Pone los filtros de audio (`af`): la cadena de `effects_chain`, o vacía para quitarlos.
+    /// Pone los filtros de audio (`af`): la cadena de `effects_chain` (vacía si no hay efectos)
+    /// y, siempre, el medidor de nivel detrás.
     pub fn set_effects(&mut self, chain: &str) -> io::Result<()> {
-        self.command(json!(["set_property", "af", chain]))
+        self.command(json!(["set_property", "af", with_meter(chain)]))
+    }
+
+    /// Empieza o deja de mandar el nivel del audio (`Event::Level`). Mientras no se pide, mpv no
+    /// escribe nada en el socket por él.
+    pub fn watch_level(&mut self, on: bool) -> io::Result<()> {
+        if on {
+            self.command(json!(["observe_property", LEVEL_ID, "af-metadata/nivel"]))
+        } else {
+            self.command(json!(["unobserve_property", LEVEL_ID]))
+        }
     }
 
     /// Volumen de 0 a 100.
@@ -398,6 +440,15 @@ fn read_events(socket: Ipc, on_event: impl Fn(Event)) {
                             }
                         }
                     }
+                    Some("af-metadata/nivel") => {
+                        // `{"lavfi.astats.Overall.RMS_level": "-23.6"}`; al parar, null.
+                        let db = data
+                            .get("lavfi.astats.Overall.RMS_level")
+                            .and_then(Value::as_str)
+                            .and_then(|db| db.parse::<f64>().ok())
+                            .unwrap_or(f64::NEG_INFINITY);
+                        on_event(Event::Level(level_from_db(db)));
+                    }
                     _ => {}
                 }
             }
@@ -420,7 +471,7 @@ fn read_events(socket: Ipc, on_event: impl Fn(Event)) {
 
 #[cfg(test)]
 mod tests {
-    use super::{effects_chain, Message};
+    use super::{effects_chain, level_from_db, with_meter, Message};
 
     #[test]
     fn sin_efectos_no_hay_filtros() {
@@ -439,6 +490,13 @@ mod tests {
     #[test]
     fn solo_recortes_sin_limitador_y_limites() {
         assert_eq!(effects_chain(&[-4.0], 0.0), "lavfi=[equalizer=f=31:t=o:w=1:g=-4.0]");
+        // El medidor de nivel va siempre, detrás de los efectos o solo.
+        assert_eq!(level_from_db(-36.0), 0.0);
+        assert_eq!(level_from_db(f64::NEG_INFINITY), 0.0);
+        assert!((level_from_db(-21.0) - 0.5).abs() < 1e-9);
+        assert_eq!(level_from_db(0.0), 1.0);
+        assert!(with_meter("").starts_with("@nivel:lavfi=[astats"));
+        assert!(with_meter("lavfi=[x]").starts_with("lavfi=[x],@nivel:"));
         assert!(effects_chain(&[40.0], 99.0).contains("g=12.0"));
         assert!(effects_chain(&[40.0], 99.0).contains("volume=12.0dB"));
     }

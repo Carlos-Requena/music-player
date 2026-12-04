@@ -64,6 +64,8 @@ pub mod qobject {
         #[qproperty(QString, animada)]
         /// La radio está pidiendo más canciones (la cola lo enseña con una fila discreta).
         #[qproperty(bool, radio_loading)]
+        /// Nivel del audio que suena (0–1), solo mientras lo pide `medir_nivel`; si no, 0.
+        #[qproperty(f64, nivel)]
         type Player = super::PlayerRust;
 
         /// Reproduce un elemento del catálogo (JSON de `ytm::Item`): una canción con
@@ -126,6 +128,11 @@ pub mod qobject {
         /// Vuelve a aplicar el ecualizador y el amplificador (tras cambiarlos en Opciones).
         #[qinvokable]
         fn apply_effects(self: Pin<&mut Player>);
+
+        /// Empieza o deja de medir el nivel del audio (`nivel`): la respiración del modo Zen lo
+        /// pide solo mientras respira, para no mandar nada por el socket de mpv el resto del tiempo.
+        #[qinvokable]
+        fn medir_nivel(self: Pin<&mut Player>, on: bool);
 
         /// Cambia el volumen (0–100).
         #[qinvokable]
@@ -230,10 +237,13 @@ pub struct PlayerRust {
     radio_more: Option<String>,
     /// Ya se están pidiendo más canciones de la radio.
     radio_loading: bool,
+    nivel: f64,
+    /// La interfaz pidió el nivel (`medir_nivel`): se vuelve a pedir si mpv arranca después.
+    nivel_on: bool,
     /// Cambia con cada pista o búsqueda de carátula animada; descarta las respuestas viejas.
     animada_token: u64,
-    /// Pista (título y artista) cuya carátula animada ya se pidió.
-    animada_pedida: Option<(String, String)>,
+    /// Pista (título, artista y `video_id`) cuya carátula animada ya se pidió.
+    animada_pedida: Option<(String, String, String)>,
     /// Pistas de la lista temporal (`temporal` es su JSON).
     temporal_tracks: Vec<Track>,
     /// Escucha que se está registrando en la cuenta (opción `historial`).
@@ -442,6 +452,8 @@ impl Default for PlayerRust {
             animada: QString::default(),
             radio_more: None,
             radio_loading: false,
+            nivel: 0.0,
+            nivel_on: false,
             animada_token: 0,
             animada_pedida: None,
             temporal_tracks: Vec::new(),
@@ -860,6 +872,19 @@ impl qobject::Player {
         }
     }
 
+    fn medir_nivel(mut self: Pin<&mut Self>, on: bool) {
+        if self.nivel_on == on {
+            return;
+        }
+        self.as_mut().rust_mut().nivel_on = on;
+        if let Some(mpv) = self.as_mut().rust_mut().mpv.as_mut() {
+            let _ = mpv.watch_level(on);
+        }
+        if !on {
+            self.set_nivel(0.0);
+        }
+    }
+
     fn change_volume(mut self: Pin<&mut Self>, volume: f64) {
         let volume = volume.clamp(0.0, 100.0);
         if let Some(mpv) = self.as_mut().rust_mut().mpv.as_mut() {
@@ -1162,9 +1187,10 @@ impl qobject::Player {
         match engine {
             Ok(mut mpv) => {
                 let _ = mpv.set_volume(*self.volume());
-                let effects = crate::audio::effects();
-                if !effects.is_empty() {
-                    let _ = mpv.set_effects(&effects);
+                // Siempre: aunque no haya efectos, el medidor de nivel va detrás.
+                let _ = mpv.set_effects(&crate::audio::effects());
+                if self.nivel_on {
+                    let _ = mpv.watch_level(true);
                 }
                 if *self.repetir_una() {
                     let _ = mpv.set_loop_file(true);
@@ -1192,11 +1218,14 @@ impl qobject::Player {
         let saltada = !std::mem::take(&mut self.as_mut().rust_mut().fin_natural);
         self.as_mut().cerrar_escucha(saltada);
         self.as_mut().end_listen();
+        // Limpia la animada ANTES de emitir `index`/`title`/`artist`: sus señales disparan
+        // `buscar_animada` desde QML y, si se limpiara después, el cambio de `animada_token`
+        // descartaría el resultado recién pedido.
+        self.as_mut().clear_animada();
         self.as_mut().set_index(index as i32);
         self.as_mut().set_title(QString::from(&track.title));
         self.as_mut().set_artist(QString::from(&track.artist));
         self.as_mut().set_thumb(QString::from(&track.thumb));
-        self.as_mut().clear_animada();
         self.as_mut().set_duration(track.duration);
         self.as_mut().set_position(0.0);
         self.as_mut().set_loading(true);
@@ -1302,12 +1331,13 @@ impl qobject::Player {
             .and_then(|index| self.tracks.get(index))
             .map(|track| track.video_id.clone())
             .unwrap_or_default();
-        let pista = Some((title.clone(), artist.clone()));
+        let pista = Some((title.clone(), artist.clone(), video_id.clone()));
         if self.animada_pedida == pista {
             return;
         }
+        let token = self.animada_token + 1;
+        self.as_mut().rust_mut().animada_token = token;
         self.as_mut().rust_mut().animada_pedida = pista;
-        let token = self.animada_token;
         let qt = self.qt_thread();
         thread::spawn(move || {
             let found = crate::animada::find(&title, &artist, &video_id);
@@ -1364,6 +1394,11 @@ impl qobject::Player {
             }
             Event::Duration(duration) if duration > 0.0 => self.set_duration(duration),
             Event::Duration(_) => {}
+            Event::Level(nivel) => {
+                if self.nivel_on {
+                    self.set_nivel(nivel);
+                }
+            }
             Event::Codec(codec) => {
                 let rust = self.as_mut().rust_mut();
                 rust.get_mut().codec = codec;

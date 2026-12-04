@@ -24,9 +24,25 @@ Item {
         videoOutput: output
         // Se mueve mientras suena la música; en pausa, se queda quieto (no gasta CPU).
         readonly property bool run: Player.playing
-        onRunChanged: run ? play() : pause()
-        // El archivo llega después de crearse (lo pone el `Loader` de «Sonando»).
-        onSourceChanged: if (run) play()
+        function sync() {
+            if (source.toString() === "")
+                return
+            if (run) {
+                if (playbackState !== MediaPlayer.PlayingState)
+                    play()
+            } else if (playbackState === MediaPlayer.PlayingState) {
+                pause()
+            }
+        }
+        Component.onCompleted: sync()
+        onRunChanged: sync()
+        // El archivo llega después de crearse (lo pone el `Loader` de «Sonando») y en macOS puede
+        // terminar de cargarse tras `play()`: `onMediaStatusChanged` garantiza el arranque.
+        onSourceChanged: sync()
+        onMediaStatusChanged: {
+            if (mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia)
+                sync()
+        }
         onPlaybackStateChanged: if (playbackState !== MediaPlayer.StoppedState) root.opacity = 1
         onErrorOccurred: (error, message) => console.warn("animada:", message)
     }
