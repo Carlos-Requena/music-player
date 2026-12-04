@@ -66,7 +66,10 @@ jobs:
       - name: Instalar Qt
         if: steps.cache-qt.outputs.cache-hit != 'true'
         run: |
-          pip install aqtinstall
+          # aqtinstall 3.3.0 (PyPI) aún busca la carpeta común de cada versión; desde Qt 6.11 el
+          # repositorio tiene una por arquitectura (qt6_6121_msvc2022_64). Commit de aqtinstall que
+          # ya lo entiende; cámbialo por la versión de PyPI cuando salga la 3.3.1 o posterior.
+          pip install "aqtinstall @ git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
           aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -m qtmultimedia qtshadertools -O C:\Qt
       - name: Inno Setup
         run: |

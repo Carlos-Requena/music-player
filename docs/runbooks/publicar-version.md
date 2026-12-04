@@ -51,5 +51,6 @@ cambia y yt-dlp deja de funcionar, basta con publicar una versión nueva.
 |---|---|
 | «La etiqueta vX no coincide con la versión de Cargo.toml» | Borra la etiqueta (`git push origin :refs/tags/vX` y `git tag -d vX`), corrige `Cargo.toml` y vuelve al paso 4. |
 | Windows: `aqt` no encuentra Qt | Esa versión ya no está en el repositorio de Qt: cambia `QT_VERSION` en el workflow (`aqt list-qt windows desktop`). |
+| Windows: «Failed to locate XML data for Qt version» | El aqtinstall instalado no entiende la carpeta por arquitectura del repositorio de Qt (`qt6_<v>_msvc2022_64`); el workflow fija un commit de aqtinstall que sí: actualízalo si vuelve a pasar. |
 | macOS: «La app sigue enlazando bibliotecas de fuera» | `macdeployqt` no copió algo de Homebrew: la lista dice qué; añade su fórmula a los `-libpath` de `crear-app-macos.sh`. |
 | Ya existe una publicación con esa etiqueta | `gh release create` no la pisa: borra el borrador viejo en Releases y relanza el workflow (Re-run jobs). |
