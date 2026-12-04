@@ -103,12 +103,13 @@ pub mod qobject {
     }
 }
 
-/// Vista fija de cada sección (sin selector en la interfaz).
+/// Vista fija de cada sección; Playlists y Álbumes se eligen en Opciones (`vistaColecciones`:
+/// «baldas» por defecto, «lomos» o «mesa»).
 const FIXED_VIEWS: &[(&str, &str)] = &[
     ("inicio", "muro"),
     ("explorar", "muro"),
-    ("playlists", "mesa"),
-    ("albumes", "mesa"),
+    ("playlists", "baldas"),
+    ("albumes", "baldas"),
     ("megusta", "muro"),
     ("historial", "muro"),
     ("buscar", "muro"),
@@ -483,9 +484,23 @@ impl Default for AppSettingsRust {
 impl qobject::AppSettings {
     fn vista(&self, seccion: &QString, _revision: i32) -> QString {
         let seccion = seccion.to_string();
-        let chosen = self.vistas_sesion.get(&seccion).map(String::as_str).or_else(|| {
-            FIXED_VIEWS.iter().find(|(name, _)| *name == seccion).map(|(_, view)| *view)
-        });
+        let chosen = self
+            .vistas_sesion
+            .get(&seccion)
+            .map(String::as_str)
+            .or_else(|| {
+                if matches!(seccion.as_str(), "playlists" | "albumes") {
+                    match self.opciones.get("vistaColecciones").map(String::as_str) {
+                        Some("baldas") => Some("baldas"),
+                        Some("mesa") => Some("mesa"),
+                        Some("lomos") => Some("lomos"),
+                        _ => None,
+                    }
+                } else {
+                    None
+                }
+            })
+            .or_else(|| FIXED_VIEWS.iter().find(|(name, _)| *name == seccion).map(|(_, view)| *view));
         QString::from(chosen.unwrap_or("muro"))
     }
 

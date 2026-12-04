@@ -17,6 +17,7 @@ const QML_FILES: &[&str] = &[
     "qml/MuroView.qml",
     "qml/CategoriasView.qml",
     "qml/LomosView.qml",
+    "qml/BaldasView.qml",
     "qml/MesaView.qml",
     "qml/CubetaView.qml",
     "qml/NowPlayingPanel.qml",
