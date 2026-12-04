@@ -21,7 +21,7 @@ Glass {
         Tabs {
             id: tabs
             navigate: true
-            tabs: Catalog.sections.map(section => ({ id: section.id, label: section.label }))
+            tabs: Catalog.sections.map(section => ({ id: section.id, label: Theme.t(section.label) }))
             current: root.current
             onPicked: id => root.selected(id)
         }
@@ -45,7 +45,7 @@ Glass {
             }
 
             Accessible.role: Accessible.Button
-            Accessible.name: "Modo incógnito activo, pulsar para desactivar"
+            Accessible.name: Theme.t("Modo incógnito activo, pulsar para desactivar")
             Accessible.onPressAction: Historia.setIncognito(false)
             Keys.onReturnPressed: Historia.setIncognito(false)
             Keys.onSpacePressed: Historia.setIncognito(false)

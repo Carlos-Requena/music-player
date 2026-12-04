@@ -10,7 +10,7 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
-## Hoja de ruta hacia `v1.0.0` · rama `feature/hito-3-ci-y-empaquetado`
+## Hoja de ruta hacia `v1.0.0` · rama `feature/hito-4-idiomas-y-traduccion-letra`
 
 - **Objetivo:** llevar la aplicación a `v1.0.0` en macOS, Windows y Linux/CachyOS según el plan de
   [ROADMAP.md](ROADMAP.md), avanzando hito por hito.
@@ -22,19 +22,18 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
     Álbumes y Playlists (`vistaColecciones`), y estilo visual **Píldoras** (`FocalTrackPill`) en
     detalle de álbumes y playlists sin carrusel móvil.
   - Traducir la interfaz a inglés y japonés; traducción/romaji de la letra solo cuando la interfaz
-    esté en español.
+    esté en español ([ADR-31](decisions/ADR-31-internacionalizacion-unificada.md)).
 - **Hecho:**
-  - Hoja de ruta 1.0, **Hito 1** y **Hito 2** unidos en `master`.
-  - **Hito 3** completo en `feature/hito-3-ci-y-empaquetado`: `scripts/arch/PKGBUILD` +
-    `musicplayer.desktop` y guía actualizada en [COMPILAR.md](../COMPILAR.md),
-    `.github/workflows/ci.yml` (`docs.py check`, `bash -n`, BOM PowerShell, `-D warnings`,
-    `cargo test` y smoke test QML offscreen en Linux y macOS), prueba de Discord aislada sin mutar
-    `TMPDIR`, y pruebas sin red con fixtures sanitizados para `ytm.rs`, `library.rs`, `resolver.rs`
-    y `player.rs`. Verificado en local con la batería completa del CI en verde.
-- **Falta:** visto bueno del propietario para commit y merge de `feature/hito-3-ci-y-empaquetado`
-  a `master`; después pasar al **Hito 4** (ADR de i18n, traducción de la interfaz a inglés y
-  japonés, y traducción/romaji de la letra solo cuando la app esté en español).
-- **Cómo retomarla:** `git switch feature/hito-3-ci-y-empaquetado` y revisar
+  - Hoja de ruta 1.0, **Hito 1**, **Hito 2** y **Hito 3** unidos en `master`.
+  - **Hito 4** completo en `feature/hito-4-idiomas-y-traduccion-letra`:
+    [ADR-31](decisions/ADR-31-internacionalizacion-unificada.md), `src/i18n.rs`, `i18n/en.json`,
+    `i18n/ja.json`, `AppSettings.traducciones`, `Theme.lang`/`t`/`tf`, opción `idioma` en
+    Apariencia, traducción de vistas QML y mensajes de Rust, y romaji + traducción de letra de
+    NetEase y Kugou en `LyricsView.qml` solo cuando `Theme.lang === "es"` (`letraTraduccion`).
+- **Falta:** visto bueno del propietario para commit y merge de
+  `feature/hito-4-idiomas-y-traduccion-letra` a `master`; después pasar al **Hito 5** (rendimiento,
+  memoria al minimizar en macOS, skins claras y acabado 1.0).
+- **Cómo retomarla:** `git switch feature/hito-4-idiomas-y-traduccion-letra` y revisar
   [ROADMAP.md](ROADMAP.md).
 
 ## Publicar `v0.1.0` · rama `feature/publicar-versiones` ya unida en `master`

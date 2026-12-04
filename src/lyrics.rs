@@ -28,6 +28,10 @@ pub struct Line {
     pub text: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub w: Vec<Word>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub roma: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub tr: String,
 }
 
 /// Palabra o sílaba con tiempo. `d` es lo que dura (0 si la fuente no lo dice: entonces dura
@@ -222,15 +226,24 @@ fn netease(query: &Query) -> Option<Found> {
 
     let lyric = get(
         "https://music.163.com/api/song/lyric/v1",
-        &[("id", &id), ("lv", "1"), ("yv", "1"), ("tv", "-1"), ("rv", "-1")],
+        &[("id", &id), ("lv", "1"), ("yv", "1"), ("tv", "1"), ("rv", "1")],
     )?;
     let names = [song["name"].as_str().unwrap_or_default()];
     // YRC (por sílaba) si lo tiene; si no, el LRC de siempre.
     let yrc = lyric["yrc"]["lyric"].as_str().map(|text| parse_timed(text, '(', ')', false));
-    let lines = match yrc {
+    let mut lines = match yrc {
         Some(lines) if lines.iter().any(|line| !line.w.is_empty()) => lines,
         _ => parse(lyric["lrc"]["lyric"].as_str()?),
     };
+    let roma_lrc = lyric["yromalrc"]["lyric"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| lyric["romalrc"]["lyric"].as_str());
+    let tr_lrc = lyric["ytlrc"]["lyric"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| lyric["tlyric"]["lyric"].as_str());
+    attach_lrc_extras(&mut lines, roma_lrc, tr_lrc);
     Found::new(Source::Netease, without_credits(lines, query, &names), delta)
 }
 
@@ -266,7 +279,9 @@ fn kugou(query: &Query) -> Option<Found> {
     )?;
     let krc = decrypt_krc(download["content"].as_str()?)?;
     let names = [entry["song"].as_str().unwrap_or_default()];
-    Found::new(Source::Kugou, without_credits(parse_timed(&krc, '<', '>', true), query, &names), delta)
+    let mut lines = parse_timed(&krc, '<', '>', true);
+    attach_krc_language(&mut lines, &krc);
+    Found::new(Source::Kugou, without_credits(lines, query, &names), delta)
 }
 
 /// KRC cifrado (base64) → texto.
@@ -421,7 +436,7 @@ fn parse(lrc: &str) -> Vec<Line> {
         }
         for t in times {
             let (text, w) = words(rest);
-            lines.push(Line { t, text, w });
+            lines.push(Line { t, text, w, roma: String::new(), tr: String::new() });
         }
     }
     lines
@@ -496,13 +511,109 @@ fn parse_timed(text: &str, open: char, close: char, relative: bool) -> Vec<Line>
 
         if let Some(end) = previous_end {
             if start - end >= PAUSE_GAP {
-                lines.push(Line { t: end as f64 / 1000.0, text: String::new(), w: Vec::new() });
+                lines.push(Line { t: end as f64 / 1000.0, text: String::new(), w: Vec::new(), roma: String::new(), tr: String::new() });
             }
         }
         previous_end = Some(start + length);
-        lines.push(Line { t: start as f64 / 1000.0, text: plain, w });
+        lines.push(Line { t: start as f64 / 1000.0, text: plain, w, roma: String::new(), tr: String::new() });
     }
     lines
+}
+
+/// Empareja cada línea de letra con la línea de romaji (`romalrc`/`yromalrc`) o traducción
+/// (`tlyric`/`ytlrc`) cuyo instante esté más cerca (máximo 0,75 s). Ignora coincidencias vacías o
+/// idénticas al texto principal.
+fn attach_lrc_extras(lines: &mut [Line], roma_lrc: Option<&str>, tr_lrc: Option<&str>) {
+    fn nearest(source: &[Line], t: f64) -> Option<&str> {
+        source
+            .iter()
+            .filter(|l| !l.text.is_empty())
+            .min_by(|a, b| (a.t - t).abs().total_cmp(&(b.t - t).abs()))
+            .filter(|l| (l.t - t).abs() <= 0.75)
+            .map(|l| l.text.as_str())
+    }
+    let roma = roma_lrc.map(parse).unwrap_or_default();
+    let tr = tr_lrc.map(parse).unwrap_or_default();
+    for line in lines.iter_mut().filter(|l| !l.text.is_empty()) {
+        if let Some(text) = nearest(&roma, line.t) {
+            if norm(text) != norm(&line.text) {
+                line.roma = text.to_owned();
+            }
+        }
+        if let Some(text) = nearest(&tr, line.t) {
+            if norm(text) != norm(&line.text) && norm(text) != norm(&line.roma) {
+                line.tr = text.to_owned();
+            }
+        }
+    }
+}
+
+/// Lee la cabecera `[language:<base64>]` de un KRC de Kugou y adjunta romaji (`type: 0`) y
+/// traducción (`type: 1`) a las líneas reales (saltando las pausas sintéticas).
+fn attach_krc_language(lines: &mut [Line], krc: &str) {
+    let Some(encoded) = krc.lines().find_map(|raw| {
+        let trimmed = raw.trim();
+        trimmed.strip_prefix("[language:")?.strip_suffix(']')
+    }) else {
+        return;
+    };
+    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(encoded.trim()) else {
+        return;
+    };
+    let Ok(json) = serde_json::from_slice::<Value>(&bytes) else {
+        return;
+    };
+    let Some(contents) = json["content"].as_array() else {
+        return;
+    };
+
+    let join_entry = |arr: &Value, is_roma: bool| -> String {
+        let Some(parts) = arr.as_array() else {
+            return arr.as_str().unwrap_or("").trim().to_owned();
+        };
+        let mut out = String::new();
+        for part in parts.iter().filter_map(Value::as_str) {
+            let trimmed = part.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if !out.is_empty() && is_roma && !out.ends_with(' ') && !part.starts_with(' ') {
+                out.push(' ');
+            }
+            out.push_str(trimmed);
+        }
+        out.trim().to_owned()
+    };
+
+    let mut roma_lines: Vec<String> = Vec::new();
+    let mut tr_lines: Vec<String> = Vec::new();
+    for entry in contents {
+        let kind = entry["type"].as_i64().unwrap_or(-1);
+        let Some(rows) = entry["lyricContent"].as_array() else { continue };
+        if kind == 0 && roma_lines.is_empty() {
+            roma_lines = rows.iter().map(|r| join_entry(r, true)).collect();
+        } else if kind == 1 && tr_lines.is_empty() {
+            tr_lines = rows.iter().map(|r| join_entry(r, false)).collect();
+        }
+    }
+
+    let mut real_idx = 0usize;
+    for line in lines.iter_mut() {
+        if line.text.is_empty() {
+            continue;
+        }
+        if let Some(roma) = roma_lines.get(real_idx) {
+            if !roma.is_empty() && norm(roma) != norm(&line.text) {
+                line.roma = roma.clone();
+            }
+        }
+        if let Some(tr) = tr_lines.get(real_idx) {
+            if !tr.is_empty() && norm(tr) != norm(&line.text) && norm(tr) != norm(&line.roma) {
+                line.tr = tr.clone();
+            }
+        }
+        real_idx += 1;
+    }
 }
 
 /// Un hueco así de largo (en ms) entre dos líneas KRC o YRC es una pausa instrumental.
@@ -555,7 +666,7 @@ fn finish(mut lines: Vec<Line>) -> Vec<Line> {
         return lines;
     }
     if lines[0].t > INTRO_GAP {
-        lines.insert(0, Line { t: 0.0, text: String::new(), w: Vec::new() });
+        lines.insert(0, Line { t: 0.0, text: String::new(), w: Vec::new(), roma: String::new(), tr: String::new() });
     }
     lines
 }
@@ -565,7 +676,7 @@ mod tests {
     use super::*;
 
     fn line(t: f64, text: &str) -> Line {
-        Line { t, text: text.to_owned(), w: Vec::new() }
+        Line { t, text: text.to_owned(), w: Vec::new(), roma: String::new(), tr: String::new() }
     }
 
     fn word(t: f64, d: f64, text: &str, join: bool) -> Word {
@@ -676,5 +787,48 @@ mod tests {
         ];
         rank(&mut all);
         assert_eq!(all.iter().map(|f| f.id).collect::<Vec<_>>(), vec!["kugou", "lrclib", "netease"]);
+    }
+
+    #[test]
+    fn netease_adjunta_romaji_y_traduccion_por_tiempo() {
+        let mut lines = parse_timed(
+            "[1200,1500](1200,700,0)強(1900,800,0)く\n[8000,1000](8000,1000,0)夜",
+            '(',
+            ')',
+            false,
+        );
+        let roma = "[00:01.22]tsuyoku\n[00:08.05]yoru";
+        let tr = "[00:01.20]Fuerte\n[00:08.00]Noche";
+        attach_lrc_extras(&mut lines, Some(roma), Some(tr));
+        assert_eq!(lines[0].roma, "tsuyoku");
+        assert_eq!(lines[0].tr, "Fuerte");
+        // La pausa sintética entre ambas líneas no recibe traducción ni romaji.
+        assert!(lines[1].text.is_empty());
+        assert!(lines[1].roma.is_empty());
+        assert!(lines[1].tr.is_empty());
+        assert_eq!(lines[2].roma, "yoru");
+        assert_eq!(lines[2].tr, "Noche");
+    }
+
+    #[test]
+    fn krc_lee_cabecera_language_con_romaji_y_traduccion() {
+        let lang_json = serde_json::json!({
+            "content": [
+                { "type": 0, "lyricContent": [["tsuyo", "ku"], ["yoru"]] },
+                { "type": 1, "lyricContent": [["Fuerte"], ["Noche"]] }
+            ]
+        });
+        let encoded = base64::engine::general_purpose::STANDARD.encode(lang_json.to_string());
+        let krc = format!(
+            "[language:{encoded}]\n[1200,1000]<0,500,0>強<500,500,0>く\n[8000,900]<0,900,0>夜"
+        );
+        let mut lines = parse_timed(&krc, '<', '>', true);
+        attach_krc_language(&mut lines, &krc);
+        assert_eq!(lines[0].roma, "tsuyo ku");
+        assert_eq!(lines[0].tr, "Fuerte");
+        assert!(lines[1].text.is_empty());
+        assert!(lines[1].roma.is_empty());
+        assert_eq!(lines[2].roma, "yoru");
+        assert_eq!(lines[2].tr, "Noche");
     }
 }

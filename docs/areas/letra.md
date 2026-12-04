@@ -3,8 +3,8 @@ area: letra
 titulo: Letra sincronizada
 resumen: Letra de LRCLIB, NetEase y Kugou, a elegir, palabra a palabra con los tiempos reales de cada sílaba, al estilo Better Lyrics, con tres calidades y retraso ajustable por canción.
 archivos: [src/lyrics.rs, qml/LyricsView.qml, qml/LyricsTiming.qml]
-opciones: [letraOrigen, letraSinTiempos, letraCalidad, letraTamano, letraFuente, letraPeso, letraAlineacion, letraAnimada, retraso:*, origen:*]
-adr: [ADR-13, ADR-18, ADR-26, ADR-29]
+opciones: [letraOrigen, letraTraduccion, letraSinTiempos, letraCalidad, letraTamano, letraFuente, letraPeso, letraAlineacion, letraAnimada, retraso:*, origen:*]
+adr: [ADR-13, ADR-18, ADR-26, ADR-29, ADR-31]
 ---
 
 # Letra sincronizada
@@ -24,6 +24,11 @@ retraso, bajo la propia letra.
   tiempo real de cada palabra o sílaba (y su duración); las líneas vacías son pausas
   instrumentales (y la intro larga también, y un hueco de más de 4 s entre líneas de NetEase o
   Kugou).
+- **Traducción y romaji** (`letraTraduccion`, [ADR-31](../decisions/ADR-31-internacionalizacion-unificada.md)):
+  NetEase (`tv=1`, `rv=1`, `romalrc`/`yromalrc` y `tlyric`/`ytlrc`) y Kugou (cabecera
+  `[language:…]` en KRC) rellenan `roma` y `tr` en cada `Line`. Por decisión del propietario,
+  `LyricsView.qml` los muestra debajo de cada línea **solo cuando el idioma de la app es español**
+  (`Theme.lang === "es"`), a elegir entre Todo (por defecto), Romaji, Traducción o No.
 - **Líneas sin tiempo por palabra** (`letraSinTiempos`): por defecto se iluminan **enteras de
   golpe** (lo eligió el propietario: el barrido inventado no encajaba con la voz); «Estimado»
   reparte el barrido por toda la línea, carácter a carácter en japonés y chino.
@@ -136,6 +141,7 @@ Pro con pantalla ProMotion, ventana 1440×900 en Retina, release, audio local
 | Leer el LRC | [`parse`](../../src/lyrics.rs) |
 | Leer KRC y YRC | [`parse_timed`](../../src/lyrics.rs) |
 | Descifrar el KRC de Kugou | [`decrypt_krc`](../../src/lyrics.rs) |
+| Adjuntar romaji y traducción | [`attach_lrc_extras`](../../src/lyrics.rs), [`attach_krc_language`](../../src/lyrics.rs), [`translationMode`](../../qml/LyricsView.qml) |
 | Fuente que se muestra | [`lyricsChosen`](../../qml/Catalog.qml) |
 | Cambiar de fuente | [`nextLyricsSource`](../../qml/Catalog.qml) |
 | Tiempos de cada palabra | [`timing`](../../qml/LyricsView.qml) |
@@ -158,17 +164,17 @@ Pro con pantalla ProMotion, ventana 1440×900 en Retina, release, audio local
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, decorado en la letra vacía (`LyricsView.qml`) ([historial](../history/verificacion/letra.md)).
+- **Última verificación:** 2026-12-04, romaji y traducción de NetEase y Kugou en `src/lyrics.rs` y `qml/LyricsView.qml` (restringidos a español, [ADR-31](../decisions/ADR-31-internacionalizacion-unificada.md)); pruebas unitarias de ambos formatos, sonda `--probe lyrics "紅蓮華" "LiSA" 236` en vivo y captura de Opciones › Letra revisada ([historial](../history/verificacion/letra.md)).
 - **Pruebas:** `mod tests` de `src/lyrics.rs` (pausas e intro, LRC con palabras, KRC y YRC,
-  créditos, limpieza del título, elección por duración, orden de las fuentes).
-- **Sin verificar:** el barrido con el audio real de YouTube (pedía sesión: se midió con un audio
-  local, con la misma posición y la misma letra); que la cascada y el brillo se vean igual de
-  fluidos a la vista (las capturas son fotos fijas); «Bajo» después de los cambios; el coste de
-  cada modo en Linux con el controlador de CachyOS.
+  romaji y traducción de NetEase y Kugou, créditos, limpieza del título, elección por duración,
+  orden de las fuentes).
+- **Sin verificar:** renderizado en pantalla de romaji y traducción sobre una canción real en
+  reproducción (verificado el parseo y los datos reales en `--probe lyrics` y la opción en
+  Opciones › Letra); el barrido con el audio real de YouTube; que la cascada y el brillo se vean
+  igual de fluidos a la vista; el coste de cada modo en Linux con el controlador de CachyOS.
 - **Historial:** [docs/history/verificacion/letra.md](../history/verificacion/letra.md).
 
 ## Pendiente
 
-- Traducción y romaji: NetEase y Kugou los traen y no se muestran.
 - Lo que queda de CPU en «Calidad» es redibujar la ventana entera a 60 Hz: bajarlo pide no
   redibujar lo que no cambia (Qt Quick no lo hace por zonas).

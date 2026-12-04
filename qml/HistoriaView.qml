@@ -239,10 +239,10 @@ FocusScope {
             well: true
             current: root.tab
             tabs: [
-                { id: "linea", label: "Línea" },
-                { id: "meses", label: "Meses" },
-                { id: "patrones", label: "Patrones" },
-                { id: "hitos", label: "Hitos" }
+                { id: "linea", label: Theme.t("Línea") },
+                { id: "meses", label: Theme.t("Meses") },
+                { id: "patrones", label: Theme.t("Patrones") },
+                { id: "hitos", label: Theme.t("Hitos") }
             ]
             onPicked: id => root.selectTab(id)
         }
@@ -262,9 +262,9 @@ FocusScope {
                 well: true
                 current: root.escala === "semana" ? "mes" : root.escala
                 tabs: [
-                    { id: "ano", label: "Año" },
-                    { id: "mes", label: "Mes" },
-                    { id: "dia", label: "Día" }
+                    { id: "ano", label: Theme.t("Año") },
+                    { id: "mes", label: Theme.t("Mes") },
+                    { id: "dia", label: Theme.t("Día") }
                 ]
                 onPicked: id => root.setEscala(id)
             }
@@ -277,9 +277,9 @@ FocusScope {
                 well: true
                 current: root.rangoPatrones
                 tabs: [
-                    { id: "ano", label: "Año" },
-                    { id: "90d", label: "90 días" },
-                    { id: "todo", label: "Todo" }
+                    { id: "ano", label: Theme.t("Año") },
+                    { id: "90d", label: Theme.t("90 días") },
+                    { id: "todo", label: Theme.t("Todo") }
                 ]
                 onPicked: id => root.setRangoPatrones(id)
             }
@@ -304,7 +304,7 @@ FocusScope {
                 }
 
                 Accessible.role: Accessible.Button
-                Accessible.name: "Abrir Tu año " + root.currentYear
+                Accessible.name: Theme.tf("Abrir Tu año {0}", root.currentYear)
                 Accessible.onPressAction: root.tuAnoRequested(root.currentYear)
                 Keys.onReturnPressed: root.tuAnoRequested(root.currentYear)
 
@@ -339,7 +339,7 @@ FocusScope {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Tu año " + root.currentYear
+                        text: Theme.tf("Tu año {0}", root.currentYear)
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
                         font.weight: Font.DemiBold
@@ -400,7 +400,7 @@ FocusScope {
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: Theme.iconRefresh
-                label: "Sincronizar fuentes de Historia"
+                label: Theme.t("Sincronizar fuentes de Historia")
                 solid: true
                 onClicked: Historia.syncNow()
             }
@@ -408,7 +408,7 @@ FocusScope {
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: Theme.iconImport
-                label: "Importar historial desde archivo"
+                label: Theme.t("Importar historial desde archivo")
                 solid: true
                 onClicked: root.openImportDialog()
             }
@@ -416,7 +416,7 @@ FocusScope {
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: Theme.iconExport
-                label: "Exportar historia musical"
+                label: Theme.t("Exportar historia musical")
                 solid: true
                 onClicked: root.openExportDialog()
             }
@@ -424,7 +424,7 @@ FocusScope {
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: Theme.iconIncognito
-                label: Historia.incognito ? "Desactivar modo incógnito" : "Activar modo incógnito"
+                label: Historia.incognito ? Theme.t("Desactivar modo incógnito") : Theme.t("Activar modo incógnito")
                 solid: true
                 active: Historia.incognito
                 onClicked: Historia.setIncognito(!Historia.incognito)
@@ -468,15 +468,15 @@ FocusScope {
                 EmptyState {
                     width: parent.width
                     icon: Theme.iconWaveform
-                    text: "Tu historia musical aún está vacía. Escucha canciones en el reproductor, sincroniza tus cuentas conectadas o importa tu historial de Google Takeout, Last.fm o ListenBrainz."
-                    action: "Importar archivo"
+                    text: Theme.t("Tu historia musical aún está vacía. Escucha canciones en el reproductor, sincroniza tus cuentas conectadas o importa tu historial de Google Takeout, Last.fm o ListenBrainz.")
+                    action: Theme.t("Importar archivo")
                     actionIcon: Theme.iconImport
                     onTriggered: root.openImportDialog()
                 }
 
                 PillButton {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "Sincronizar ahora"
+                    text: Theme.t("Sincronizar ahora")
                     icon: Theme.iconRefresh
                     onClicked: Historia.syncNow()
                 }
@@ -529,11 +529,11 @@ FocusScope {
         id: importDialogLoader
         active: false
         sourceComponent: FileDialog {
-            title: "Importar historial (Takeout, Last.fm, ListenBrainz o JSON)"
+            title: Theme.t("Importar historial (Takeout, Last.fm, ListenBrainz o JSON)")
             fileMode: FileDialog.OpenFile
             nameFilters: [
-                "Historial musical (*.json *.zip *.csv *.jsonl)",
-                "Todos los archivos (*)"
+                Theme.t("Historial musical (*.json *.zip *.csv *.jsonl)"),
+                Theme.t("Todos los archivos (*)")
             ]
             onAccepted: {
                 const path = selectedFile.toString()
@@ -549,7 +549,7 @@ FocusScope {
         id: exportDialogLoader
         active: false
         sourceComponent: FileDialog {
-            title: "Exportar historia musical (JSON o CSV)"
+            title: Theme.t("Exportar historia musical (JSON o CSV)")
             fileMode: FileDialog.SaveFile
             nameFilters: [
                 "JSON (*.json)",

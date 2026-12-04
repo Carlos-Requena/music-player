@@ -172,13 +172,13 @@ FocusScope {
                 }
 
                 Text {
-                    text: muroEnd.total === 1 ? "Fin · 1 elemento" : "Fin · " + muroEnd.total + " elementos"
+                    text: muroEnd.total === 1 ? Theme.t("Fin · 1 elemento") : Theme.tf("Fin · {0} elementos", muroEnd.total)
                     color: Theme.textMuted
                     font.pixelSize: Theme.fontSmall
                 }
 
                 PillButton {
-                    text: "Volver arriba"
+                    text: Theme.t("Volver arriba")
                     onClicked: {
                         root.row = 0
                         root.col = 0

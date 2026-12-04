@@ -78,7 +78,7 @@ ListView {
             x: radioFlame.shown > 0 ? 50 : 16
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - 12
-            text: "Buscando más canciones parecidas…"
+            text: Theme.t("Buscando más canciones parecidas…")
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
             elide: Text.ElideRight

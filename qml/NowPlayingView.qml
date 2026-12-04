@@ -522,7 +522,7 @@ FocusScope {
             opacity: root.chrome
             visible: opacity > 0.01
             icon: Theme.iconDown
-            label: "Cerrar la pantalla Sonando"
+            label: Theme.t("Cerrar la pantalla Sonando")
             solid: true
             onClicked: root.closeRequested()
         }
@@ -532,7 +532,7 @@ FocusScope {
             y: 34
             opacity: root.chrome
             visible: opacity > 0.01
-            text: "Sonando"
+            text: Theme.t("Sonando")
         }
 
         Item {
@@ -658,7 +658,7 @@ FocusScope {
                 }
 
                 Accessible.role: Accessible.Button
-                Accessible.name: "Carátula de " + (Player.title !== "" ? Player.title : "lo que suena")
+                Accessible.name: Theme.tf("Carátula de {0}", Player.title !== "" ? Player.title : Theme.t("lo que suena"))
                 Accessible.onPressAction: root.beat()
             }
 
@@ -691,7 +691,7 @@ FocusScope {
                 Text {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    text: Player.title !== "" ? Player.title : "Nada sonando"
+                    text: Player.title !== "" ? Player.title : Theme.t("Nada sonando")
                     color: Theme.text
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.Bold
@@ -751,8 +751,8 @@ FocusScope {
             anchors.rightMargin: Theme.margin
             y: 20
             icon: Theme.iconSparkle
-            text: root.zen ? "Salir de Zen" : "Zen"
-            Accessible.description: "Deja solo la carátula; Esc o un clic fuera de ella vuelven"
+            text: root.zen ? Theme.t("Salir de Zen") : Theme.t("Zen")
+            Accessible.description: Theme.t("Deja solo la carátula; Esc o un clic fuera de ella vuelven")
             onClicked: root.zen = !root.zen
             HoverHandler { id: zenHover }
         }
@@ -774,8 +774,8 @@ FocusScope {
             well: true
             current: root.shownTab
             tabs: root.hasLyrics
-                ? [{ id: "letra", label: "Letra" }, { id: "cola", label: "Cola · " + Catalog.queue.length }]
-                : [{ id: "cola", label: "Cola · " + Catalog.queue.length }]
+                ? [{ id: "letra", label: Theme.t("Letra") }, { id: "cola", label: Theme.t("Cola") + " · " + Catalog.queue.length }]
+                : [{ id: "cola", label: Theme.t("Cola") + " · " + Catalog.queue.length }]
             onPicked: id => root.tab = id
         }
 

@@ -25,7 +25,7 @@ Lo marcado **(decidir)** necesita una decisión del propietario antes de empezar
 
 - Rediseño de Opciones (`SettingsSheet.qml`, Propuesta A: Esencial + Avanzado + categoría `Letra` + buscador instantáneo), **Mesa de luz** como vista por defecto de Álbumes y Playlists (`vistaColecciones = mesa`), y estilo visual **Píldoras** (`FocalTrackPill`) para canciones en detalle de álbumes y playlists sin carrusel móvil.
 
-## Hito 3 · Empaquetado completo, CI y pruebas sin red (`v0.5.0`) · hecho en `feature/hito-3-ci-y-empaquetado`
+## Hito 3 · Empaquetado completo, CI y pruebas sin red (`v0.5.0`) · unido en `master`
 
 - `scripts/arch/PKGBUILD` + `musicplayer.desktop` documentados en [COMPILAR.md](../COMPILAR.md),
   `.github/workflows/ci.yml` (`docs.py check`, `bash -n`, BOM PowerShell, `RUSTFLAGS="-D warnings"`,
@@ -34,15 +34,14 @@ Lo marcado **(decidir)** necesita una decisión del propietario antes de empezar
   `src/resolver.rs` y `src/player.rs` (pendiente ejecutar `makepkg -si` en CachyOS y comprobar
   el primer pase del CI en GitHub).
 
-## Hito 4 · Idiomas (`es`, `en`, `ja`) y traducción de letra (`v0.7.0`)
+## Hito 4 · Idiomas (`es`, `en`, `ja`) y traducción de letra (`v0.7.0`) · hecho en `feature/hito-4-idiomas-y-traduccion-letra`
 
-14. **Sistema de internacionalización (ADR)**: definir cómo se traducen de forma unificada QML y las
-    cadenas generadas en Rust (errores, categorías, opciones y textos/fechas de Historia), con
-    cambio de idioma en caliente y verificación automática de claves faltantes en `scripts/docs.py`.
-15. **Interfaz en inglés y japonés**: extraer y traducir todos los textos a `en` y `ja`, añadir
-    selector de idioma en Opciones y revisar anchos de pestañas/botones y saltos de línea CJK.
-16. **Traducción y romaji de la letra** (NetEase y Kugou): mostrarlos **solo cuando el idioma de la
-    interfaz esté en español** ([letra](areas/letra.md)).
+- Sistema unificado de internacionalización ([ADR-31](decisions/ADR-31-internacionalizacion-unificada.md)):
+  `src/i18n.rs`, `i18n/en.json` e `i18n/ja.json` con pruebas automáticas de paridad, marcadores y
+  cobertura en `cargo test`; opción `idioma` (`Español | English | 日本語`) en Opciones › Apariencia
+  con cambio en caliente; traducción de la interfaz QML y avisos de Rust; y romaji + traducción de
+  letra desde NetEase (`tv=1`, `rv=1`) y Kugou (`[language:…]`) en `LyricsView.qml` estrictamente
+  visibles solo en español (`letraTraduccion`).
 
 ## Hito 5 · Rendimiento, skins claras y acabado de producto (`v0.8.0`)
 

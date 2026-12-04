@@ -100,6 +100,10 @@ pub mod qobject {
         /// Guarda el tinte `color` (`#rrggbb`) de la miniatura `clave`; se escribe en un hilo.
         #[qinvokable]
         fn guardar_tinte(self: &AppSettings, clave: &QString, color: &QString);
+
+        /// Diccionario JSON de traducciones para `idioma` ("es" devuelve "{}").
+        #[qinvokable]
+        fn traducciones(self: &AppSettings, idioma: &QString) -> QString;
     }
 }
 
@@ -467,6 +471,7 @@ impl Default for AppSettingsRust {
             false,
         );
         crate::library::set_explorar_youtube(stored.opciones.get("explorarFuente").map(String::as_str) == Some("youtube"));
+        crate::i18n::set_lang(stored.opciones.get("idioma").map(String::as_str).unwrap_or("es"));
         apply_effects(&stored.opciones);
         crate::tintes::precargar();
         let skins = all_skins();
@@ -527,6 +532,10 @@ impl qobject::AppSettings {
         crate::tintes::guardar(&clave.to_string(), &color.to_string());
     }
 
+    fn traducciones(&self, idioma: &QString) -> QString {
+        QString::from(crate::i18n::catalog_json(&idioma.to_string()))
+    }
+
     fn opcion(&self, clave: &QString, _revision: i32) -> QString {
         QString::from(self.opciones.get(&clave.to_string()).map(String::as_str).unwrap_or(""))
     }
@@ -545,6 +554,7 @@ impl qobject::AppSettings {
             "historia" => crate::historia::set_activa(valor_str != "no"),
             "historiaCarpeta" => crate::historia::set_carpeta_compartida(&valor_str, true),
             "explorarFuente" => crate::library::set_explorar_youtube(valor_str == "youtube"),
+            "idioma" => crate::i18n::set_lang(&valor_str),
             _ => {}
         }
         // Vacío = valor por defecto: se borra la clave (así no se acumulan, p. ej., los retrasos

@@ -7,6 +7,7 @@ mod audio;
 mod daemon;
 mod historia;
 mod history;
+mod i18n;
 mod library;
 mod listenbrainz;
 mod lyrics;
@@ -169,9 +170,21 @@ fn probe(args: &[String]) -> bool {
                     Some(found) => {
                         let delta = found.delta.map_or("?".to_owned(), |d| format!("{d:.1} s"));
                         let kind = if found.words { "por palabra" } else { "por línea" };
-                        println!("{}: {} líneas, {kind}, diferencia de duración {delta}", found.label, found.lines.len());
+                        let roma_n = found.lines.iter().filter(|l| !l.roma.is_empty()).count();
+                        let tr_n = found.lines.iter().filter(|l| !l.tr.is_empty()).count();
+                        println!(
+                            "{}: {} líneas, {kind}, romaji {roma_n}, trad {tr_n}, diferencia de duración {delta}",
+                            found.label,
+                            found.lines.len()
+                        );
                         for line in found.lines.iter().filter(|line| !line.text.is_empty()).take(3) {
                             println!("  [{:.2}] {} ({} palabras)", line.t, line.text, line.w.len());
+                            if !line.roma.is_empty() {
+                                println!("         roma: {}", line.roma);
+                            }
+                            if !line.tr.is_empty() {
+                                println!("         trad: {}", line.tr);
+                            }
                         }
                     }
                     None => println!("{}: sin letra sincronizada", source.id()),

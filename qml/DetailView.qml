@@ -338,7 +338,7 @@ FocusScope {
         x: Theme.margin
         y: 20
         icon: Theme.iconBack
-        label: "Volver"
+        label: Theme.t("Volver")
         solid: true
         onClicked: root.closed()
     }
@@ -377,8 +377,8 @@ FocusScope {
                 if (root.detail && root.detail.subtitle)
                     parts.push(root.detail.subtitle)
                 if (root.tracks.length)
-                    parts.push(root.tracks.length + (root.tracks.length === 1 ? " canción" : " canciones")
-                               + (root.totalSeconds > 0 ? " · " + Math.round(root.totalSeconds / 60) + " min" : ""))
+                    parts.push((root.tracks.length === 1 ? Theme.tf("{0} canción", root.tracks.length) : Theme.tf("{0} canciones", root.tracks.length))
+                               + (root.totalSeconds > 0 ? " · " + Theme.tf("{0} min", Math.round(root.totalSeconds / 60)) : ""))
                 return parts.join(" · ")
             }
             color: Theme.textMuted
@@ -390,7 +390,7 @@ FocusScope {
             spacing: 10
 
             PillButton {
-                text: "Reproducir"
+                text: Theme.t("Reproducir")
                 icon: Theme.iconPlay
                 primary: true
                 enabled: root.tracks.length > 0
@@ -398,7 +398,7 @@ FocusScope {
             }
 
             PillButton {
-                text: "Aleatorio"
+                text: Theme.t("Aleatorio")
                 icon: Theme.iconShuffle
                 enabled: root.tracks.length > 0
                 onClicked: root.play(0, true)
@@ -407,7 +407,7 @@ FocusScope {
             IconButton {
                 visible: !root.artist && !root.related && !root.zona
                 icon: Theme.iconInspect
-                label: "Inspeccionar"
+                label: Theme.t("Inspeccionar")
                 solid: true
                 onClicked: root.inspect()
             }
@@ -498,14 +498,14 @@ FocusScope {
                 x: root.inset + 8
                 visible: (root.artist || root.related || root.focalAlbum) && root.tracks.length > 0
                 height: visible ? 44 : 0
-                text: root.related ? "También te puede interesar" : root.focalAlbum ? "Todas las pistas" : "Canciones"
+                text: root.related ? Theme.t("También te puede interesar") : root.focalAlbum ? Theme.t("Todas las pistas") : Theme.t("Canciones")
             }
 
             Text {
                 x: root.inset + 8
                 visible: Library.detalleLoading && root.tracks.length === 0
                 height: visible ? 48 : 0
-                text: "Cargando canciones…"
+                text: Theme.t("Cargando canciones…")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontBase
             }
@@ -638,9 +638,9 @@ FocusScope {
                     x: 8
                     y: 56
                     width: parent.width * 0.6
-                    text: (root.detail && root.detail.kind === "album" ? "Fin del álbum" : "Fin de la lista")
-                          + " · " + root.tracks.length + (root.tracks.length === 1 ? " canción" : " canciones")
-                          + (root.totalSeconds > 0 ? " · " + Math.round(root.totalSeconds / 60) + " min" : "")
+                    text: (root.detail && root.detail.kind === "album" ? Theme.t("Fin del álbum") : Theme.t("Fin de la lista"))
+                          + " · " + (root.tracks.length === 1 ? Theme.tf("{0} canción", root.tracks.length) : Theme.tf("{0} canciones", root.tracks.length))
+                          + (root.totalSeconds > 0 ? " · " + Theme.tf("{0} min", Math.round(root.totalSeconds / 60)) : "")
                     color: Theme.textFaint
                     font.pixelSize: Theme.fontSmall
                     elide: Text.ElideRight

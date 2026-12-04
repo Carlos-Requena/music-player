@@ -354,7 +354,7 @@ FocusScope {
                                 Text {
                                     width: parent.width
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: root.tracks.length ? root.tracks.length + (root.tracks.length === 1 ? " canción" : " canciones") : ""
+                                    text: root.tracks.length ? (root.tracks.length === 1 ? Theme.tf("{0} canción", root.tracks.length) : Theme.tf("{0} canciones", root.tracks.length)) : ""
                                     color: "#5A5247"
                                     font.pixelSize: Math.max(11, Math.round(root.side * 0.032))
                                 }
@@ -442,7 +442,7 @@ FocusScope {
 
                     Text {
                         visible: root.tracks.length > 18
-                        text: "y " + (root.tracks.length - 18) + " más"
+                        text: Theme.tf("y {0} más", root.tracks.length - 18)
                         color: Qt.rgba(1, 1, 1, 0.6)
                         font.pixelSize: Math.max(10, Math.round(root.side * 0.029))
                     }
@@ -457,7 +457,7 @@ FocusScope {
 
             SectionLabel {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: root.flipped ? "Contraportada" : (root.discOut ? "Disco fuera" : (root.open ? "Abierta" : "Cerrada"))
+                text: root.flipped ? Theme.t("Contraportada") : (root.discOut ? Theme.t("Disco fuera") : (root.open ? Theme.t("Abierta") : Theme.t("Cerrada")))
             }
 
             Text {
@@ -478,10 +478,10 @@ FocusScope {
         anchors.bottomMargin: 30
         spacing: 10
 
-        PillButton { text: "Girar  ← →"; onClicked: root.turn() }
-        PillButton { text: root.open ? "Cerrar caja  Espacio" : "Abrir caja  Espacio"; onClicked: root.toggleOpen() }
-        PillButton { text: root.discOut ? "Guardar disco  D" : "Sacar disco  D"; onClicked: root.toggleDisc() }
-        PillButton { text: "Reproducir  ↵"; icon: Theme.iconPlay; primary: true; enabled: root.tracks.length > 0; onClicked: root.play() }
+        PillButton { text: Theme.t("Girar  ← →"); onClicked: root.turn() }
+        PillButton { text: root.open ? Theme.t("Cerrar caja  Espacio") : Theme.t("Abrir caja  Espacio"); onClicked: root.toggleOpen() }
+        PillButton { text: root.discOut ? Theme.t("Guardar disco  D") : Theme.t("Sacar disco  D"); onClicked: root.toggleDisc() }
+        PillButton { text: Theme.t("Reproducir  ↵"); icon: Theme.iconPlay; primary: true; enabled: root.tracks.length > 0; onClicked: root.play() }
     }
 
     // Salir, en el mismo sitio que «Volver» del detalle y que cerrar «Sonando» (ADR-23).
@@ -489,7 +489,7 @@ FocusScope {
         x: Theme.margin
         y: 20
         icon: Theme.iconBack
-        label: "Salir (Esc)"
+        label: Theme.t("Salir (Esc)")
         solid: true
         onClicked: root.closed()
     }

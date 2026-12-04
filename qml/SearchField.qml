@@ -40,7 +40,7 @@ Glass {
         selectionColor: Theme.controlActive
         activeFocusOnTab: true
 
-        Accessible.name: "Buscar"
+        Accessible.name: Theme.t("Buscar")
 
         onAccepted: root.submitted(text)
         Keys.onEscapePressed: root.dismissed()
@@ -48,7 +48,7 @@ Glass {
         Text {
             anchors.fill: parent
             visible: input.text === ""
-            text: "Buscar"
+            text: Theme.t("Buscar")
             color: Theme.textMuted
             font: input.font
             verticalAlignment: Text.AlignVCenter

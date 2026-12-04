@@ -395,7 +395,7 @@ FocusScope {
             spacing: 10
 
             PillButton {
-                text: "Abrir"
+                text: Theme.t("Abrir")
                 icon: Theme.iconPlay
                 primary: true
                 onClicked: if (root.currentItem) root.activated(root.currentItem)
@@ -403,7 +403,7 @@ FocusScope {
 
             IconButton {
                 icon: Theme.iconInspect
-                label: "Inspeccionar"
+                label: Theme.t("Inspeccionar")
                 solid: true
                 onClicked: {
                     if (root.currentItem)

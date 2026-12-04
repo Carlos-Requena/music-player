@@ -47,4 +47,5 @@ reescribe: si algo cambia, se añade otra y se actualiza el estado de la antigua
 | [ADR-28](ADR-28-fusion-de-fuentes-de-escucha.md) | Las escuchas de varias fuentes se fusionan por reglas, y gana la mejor fuente de cada campo | aceptada | [historia](../areas/historia.md) | 2026-12-04 |
 | [ADR-29](ADR-29-decorados-en-carpeta.md) | Los decorados son ilustraciones en carpeta, aparte de skins y mascotas, recortadas por luz con un sombreador propio | aceptada | [personalizacion](../areas/personalizacion.md), [ventana](../areas/ventana.md), [letra](../areas/letra.md), [reproduccion](../areas/reproduccion.md) | 2026-12-04 |
 | [ADR-30](ADR-30-publicar-en-github-con-actions.md) | Ejecutables de Windows y macOS en las publicaciones de GitHub, compilados por GitHub Actions y sin firma de pago | aceptada | [reproduccion](../areas/reproduccion.md), [resolucion](../areas/resolucion.md) | 2026-12-04 |
+| [ADR-31](ADR-31-internacionalizacion-unificada.md) | Internacionalización unificada en JSON (es, en, ja) y traducción de letra solo en español | aceptada | [personalizacion](../areas/personalizacion.md), [letra](../areas/letra.md) | 2026-12-04 |
 <!-- /generado -->
