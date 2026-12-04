@@ -158,6 +158,12 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
 - **`codesign --deep` y carpetas con punto en el nombre:** toma `lib/python3.14` o `itcl4.3.8` por
   un paquete y falla con «bundle format unrecognized». El Python de la app distribuible va en
   `Contents/Resources` y la app se firma de dentro afuera, sin `--deep` (`crear-app-macos.sh`).
+- **`macdeployqt` y los módulos de otra fórmula de Homebrew:** resuelve el `@rpath` de un plugin
+  QML desde una ruta equivocada y, con solo un «ERROR: Cannot resolve rpath» que no para nada, deja
+  fuera QtMultimedia (la carátula animada). `completar_qt` de `crear-app-macos.sh` copia lo que
+  falte y la comprobación final se para si queda algo.
+- **Bash con `LANG=C` (GitHub Actions):** `"$nombre…"` falla con «unbound variable», porque lee
+  los bytes de «…» como parte del nombre. Junto a un carácter no ASCII, `${nombre}`.
 - **Proxy del sistema:** Qt ignora el proxy de macOS (`window.cpp`); con WPAD roto cada descarga
   fallaba con «NSURLErrorDomain -1003». Se respeta `HTTPS_PROXY`/`HTTP_PROXY`.
 - **Inicio de sesión en WebKit:** la prevención de rastreo pierde las cookies en las redirecciones
