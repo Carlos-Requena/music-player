@@ -10,44 +10,6 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
-## Hoja de ruta hacia `v1.0.0` · rama `feature/hito-4-idiomas-y-traduccion-letra`
-
-- **Objetivo:** llevar la aplicación a `v1.0.0` en macOS, Windows y Linux/CachyOS según el plan de
-  [ROADMAP.md](ROADMAP.md), avanzando hito por hito.
-- **Decisiones del propietario (2026-12-04):**
-  - Los 3 sistemas (macOS, Windows, Linux/CachyOS) son obligatorios para `v1.0.0`; distribución sin
-    firma de pago ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md)); incluir `ffmpeg`
-    en Windows; versión de TV (webOS) como hito separado tras 1.0.
-  - Opciones con **Propuesta A (Esencial + Avanzado + buscador)**, **Mesa de luz** por defecto para
-    Álbumes y Playlists (`vistaColecciones`), y estilo visual **Píldoras** (`FocalTrackPill`) en
-    detalle de álbumes y playlists sin carrusel móvil.
-  - Traducir la interfaz a inglés y japonés; traducción/romaji de la letra solo cuando la interfaz
-    esté en español ([ADR-31](decisions/ADR-31-internacionalizacion-unificada.md)).
-- **Hecho:**
-  - Hoja de ruta 1.0, **Hito 1**, **Hito 2** y **Hito 3** unidos en `master`.
-  - **Hito 4** completo en `feature/hito-4-idiomas-y-traduccion-letra`:
-    [ADR-31](decisions/ADR-31-internacionalizacion-unificada.md), `src/i18n.rs`, `i18n/en.json`,
-    `i18n/ja.json`, `AppSettings.traducciones`, `Theme.lang`/`t`/`tf`, opción `idioma` en
-    Apariencia, traducción de vistas QML y mensajes de Rust, y romaji + traducción de letra de
-    NetEase y Kugou en `LyricsView.qml` solo cuando `Theme.lang === "es"` (`letraTraduccion`).
-- **Falta:** visto bueno del propietario para commit y merge de
-  `feature/hito-4-idiomas-y-traduccion-letra` a `master`; después pasar al **Hito 5** (rendimiento,
-  memoria al minimizar en macOS, skins claras y acabado 1.0).
-- **Cómo retomarla:** `git switch feature/hito-4-idiomas-y-traduccion-letra` y revisar
-  [ROADMAP.md](ROADMAP.md).
-
-## Publicar `v0.1.0` · rama `feature/publicar-versiones` ya unida en `master`
-
-- **Objetivo:** «un ejecutable sencillo de distribuir para Windows en el release de mi GitHub,
-  igualmente para macOS» (el propietario, 2026-12-04). El código está en `master`
-  ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md)); etiquetado como `v0.1.0`.
-- **Hecho:** Windows compila en Actions (instalador y `.zip`); la app de macOS completa los
-  frameworks de Qt que `macdeployqt` no copia y compila con `LANG=C` (verificado en local).
-- **Falta:** confirmar que la ejecución de la etiqueta `v0.1.0` (Actions › *Publicar versión*) acabó
-  en verde con el `.dmg` de macOS 15, revisar/publicar el borrador en Releases y vaciar esta
-  sección.
-- **Cómo retomarla:** [runbooks/publicar-version.md](runbooks/publicar-version.md), desde el paso 5.
-
 ## Versión para la TV (webOS · posterior a 1.0) · rama `feature/webos` (sin crear)
 
 - **Objetivo:** «una versión de webOS (lo que utilizo para mi LG)» (el propietario, 2026-12-04).

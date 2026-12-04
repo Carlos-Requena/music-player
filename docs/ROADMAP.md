@@ -34,7 +34,7 @@ Lo marcado **(decidir)** necesita una decisión del propietario antes de empezar
   `src/resolver.rs` y `src/player.rs` (pendiente ejecutar `makepkg -si` en CachyOS y comprobar
   el primer pase del CI en GitHub).
 
-## Hito 4 · Idiomas (`es`, `en`, `ja`) y traducción de letra (`v0.7.0`) · hecho en `feature/hito-4-idiomas-y-traduccion-letra`
+## Hito 4 · Idiomas (`es`, `en`, `ja`) y traducción de letra (`v0.7.0`) · unido en `master`
 
 - Sistema unificado de internacionalización ([ADR-31](decisions/ADR-31-internacionalizacion-unificada.md)):
   `src/i18n.rs`, `i18n/en.json` e `i18n/ja.json` con pruebas automáticas de paridad, marcadores y
@@ -43,28 +43,17 @@ Lo marcado **(decidir)** necesita una decisión del propietario antes de empezar
   letra desde NetEase (`tv=1`, `rv=1`) y Kugou (`[language:…]`) en `LyricsView.qml` estrictamente
   visibles solo en español (`letraTraduccion`).
 
-## Hito 5 · Rendimiento, skins claras y acabado de producto (`v0.8.0`)
+## Hito 5 y 6 · Skins claras, acabado y cierre `v1.0.0` · unido en `master`
 
-17. **Memoria al minimizar en macOS** **(decidir)**: destruir y recrear la ventana principal o pasar
-    al mini reproductor automáticamente al minimizar ([ventana](areas/ventana.md)).
-18. **Auditoría de rendimiento en release**: actualizar las medidas globales de
-    [ARCHITECTURE.md](ARCHITECTURE.md#memoria-y-arranque) y de las fichas (arranque, reposo,
-    reproducción, Fluido, Órbita, Río Cromático e Historia).
-19. **Skins claras**: añadir tokens para los velos y fondos de superposición que asumen fondo oscuro
-    ([personalizacion](areas/personalizacion.md)).
-20. **Acabado 1.0**: sección «Acerca de» en Opciones (versión, versiones de `mpv`/`yt-dlp`,
-    comprobación discreta opcional de nueva versión en GitHub y copia de diagnóstico), primer
-    arranque limpio sin sesión, sincronización de versión con `login/Cargo.toml` y plugin opcional
-    de notificaciones ([plugins](areas/plugins.md)).
-
-## Hito 6 · Release Candidate y `v1.0.0` (`v0.9.0-rc1` → `v1.0.0`)
-
-21. **Congelación de funciones (`v0.9.0-rc1`)**: uso diario real en macOS, Windows y Linux/CachyOS
-    (solo arreglos) y validación de instalación limpia de todos los paquetes finales.
-22. **Documentación y publicación `v1.0.0`**: revisar [README.md](../README.md),
-    [COMPILAR.md](../COMPILAR.md), [ARCHITECTURE.md](ARCHITECTURE.md) y
-    `.github/notas-de-version.md` con capturas actualizadas, etiquetar `v1.0.0` y publicar en GitHub
-    Releases.
+- Por decisión del propietario, la auditoría de rendimiento/memoria y el cambio al minimizar en
+  macOS se dejan fuera de 1.0.
+- **Skins claras**: `Theme.isLight`, tokens adaptativos (`scrim`/`velo`, `well`/`pozo`,
+  `placeholder`/`relleno`, `shadow`/`sombra`), adaptación de `Ambient.qml` y skin clara integrada
+  **Papel** (`skins/papel.json`).
+- **Acabado y cierre `v1.0.0`**: bloque «Acerca de» en Opciones › Cuenta con versión, diagnóstico
+  sin credenciales copiable y comprobación manual de actualizaciones en GitHub Releases; versión
+  `1.0.0` sincronizada en `Cargo.toml`, `login/Cargo.toml` y `scripts/arch/PKGBUILD`; `README.md` y
+  `.github/notas-de-version.md` actualizados para publicar `v1.0.0` al crear y subir la etiqueta.
 
 ## Posterior a 1.0 (`v1.1+`)
 

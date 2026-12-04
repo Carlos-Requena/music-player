@@ -5,6 +5,21 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 5 / v1.0.0: skins claras («Papel»), «Acerca de» y cierre 1.0
+
+- **Cambio:** soporte de skins claras en `qml/Theme.qml` (`isLight`, `scrim`, `well`, `placeholder`,
+  `shadow`, `glow` adaptado) y `qml/Ambient.qml` (suelo, focos y velo en Fluido), nueva skin clara
+  integrada `skins/papel.json` (5 skins en una fila en `SettingsSheet.qml`), bloque «Acerca de» en
+  Opciones › Cuenta (`AppSettings.appVersion`, `diagnostico`, `comprobarActualizacion`), `--set-skin`
+  en `Main.qml`, y versión `1.0.0` en `Cargo.toml`, `login/Cargo.toml` y `scripts/arch/PKGBUILD`.
+- **Cómo:** `RUSTFLAGS="-D warnings" cargo build --release`, `cargo test` (109/109 en verde),
+  smoke test QML offscreen (`SMOKE QML OK`), y capturas en `HOME` aislado revisadas a ojo:
+  `papel-inicio.png`, `papel-mesa.png`, `papel-opciones.png` y `cuenta-acerca-es.png`.
+- **Resultado:** contraste nítido en Muro, Mesa de luz, barra de reproducción y Opciones con la skin
+  clara «Papel»; las 5 skins alineadas en una fila; bloque «Acerca de» equilibrado en Cuenta.
+- **Sin verificar:** «Fluido» y «Sonando» con música en skin clara; clic real en «Copiar diagnóstico»
+  y «Buscar actualizaciones» en Windows y Linux.
+
 ## 2026-12-04 · Hito 4: internacionalización (`es`, `en`, `ja`) y selector de idioma
 
 - **Cambio:** `src/i18n.rs`, `i18n/en.json`, `i18n/ja.json`, `AppSettings.traducciones`,

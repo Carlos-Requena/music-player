@@ -7,7 +7,7 @@
 # Para compilar desde una etiqueta publicada en GitHub (en vez del árbol local):
 #   USAR_REMOTO=1 makepkg -si
 pkgname=musicplayer
-pkgver=0.1.0
+pkgver=1.0.0
 pkgrel=1
 pkgdesc="Cliente de escritorio ligero para YouTube Music (Qt 6 / QML + Rust)"
 arch=('x86_64' 'aarch64')

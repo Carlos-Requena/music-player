@@ -170,7 +170,7 @@ Item {
                     anchors.topMargin: 4
                     radius: Theme.radiusM
                     blur: 20
-                    color: Qt.rgba(0, 0, 0, 0.42)
+                    color: Theme.shadow
                 }
 
                 // Base casi opaca del fondo de la skin bajo `Theme.glassStrong`: evita que el

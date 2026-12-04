@@ -286,16 +286,18 @@ Window {
 
     // Depuración: `--set clave valor` cambia esa opción al segundo de arrancar, como en Opciones
     // (comprobar que se aplica sin reiniciar). `--set-vista vista` hace lo mismo con la vista de
-    // la sección.
+    // la sección y `--set-skin id` con la skin.
     Timer {
         interval: 1000
-        running: win.arg("--set") !== "" || win.arg("--set-vista") !== ""
+        running: win.arg("--set") !== "" || win.arg("--set-vista") !== "" || win.arg("--set-skin") !== ""
         onTriggered: {
             const at = win.args.indexOf("--set")
             if (at >= 0 && at + 2 < win.args.length)
                 AppSettings.setOpcion(win.args[at + 1], win.args[at + 2])
             if (win.arg("--set-vista") !== "")
                 AppSettings.setVista(win.section, win.arg("--set-vista"))
+            if (win.arg("--set-skin") !== "")
+                AppSettings.elegirSkin(win.arg("--set-skin"))
         }
     }
 

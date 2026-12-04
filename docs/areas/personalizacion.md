@@ -2,7 +2,7 @@
 area: personalizacion
 titulo: Opciones, skins y aspecto
 resumen: Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente.
-archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json]
+archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json, skins/papel.json]
 opciones: [idioma, ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma]
 adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31]
 ---
@@ -19,9 +19,16 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   Los diccionarios `i18n/en.json` e `i18n/ja.json` van incrustados en `src/i18n.rs` (coste cero en
   español). `AppSettings.traducciones(idioma)` entrega el JSON a `Theme.qml` (`Theme.lang`,
   `Theme.t`, `Theme.tf`) y `i18n::t`/`i18n::tf` traducen los avisos de Rust.
-- **Skins**: Vidrio, Medianoche, Grafito y Neón incluidas, más las del usuario en
-  `<config>/musicplayer/skins/` (archivo JSON o carpeta con imagen de fondo). Cambiar de skin no
-  necesita reiniciar.
+- **Skins (oscuras y claras)**: Vidrio, Medianoche, Grafito, Neón y **Papel** (clara editorial)
+  incluidas, más las del usuario en `<config>/musicplayer/skins/` (archivo JSON o carpeta con imagen
+  de fondo). `Theme.isLight` detecta automáticamente si `fondo` es claro y adapta el modo ambiente
+  (`Ambient.qml`), el velo (`scrim`, clave opcional `velo`), el pozo (`well`, clave `pozo`), el
+  relleno (`placeholder`, clave `relleno`) y las sombras (`shadow`, clave `sombra`). Cambiar de skin
+  no necesita reiniciar.
+- **Acerca de y diagnóstico** (en Opciones › Cuenta): muestra `AppSettings.appVersion`, ofrece copia
+  de diagnóstico sin credenciales ni rutas privadas (`AppSettings.diagnostico`) y comprobación
+  manual bajo demanda de nueva publicación en GitHub (`AppSettings.comprobarActualizacion`, sin
+  tráfico en segundo plano).
 - **Opciones de disposición** genéricas (`AppSettings.opcion`/`setOpcion`), guardadas en
   `<config>/musicplayer/settings.json`. Se aplican al momento, sin reiniciar: `setOpcion` y
   `setVista` suben `AppSettings.revision`, y `opcion(clave, revision)` y `vista(seccion, revision)`
@@ -217,7 +224,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | `qml/Prisma.qml` | Aro o filo con el degradado prismático, sin textura |
 | `shaders/fluido.frag` (+ `.qsb`) | Sombreador del fondo «Fluido»; se compila con `scripts/shaders.sh` |
 | `shaders/arte.frag` (+ `.qsb`) | Recorte por luz y fundido de bordes del decorado |
-| `skins/*.json` | Las cuatro skins incluidas |
+| `skins/*.json` | Las cinco skins incluidas (cuatro oscuras y Papel clara) |
 
 ### Dónde está cada cosa
 
@@ -230,6 +237,8 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | Skins incluidas | [`BUILTIN_SKINS`](../../src/settings.rs) |
 | Juntar skins incluidas y del usuario | [`all_skins`](../../src/settings.rs) |
 | Color con valor por defecto | [`pick`](../../qml/Theme.qml) |
+| Detección de skin clara y tokens adaptativos | [`isLight`](../../qml/Theme.qml), [`scrim`](../../qml/Theme.qml), [`well`](../../qml/Theme.qml), [`shadow`](../../qml/Theme.qml) |
+| Acerca de, diagnóstico y comprobación de versión | [`diagnostico`](../../src/settings.rs), [`comprobar_actualizacion`](../../src/settings.rs), [`parse_semver`](../../src/settings.rs) |
 | Radio de una carátula (opción `esquinas`) | [`coverRadius`](../../qml/Theme.qml) |
 | Pie de descripciones de la hoja compacta | [`showHint`](../../qml/SettingsSheet.qml) |
 | Imagen de una skin de carpeta | [`skinImage`](../../qml/Theme.qml) |
@@ -264,25 +273,19 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, soporte completo de idiomas (`es`, `en`, `ja`) en `src/i18n.rs`, `i18n/{en,ja}.json`, `Theme.qml` y `SettingsSheet.qml` ([ADR-31](../decisions/ADR-31-internacionalizacion-unificada.md)); compilación release con `-D warnings`, pruebas de paridad y cobertura de traducciones en `cargo test`, y capturas `--set idioma en|ja` revisadas a ojo ([historial](../history/verificacion/personalizacion.md)).
-- **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta` y
-  `preferencias_antiguas_sin_decorado` en `cargo test`; capturas con `--settings-cat`;
-  `--set clave valor` cambia una opción en marcha y la línea `opciones:` dice si se aplicó.
-- **Sin verificar:** que «Fluido» fluya bien a la vista (la CPU confirma que se redibuja, pero cada
-  prueba sacaba otra canción y no se compararon dos fotogramas de la misma carátula); el fundido
-  entre carátulas; «Fluido» en Linux (OpenGL/Vulkan) y en Windows; la deriva con música sonando de verdad (YouTube pedía sesión); en Linux;
-  «Plano» en una pantalla antigua de verdad (solo en Retina); skins claras (los velos asumen fondo oscuro); la miniatura de una skin de
-  carpeta con fondo; abrir la carpeta en Linux (`xdg-open`); la hoja compacta con el teclado (el
-  pie solo sigue al ratón); el decorado en Linux y Windows, con una ventana pequeña, con «Siempre»
-  detrás del Muro lleno y con un PNG transparente (`mezcla: normal`); el destello prismático de
-  «Me gusta» (necesita sesión); la escucha tranquila, el revelado al arrastrar, el
-  latido y el saludo prismáticos (son temporales y no se capturaron); el modo nocturno a esas
-  horas; la llama del mini en pausa; S25 al guardar de verdad (necesita sesión); `imagenes` por
-  zona en un `decorado.json` (solo en `cargo test`).
+- **Última verificación:** 2026-12-04, skins claras (`Theme.isLight`, tokens `scrim`/`well`/`placeholder`/`shadow`, adaptación de `Ambient.qml` y skin integrada `skins/papel.json`), bloque «Acerca de» en Opciones › Cuenta (`diagnostico`, `comprobar_actualizacion`) y versión `1.0.0`; compilación release con `-D warnings`, pruebas unitarias y smoke test QML offscreen en verde, y capturas de «Papel» (`Inicio`, `Mesa de luz`, `Opciones`) y «Acerca de» revisadas a ojo ([historial](../history/verificacion/personalizacion.md)).
+- **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta`,
+  `preferencias_antiguas_sin_decorado` y `compara_versiones_semver_y_skin_clara_papel` en `cargo test`;
+  capturas con `--settings-cat` y `--set-skin`; `--set clave valor` cambia una opción en marcha y la
+  línea `opciones:` dice si se aplicó.
+- **Sin verificar:** «Fluido» en skins claras y en Linux/Windows; la deriva con música sonando de
+  verdad; «Plano» en una pantalla antigua; la miniatura de una skin de carpeta con fondo; abrir la
+  carpeta en Linux (`xdg-open`); la comprobación de actualización en vivo contra GitHub Releases y
+  el botón «Copiar diagnóstico» con clic real en Windows y Linux.
 - **Historial:** [docs/history/verificacion/personalizacion.md](../history/verificacion/personalizacion.md).
 
 ## Pendiente
 
-- Editor de disposición, skins claras y skins con QML propio ([ROADMAP](../ROADMAP.md)).
+- Editor de disposición y skins con QML propio ([ROADMAP](../ROADMAP.md)).
 - «Fluido» sin probar: reaccionar al ritmo (lo hace Better Lyrics Shaders) y las carátulas
   animadas.

@@ -21,6 +21,8 @@ QtObject {
     }
 
     readonly property color ground: pick("fondo", "#0A0C11")
+    // Detecta automáticamente si la skin activa es clara a partir de la luminosidad de su fondo.
+    readonly property bool isLight: ground.hslLightness > 0.55
     readonly property color text: pick("texto", "#FFFFFF")
     readonly property color textMuted: pick("textoSecundario", "#BDFFFFFF")
     readonly property color textFaint: pick("textoTenue", "#80FFFFFF")
@@ -89,9 +91,13 @@ QtObject {
 
     // Brillo al pasar el ratón por el Muro y las tarjetas de Explorar (opción `brillo`).
     readonly property bool hoverGlow: AppSettings.opcion("brillo", AppSettings.revision) !== "no"
-    // Color del brillo: el de la carátula (`TintProbe.tint`), aclarado para que brille también en
-    // las oscuras; blanco si es gris.
+    // Color del brillo: el de la carátula (`TintProbe.tint`), aclarado sobre oscuro o
+    // contrastado sobre claro; neutro si la carátula es gris.
     function glow(tint) {
+        if (isLight) {
+            return tint.hslHue < 0 ? Qt.hsla(0, 0, 0.35, 1)
+                                   : Qt.hsla(tint.hslHue, Math.max(0.45, tint.hslSaturation), Math.min(0.46, Math.max(0.32, tint.hslLightness)), 1)
+        }
         return tint.hslHue < 0 ? Qt.hsla(0, 0, 0.9, 1)
                                : Qt.hsla(tint.hslHue, Math.max(0.5, tint.hslSaturation), Math.max(0.62, tint.hslLightness), 1)
     }
@@ -452,13 +458,16 @@ QtObject {
     // Hoja de Opciones compacta (su interruptor «Compacto»): sin descripciones a la vista.
     readonly property bool compactSettings: AppSettings.opcion("compacto", AppSettings.revision) === "si"
 
-    // Velo de lo que tapa el escenario (detalle, Opciones, Inspeccionar) y pozo oscuro de las
-    // pestañas, los segmentos y los campos de texto.
-    readonly property color scrim: Qt.rgba(ground.r, ground.g, ground.b, 0.62)
-    readonly property color well: Qt.rgba(0, 0, 0, 0.3)
-    // Fondo de una carátula mientras carga, y tinte de una carátula de la que aún no hay color.
-    readonly property color placeholder: Qt.tint(ground, Qt.rgba(1, 1, 1, 0.07))
-    readonly property color neutralTint: "#3A3F4B"
+    // Velo de lo que tapa el escenario (detalle, Opciones, Inspeccionar), pozo de pestañas y
+    // campos, relleno de carátulas en carga y sombra de paneles flotantes; se adaptan a skins claras
+    // y aceptan claves opcionales en el JSON (`velo`, `pozo`, `relleno`, `sombra`).
+    readonly property color scrim: pick("velo", Qt.rgba(ground.r, ground.g, ground.b, isLight ? 0.74 : 0.62))
+    readonly property color well: pick("pozo", isLight ? Qt.rgba(0, 0, 0, 0.06) : Qt.rgba(0, 0, 0, 0.3))
+    // Fondo de una carátula mientras carga, sombra de menús/avisos y tinte neutro.
+    readonly property color placeholder: pick("relleno", isLight ? Qt.tint(ground, Qt.rgba(0, 0, 0, 0.06))
+                                                                 : Qt.tint(ground, Qt.rgba(1, 1, 1, 0.07)))
+    readonly property color shadow: pick("sombra", isLight ? Qt.rgba(0, 0, 0, 0.16) : Qt.rgba(0, 0, 0, 0.45))
+    readonly property color neutralTint: isLight ? "#C7CCD6" : "#3A3F4B"
 
     // Fila de canción (`TrackRow`): alto y lado de su miniatura.
     readonly property int rowHeight: 56

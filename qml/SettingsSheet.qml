@@ -1114,6 +1114,84 @@ Item {
                         onClicked: accountSection.importing = false
                     }
                 }
+
+                // ── Acerca de y diagnóstico ────────────────────────────────────────────────
+                Item { width: 1; height: 12 }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: Theme.glassBorder
+                }
+
+                Item { width: 1; height: 6 }
+
+                Heading { text: Theme.t("Acerca de") }
+
+                Column {
+                    id: aboutBlock
+                    width: parent.width
+                    spacing: 10
+                    property string diagStatus: ""
+
+                    // Auxiliar oculto para copiar el diagnóstico al portapapeles sin dependencias extra.
+                    TextEdit {
+                        id: clipboardHelper
+                        visible: false
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: Theme.t("Reproductor de música") + "  v" + AppSettings.appVersion
+                        color: Theme.text
+                        font.pixelSize: Theme.fontBody
+                        font.weight: Font.DemiBold
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: Theme.t("Cliente ligero de escritorio para YouTube Music (Qt 6 / QML + Rust). Sin telemetría ni comprobaciones automáticas en segundo plano.")
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontSmall
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Row {
+                        spacing: 10
+
+                        PillButton {
+                            text: Theme.t("Buscar actualizaciones")
+                            icon: Theme.iconRefresh
+                            onClicked: AppSettings.comprobarActualizacion()
+                        }
+
+                        PillButton {
+                            visible: AppSettings.updateUrl !== ""
+                            primary: true
+                            text: Theme.t("Abrir descarga")
+                            onClicked: Qt.openUrlExternally(AppSettings.updateUrl)
+                        }
+
+                        PillButton {
+                            text: Theme.t("Copiar diagnóstico")
+                            onClicked: {
+                                clipboardHelper.text = AppSettings.diagnostico()
+                                clipboardHelper.selectAll()
+                                clipboardHelper.copy()
+                                aboutBlock.diagStatus = Theme.t("Diagnóstico copiado al portapapeles.")
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: AppSettings.updateStatus !== "" || aboutBlock.diagStatus !== ""
+                        width: parent.width
+                        text: [AppSettings.updateStatus, aboutBlock.diagStatus].filter(s => s !== "").join("\n")
+                        color: AppSettings.updateUrl !== "" ? Theme.accent : Theme.textMuted
+                        font.pixelSize: Theme.fontSmall
+                        wrapMode: Text.WordWrap
+                    }
+                }
             }
 
             Column {
@@ -1134,8 +1212,8 @@ Item {
                 Grid {
                     id: skinGrid
                     width: parent.width
-                    // Compacta: más pequeñas, seis por fila.
-                    columns: root.compact ? 6 : 4
+                    // 5 por fila en modo normal (las cinco skins integradas en una fila), 6 en compacta.
+                    columns: root.compact ? 6 : 5
                     columnSpacing: 16
                     rowSpacing: 20
 

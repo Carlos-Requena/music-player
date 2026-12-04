@@ -74,12 +74,12 @@ Item {
     }
 
     // En modo «Plano», el color de fondo mezclado con el de lo enfocado: un solo color sólido,
-    // oscuro para que el texto se lea, y sin focos ni suelo (los degradados son lo que sale con
-    // escalones en algunas pantallas).
+    // sin focos ni suelo (los degradados son lo que sale con escalones en algunas pantallas).
     Rectangle {
         anchors.fill: parent
         color: Theme.ambientFlat
-            ? Qt.tint(Theme.ground, Qt.rgba(root.stageTint.r, root.stageTint.g, root.stageTint.b, 0.42 * Math.min(1, root.intensity)))
+            ? Qt.tint(Theme.ground, Qt.rgba(root.stageTint.r, root.stageTint.g, root.stageTint.b,
+                                            (Theme.isLight ? 0.18 : 0.42) * Math.min(1, root.intensity)))
             : Theme.ground
     }
 
@@ -179,6 +179,14 @@ Item {
                     property color ground: Theme.ground
                     fragmentShader: "qrc:/qt/qml/app/musicplayer/shaders/fluido.frag.qsb"
                 }
+
+                // En skins claras, velo suave del color del papel para mantener legible el texto oscuro.
+                Rectangle {
+                    anchors.fill: parent
+                    visible: Theme.isLight
+                    color: Theme.ground
+                    opacity: 0.68
+                }
             }
         }
     }
@@ -186,7 +194,7 @@ Item {
     Item {
         anchors.fill: parent
         visible: !Theme.ambientFlat && !Theme.ambientFluid
-        opacity: root.intensity
+        opacity: root.intensity * (Theme.isLight ? 0.36 : 1)
 
         Glow {
             tint: root.stageTint
@@ -216,13 +224,15 @@ Item {
         }
     }
 
-    // Suelo oscuro: da contraste al texto inferior y recoge los reflejos de la estantería.
+    // Suelo inferior: da contraste al texto de abajo y recoge los reflejos (adaptado a skins claras).
     Rectangle {
         anchors.fill: parent
         visible: !Theme.ambientFlat
         gradient: Gradient {
             GradientStop { position: 0.5; color: "transparent" }
-            GradientStop { position: 1; color: Qt.rgba(0.015, 0.02, 0.035, 0.88) }
+            GradientStop { position: 1; color: Theme.isLight
+                ? Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.82)
+                : Qt.rgba(0.015, 0.02, 0.035, 0.88) }
         }
     }
 }

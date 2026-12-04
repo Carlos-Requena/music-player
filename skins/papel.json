@@ -1,0 +1,19 @@
+{
+  "nombre": "Papel",
+  "descripcion": "Clara y editorial: papel cálido, tinta profunda y vidrio esmerilado.",
+  "colores": {
+    "fondo": "#F5F2EC",
+    "texto": "#17191F",
+    "textoSecundario": "#B017191F",
+    "textoTenue": "#7817191F",
+    "vidrio": "#B8FFFFFF",
+    "vidrioDenso": "#E8FBF9F5",
+    "bordeVidrio": "#1C17191F",
+    "control": "#1017191F",
+    "controlActivo": "#2217191F",
+    "acento": "#C85A17",
+    "error": "#C93434"
+  },
+  "radio": 18,
+  "ambiente": 0.65
+}
