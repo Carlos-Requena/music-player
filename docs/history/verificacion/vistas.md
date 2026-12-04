@@ -5,6 +5,27 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · «Mesa de luz» aireada, sin tapar a las vecinas, y regleta con caché de tintes
+
+- **Cambio:** en `qml/MesaView.qml`, la elegida ya no tapa a sus vecinas ni las cartas se montan
+  (captura del propietario): cartas al tresbolillo (`colW` = 1,36 cartas, `rowR`), un claro continuo
+  alrededor de la elegida (`clearing`, `slotX`), giro leve (±7°), mesa a 40°, esquinas de
+  `Theme.coverRadius` en carta, sombra, brillo, velo y canto (antes un recuadro cuadrado con filo
+  blanco), velo y anticipación de inclinación por distancia (`nearness`) y halo con
+  `Theme.animColor`. Tintes de la regleta en `src/tintes.rs` (memoria de sesión +
+  `<caché>/musicplayer/tintes.json`, escritura atómica agrupada en un hilo, tope de 2000, clave sin
+  tamaño), expuestos con `AppSettings.tintes` y `AppSettings.guardarTinte`.
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (4 pruebas nuevas de
+  tintes), `python3 scripts/docs.py check`; capturas `--shot` con `HOME` temporal y
+  `MUSICPLAYER_SILENT=1`: Álbumes `--index 0` y `--index 3`, `--step 1` capturado a 40 ms y 110 ms
+  del paso, y dos arranques con el mismo `HOME` comparados con uno sin caché a 1,2 s.
+- **Resultado:** la anterior y la siguiente se ven enteras a los lados con aire; durante el paso las
+  dos cartas que se cruzan no se tocan; `tintes.json` se escribe en
+  `<HOME>/Library/Caches/musicplayer/` y, con él, la regleta sale completa a 1,2 s (sin él, solo 4
+  colores). YouTube cambia las URL de algunas miniaturas entre arranques: esas se vuelven a medir.
+- **No verificado:** el movimiento real con flechas mantenidas, rueda y arrastre (solo capturas
+  fijas); Playlists con sesión; ventanas estrechas; Linux y Windows; memoria medida.
+
 ## 2026-12-04 · Vistas fijas por sección y «Mesa de luz» centrada en vertical
 
 - **Cambio:** vistas fijadas en `FIXED_VIEWS` de `src/settings.rs` (Muro en Inicio/Explorar/

@@ -2,7 +2,7 @@
 area: personalizacion
 titulo: Opciones, skins y aspecto
 resumen: Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente.
-archivos: [src/settings.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json]
+archivos: [src/settings.rs, src/tintes.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json]
 opciones: [ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma]
 adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29]
 ---
@@ -126,6 +126,13 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
 - **`settings.json` se escribe en un hilo y de una vez** (`write_settings`, `write_atomic`): un
   solo hilo escribe siempre la última versión, en un archivo aparte que luego se renombra. Si la
   app se cierra a mitad, queda el anterior entero.
+- **Caché de tintes de carátula** (`src/tintes.rs`): el color medio de cada miniatura que mide la
+  regleta de Mesa de luz ([vistas](vistas.md)). En memoria para toda la sesión (lo leen todas las
+  secciones con `AppSettings.tintes`) y en `<caché>/musicplayer/tintes.json`, que se lee en un hilo
+  al arrancar (`precargar`) y se escribe de una vez, agrupando los cambios 1,5 s en un hilo aparte
+  (`guardar`; lo pendiente se escribe al cerrar, `guardar_ya`). Clave: la URL sin el sufijo de
+  tamaño (`normalizar_clave`); como mucho 2000 tintes (`TOPE`), olvidando los más antiguos. Los
+  que no se pudieron medir no se guardan: se reintentan en otra sesión.
 - **«Fluido» es un sombreador propio** (`shaders/fluido.frag`), precompilado con
   `scripts/shaders.sh` y guardado con su `.qsb`
   ([ADR-17](../decisions/ADR-17-fondo-fluido-con-sombreador-propio.md)). Avanza a 15 Hz con el
@@ -199,6 +206,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | `qml/SettingsSheet.qml` | Hoja de Opciones |
 | `qml/Ambient.qml` | Modo ambiente |
 | `qml/TintProbe.qml` | Color dominante de una carátula |
+| `src/tintes.rs` | Caché de tintes de carátula (sesión y `<caché>/musicplayer/tintes.json`, tope de 2000), para la regleta de Mesa de luz |
 | `qml/Decorado.qml` | Decorado: ilustración del usuario recortada por luz, por zonas, quieta y sin clics |
 | `qml/Prisma.qml` | Aro o filo con el degradado prismático, sin textura |
 | `shaders/fluido.frag` (+ `.qsb`) | Sombreador del fondo «Fluido»; se compila con `scripts/shaders.sh` |
@@ -211,6 +219,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 |---|---|
 | Leer y guardar una opción | [`opcion`](../../src/settings.rs), [`set_opcion`](../../src/settings.rs) |
 | Vistas fijas por sección | [`FIXED_VIEWS`](../../src/settings.rs) |
+| Caché de tintes de carátula | [`guardar`](../../src/tintes.rs), [`normalizar_clave`](../../src/tintes.rs), [`TOPE`](../../src/tintes.rs) |
 | Skins incluidas | [`BUILTIN_SKINS`](../../src/settings.rs) |
 | Juntar skins incluidas y del usuario | [`all_skins`](../../src/settings.rs) |
 | Color con valor por defecto | [`pick`](../../qml/Theme.qml) |
@@ -247,7 +256,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, decorados por zonas, imagen por zona, micro-acentos M1–M11, nuevos tokens de movimiento/río en `Theme.qml` y fila `rioFlujo` en `SettingsSheet` › Apariencia ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-04, caché de tintes de carátula (`src/tintes.rs`, `AppSettings.tintes` y `guardarTinte`) con 4 pruebas y dos arranques con el mismo `HOME`; antes, decorados por zonas, micro-acentos M1–M11 y fila `rioFlujo` ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta` y
   `preferencias_antiguas_sin_decorado` en `cargo test`; capturas con `--settings-cat`;
   `--set clave valor` cambia una opción en marcha y la línea `opciones:` dice si se aplicó.
