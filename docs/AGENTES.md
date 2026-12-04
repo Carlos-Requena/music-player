@@ -236,8 +236,10 @@ añadas más casos, y actualiza la lista.
 - **Ventana de vidrio con la navegación superior**; el panel de letra y cola, oculto al arrancar,
   a la derecha por defecto y movible ([ventana](areas/ventana.md)).
 - **Vistas fijas por sección**: Inicio, Explorar, Me gusta, Historial y Búsqueda en Muro; Playlists y
-  Álbumes en Mesa de luz (centrada en vertical, con proporción holgada y regleta de colores), sin
-  selector para cambiarlas en la interfaz ni en Opciones ([vistas](areas/vistas.md)).
+  Álbumes en Mesa de luz (centrada en vertical, con claro central para que la elegida nunca tape a
+  sus vecinas, esquinas de `Theme.coverRadius` y regleta de colores con caché persistente en
+  `<caché>/musicplayer/tintes.json`), sin selector para cambiarlas en la interfaz ni en Opciones
+  ([vistas](areas/vistas.md), [personalizacion](areas/personalizacion.md)).
 - **Diseño con alternativas**: mockups y decisiones visuales con 2–4 opciones a elegir, no una sola
   propuesta (§6).
 - **Mascota que participa**: pincharla con música da «Me gusta» (si su `mascota.json` lo pide),

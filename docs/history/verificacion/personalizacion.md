@@ -5,6 +5,17 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Caché de tintes de carátula
+
+- **Cambio:** `src/tintes.rs` nuevo (tintes en memoria de sesión y en `<caché>/musicplayer/tintes.json`,
+  escritura atómica agrupada en un hilo, tope de 2000, clave sin tamaño) y dos invocables en
+  `AppSettings` (`tintes`, `guardar_tinte`) para la regleta de Mesa de luz ([vistas](vistas.md)).
+- **Cómo:** 4 pruebas de Rust (`tintes::tests`: clave, colores, escritura y relectura, tope), en
+  `target/`; dos arranques con el mismo `HOME` de pruebas.
+- **Resultado:** el archivo se escribe y el segundo arranque pinta la regleta entera al instante.
+- **No verificado:** Linux y Windows (ruta de `dirs::cache_dir()`), cierre brusco con escritura
+  pendiente.
+
 ## 2026-12-04 · Sin decorado en el modo Zen
 
 - **Cambio:** la zona «sonando» (`Theme.decorZones`) ya no incluye el modo Zen: en Zen no salen el

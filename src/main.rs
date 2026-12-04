@@ -15,6 +15,7 @@ mod plugins;
 mod resolver;
 mod settings;
 mod stream;
+mod tintes;
 #[cfg(windows)]
 mod tuberia;
 mod ytm;
@@ -317,4 +318,6 @@ fn main() {
     if let Some(app) = app.as_mut() {
         app.exec();
     }
+    // Los tintes de carátula que aún esperaban su escritura agrupada.
+    tintes::guardar_ya();
 }

@@ -17,7 +17,7 @@ Cómo se recorre cada sección. El reparto es fijo por sección (definido en `FI
 | Vista | Qué es | Sección |
 |---|---|---|
 | **Muro** | Cuadrícula de carátulas por zonas, la enfocada ampliada; en Explorar, una tarjeta por categoría | Inicio, Explorar, Me gusta, Historial, Búsqueda |
-| **Mesa de luz** | Carátulas esparcidas en dos filas sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color, acompañada de la regleta de colores | Playlists, Álbumes |
+| **Mesa de luz** | Carátulas esparcidas en dos filas al tresbolillo sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color y las demás le abren un claro, de modo que la anterior y la siguiente se ven enteras; debajo, la regleta de colores | Playlists, Álbumes |
 | **Lomos** | Estantería 3D: la elegida de frente y más grande, sus vecinas giradas hacia ella, el resto como lomos; reflejo en el suelo y halo de color | Solo `--set-vista lomos` |
 | **Cubeta** | Discos de uno en uno, como en una caja de tienda | Solo `--set-vista cubeta` |
 
@@ -123,12 +123,25 @@ skin.
 - Cada carta es un plano proyectado con su matriz 4×4 (`cardMatrix`: giro fijo sobre la mesa,
   inclinación de la mesa en X y perspectiva) y un anillo fijo de cartas (`ring`), no una por
   elemento. Solo la elegida y sus vecinas cargan carátula a 544 px; el resto usa 226 px.
+- **La elegida nunca tapa a sus vecinas** (petición del propietario): las cartas van al
+  tresbolillo (medio paso, `colW / 2`, por carta; un tercio de carta de aire entre las de la misma
+  fila y un hueco entre las dos filas, `rowR`) y, alrededor de la elegida, se apartan a cada lado lo
+  que mide el claro (`clearing`: borde de la elegida + media carta girada + aire). El sitio es una
+  función continua de la distancia `d` (`slotX`, 0 en `d = 0`, sin frenazo en `|d| = 1`), así que
+  la carta que cruza el centro no salta y las dos que se cruzan al cambiar de elegida no chocan.
+- **Profundidad por distancia** (`nearness`): las vecinas se inclinan un poco hacia ti y casi no
+  llevan velo; cuanto más lejos, más se hunden en la mesa. Las esquinas son las de las carátulas
+  (`Theme.coverRadius`, opción `esquinas`) en la carta, su sombra, su brillo y su canto, que es un
+  filo de luz tenue, no un recuadro.
 - El conjunto (mesa + título + regleta) se centra en vertical dentro de la vista (`topY`,
   `chosenSide` proporcional al espacio útil) y ajusta `eyeY` y el reparto de las dos filas para que
   no sobre espacio vacío debajo ni las fotos de la mesa pisen el título.
-- La regleta de colores (`regleta`) se pinta en un único `Canvas`; una sola sonda (`prober`)
-  recorre las miniaturas a 60 px una a una (primero las cercanas al índice actual), guarda el tinte
-  en caché y descarga la imagen enseguida, sin disparar memoria ni CPU.
+- La regleta de colores (`regleta`) se pinta en un único `Canvas`. Los tintes ya medidos vienen de
+  Rust (`AppSettings.tintes`, [personalizacion](personalizacion.md)): duran toda la sesión y se
+  guardan en `<caché>/musicplayer/tintes.json`, así que al entrar en la sección o al reabrir la app
+  la regleta sale pintada de golpe. Una sola sonda (`prober`) mide solo las que faltan, a 60 px, una
+  a una (primero las cercanas al índice actual), guarda el tinte (`AppSettings.guardarTinte`) y
+  descarga la imagen enseguida. La clave es la URL de la miniatura sin su tamaño (`tintKey`).
 
 ### Precarga
 
@@ -163,6 +176,8 @@ ventana lo precarga si el puntero se queda 250 ms.
 |---|---|
 | Matriz de cada cara | [`faceMatrix`](../../qml/LomosView.qml) |
 | Matriz de cada carta y regleta de colores | [`cardMatrix`](../../qml/MesaView.qml), [`regleta`](../../qml/MesaView.qml) |
+| Claro de la elegida y sitio de cada carta en la Mesa | [`slotX`](../../qml/MesaView.qml), [`clearing`](../../qml/MesaView.qml) |
+| Tintes guardados de la regleta | [`tintCache`](../../qml/MesaView.qml), [`tintKey`](../../qml/MesaView.qml) |
 | Ángulo continuo | [`signedAngle`](../../qml/LomosView.qml) |
 | Barra para recorrer la estantería | [`captions`](../../qml/LomosView.qml) (la barra va justo debajo) |
 | Sitio de cada caja | [`slotAt`](../../qml/LomosView.qml) |
@@ -188,7 +203,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, vistas fijadas por sección (`FIXED_VIEWS`: Muro + Mesa de luz en Álbumes y Playlists, sin `ViewSwitcher`, sin `V` ni filas en Opciones) y «Mesa de luz» centrada en vertical con proporción holgada (`topY`, `chosenSide`, `eyeY`); también hueco del Muro a la medida de la elegida (`reach`, `gap`, `pad`) en 4, 6 y 8 columnas con el prisma ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-04, «Mesa de luz» con claro alrededor de la elegida (vecinas siempre visibles), cartas al tresbolillo con aire, esquinas de `Theme.coverRadius`, profundidad por distancia, y regleta con tintes guardados en caché ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de

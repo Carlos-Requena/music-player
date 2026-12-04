@@ -90,6 +90,16 @@ pub mod qobject {
         /// Cambia la vista de una sección y guarda las preferencias.
         #[qinvokable]
         fn set_vista(self: Pin<&mut AppSettings>, seccion: &QString, vista: &QString);
+
+        /// Tintes de carátula ya medidos, como JSON `{ "clave": "#rrggbb" }` (la clave, la URL
+        /// de la miniatura sin su tamaño). Los comparte toda la sesión y se guardan en disco
+        /// (`src/tintes.rs`).
+        #[qinvokable]
+        fn tintes(self: &AppSettings) -> QString;
+
+        /// Guarda el tinte `color` (`#rrggbb`) de la miniatura `clave`; se escribe en un hilo.
+        #[qinvokable]
+        fn guardar_tinte(self: &AppSettings, clave: &QString, color: &QString);
     }
 }
 
@@ -448,6 +458,7 @@ impl Default for AppSettingsRust {
         );
         crate::library::set_explorar_youtube(stored.opciones.get("explorarFuente").map(String::as_str) == Some("youtube"));
         apply_effects(&stored.opciones);
+        crate::tintes::precargar();
         let skins = all_skins();
         let mascots = all_mascots();
         let decorados = all_decorados();
@@ -482,6 +493,14 @@ impl qobject::AppSettings {
         self.as_mut().rust_mut().vistas_sesion.insert(seccion.to_string(), vista.to_string());
         let revision = *self.revision() + 1;
         self.as_mut().set_revision(revision);
+    }
+
+    fn tintes(&self) -> QString {
+        QString::from(&crate::tintes::mapa())
+    }
+
+    fn guardar_tinte(&self, clave: &QString, color: &QString) {
+        crate::tintes::guardar(&clave.to_string(), &color.to_string());
     }
 
     fn opcion(&self, clave: &QString, _revision: i32) -> QString {
