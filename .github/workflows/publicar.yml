@@ -1,0 +1,126 @@
+# Compila los ejecutables de Windows y macOS y los deja en un borrador de publicación (release)
+# de GitHub, que el propietario revisa y publica a mano. Procedimiento:
+# docs/runbooks/publicar-version.md.
+#
+# - Al subir una etiqueta «v<versión>» (la de Cargo.toml): compila y crea el borrador.
+# - A mano (Actions › Publicar versión › Run workflow, una vez esté en master) o en un pull
+#   request que toque el empaquetado: compila y deja los archivos como artefactos del workflow,
+#   sin publicación; sirve para probar los ejecutables antes.
+name: Publicar versión
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/publicar.yml"
+      - "scripts/crear-app-macos.sh"
+      - "scripts/crear-instalador-windows.ps1"
+      - "scripts/windows/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Qt 6.9 o superior (la interfaz usa RectangularShadow). El de macOS es el de Homebrew.
+  QT_VERSION: "6.12.1"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Versión
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.leer.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: leer
+        name: Leer la versión de Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con la versión de Cargo.toml ($version)."
+            exit 1
+          fi
+
+  windows:
+    name: Windows (instalador y zip portátil)
+    needs: version
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Qt (caché)
+        id: cache-qt
+        uses: actions/cache@v4
+        with:
+          path: C:\Qt
+          key: qt-windows-${{ env.QT_VERSION }}-msvc2022_64
+      - name: Instalar Qt
+        if: steps.cache-qt.outputs.cache-hit != 'true'
+        run: |
+          pip install aqtinstall
+          aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -m qtmultimedia qtshadertools -O C:\Qt
+      - name: Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - name: Crear el instalador y el zip portátil
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./scripts/crear-instalador-windows.ps1 -Portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            target/windows/Reproductor-*-instalador.exe
+            target/windows/Reproductor-*-windows-portable.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS (dmg para Apple Silicon)
+    needs: version
+    # La app funciona en esta versión de macOS y posteriores (Qt de Homebrew y mpv oficial).
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Qt de Homebrew
+        run: brew install qtbase qtdeclarative qtmultimedia qtshadertools qtsvg
+      - name: Crear la app y el .dmg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/crear-app-macos.sh --distribuible
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: target/Reproductor-*-macos-arm64.dmg
+          if-no-files-found: error
+
+  publicar:
+    name: Borrador de publicación
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Crear el borrador con los ejecutables
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
+            --title "Reproductor de música ${{ needs.version.outputs.version }}" \
+            --notes-file .github/notas-de-version.md --generate-notes
