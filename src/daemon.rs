@@ -2,7 +2,8 @@
 //! reutilizando el código del reproductor de YouTube ya descargado.
 //!
 //! Se lanza con el mismo intérprete que usa el `yt-dlp` instalado (su línea `#!`; en Windows,
-//! el Python embebido del instalador). Si no lo hay (binario autónomo), `resolve` devuelve
+//! el Python embebido del instalador; en la app de macOS para distribuir, el Python que lleva
+//! dentro). Si no lo hay (binario autónomo), `resolve` devuelve
 //! `None` y el resolver usa un proceso por petición. El servidor se cierra solo tras un minuto sin uso y se puede
 //! desactivar en Opciones (ocupa ~120 MB mientras vive).
 
@@ -59,9 +60,14 @@ fn interpreter(path: &str) -> Option<Vec<String>> {
         .map(|dir| vec![dir.join("python.exe").to_string_lossy().into_owned()])
 }
 
-/// Intérprete de Python del yt-dlp instalado, leído de su línea `#!`.
+/// Intérprete de Python del yt-dlp instalado, leído de su línea `#!`. En la app de macOS para
+/// distribuir, su propio Python (con yt-dlp instalado dentro); `-B` para que no escriba `.pyc`
+/// dentro de la app firmada (ya los trae compilados).
 #[cfg(not(windows))]
 fn interpreter(path: &str) -> Option<Vec<String>> {
+    if let Some(python) = crate::audio::bundled_python() {
+        return Some(vec![python.to_string_lossy().into_owned(), "-B".to_owned()]);
+    }
     let script = std::fs::canonicalize(which("yt-dlp", path)?).ok()?;
     let head = std::fs::read(&script).ok()?;
     let first = head.split(|&byte| byte == b'\n').next()?;

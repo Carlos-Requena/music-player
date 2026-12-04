@@ -5,6 +5,20 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · yt-dlp residente con el Python de la app de macOS para distribuir
+
+- **Cambio:** en la app de `crear-app-macos.sh --distribuible`, el residente usa
+  `Contents/Resources/python/bin/python3` (python-build-standalone 3.14.10 con yt-dlp 2026.11.23 y
+  `yt_dlp_ejs` instalados con pip) con `-B`, y `Helpers/bin/yt-dlp` es un guion que lanza ese
+  Python ([ADR-30](../../decisions/ADR-30-publicar-en-github-con-actions.md)).
+- **Cómo:** en la copia en cuarentena de la app (ver el historial de
+  [reproduccion](reproduccion.md)), `--probe resolve VqtScyk2C5A` sin sesión y sin Homebrew en el
+  `PATH`, y `Helpers/bin/yt-dlp --version`. M4 Pro, release.
+- **Resultado:** `intérprete: Some(".../Contents/Resources/python/bin/python3")`, `VqtScyk2C5A:
+  3838–4725 ms ok` (la primera petición, con el arranque del residente); el guion responde
+  `2026.11.23`.
+- **No verificado:** con sesión y en calidad Premium; la app compilada en GitHub Actions.
+
 ## 2026-11-27 · otra edición con el título traducido
 
 - **Fallo:** «終焉のフィナーレ» (`Ui7L0VZqAT0`, edición japonesa de Yu-Peng Chen) no está

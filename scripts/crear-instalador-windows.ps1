@@ -4,6 +4,7 @@
 #   ... -SinDescargas -Dependencias C:\ruta   # usa mpv, yt-dlp y deno de esa carpeta
 #   ... -ConFfmpeg                            # añade ffmpeg (solo para la carátula animada)
 #   ... -Instalar                             # al terminar, abre el instalador
+#   ... -Portable                             # además, un .zip para usar sin instalar
 #
 # Necesita (ver COMPILAR.md): Rust con el destino MSVC, Visual Studio Build Tools (C++), Qt 6.8+
 # para MSVC con Qt Multimedia e Inno Setup 6. mpv, yt-dlp y deno se descargan de sus
@@ -13,7 +14,8 @@ param(
     [switch]$SinDescargas,
     [string]$Dependencias = "",
     [switch]$ConFfmpeg,
-    [switch]$Instalar
+    [switch]$Instalar,
+    [switch]$Portable
 )
 
 $ErrorActionPreference = "Stop"
@@ -81,7 +83,10 @@ $descargas = Join-Path (Get-Location) "target\windows\descargas"
 New-Item -ItemType Directory -Force $descargas | Out-Null
 
 function Ultima($repositorio, $patron) {
-    $publicacion = Invoke-RestMethod "https://api.github.com/repos/$repositorio/releases/latest" -Headers @{ "User-Agent" = "musicplayer-build" }
+    # Con GITHUB_TOKEN (en GitHub Actions), sin el límite de consultas anónimas a la API.
+    $cabeceras = @{ "User-Agent" = "musicplayer-build" }
+    if ($env:GITHUB_TOKEN) { $cabeceras["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
+    $publicacion = Invoke-RestMethod "https://api.github.com/repos/$repositorio/releases/latest" -Headers $cabeceras
     $recurso = $publicacion.assets | Where-Object { $_.name -match $patron } | Select-Object -First 1
     if (-not $recurso) { throw "No hay ningún archivo «$patron» en la última publicación de $repositorio." }
     return $recurso
@@ -196,4 +201,14 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $instalador = Join-Path (Get-Location) "target\windows\Reproductor-$version-instalador.exe"
 $megas = [math]::Round((Get-Item $instalador).Length / 1MB)
 Write-Host "Listo: $instalador ($megas MB)" -ForegroundColor Green
+
+if ($Portable) {
+    # La misma carpeta que instala el instalador: el programa busca mpv, yt-dlp y deno a su lado.
+    $zip = Join-Path (Get-Location) "target\windows\Reproductor-$version-windows-portable.zip"
+    if (Test-Path $zip) { Remove-Item $zip -Force }
+    Write-Host "› Creando el .zip portátil…"
+    Compress-Archive -Path $origen -DestinationPath $zip -CompressionLevel Optimal
+    $megas = [math]::Round((Get-Item $zip).Length / 1MB)
+    Write-Host "Listo: $zip ($megas MB)" -ForegroundColor Green
+}
 if ($Instalar) { Start-Process $instalador }

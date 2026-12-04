@@ -1,14 +1,14 @@
 ---
 adr: ADR-25
 titulo: yt-dlp residente también en Windows, con un Python embebido en el instalador
-estado: aceptada
+estado: ampliada por ADR-30
 fecha: 2026-11-22
 areas: [resolucion]
 ---
 
 # ADR-25 · yt-dlp residente también en Windows, con un Python embebido en el instalador
 
-- **Estado:** Aceptada. Amplía [ADR-24](ADR-24-version-de-windows.md) y lleva
+- **Estado:** Ampliada por [ADR-30](ADR-30-publicar-en-github-con-actions.md) (el mismo Python con yt-dlp, en la app de macOS para distribuir). Amplía [ADR-24](ADR-24-version-de-windows.md) y lleva
   [ADR-08](ADR-08-yt-dlp-residente.md) a Windows.
 - **Registrada:** 2026-11-22
 - **Ámbito:** [resolucion](../areas/resolucion.md)
