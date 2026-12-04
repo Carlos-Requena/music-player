@@ -105,6 +105,16 @@ pub mod qobject {
         /// tiene (o tendría, si falló) «Me gusta».
         #[qsignal]
         fn gustado(self: Pin<&mut Library>, mensaje: QString, error: bool, video_id: QString, gusta: bool);
+
+        /// Guarda (`guardar` verdadero) o quita un álbum (`playlist_id`) de la biblioteca de la
+        /// cuenta y recarga la sección «Álbumes». Termina con `album_guardado`.
+        #[qinvokable]
+        fn save_album(self: Pin<&mut Library>, playlist_id: &QString, titulo: &QString, guardar: bool);
+
+        /// Resultado de `save_album`: el aviso para el usuario, si fue un error, el álbum y su
+        /// nuevo estado.
+        #[qsignal]
+        fn album_guardado(self: Pin<&mut Library>, mensaje: QString, error: bool, playlist_id: QString, guardado: bool);
     }
 
     impl cxx_qt::Threading for Library {}
@@ -222,6 +232,76 @@ fn with_recomendados(recomendados: ytm::Result<Zone>, rest: ytm::Result<Vec<Zone
     }
 }
 
+/// Zonas de Álbumes: con sesión, los guardados primero y después las novedades.
+fn albums_zones() -> ytm::Result<Vec<Zone>> {
+    let mut zones = if signed_in() { personal(ytm::library_albums()) } else { Vec::new() };
+    let mut news = ytm::browse("FEmusic_new_releases_albums")?;
+    for zone in &mut news {
+        zone.titulo = "Novedades".to_owned();
+    }
+    zones.extend(news);
+    Ok(zones)
+}
+
+/// Sin cuenta de ListenBrainz pero con sesión de YouTube Music, siembra una zona de Explorar
+/// a partir de hasta tres canciones variadas de «Me gusta» pidiendo sus relacionadas.
+fn seeded_from_likes() -> Option<Zone> {
+    if !signed_in() {
+        return None;
+    }
+    let liked: Vec<Zone> = cache::read("megusta", true)
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .filter(|zones: &Vec<Zone>| zones.iter().any(|z| !z.items.is_empty()))
+        .or_else(|| ytm::liked_songs().ok())?;
+    let mut liked_ids = std::collections::HashSet::new();
+    let mut seeds = Vec::new();
+    let mut seen_artists = std::collections::HashSet::new();
+    for item in liked.into_iter().flat_map(|zone| zone.items) {
+        if item.video_id.is_empty() {
+            continue;
+        }
+        liked_ids.insert(item.video_id.clone());
+        if seeds.len() < 3 {
+            let artist = item.subtitle.split(" • ").next().unwrap_or_default().to_lowercase();
+            if artist.is_empty() || seen_artists.insert(artist) {
+                seeds.push(item.video_id);
+            }
+        }
+    }
+    if seeds.is_empty() {
+        return None;
+    }
+    let mut items = Vec::new();
+    let mut seen = liked_ids;
+    for video_id in seeds {
+        let Ok(detail) = ytm::related(&video_id) else { continue };
+        for track in detail.tracks {
+            if track.video_id.is_empty() || !seen.insert(track.video_id.clone()) {
+                continue;
+            }
+            items.push(ytm::Item {
+                title: track.title,
+                subtitle: if track.album.is_empty() {
+                    track.artist
+                } else {
+                    format!("{} • {}", track.artist, track.album)
+                },
+                thumb: track.thumb,
+                kind: "song".to_owned(),
+                video_id: track.video_id,
+                ..ytm::Item::default()
+            });
+            if items.len() >= 25 {
+                break;
+            }
+        }
+        if items.len() >= 25 {
+            break;
+        }
+    }
+    (!items.is_empty()).then_some(Zone { titulo: "Según tus «Me gusta»".to_owned(), items })
+}
+
 /// Historial de escucha de la cuenta; sin sesión, vacío.
 fn history() -> ytm::Result<Vec<Zone>> {
     if signed_in() { ytm::browse("FEmusic_history") } else { Ok(Vec::new()) }
@@ -258,21 +338,7 @@ impl qobject::Library {
 
         let sections: [(&str, fn() -> ytm::Result<Vec<Zone>>, Setter); 5] = [
             ("inicio", || ytm::browse("FEmusic_home"), |library, json| library.set_inicio(json)),
-            (
-                "albumes",
-                || {
-                    // Con sesión, primero los álbumes guardados; después las novedades.
-                    let mut zones = if signed_in() { personal(ytm::library_albums()) } else { Vec::new() };
-                    // La página de novedades es una sola cuadrícula sin título.
-                    let mut news = ytm::browse("FEmusic_new_releases_albums")?;
-                    for zone in &mut news {
-                        zone.titulo = "Novedades".to_owned();
-                    }
-                    zones.extend(news);
-                    Ok(zones)
-                },
-                |library, json| library.set_albumes(json),
-            ),
+            ("albumes", albums_zones, |library, json| library.set_albumes(json)),
             (
                 "playlists",
                 // Solo las de tu biblioteca de YouTube Music; sin sesión queda vacía. Si falla la
@@ -368,11 +434,18 @@ impl qobject::Library {
                 with_recomendados(recomendados, explore)
             } else {
                 // ListenBrainz tarda segundos: Recomendados se ve antes, sola.
-                let first: Vec<Zone> = with_recomendados(recomendados(), Ok(Vec::new())).unwrap_or_default();
+                let mut first: Vec<Zone> = with_recomendados(recomendados(), Ok(Vec::new())).unwrap_or_default();
                 if !first.is_empty() {
                     publish(&first);
                 }
                 let user = crate::plugins::listenbrainz_user();
+                // Sin cuenta de ListenBrainz pero con sesión, añade una zona sembrada con «Me gusta».
+                if user.as_deref().unwrap_or_default().is_empty() {
+                    if let Some(zone) = seeded_from_likes() {
+                        first.push(zone);
+                        publish(&first);
+                    }
+                }
                 listenbrainz::explorar(user.as_deref(), |zones| publish(&[first.as_slice(), zones].concat()))
                     .map(|zones| [first.clone(), zones].concat())
                     .or_else(|error| if first.is_empty() { Err(error) } else { Ok(first.clone()) })
@@ -626,8 +699,7 @@ impl qobject::Library {
 
     fn set_playlist_cover(self: Pin<&mut Self>, playlist_id: &QString, path: &QString) {
         let playlist_id = playlist_id.to_string();
-        let path = path.to_string();
-        let path = path.strip_prefix("file://").unwrap_or(&path).to_owned();
+        let path = crate::historia::ruta_local(&path.to_string());
         let qt = self.qt_thread();
         thread::spawn(move || {
             // YouTube rechaza imágenes enormes; con 10 MB sobra para una portada.
@@ -705,6 +777,39 @@ impl qobject::Library {
             let _ = qt.queue(move |library| {
                 if library.load_generation == generation {
                     library.set_megusta(QString::from(&json));
+                }
+            });
+        });
+    }
+
+    fn save_album(self: Pin<&mut Self>, playlist_id: &QString, titulo: &QString, guardar: bool) {
+        let playlist_id = playlist_id.to_string();
+        let titulo = titulo.to_string();
+        let generation = self.load_generation;
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let result = if guardar { ytm::save_album(&playlist_id) } else { ytm::remove_album(&playlist_id) };
+            if let Err(error) = &result {
+                eprintln!("guardar álbum {playlist_id} ({guardar}): {error}");
+            }
+            let (mensaje, error) = match &result {
+                Ok(()) if guardar => (format!("«{titulo}» guardado en tu biblioteca"), false),
+                Ok(()) => (format!("«{titulo}» quitado de tu biblioteca"), false),
+                Err(error) => (error.clone(), true),
+            };
+            let id = playlist_id.clone();
+            let _ = qt.queue(move |library| {
+                library.album_guardado(QString::from(&mensaje), error, QString::from(&id), guardar)
+            });
+            if result.is_err() {
+                return;
+            }
+            let Ok(zones) = albums_zones() else { return };
+            let json = to_json(&zones);
+            cache::write("albumes", true, &json);
+            let _ = qt.queue(move |library| {
+                if library.load_generation == generation {
+                    library.set_albumes(QString::from(&json));
                 }
             });
         });

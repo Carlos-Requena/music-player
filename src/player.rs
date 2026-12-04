@@ -257,6 +257,10 @@ pub struct PlayerRust {
     ultima_posicion: Option<f64>,
     /// La pista que suena acaba de terminar sola (no la ha pasado el usuario).
     fin_natural: bool,
+    /// Generación del proceso `mpv` actual: descarta `Event::Exited` de uno cerrado a propósito.
+    mpv_generation: u64,
+    /// Último error técnico de resolución de la pista actual, para dar un aviso útil si falla mpv.
+    last_resolve_error: String,
 }
 
 /// Escucha en curso que se registra en la cuenta. Los tramos escuchados se envían cada 30 s,
@@ -279,12 +283,12 @@ fn track_from(value: &serde_json::Value) -> Option<Track> {
         return Track::deserialize(value).ok().filter(|track| !track.video_id.is_empty());
     }
     let item = Item::deserialize(value).ok()?;
-    (!item.video_id.is_empty()).then(|| Track {
-        artist: artist_from_subtitle(&item.subtitle),
-        title: item.title,
-        thumb: item.thumb,
-        video_id: item.video_id,
-        duration: 0.0,
+    (!item.video_id.is_empty()).then(|| {
+        let mut parsed = ytm::item_track(item.clone());
+        if parsed.artist.is_empty() {
+            parsed.artist = artist_from_subtitle(&item.subtitle);
+        }
+        parsed
     })
 }
 
@@ -462,6 +466,8 @@ impl Default for PlayerRust {
             escuchado: 0.0,
             ultima_posicion: None,
             fin_natural: false,
+            mpv_generation: 0,
+            last_resolve_error: String::new(),
         }
     }
 }
@@ -491,13 +497,10 @@ impl qobject::Player {
             }
         }
         if started {
-            let track = Track {
-                title: item.title.clone(),
-                artist: artist_from_subtitle(&item.subtitle),
-                thumb: item.thumb.clone(),
-                video_id: item.video_id.clone(),
-                duration: 0.0,
-            };
+            let mut track = ytm::item_track(item.clone());
+            if track.artist.is_empty() {
+                track.artist = artist_from_subtitle(&item.subtitle);
+            }
             self.as_mut().set_tracks(vec![track]);
             // La letra se pide una sola vez, cuando llega la cola (unas décimas después): la
             // tarjeta no trae la duración ni el artista limpio, y pedirla dos veces repetía las
@@ -706,6 +709,11 @@ impl qobject::Player {
     fn publish_media(mut self: Pin<&mut Self>) {
         let title = self.title().to_string();
         let artist = self.artist().to_string();
+        let album = self
+            .tracks
+            .get(*self.index() as usize)
+            .map(|track| track.album.clone())
+            .unwrap_or_default();
         let thumb = self.thumb().to_string();
         let duration = *self.duration();
         let position = std::time::Duration::from_secs_f64(self.position().max(0.0));
@@ -719,7 +727,7 @@ impl qobject::Player {
         let _ = media.set_metadata(souvlaki::MediaMetadata {
             title: Some(&title),
             artist: Some(&artist),
-            album: None,
+            album: (!album.is_empty()).then_some(album.as_str()),
             cover_url: (!thumb.is_empty()).then_some(thumb.as_str()),
             duration: (duration > 0.0).then(|| std::time::Duration::from_secs_f64(duration)),
         });
@@ -736,7 +744,11 @@ impl qobject::Player {
         if !self.announced {
             self.as_mut().rust_mut().announced = true;
             let index = *self.index() as usize;
-            let video_id = self.tracks.get(index).map(|track| track.video_id.clone()).unwrap_or_default();
+            let (video_id, album) = self
+                .tracks
+                .get(index)
+                .map(|track| (track.video_id.clone(), track.album.clone()))
+                .unwrap_or_default();
             let (contexto, contexto_id) = self.contexto.clone();
             plugins::emit(plugins::Event::Track(plugins::Track {
                 title: self.title().to_string(),
@@ -744,7 +756,7 @@ impl qobject::Player {
                 thumb: self.thumb().to_string(),
                 video_id,
                 duration: *self.duration(),
-                album: String::new(),
+                album,
                 contexto,
                 contexto_id,
             }));
@@ -757,6 +769,7 @@ impl qobject::Player {
     fn restart_engine(mut self: Pin<&mut Self>) {
         self.as_mut().cerrar_escucha(true);
         self.as_mut().end_listen();
+        self.as_mut().rust_mut().mpv_generation += 1;
         self.as_mut().rust_mut().mpv = None;
         self.as_mut().set_playing(false);
         self.as_mut().set_loading(false);
@@ -1116,15 +1129,22 @@ impl qobject::Player {
 
     /// Instala la cola recibida de la red. Si la primera canción ya estaba sonando
     /// (`started`), solo completa sus datos; si no, empieza por la primera pista.
-    fn adopt_queue(mut self: Pin<&mut Self>, tracks: Vec<Track>, started: bool) {
+    fn adopt_queue(mut self: Pin<&mut Self>, mut tracks: Vec<Track>, started: bool) {
         if !started {
             self.as_mut().set_tracks(tracks);
             self.load(0);
             return;
         }
 
-        let current = self.tracks.first().map(|track| track.video_id.clone()).unwrap_or_default();
+        let (current, prev_album) = self
+            .tracks
+            .first()
+            .map(|track| (track.video_id.clone(), track.album.clone()))
+            .unwrap_or_default();
         let at = tracks.iter().position(|track| track.video_id == current).unwrap_or(0);
+        if tracks[at].album.is_empty() && !prev_album.is_empty() {
+            tracks[at].album = prev_album;
+        }
         let track = tracks[at].clone();
         self.as_mut().set_tracks(tracks);
         self.as_mut().set_index(at as i32);
@@ -1175,14 +1195,20 @@ impl qobject::Player {
         });
     }
 
-    /// Arranca mpv la primera vez que hace falta.
+    /// Arranca mpv la primera vez que hace falta (o lo sustituye si murió inesperadamente).
     fn ensure_engine(mut self: Pin<&mut Self>) -> bool {
-        if self.mpv.is_some() {
-            return true;
+        if let Some(mpv) = self.as_mut().rust_mut().mpv.as_mut() {
+            if mpv.alive() {
+                return true;
+            }
+            eprintln!("mpv: el proceso anterior había terminado; se arranca uno nuevo");
+            self.as_mut().rust_mut().mpv = None;
         }
+        let generation = self.mpv_generation + 1;
+        self.as_mut().rust_mut().mpv_generation = generation;
         let qt = self.qt_thread();
         let engine = Mpv::spawn(move |event| {
-            let _ = qt.queue(move |player| player.on_event(event));
+            let _ = qt.queue(move |player| player.on_event(generation, event));
         });
         match engine {
             Ok(mut mpv) => {
@@ -1230,6 +1256,7 @@ impl qobject::Player {
         self.as_mut().set_position(0.0);
         self.as_mut().set_loading(true);
         self.as_mut().set_error(QString::default());
+        self.as_mut().rust_mut().last_resolve_error.clear();
 
         self.as_mut().rust_mut().announced = false;
         let token = self.load_token + 1;
@@ -1268,12 +1295,13 @@ impl qobject::Player {
                         }
                         match &result {
                             Err(error) if error == resolver::NEEDS_SESSION => {
-                                player.fail(
-                                    "YouTube solo deja escuchar esta canción con tu cuenta. Inicia sesión en Opciones › Cuenta.",
-                                );
+                                player.fail(&resolver::user_error(error, false));
                                 return;
                             }
-                            Err(error) => eprintln!("{error}; se usa el gancho de yt-dlp de mpv"),
+                            Err(error) => {
+                                eprintln!("{error}; se usa el gancho de yt-dlp de mpv");
+                                player.as_mut().rust_mut().last_resolve_error = error.clone();
+                            }
                             Ok(_) => {}
                         }
                         let playing = match replacement {
@@ -1298,16 +1326,24 @@ impl qobject::Player {
     }
 
     /// Ordena a mpv que reproduzca: la URL resuelta si la hay, si no la página de YouTube.
+    /// Si la tubería de mpv se había roto, reinicia el motor una vez antes de avisar de error.
     fn start_stream(mut self: Pin<&mut Self>, stream_url: Option<&str>, video_id: &str) {
         let page = format!("https://www.youtube.com/watch?v={video_id}");
+        let target = stream_url.unwrap_or(&page);
         self.as_mut().rust_mut().via_stream = stream_url.is_some();
-        let loaded = self.as_mut().rust_mut().mpv.as_mut().map(|mpv| match stream_url {
-            Some(url) => mpv.load(url),
-            None => mpv.load(&page),
-        });
-        if !matches!(loaded, Some(Ok(()))) {
-            self.fail("Se perdió la conexión con el motor de audio.");
+        let loaded = self.as_mut().rust_mut().mpv.as_mut().map(|mpv| mpv.load(target));
+        if matches!(loaded, Some(Ok(()))) {
+            return;
         }
+        eprintln!("mpv: se perdió la conexión al cargar pista; se reinicia el motor");
+        self.as_mut().rust_mut().mpv = None;
+        if self.as_mut().ensure_engine() {
+            let retried = self.as_mut().rust_mut().mpv.as_mut().map(|mpv| mpv.load(target));
+            if matches!(retried, Some(Ok(()))) {
+                return;
+            }
+        }
+        self.fail("Se perdió la conexión con el motor de audio.");
     }
 
     /// Quita la carátula animada de la pista anterior y descarta su búsqueda pendiente.
@@ -1345,7 +1381,7 @@ impl qobject::Player {
                 if player.animada_token != token {
                     return;
                 }
-                let url = found.map(|path| format!("file://{}", path.display())).unwrap_or_default();
+                let url = found.map(|path| crate::animada::file_url(&path)).unwrap_or_default();
                 player.as_mut().set_animada(QString::from(&url));
             });
         });
@@ -1384,7 +1420,10 @@ impl qobject::Player {
         }
     }
 
-    fn on_event(mut self: Pin<&mut Self>, event: Event) {
+    fn on_event(mut self: Pin<&mut Self>, generation: u64, event: Event) {
+        if generation != self.mpv_generation {
+            return;
+        }
         match event {
             Event::Position(position) => {
                 plugins::emit(plugins::Event::Position(position));
@@ -1471,10 +1510,41 @@ impl qobject::Player {
                     self.as_mut().rust_mut().retried = Some(index);
                     self.load(index);
                 } else {
-                    self.as_mut().fail("No se pudo reproducir esta pista.");
+                    let signed = crate::account::cookies_file().is_some();
+                    let message = resolver::user_error(&self.last_resolve_error, signed);
+                    self.as_mut().fail(&message);
                     self.set_playing(false);
                 }
             }
+            Event::Exited => {
+                eprintln!("mpv: el proceso terminó inesperadamente; se limpiará el estado y se reiniciará al reproducir");
+                let was_active = *self.playing() || *self.loading();
+                self.as_mut().rust_mut().mpv = None;
+                self.as_mut().cerrar_escucha(true);
+                self.as_mut().end_listen();
+                plugins::emit(plugins::Event::Stopped);
+                self.as_mut().set_playing(false);
+                self.as_mut().set_loading(false);
+                self.as_mut().publish_media();
+                if was_active {
+                    self.as_mut().fail("El motor de audio se cerró de forma inesperada. Pulsa reproducir para reanudar.");
+                    self.ensure_engine();
+                }
+            }
+        }
+    }
+}
+
+impl Drop for PlayerRust {
+    fn drop(&mut self) {
+        if self.announced {
+            self.announced = false;
+            let escuchado = std::mem::take(&mut self.escuchado).round() as u32;
+            // Cierra la captura local de Historia y espera a que el hilo escriba en disco antes de
+            // que termine el proceso (sin esperar a peticiones de red).
+            crate::historia::cerrar_y_volcar(true, escuchado);
+            plugins::emit(plugins::Event::Ended { saltada: true, segundos_escuchados: escuchado });
+            plugins::emit(plugins::Event::Stopped);
         }
     }
 }

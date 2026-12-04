@@ -1,22 +1,25 @@
 ﻿# Crea el instalador de Windows (target\windows\Reproductor-<versión>-instalador.exe).
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\crear-instalador-windows.ps1
-#   ... -SinDescargas -Dependencias C:\ruta   # usa mpv, yt-dlp y deno de esa carpeta
-#   ... -ConFfmpeg                            # añade ffmpeg (solo para la carátula animada)
+#   ... -SinDescargas -Dependencias C:\ruta   # usa mpv, yt-dlp, deno (y ffmpeg si están) de esa carpeta
+#   ... -SinFfmpeg                            # omite ffmpeg/ffprobe (sin carátula animada)
+#   ... -ConFfmpeg                            # aceptado por compatibilidad (ya va incluido por defecto)
 #   ... -Instalar                             # al terminar, abre el instalador
 #   ... -Portable                             # además, un .zip para usar sin instalar
 #
-# Necesita (ver COMPILAR.md): Rust con el destino MSVC, Visual Studio Build Tools (C++), Qt 6.8+
-# para MSVC con Qt Multimedia e Inno Setup 6. mpv, yt-dlp y deno se descargan de sus
-# publicaciones oficiales en GitHub, y el Python embebido de python.org (para el yt-dlp
-# residente); todo va dentro del instalador.
+# Necesita (ver COMPILAR.md): Rust con el destino MSVC, Visual Studio Build Tools (C++), Qt 6.9+
+# para MSVC con Qt Multimedia e Inno Setup 6. mpv, yt-dlp, deno, ffmpeg y el Python embebido
+# (para el yt-dlp residente) se descargan de sus publicaciones oficiales; todo va dentro del
+# instalador.
 param(
     [switch]$SinDescargas,
     [string]$Dependencias = "",
     [switch]$ConFfmpeg,
+    [switch]$SinFfmpeg,
     [switch]$Instalar,
     [switch]$Portable
 )
+$incluirFfmpeg = -not $SinFfmpeg
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # Invoke-WebRequest va mucho más rápido sin barra
@@ -76,6 +79,15 @@ Write-Host "› Copiando Qt (windeployqt)…"
 # --qmldir: windeployqt mira qué módulos de QML importa la interfaz y copia solo esos.
 & $windeployqt --release --qmldir qml --no-translations --no-system-d3d-compiler --no-opengl-sw (Join-Path $origen "musicplayer.exe")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# Garantizar el complemento de Qt Multimedia (carátula animada) aunque windeployqt no lo arrastre
+# cuando solo se importa desde un QML cargado con Loader (`MotionCover.qml`).
+$qtRaiz = Split-Path $qtBin
+$multimediaOrigen = Join-Path $qtRaiz "plugins\multimedia"
+$multimediaDestino = Join-Path $origen "multimedia"
+if ((Test-Path $multimediaOrigen) -and (-not (Test-Path $multimediaDestino))) {
+    Copy-Item $multimediaOrigen $multimediaDestino -Recurse -Force
+}
 
 # --- mpv, yt-dlp y deno ---------------------------------------------------------------------
 
@@ -145,7 +157,7 @@ if ($SinDescargas) {
     }
     foreach ($opcional in @("ffmpeg.exe", "ffprobe.exe")) {
         $ruta = Join-Path $Dependencias $opcional
-        if ($ConFfmpeg -and (Test-Path $ruta)) { Copy-Item $ruta $origen }
+        if ($incluirFfmpeg -and (Test-Path $ruta)) { Copy-Item $ruta $origen }
     }
 } else {
     Write-Host "› Descargando mpv, yt-dlp, deno y Python…"
@@ -185,7 +197,7 @@ if ($SinDescargas) {
     Expand-Archive $deno -DestinationPath (Join-Path $descargas "deno") -Force
     Copy-Item (Join-Path $descargas "deno\deno.exe") $origen
 
-    if ($ConFfmpeg) {
+    if ($incluirFfmpeg) {
         $ffmpeg = Descargar (Ultima "BtbN/FFmpeg-Builds" '^ffmpeg-master-latest-win64-gpl\.zip$')
         Expand-Archive $ffmpeg -DestinationPath (Join-Path $descargas "ffmpeg") -Force
         Get-ChildItem (Join-Path $descargas "ffmpeg") -Recurse -Include ffmpeg.exe, ffprobe.exe | Copy-Item -Destination $origen

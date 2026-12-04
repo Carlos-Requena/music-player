@@ -181,6 +181,7 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 - **[personalizacion](personalizacion.md)** (`AppSettings`): vista elegida por sección, opciones
   de categorías y la fuente de Explorar (`library::set_explorar_youtube` desde `settings.rs`).
 - **[plugins](plugins.md)** (`plugins::listenbrainz_user`): el usuario de ListenBrainz de Explorar.
+- **[historia](historia.md)** (`historia::ruta_local`): normaliza la ruta local o URL `file://` de la portada de playlist en macOS, Linux y Windows.
 - `Catalog.lyricsDelay` y `Catalog.setLyricsDelay` guardan el retraso de la letra por comodidad;
   sus reglas están en [letra](letra.md).
 - **La usan:** casi todas: [vistas](vistas.md), [detalle](detalle.md), [ventana](ventana.md),
@@ -189,24 +190,14 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-21, Recomendados en Explorar y categorías como detalle ([historial](../history/verificacion/catalogo.md)).
-- **Pruebas:** ninguna en `ytm.rs` ni `library.rs` (dependen de la red); se prueban con
-  `--probe home|recomendados|explore|explore-youtube|history|albums|playlists|search|album|queue|links|radio|related`
+- **Última verificación:** 2026-12-04, Hito 1 (`feature/hito-1-paridad-diaria`): guardar/quitar álbumes en la biblioteca (`ytm::save_album`, `ytm::remove_album`, `Library.saveAlbum`), «Me gusta» y guardado de álbum en `ContextMenu.qml` / `Catalog.qml`, `ytm::Track.album`, detección de sesión caducada en `ytm::post_client`, ruta local Windows en `set_playlist_cover`, y Explorar sin cuenta ListenBrainz con «Álbumes más escuchados» (`--probe explore`, 14 álbumes + 30 canciones) y «Según tus «Me gusta»» con sesión ([historial](../history/verificacion/catalogo.md)).
+- **Pruebas:** `--probe home|recomendados|explore|explore-youtube|history|albums|playlists|search|album|queue|links|radio|related`
   (`--probe explore <usuario>` para otro usuario de ListenBrainz; `history` necesita sesión). `mod tests` de `src/listenbrainz.rs`: nombres comparables,
-  primer artista del crédito, elección del resultado, MBID y fecha. `mod tests` de `src/ytm.rs`:
-  `item_track` (artista y duración del subtítulo) y `all_songs`.
+  primer artista del crédito, elección del resultado, deduplicación de álbumes, MBID y fecha. `mod tests` de `src/ytm.rs`:
+  `item_track` (artista, álbum y duración del subtítulo), `panel_tracks` (álbum desde `longBylineText`), `filas_del_historial` y `all_songs`.
 - **Sin verificar:** Recomendados con una sesión real (que la fila personalizada tenga la forma que
   se busca) y con la cuenta en japonés; la sección Historial con una sesión real (que `FEmusic_history` dé sus
   zonas por día con este recorrido); el cambio de fuente de Explorar pulsado en Opciones (sí al
-  arrancar con la opción puesta); Explorar con el usuario del propietario (sin escuchas aún en ListenBrainz);
-  la calidad de la búsqueda con música japonesa y anime; biblioteca con sesión en Linux; `like/like` y `like/removelike` con una
-  sesión real.
+  arrancar con la opción puesta); Explorar con el usuario del propietario; «Según tus «Me gusta»» en Explorar con sesión real;
+  `like/like` y `like/removelike` (canciones y álbumes) con una sesión real; `set_playlist_cover` en Windows.
 - **Historial:** [docs/history/verificacion/catalogo.md](../history/verificacion/catalogo.md).
-
-## Pendiente
-
-- Explorar sin cuenta de ListenBrainz es pobre (solo lo más escuchado): una zona de LB Radio
-  sembrada con los artistas de «Me gusta» ([ADR-19](../decisions/ADR-19-explorar-con-listenbrainz.md)).
-
-- Guardar álbumes en la biblioteca y dar o quitar «Me gusta» desde el menú contextual (hoy desde
-  la barra y la mascota) ([ROADMAP](../ROADMAP.md)).

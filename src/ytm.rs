@@ -57,6 +57,7 @@ pub struct Zone {
 pub struct Track {
     pub title: String,
     pub artist: String,
+    pub album: String,
     pub thumb: String,
     pub video_id: String,
     pub duration: f64,
@@ -86,6 +87,7 @@ fn post_client(endpoint: &str, mut body: Value, session: bool, extra: Value) -> 
         .header("Origin", "https://music.youtube.com");
     // Con sesión, las mismas peticiones devuelven el contenido de la cuenta.
     let headers = if session { crate::account::with_session(|session| session.headers()) } else { None };
+    let signed = headers.is_some();
     if let Some((cookie, authorization)) = headers {
         request = request
             .header("Cookie", cookie)
@@ -93,15 +95,24 @@ fn post_client(endpoint: &str, mut body: Value, session: bool, extra: Value) -> 
             .header("X-Origin", "https://music.youtube.com")
             .header("X-Goog-AuthUser", "0");
     }
-    let mut response = request
-        .send_json(&body)
-        .map_err(|error| format!("YouTube Music no responde: {error}"))?;
-    response
+    let mut response = request.send_json(&body).map_err(|error| {
+        if signed && matches!(error, ureq::Error::StatusCode(401 | 403)) {
+            eprintln!("ytm/{endpoint}: {error} (sesión caducada)");
+            "Tu sesión de YouTube Music ha caducado. Vuelve a iniciar sesión en Opciones › Cuenta.".to_owned()
+        } else {
+            format!("YouTube Music no responde: {error}")
+        }
+    })?;
+    let json: Value = response
         .body_mut()
         .with_config()
         .limit(32 * 1024 * 1024)
         .read_json()
-        .map_err(|error| format!("Respuesta de YouTube Music ilegible: {error}"))
+        .map_err(|error| format!("Respuesta de YouTube Music ilegible: {error}"))?;
+    if signed && matches!(json.pointer("/error/code").and_then(Value::as_i64), Some(401 | 403)) {
+        return Err("Tu sesión de YouTube Music ha caducado. Vuelve a iniciar sesión en Opciones › Cuenta.".to_owned());
+    }
+    Ok(json)
 }
 
 /// Estado de reproducción de una pista según el reproductor de YouTube Music (con la
@@ -170,23 +181,45 @@ pub fn add_to_playlist(playlist_id: &str, video_id: &str, source_playlist: &str)
 
 /// Marca la canción `video_id` con «Me gusta» en la cuenta. Repetirlo no cambia nada.
 pub fn like(video_id: &str) -> Result<()> {
-    rate(video_id, "like/like", "Hace falta iniciar sesión para dar «Me gusta».")
+    rate_target("videoId", video_id, "like/like", "Hace falta iniciar sesión para dar «Me gusta».", "No hay ninguna canción sonando.")
 }
 
 /// Quita el «Me gusta» de la canción `video_id` en la cuenta (la deja sin valorar, no en «No me
 /// gusta»). Repetirlo no cambia nada.
 pub fn remove_like(video_id: &str) -> Result<()> {
-    rate(video_id, "like/removelike", "Hace falta iniciar sesión para quitar «Me gusta».")
+    rate_target("videoId", video_id, "like/removelike", "Hace falta iniciar sesión para quitar «Me gusta».", "No hay ninguna canción sonando.")
 }
 
-fn rate(video_id: &str, endpoint: &str, sin_sesion: &str) -> Result<()> {
+/// Guarda el álbum (su `playlistId`, p. ej. `OLAK5uy_...`) en la biblioteca de la cuenta.
+pub fn save_album(playlist_id: &str) -> Result<()> {
+    rate_target(
+        "playlistId",
+        playlist_id,
+        "like/like",
+        "Hace falta iniciar sesión para guardar álbumes en tu biblioteca.",
+        "Este álbum no tiene lista asociada.",
+    )
+}
+
+/// Quita un álbum guardado de la biblioteca de la cuenta.
+pub fn remove_album(playlist_id: &str) -> Result<()> {
+    rate_target(
+        "playlistId",
+        playlist_id,
+        "like/removelike",
+        "Hace falta iniciar sesión para quitar álbumes de tu biblioteca.",
+        "Este álbum no tiene lista asociada.",
+    )
+}
+
+fn rate_target(key: &str, id: &str, endpoint: &str, sin_sesion: &str, vacio: &str) -> Result<()> {
     if crate::account::with_session(|_| ()).is_none() {
         return Err(sin_sesion.to_owned());
     }
-    if video_id.is_empty() {
-        return Err("No hay ninguna canción sonando.".to_owned());
+    if id.is_empty() {
+        return Err(vacio.to_owned());
     }
-    post(endpoint, json!({ "target": { "videoId": video_id } }))?;
+    post(endpoint, json!({ "target": { key: id } }))?;
     Ok(())
 }
 
@@ -378,17 +411,27 @@ pub fn all_songs(items: &[Item]) -> bool {
 }
 
 /// Pista de la cola a partir de una canción de una zona. El subtítulo es «Canción • Artista •
-/// Álbum • 3:45» o parte de eso: el artista es la primera parte que no es el tipo ni la duración.
+/// Álbum • 3:45» o parte de eso: el artista es la primera parte que no es el tipo ni la duración, y
+/// el álbum la siguiente que tampoco sea año ni conteo de reproducciones.
 pub fn item_track(item: Item) -> Track {
     let parts: Vec<&str> = item.subtitle.split(" • ").map(str::trim).filter(|part| !part.is_empty()).collect();
     let clock = |part: &str| part.contains(':') && part.chars().all(|c| c.is_ascii_digit() || c == ':');
+    let year = |part: &str| part.len() == 4 && part.chars().all(|c| c.is_ascii_digit());
+    let views = |part: &str| {
+        let lower = part.to_lowercase();
+        lower.contains("reproduccion") || lower.contains("views") || lower.contains("visitas") || lower.contains("plays")
+    };
+    let mut useful = parts.iter().copied().filter(|part| {
+        !clock(part)
+            && !year(part)
+            && !views(part)
+            && !matches!(*part, "Canción" | "Vídeo" | "Video" | "Song" | "Episodio" | "Single" | "Álbum" | "Album" | "EP")
+    });
+    let artist = useful.next().unwrap_or_default().to_owned();
+    let album = useful.next().unwrap_or_default().to_owned();
     Track {
-        artist: parts
-            .iter()
-            .find(|part| !clock(part) && !matches!(**part, "Canción" | "Vídeo" | "Video" | "Song"))
-            .copied()
-            .unwrap_or_default()
-            .to_owned(),
+        artist,
+        album,
         duration: parts.iter().rev().find(|part| clock(part)).map_or(0.0, |part| seconds(part)),
         title: item.title,
         thumb: item.thumb,
@@ -578,12 +621,12 @@ pub fn detail(target: &Item) -> Result<Detail> {
                 .into_iter()
                 .flatten()
                 .filter_map(item)
-                .map(|song| Track {
-                    artist: out.title.clone(),
-                    title: song.title,
-                    thumb: song.thumb,
-                    video_id: song.video_id,
-                    duration: 0.0,
+                .map(|song| {
+                    let mut track = item_track(song);
+                    if track.artist.is_empty() {
+                        track.artist = out.title.clone();
+                    }
+                    track
                 })
                 .collect();
         }
@@ -744,7 +787,7 @@ pub fn history_rows(page: &Value) -> (Vec<HistoryItem>, Option<String>) {
         let group = text(shelf.get("title"));
         for entry in shelf.get("contents").and_then(Value::as_array).into_iter().flatten() {
             let Some(row) = entry.get("musicResponsiveListItemRenderer") else { continue };
-            let Some(track) = track_row(row, "", "") else { continue };
+            let Some(track) = track_row(row, "", "", "") else { continue };
             let column = |index: usize| {
                 row.pointer(&format!("/flexColumns/{index}/musicResponsiveListItemFlexColumnRenderer/text"))
                     .map(|value| text(Some(value)))
@@ -882,10 +925,22 @@ fn seconds(clock: &str) -> f64 {
 pub fn playlist_tracks(playlist_id: &str) -> Result<Vec<Track>> {
     let page = post("browse", json!({ "browseId": format!("VL{playlist_id}") }))?;
 
-    // Artista y carátula de la cabecera: las filas de un álbum no traen ni una ni otra.
+    // Artista, álbum y carátula de la cabecera: las filas de un álbum no traen ninguno de los tres.
     let header = find(&page, "musicResponsiveHeaderRenderer").or_else(|| find(&page, "musicDetailHeaderRenderer"));
     let album_artist = header.map(|h| text(h.get("straplineTextOne"))).unwrap_or_default();
     let album_thumb = header.map(header_thumb).unwrap_or_default();
+    let is_album = playlist_id.starts_with("OLAK")
+        || header
+            .map(|h| text(h.get("subtitle")))
+            .is_some_and(|sub| {
+                let first = sub.split(" • ").next().unwrap_or_default().trim();
+                matches!(first, "Álbum" | "Album" | "EP" | "Sencillo" | "Single")
+            });
+    let album_title = if is_album {
+        header.map(|h| text(h.get("title"))).unwrap_or_default()
+    } else {
+        String::new()
+    };
 
     // La lista principal: la primera estantería de la página.
     let shelf = find(&page, "musicPlaylistShelfRenderer").or_else(|| find(&page, "musicShelfRenderer"));
@@ -900,7 +955,7 @@ pub fn playlist_tracks(playlist_id: &str) -> Result<Vec<Track>> {
         let mut token = String::new();
         for entry in &items {
             if let Some(row) = entry.get("musicResponsiveListItemRenderer") {
-                if let Some(track) = track_row(row, &album_artist, &album_thumb) {
+                if let Some(track) = track_row(row, &album_artist, &album_thumb, &album_title) {
                     tracks.push(track);
                 }
             } else if let Some(more) = entry.get("continuationItemRenderer") {
@@ -919,7 +974,7 @@ pub fn playlist_tracks(playlist_id: &str) -> Result<Vec<Track>> {
 }
 
 /// Una fila (`musicResponsiveListItemRenderer`) de un álbum o playlist como pista.
-fn track_row(row: &Value, album_artist: &str, album_thumb: &str) -> Option<Track> {
+fn track_row(row: &Value, album_artist: &str, album_thumb: &str, album_title: &str) -> Option<Track> {
     let mut video_id = string(row.pointer("/playlistItemData/videoId"));
     if video_id.is_empty() {
         video_id = string(find(row, "watchEndpoint").and_then(|endpoint| endpoint.get("videoId")));
@@ -939,10 +994,20 @@ fn track_row(row: &Value, album_artist: &str, album_thumb: &str) -> Option<Track
     } else {
         artist
     };
+    let col2 = column(2);
+    let col2_is_views = col2.to_lowercase().contains("reproduccion")
+        || col2.to_lowercase().contains("views")
+        || col2.to_lowercase().contains("plays");
+    let album = if !col2.is_empty() && !col2_is_views {
+        col2
+    } else {
+        album_title.to_owned()
+    };
     let picture = thumb(row);
     Some(Track {
         title: column(0),
         artist,
+        album,
         thumb: if picture.is_empty() { album_thumb.to_owned() } else { picture },
         video_id,
         duration: seconds(&text(row.pointer("/fixedColumns/0/musicResponsiveListItemFixedColumnRenderer/text"))),
@@ -1006,6 +1071,7 @@ fn panel_tracks(panel: &Value) -> (Vec<Track>, Option<String>) {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned(),
+            album: panel_track_album(renderer),
             thumb: thumb(renderer),
             video_id: string(renderer.get("videoId")),
             duration: seconds(&text(renderer.get("lengthText"))),
@@ -1019,6 +1085,28 @@ fn panel_tracks(panel: &Value) -> (Vec<Track>, Option<String>) {
     (tracks, continuation)
 }
 
+/// Álbum en el `longBylineText` de una pista del panel de cola (`playlistPanelVideoRenderer`).
+fn panel_track_album(renderer: &Value) -> String {
+    let Some(runs) = renderer.pointer("/longBylineText/runs").and_then(Value::as_array) else {
+        return String::new();
+    };
+    // El enlace al álbum trae `browseId` `MPREb_...` o tipo `MUSIC_PAGE_TYPE_ALBUM`.
+    for run in runs {
+        let page_type = run
+            .pointer("/navigationEndpoint/browseEndpoint/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let browse_id = run
+            .pointer("/navigationEndpoint/browseEndpoint/browseId")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if page_type == "MUSIC_PAGE_TYPE_ALBUM" || browse_id.starts_with("MPREb_") {
+            return run.get("text").and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+        }
+    }
+    String::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1027,12 +1115,32 @@ mod tests {
     fn pista_de_una_cancion_de_zona() {
         let song = |subtitle: &str| Item { title: "Idol".into(), subtitle: subtitle.into(), video_id: "x".into(), kind: "song".into(), ..Item::default() };
         let track = item_track(song("Canción • YOASOBI • THE BOOK 2 • 3:33"));
-        assert_eq!((track.artist.as_str(), track.duration), ("YOASOBI", 213.0));
-        // Un año no es una duración, y sin tipo el artista va primero.
+        assert_eq!((track.artist.as_str(), track.album.as_str(), track.duration), ("YOASOBI", "THE BOOK 2", 213.0));
+        // Un año no es una duración ni un álbum, y sin tipo el artista va primero.
         let track = item_track(song("YOASOBI • 2023"));
-        assert_eq!((track.artist.as_str(), track.duration), ("YOASOBI", 0.0));
+        assert_eq!((track.artist.as_str(), track.album.as_str(), track.duration), ("YOASOBI", "", 0.0));
         assert!(all_songs(&[song("")]));
         assert!(!all_songs(&[]));
+        // Álbum desde `playlistPanelVideoRenderer` (`longBylineText`).
+        let panel = json!({
+            "contents": [{
+                "playlistPanelVideoRenderer": {
+                    "videoId": "abc",
+                    "title": { "runs": [{ "text": "Idol" }] },
+                    "longBylineText": { "runs": [
+                        { "text": "YOASOBI" },
+                        { "text": " • " },
+                        { "text": "THE BOOK 3", "navigationEndpoint": { "browseEndpoint": { "browseId": "MPREb_123" } } },
+                        { "text": " • " },
+                        { "text": "2023" }
+                    ]},
+                    "lengthText": { "runs": [{ "text": "3:33" }] }
+                }
+            }]
+        });
+        let (tracks, _) = panel_tracks(&panel);
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].album, "THE BOOK 3");
         assert!(!all_songs(&[Item { kind: "album".into(), ..Item::default() }]));
     }
 

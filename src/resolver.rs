@@ -339,6 +339,37 @@ fn run_ytdlp(video_id: &str) -> Result<String, String> {
     fast_or_ytdlp(video_id).map(|(url, from_ytdlp)| if from_ytdlp { format!("lavf://{url}") } else { url })
 }
 
+/// Traduce un error técnico de resolución o `yt-dlp` a un aviso breve y accionable en español.
+pub fn user_error(raw: &str, signed_in: bool) -> String {
+    if raw == NEEDS_SESSION {
+        return "YouTube solo deja escuchar esta canción con tu cuenta. Inicia sesión en Opciones › Cuenta.".to_owned();
+    }
+    let lower = raw.to_lowercase();
+    if lower.contains("no se encuentra yt-dlp") {
+        return "No se encuentra yt-dlp para reproducir esta pista.".to_owned();
+    }
+    if signed_in
+        && (lower.contains("cookies are no longer valid")
+            || lower.contains("sign in to confirm")
+            || lower.contains("login_required")
+            || lower.contains("http error 401"))
+    {
+        return "Tu sesión de YouTube Music puede haber caducado o YouTube pide verificarla. Vuelve a iniciar sesión en Opciones › Cuenta.".to_owned();
+    }
+    if lower.contains("sign in to confirm") || lower.contains("not a bot") {
+        return "YouTube pidió verificación temporal en esta red. Espera unos minutos o inicia sesión en Opciones › Cuenta.".to_owned();
+    }
+    if lower.contains("requested format is not available")
+        || lower.contains("http error 403")
+        || lower.contains("unable to extract")
+        || lower.contains("nsig")
+        || lower.contains("signature")
+    {
+        return "YouTube rechazó la descarga de audio. Puede que haga falta actualizar yt-dlp o esperar unos minutos.".to_owned();
+    }
+    "No se pudo reproducir esta pista.".to_owned()
+}
+
 /// Marca de error: YouTube solo da esta pista con la sesión iniciada.
 pub const NEEDS_SESSION: &str = "\u{0}necesita-sesion";
 
@@ -507,5 +538,15 @@ mod tests {
         assert!(unavailable("yt-dlp: ERROR: [youtube] x: Video unavailable. This video is not available"));
         assert!(!unavailable("yt-dlp: ERROR: HTTP Error 403"));
         assert!(!unavailable("yt-dlp: ERROR: [youtube] x: Requested format is not available. Use --list-formats"));
+    }
+
+    #[test]
+    fn traduce_errores_de_resolucion_a_avisos_claros() {
+        assert!(user_error(NEEDS_SESSION, false).contains("Opciones › Cuenta"));
+        assert!(user_error("yt-dlp: ERROR: Sign in to confirm you're not a bot", true).contains("caducado"));
+        assert!(user_error("yt-dlp: ERROR: Sign in to confirm you're not a bot", false).contains("verificación temporal"));
+        assert!(user_error("yt-dlp: ERROR: Requested format is not available", false).contains("actualizar yt-dlp"));
+        assert!(user_error("no se encuentra yt-dlp", false).contains("No se encuentra yt-dlp"));
+        assert_eq!(user_error("", false), "No se pudo reproducir esta pista.");
     }
 }

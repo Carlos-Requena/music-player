@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 1: avisos accionables para sesión caducada y errores de yt-dlp
+
+- **Cambio:** `resolver::user_error` traduce los errores técnicos de resolución y `yt-dlp` a mensajes breves y accionables en español; `Player` guarda `last_resolve_error` para enseñarlo si falla también el gancho de `mpv`.
+- **Cómo:** `cargo build --release` sin avisos y `TMPDIR=/tmp cargo test` en verde (incluye `traduce_errores_de_resolucion_a_avisos_claros`).
+- **Sin verificar:** sesión real caducada o rechazo 403 en vivo.
+
 ## 2026-12-04 · yt-dlp residente con el Python de la app de macOS para distribuir
 
 - **Cambio:** en la app de `crear-app-macos.sh --distribuible`, el residente usa

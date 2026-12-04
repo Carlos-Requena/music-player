@@ -318,6 +318,10 @@ fn main() {
     if let Some(app) = app.as_mut() {
         app.exec();
     }
+    // Destruye el motor QML antes de salir para que `PlayerRust::drop` cierre la pista en curso
+    // y el hilo de Historia alcance a escribir su diario y SQLite.
+    drop(engine);
+    historia::volcar();
     // Los tintes de carátula que aún esperaban su escritura agrupada.
     tintes::guardar_ya();
 }

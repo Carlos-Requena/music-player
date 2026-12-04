@@ -271,9 +271,9 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, arreglo de la carátula animada al pasar de canción (`clear_animada()` antes de setters en `src/player.rs`, `Qt.callLater` en `NowPlayingView.qml`, `sync()` en `MotionCover.qml`) con `--autoplay --then-next --now --set caratulaAnimada si`; también modo Zen con respiración acorde a la música y barra superior sin selector de vista ([historial](../history/verificacion/ventana.md)).
-- **Pruebas:** capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
-- **Sin verificar:** Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
+- **Última verificación:** 2026-12-04, arreglo de la carátula animada en Windows (`animada::file_url` con URL `file:///` válida y codificada, borrado previo a `fs::rename` en `src/animada.rs`, `ffmpeg.exe`/`ffprobe.exe` y `plugins\multimedia` incluidos por defecto en `scripts/crear-instalador-windows.ps1`), más entradas de «Me gusta» y «Guardar álbum en biblioteca» en `ContextMenu.qml`; `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test` en verde y captura `--shot` del menú contextual ([historial](../history/verificacion/ventana.md)).
+- **Pruebas:** `mod tests` de `src/animada.rs` (incluye `url_local_valida_en_unix_y_windows`); capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
+- **Sin verificar:** carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px
   mientras carga (en las capturas la grande ya estaba); que el teclado vuelva a la sección al
   cerrar «Sonando»; la carátula animada en Linux y en la app empaquetada, sin Qt Multimedia

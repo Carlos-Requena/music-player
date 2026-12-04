@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/h
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 1: cierre limpio al salir y álbum en pistas
+
+- **Cambio:** `historia::cerrar_y_volcar` y `historia::volcar`, llamados desde `PlayerRust::drop` y al salir de `main.rs` tras `drop(engine)`, para no perder la pista en curso al cerrar la app; propagación de `album` desde `ytm::Track` hasta `plugins::Track.album`.
+- **Cómo:** `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test` en verde y prueba `--autoplay` con cierre limpio (`EXIT=0`).
+- **Sin verificar:** escucha real > 30 s interrumpida cerrando la ventana de la app empaquetada en los tres sistemas.
+
 ## 2026-12-04 · Sincronización de Historia por carpeta compartida (Google Drive)
 
 - **Cómo:** en macOS (Apple Silicon), rama `t3/historia-carpeta-compartida-drive`:

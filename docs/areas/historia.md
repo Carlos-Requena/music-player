@@ -380,11 +380,10 @@ puede abrir: {`error`, `activa`, `incognito`}.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, Río Cromático GPU (`shaders/rio.frag.qsb`), opción
-  `rioFlujo` y sincronización bidireccional de diarios por carpeta compartida (`historiaCarpeta`)
-  en release con capturas `--shot`, medidas de CPU/memoria, `cargo build --release` sin avisos,
-  `TMPDIR=/tmp cargo test --release` en verde y `docs.py check` limpio
-  ([historial](../history/verificacion/historia.md)).
+- **Última verificación:** 2026-12-04, cierre limpio de la escucha en curso al salir de la app
+  (`historia::cerrar_y_volcar`, `historia::volcar` y `PlayerRust::drop`) y propagación del álbum
+  real en `plugins::Track.album`; release sin avisos, `TMPDIR=/tmp cargo test` en verde y prueba
+  `--autoplay` con cierre limpio ([historial](../history/verificacion/historia.md)).
 - **Pruebas:** `mod tests` de `src/historia.rs`, `almacen.rs` (incluye sincronización Mac/Windows,
   fusión con `Y` de ambos equipos, notas y borrados, línea incompleta sin `\n`, carpeta offline y
   `reconstruir()`), `analitica.rs`, `demo.rs`, `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`,
@@ -402,7 +401,5 @@ puede abrir: {`error`, `activa`, `incognito`}.
 
 ## Pendiente
 
-- **La pista que suena al cerrar la app se pierde** (no llega su `Ended`): guardarla al salir.
-- El álbum de lo que suena en esta app (`plugins::Track.album` va vacío: la cola no lo trae).
 - Excluir contextos (P5), unir o separar obras a mano (I8), resumen semanal y estacional (R20,
   R21) y el resto de la propuesta ([ROADMAP](../ROADMAP.md)).

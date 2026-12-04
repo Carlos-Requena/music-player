@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 1: carátula animada en Windows y acciones del menú contextual
+
+- **Cambio:** `animada::file_url` genera URLs `file:///` válidas en Windows y codifica `%`, espacios, `#` y `?` (usada también en `src/settings.rs` para carpetas de skins/mascotas/decorados); `src/animada.rs` borra el destino previo antes de `fs::rename`; `scripts/crear-instalador-windows.ps1` incluye `ffmpeg.exe`, `ffprobe.exe` y garantiza `plugins\multimedia` por defecto. `ContextMenu.qml` añade «Me gusta» / «Quitar «Me gusta»» y «Guardar álbum en biblioteca» / «Quitar de tu biblioteca».
+- **Cómo:** `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test` en verde (incluye `url_local_valida_en_unix_y_windows`) y captura `--shot` del menú contextual en entorno aislado.
+- **Sin verificar:** ejecución real en Windows de la carátula animada y acciones de biblioteca con sesión real.
+
 ## 2026-12-04 · Arreglo de carátula animada al pasar de canción
 
 - **Fallo:** al avanzar a la siguiente canción con «Sonando» abierta, la carátula animada no
