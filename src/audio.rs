@@ -142,15 +142,100 @@ fn extra_paths() -> Vec<PathBuf> {
     .collect()
 }
 
-/// El PATH del sistema con `extra_paths` detrás y, en Windows, la carpeta del ejecutable delante:
-/// el instalador deja allí mpv, yt-dlp, deno y ffmpeg.
+/// `Contents/Helpers` de la app de macOS para distribuir (`scripts/crear-app-macos.sh
+/// --distribuible`): lleva mpv (`mpv.app`) y, en `bin/`, deno y yt-dlp. `None` fuera de esa app:
+/// con `cargo run` o con la app que usa Homebrew. La primera vez quita la cuarentena de los
+/// auxiliares (`release_quarantine`).
+#[cfg(target_os = "macos")]
+pub fn bundled_helpers() -> Option<PathBuf> {
+    static HELPERS: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    HELPERS
+        .get_or_init(|| {
+            let exe = env::current_exe().ok()?;
+            let contents = exe.parent()?.parent()?;
+            let helpers = contents.join("Helpers");
+            if !helpers.is_dir() {
+                return None;
+            }
+            release_quarantine(&[helpers.clone(), contents.join("Resources/python")]);
+            Some(helpers)
+        })
+        .clone()
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn bundled_helpers() -> Option<PathBuf> {
+    None
+}
+
+/// Python de la app de macOS para distribuir (`Contents/Resources/python`, con yt-dlp instalado
+/// dentro): el del yt-dlp residente y el del guion `Helpers/bin/yt-dlp`. Va en `Resources` y no
+/// en `Helpers` porque `codesign` toma su carpeta `lib/python3.x` por un paquete mal formado.
+#[cfg(not(windows))]
+pub fn bundled_python() -> Option<PathBuf> {
+    let helpers = bundled_helpers()?;
+    Some(helpers.with_file_name("Resources").join("python/bin/python3")).filter(|python| python.is_file())
+}
+
+/// Al descargar la app, macOS pone en cuarentena cada archivo y mata cualquier programa auxiliar
+/// sin firma de Apple que se lance, aunque la app ya se haya abierto con «Abrir igualmente». La
+/// app, aprobada ya por el usuario, quita la cuarentena de sus propios auxiliares (mpv, deno y
+/// Python) (ADR-30). Solo recorre las
+/// carpetas si `bin/deno` la tiene: una vez, tras instalar o actualizar.
+#[cfg(target_os = "macos")]
+fn release_quarantine(dirs: &[PathBuf]) {
+    use std::{
+        ffi::{c_char, c_int, c_void, CStr, CString},
+        os::unix::ffi::OsStrExt,
+    };
+    extern "C" {
+        fn getxattr(path: *const c_char, name: *const c_char, value: *mut c_void, size: usize, position: u32, options: c_int) -> isize;
+        fn removexattr(path: *const c_char, name: *const c_char, options: c_int) -> c_int;
+    }
+    const XATTR_NOFOLLOW: c_int = 0x0001;
+    const NAME: &CStr = c"com.apple.quarantine";
+    let c_path = |path: &Path| CString::new(path.as_os_str().as_bytes()).ok();
+
+    let Some(marker) = dirs.first().and_then(|dir| c_path(&dir.join("bin/deno"))) else { return };
+    // SAFETY: rutas y nombre son cadenas C válidas; sin búfer, getxattr solo dice si existe.
+    if unsafe { getxattr(marker.as_ptr(), NAME.as_ptr(), std::ptr::null_mut(), 0, 0, XATTR_NOFOLLOW) } < 0 {
+        return;
+    }
+    let mut pending: Vec<PathBuf> = dirs.to_vec();
+    let mut count = 0;
+    while let Some(path) = pending.pop() {
+        if let Some(c) = c_path(&path) {
+            // SAFETY: como arriba; si el archivo no la tiene, removexattr falla sin más.
+            if unsafe { removexattr(c.as_ptr(), NAME.as_ptr(), XATTR_NOFOLLOW) } == 0 {
+                count += 1;
+            }
+        }
+        let is_dir = std::fs::symlink_metadata(&path).map(|meta| meta.is_dir()).unwrap_or(false);
+        if is_dir {
+            if let Ok(entries) = std::fs::read_dir(&path) {
+                pending.extend(entries.flatten().map(|entry| entry.path()));
+            }
+        }
+    }
+    eprintln!("auxiliares: cuarentena quitada de {count} archivos de la app");
+}
+
+/// El PATH del sistema con `extra_paths` detrás y, delante, lo que trae la propia app: en
+/// Windows, la carpeta del ejecutable (el instalador deja allí mpv, yt-dlp, deno y ffmpeg); en la
+/// app de macOS para distribuir, sus `Contents/Helpers` (`bundled_helpers`).
 pub fn search_path() -> String {
     let mut dirs: Vec<PathBuf> = env::var_os("PATH").map(|path| env::split_paths(&path).collect()).unwrap_or_default();
+    let mut own: Vec<PathBuf> = Vec::new();
     if cfg!(windows) {
-        if let Some(dir) = env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
-            dirs.retain(|other| *other != dir);
-            dirs.insert(0, dir);
-        }
+        own.extend(env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)));
+    }
+    if let Some(helpers) = bundled_helpers() {
+        own.push(helpers.join("bin"));
+        own.push(helpers.join("mpv.app/Contents/MacOS"));
+    }
+    for dir in own.into_iter().rev() {
+        dirs.retain(|other| *other != dir);
+        dirs.insert(0, dir);
     }
     for extra in extra_paths() {
         if !dirs.contains(&extra) {
