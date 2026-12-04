@@ -6,9 +6,9 @@
 //! Las skins son archivos JSON: las incluidas (`skins/` del repositorio, dentro del
 //! binario) y las del usuario en `<config>/musicplayer/skins/*.json`.
 
-use std::{collections::BTreeMap, fs, path::PathBuf, pin::Pin};
+use std::{collections::BTreeMap, fs, path::PathBuf, pin::Pin, process::Command, time::Duration};
 
-use cxx_qt::CxxQtType;
+use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use serde::{Deserialize, Serialize};
 
@@ -40,6 +40,10 @@ pub mod qobject {
         #[qproperty(QString, decorado)]
         #[qproperty(QString, decorado_data)]
         #[qproperty(QString, decorados)]
+        // Versión de la app y estado de la comprobación manual de actualizaciones («Acerca de»).
+        #[qproperty(QString, app_version)]
+        #[qproperty(QString, update_status)]
+        #[qproperty(QString, update_url)]
         type AppSettings = super::AppSettingsRust;
 
         /// Valor de una opción de disposición ("" si no se ha elegido).
@@ -104,7 +108,17 @@ pub mod qobject {
         /// Diccionario JSON de traducciones para `idioma` ("es" devuelve "{}").
         #[qinvokable]
         fn traducciones(self: &AppSettings, idioma: &QString) -> QString;
+
+        /// Resumen de diagnóstico (versiones de la app, mpv, yt-dlp y ffmpeg; sin credenciales).
+        #[qinvokable]
+        fn diagnostico(self: &AppSettings) -> QString;
+
+        /// Consulta bajo demanda la última publicación en GitHub Releases (nunca en segundo plano).
+        #[qinvokable]
+        fn comprobar_actualizacion(self: Pin<&mut AppSettings>);
     }
+
+    impl cxx_qt::Threading for AppSettings {}
 }
 
 /// Vista fija de cada sección; Playlists y Álbumes se eligen en Opciones (`vistaColecciones`:
@@ -224,6 +238,7 @@ const BUILTIN_SKINS: &[(&str, &str)] = &[
     ("medianoche", include_str!("../skins/medianoche.json")),
     ("grafito", include_str!("../skins/grafito.json")),
     ("neon", include_str!("../skins/neon.json")),
+    ("papel", include_str!("../skins/papel.json")),
 ];
 
 fn skins_dir() -> Option<PathBuf> {
@@ -453,6 +468,9 @@ pub struct AppSettingsRust {
     decorado: QString,
     decorado_data: QString,
     decorados: QString,
+    app_version: QString,
+    update_status: QString,
+    update_url: QString,
     vistas: BTreeMap<String, String>,
     /// Sobrescrituras en memoria solo para pruebas (`--set-vista`); no se guardan ni pisan disco.
     vistas_sesion: BTreeMap<String, String>,
@@ -488,6 +506,9 @@ impl Default for AppSettingsRust {
             decorado: QString::from(&stored.decorado),
             decorado_data: QString::from(&mascot_json(&decorados, &stored.decorado)),
             decorados: QString::from(&decorados_list(&decorados)),
+            app_version: QString::from(env!("CARGO_PKG_VERSION")),
+            update_status: QString::default(),
+            update_url: QString::default(),
             vistas: stored.vistas,
             vistas_sesion: BTreeMap::new(),
             opciones: stored.opciones,
@@ -534,6 +555,37 @@ impl qobject::AppSettings {
 
     fn traducciones(&self, idioma: &QString) -> QString {
         QString::from(crate::i18n::catalog_json(&idioma.to_string()))
+    }
+
+    fn diagnostico(&self) -> QString {
+        let lang = self.opciones.get("idioma").map(String::as_str).unwrap_or("es");
+        let colecciones = self.opciones.get("vistaColecciones").map(String::as_str).unwrap_or("mesa");
+        let summary = format!(
+            "Reproductor de música v{}\nSO: {} ({})\nIdioma: {} · Skin: {} · Colecciones: {}\nmpv: {}\nyt-dlp: {}\nffmpeg: {}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            lang,
+            self.skin().to_string(),
+            colecciones,
+            tool_version("mpv", &["--version"]),
+            tool_version("yt-dlp", &["--version"]),
+            tool_version("ffmpeg", &["-version"]),
+        );
+        QString::from(&summary)
+    }
+
+    fn comprobar_actualizacion(mut self: Pin<&mut Self>) {
+        self.as_mut().set_update_url(QString::default());
+        self.as_mut().set_update_status(QString::from(&crate::i18n::t("Comprobando actualizaciones…")));
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let (status, url) = check_github_release(env!("CARGO_PKG_VERSION"));
+            let _ = qt.queue(move |mut settings| {
+                settings.as_mut().set_update_status(QString::from(&status));
+                settings.as_mut().set_update_url(QString::from(&url));
+            });
+        });
     }
 
     fn opcion(&self, clave: &QString, _revision: i32) -> QString {
@@ -643,6 +695,68 @@ fn apply_effects(opciones: &BTreeMap<String, String>) {
     crate::audio::configure(get("ecualizador") == "si", get("ecualizadorBandas"), get("amplificador"));
 }
 
+/// Primera línea de versión de una herramienta auxiliar (mpv, yt-dlp, ffmpeg), sin rutas privadas.
+fn tool_version(program: &str, args: &[&str]) -> String {
+    let mut cmd = Command::new(program);
+    cmd.args(args).env("PATH", crate::audio::search_path());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    match cmd.output() {
+        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .next()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("ok")
+            .to_owned(),
+        _ => crate::i18n::t("No disponible"),
+    }
+}
+
+/// Analiza una etiqueta semver (`v1.0.0`, `1.2.3-rc1`) a `(mayor, menor, parche)`.
+fn parse_semver(tag: &str) -> Option<(u32, u32, u32)> {
+    let clean = tag.trim().trim_start_matches(['v', 'V']);
+    let core = clean.split('-').next()?;
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next().unwrap_or("0").parse().ok()?;
+    let patch = parts.next().unwrap_or("0").parse().ok()?;
+    Some((major, minor, patch))
+}
+
+fn check_github_release(current: &str) -> (String, String) {
+    const LATEST_URL: &str = "https://api.github.com/repos/Carlos-Requena/music-player/releases/latest";
+    let req = crate::ytm::http()
+        .get(LATEST_URL)
+        .header("User-Agent", concat!("musicplayer/", env!("CARGO_PKG_VERSION")))
+        .header("Accept", "application/vnd.github+json")
+        .config()
+        .timeout_global(Some(Duration::from_secs(6)))
+        .build();
+    let Ok(mut resp) = req.call() else {
+        return (crate::i18n::t("No se pudo comprobar si hay actualizaciones."), String::new());
+    };
+    let Ok(json) = resp.body_mut().read_json::<serde_json::Value>() else {
+        return (crate::i18n::t("No se pudo comprobar si hay actualizaciones."), String::new());
+    };
+    let Some(tag) = json["tag_name"].as_str() else {
+        return (crate::i18n::tf("Ya tienes la última versión ({0}).", &[current]), String::new());
+    };
+    let html_url = json["html_url"]
+        .as_str()
+        .unwrap_or("https://github.com/Carlos-Requena/music-player/releases")
+        .to_owned();
+    match (parse_semver(tag), parse_semver(current)) {
+        (Some(latest), Some(now)) if latest > now => {
+            (crate::i18n::tf("Hay una versión nueva disponible: {0}", &[tag]), html_url)
+        }
+        _ => (crate::i18n::tf("Ya tienes la última versión ({0}).", &[current]), String::new()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -739,5 +853,14 @@ mod tests {
         assert!(list[0]["colores"]["fondo"].is_string());
         assert!(list[0]["radio"].is_number());
         assert_eq!(list[0]["imagen"], "");
+    }
+
+    #[test]
+    fn compara_versiones_semver_y_skin_clara_papel() {
+        assert_eq!(parse_semver("v1.0.0"), Some((1, 0, 0)));
+        assert_eq!(parse_semver("1.2.3-rc1"), Some((1, 2, 3)));
+        assert!(parse_semver("v1.1.0") > parse_semver("1.0.0"));
+        assert!(parse_semver("v0.9.0") < parse_semver("1.0.0"));
+        assert!(BUILTIN_SKINS.iter().any(|(id, _)| *id == "papel"));
     }
 }

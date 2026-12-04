@@ -559,7 +559,9 @@ FocusScope {
                 radius: root.artRadius
                 blur: root.art * (0.18 + 0.03 * root.breath)
                 spread: root.art * (0.02 + 0.01 * root.breath)
-                color: Qt.rgba(Math.min(1, tint.tint.r * 1.4), Math.min(1, tint.tint.g * 1.4), Math.min(1, tint.tint.b * 1.4), 0.85)
+                color: Theme.isLight
+                    ? Theme.shadow
+                    : Qt.rgba(Math.min(1, tint.tint.r * 1.4), Math.min(1, tint.tint.g * 1.4), Math.min(1, tint.tint.b * 1.4), 0.85)
                 opacity: 1 - 0.12 * root.zenShown * (1 - root.breath)
             }
 

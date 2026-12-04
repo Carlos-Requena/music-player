@@ -283,5 +283,5 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Pendiente
 
-- Liberar memoria al **minimizar** en macOS: destruir y recrear la ventana, o pasar al mini
-  automáticamente ([ROADMAP](../ROADMAP.md)).
+- Minimizar en macOS (liberar memoria gráfica al minimizar): pospuesto más allá de `v1.0.0` por
+  decisión del propietario.

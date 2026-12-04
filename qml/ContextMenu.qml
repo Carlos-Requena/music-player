@@ -275,7 +275,7 @@ Item {
         height: menu.height
         radius: Theme.radiusM
         blur: 28
-        color: Qt.rgba(0, 0, 0, 0.45)
+        color: Theme.shadow
     }
 
     // Sin desenfoque de fondo: en un panel tan pequeño el desenfoque asomaba por fuera del

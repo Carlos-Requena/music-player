@@ -38,12 +38,15 @@ se puede poner a la izquierda o a la derecha, o cerrar con el botón de la barra
 
 ## Personalización
 
-En **Opciones**:
+En **Opciones** (con buscador instantáneo, bloques Esencial / Avanzado y modo Compacto):
 
-- **Aspecto**: skins Vidrio, Medianoche, Grafito y Neón, más las tuyas.
-- **Disposición**: panel de letra y cola a la izquierda o a la derecha, modo ambiente,
-  desenfoque (desactivarlo ahorra memoria y batería), detalle de álbum (Clásica o Escenario focal) y
-  tamaño de las carátulas del Muro.
+- **Idioma**: Español, English y 日本語, con cambio al momento sin reiniciar. La traducción y el
+  romaji de la letra (NetEase y Kugou) se muestran únicamente cuando el idioma de la app es español.
+- **Aspecto**: cinco skins integradas (**Vidrio**, **Medianoche**, **Grafito**, **Neón** y la skin
+  clara **Papel**), más tus propias skins oscuras o claras.
+- **Vistas y detalle**: Mesa de luz (por defecto), Baldas o Lomos para Álbumes y Playlists; detalle
+  de álbum Clásica o Escenario focal, y estilo **Píldoras** para las canciones de álbumes y
+  playlists; panel de letra y cola a la izquierda o a la derecha.
 - **Barra de reproducción** (Apariencia): Islas, Clásica o Compacta.
 
 ### Crear una skin
@@ -75,8 +78,9 @@ que falte toma el valor de Vidrio. `error` es el color de los errores (el acento
 activado y lo que suena). `radio` es el redondeo de los paneles en píxeles (las carátulas, filas
 y menús toman una parte de él) y
 `ambiente`, la intensidad del color de fondo (0 lo apaga). Una skin con el mismo nombre de
-archivo que una incluida la sustituye. Por ahora las skins son oscuras: los velos sobre el
-contenido asumen un fondo oscuro.
+archivo que una incluida la sustituye. También se admiten **skins claras** (se detectan por la
+luminosidad de `fondo` y aceptan opcionalmente `velo`, `pozo`, `relleno` y `sombra` en `colores`;
+ver [`skins/papel.json`](skins/papel.json)).
 
 ### Skins con imagen de fondo
 

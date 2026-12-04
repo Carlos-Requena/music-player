@@ -119,6 +119,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`skins/grafito.json`](../skins/grafito.json) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`skins/medianoche.json`](../skins/medianoche.json) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`skins/neon.json`](../skins/neon.json) | [Opciones, skins y aspecto](areas/personalizacion.md) |
+| [`skins/papel.json`](../skins/papel.json) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`skins/vidrio.json`](../skins/vidrio.json) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`src/account.rs`](../src/account.rs) | [Sesión de YouTube Music](areas/sesion.md) |
 | [`src/animada.rs`](../src/animada.rs) | [Ventana y navegación](areas/ventana.md) |
