@@ -143,7 +143,47 @@ FocusScope {
         }
     }
 
+    // S8 · Cartel de la tienda (zona «estanterias»): en la pared libre de la derecha, bajo el
+    // título, la figura dentro de un marco muy tenue con el borde de arriba en prisma.
+    Item {
+        id: poster
+        readonly property bool active: Theme.decoradoActivoEn("estanterias") && root.items.length > 0
+        x: root.width * 0.56
+        y: cubetaCaption.y + cubetaCaption.height + 28
+        width: Math.min(root.width - x - Theme.margin, height * 0.78)
+        height: Math.max(0, root.height - y - 24)
+        visible: active && height >= 180
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusS
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.glassBorder
+        }
+
+        Rectangle {
+            visible: Theme.prismOn
+            x: Theme.radiusS
+            width: parent.width - 2 * Theme.radiusS
+            height: 2
+            gradient: Theme.prismGradient
+        }
+
+        Decorado {
+            anchors.fill: parent
+            anchors.margins: parent.width * 0.05
+            zona: "estanterias"
+            align: Qt.AlignHCenter
+            base: 0.45
+            cap: 0.7
+            edge: 0.08
+            wanted: poster.visible && root.visible
+        }
+    }
+
     FocusedCaption {
+        id: cubetaCaption
         x: root.width * 0.56
         y: root.frontY + 20
         width: root.width - x - Theme.margin

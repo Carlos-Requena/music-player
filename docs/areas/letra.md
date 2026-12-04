@@ -4,7 +4,7 @@ titulo: Letra sincronizada
 resumen: Letra de LRCLIB, NetEase y Kugou, a elegir, palabra a palabra con los tiempos reales de cada sílaba, al estilo Better Lyrics, con tres calidades y retraso ajustable por canción.
 archivos: [src/lyrics.rs, qml/LyricsView.qml, qml/LyricsTiming.qml]
 opciones: [letraOrigen, letraSinTiempos, letraCalidad, letraTamano, letraFuente, letraPeso, letraAlineacion, letraAnimada, retraso:*, origen:*]
-adr: [ADR-13, ADR-18, ADR-26]
+adr: [ADR-13, ADR-18, ADR-26, ADR-29]
 ---
 
 # Letra sincronizada
@@ -46,6 +46,9 @@ retraso, bajo la propia letra.
   cuatro): solo texto tenue «−  letra en hora  +», sin cápsula ni bordes; con retraso se ilumina y
   dice cuánto («Letra −0,5 s»). Lo pone la propia `LyricsView` (`showTiming`) en «Sonando» y en el
   panel lateral, y la letra se recorta encima de él.
+- **Letra vacía con decorado** ([ADR-29](../decisions/ADR-29-decorados-en-carpeta.md)): sin nada sonando, o cuando la canción no tiene letra
+  (tras 1,5 s, para no parpadear mientras llega la de la canción nueva), `LyricsView` muestra el
+  decorado elegido, tenue y abajo, sin tapar el aviso ni el pie de retraso.
 
 ## Reglas y decisiones
 
@@ -155,7 +158,7 @@ Pro con pantalla ProMotion, ventana 1440×900 en Retina, release, audio local
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, respeto de `Theme.reducedMotion` en `LyricsView` y micro-press en `LyricsTiming` ([historial](../history/verificacion/letra.md)).
+- **Última verificación:** 2026-12-04, decorado en la letra vacía (`LyricsView.qml`) ([historial](../history/verificacion/letra.md)).
 - **Pruebas:** `mod tests` de `src/lyrics.rs` (pausas e intro, LRC con palabras, KRC y YRC,
   créditos, limpieza del título, elección por duración, orden de las fuentes).
 - **Sin verificar:** el barrido con el audio real de YouTube (pedía sesión: se midió con un audio

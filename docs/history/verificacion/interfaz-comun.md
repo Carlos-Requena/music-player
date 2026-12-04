@@ -17,6 +17,24 @@ Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` enc
 - **No verificado:** transición de `FocusedCaption` y `WheelScroll` interactivo en vivo; Linux y
   Windows.
 
+## 2026-12-04 · Decorados por zonas (rama `t3/decorados-por-zona`)
+
+- **Cambio:** `FocusRing` (M1), `Tabs` (M2), `SongTile` (M3, M7), `ToastStack` (M5, M10, sello de guardar), `PillButton` (M8), `Slider` (M11) y `TrackRow` (M7) con detalles prismáticos; `SearchField` (M9) en ventana.
+- **Cómo y resultado:** capturas `--shot` en release con `HOME` temporal; detalle en el
+  [historial de personalizacion](personalizacion.md) y [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md).
+- **No verificado:** Linux, Windows, con sesión y los gestos temporales (ver personalizacion).
+
+## 2026-12-04 · Decorados y detalles prismáticos (rama `t3/decorados-ralsei-prisma`)
+
+- **Cambio:** propiedad `prism` de `Slider`; ver [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md) y
+  [personalizacion](../../areas/personalizacion.md). Archivos: `qml/Slider.qml`.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test --release` y `python3 scripts/docs.py
+  check`; capturas `--shot` en release con `HOME` temporal, `MUSICPLAYER_SILENT=1` y un decorado de
+  prueba (`mezcla: luz`, paleta `prisma`): `--autoplay` con el progreso de la barra Islas en degradado (la Clásica, que usa `Slider`, no se capturó).
+- **Resultado:** el decorado funde sin rectángulo negro ni comerse el sombrero petróleo, no tapa
+  avisos ni controles y desaparece con «Ninguno»; sin errores de QML en la terminal.
+- **No verificado:** Linux, Windows, ventanas pequeñas, con sesión, la app empaquetada.
+
 ## 2026-12-04 · Coreografía fluida, indicador deslizante en `Tabs` y `ToastStack`
 
 - **Cambio:** respuesta táctil en `pressed` (`Theme.pressScale`, `Theme.animPress`,

@@ -16,7 +16,7 @@ FocusScope {
     // Letra y cola a la derecha. El botón del panel de la barra las quita y la carátula se
     // centra.
     property bool side: true
-    property real sideShown: side ? 1 : 0
+    property real sideShown: side && !zen ? 1 : 0
     Behavior on sideShown {
         enabled: !Theme.reducedMotion
         NumberAnimation {
@@ -28,13 +28,59 @@ FocusScope {
 
     signal closeRequested()
 
+    // S22 · Modo Zen: sin letra ni cola, la carátula a la izquierda y el decorado (zona
+    // «sonando») a la derecha. Lo quitan Esc y el mismo botón.
+    property bool zen: false
+    property real zenShown: zen ? 1 : 0
+    Behavior on zenShown {
+        enabled: !Theme.reducedMotion
+        NumberAnimation { duration: Theme.animSheet; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOutCurve }
+    }
+
+    // S4 · Escucha tranquila: tras `Theme.decorCalmMs` sin mover el ratón ni pulsar teclas con
+    // «Sonando» abierta, el decorado aparece en el margen libre (zona «tranquila»). Un solo
+    // temporizador de un disparo; se reinicia al mover el ratón (solo si de verdad se movió).
+    property bool calm: false
+    readonly property bool calmArmed: open && Player.title !== "" && Theme.decorCalmMs > 0
+                                      && Theme.decoradoActivoEn("tranquila")
+    function wake() {
+        calm = false
+        if (calmArmed)
+            calmTimer.restart()
+    }
+    onCalmArmedChanged: wake()
+    Timer {
+        id: calmTimer
+        interval: Math.max(1000, Theme.decorCalmMs)
+        onTriggered: root.calm = root.calmArmed
+    }
+    HoverHandler {
+        enabled: root.calmArmed
+        property point last
+        onPointChanged: {
+            const p = point.position
+            if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 2)
+                return
+            last = p
+            root.wake()
+        }
+    }
+    Keys.onPressed: event => {
+        root.wake()
+        event.accepted = false
+    }
+
     // 0 = escondida abajo, 1 = arriba del todo. Conducida por `sheetAnim` (interrumpible por el
     // gesto drag-to-dismiss 1:1 hacia abajo en la cabecera o la carátula).
     property real shown: 0
     property bool dragging: false
 
     Component.onCompleted: shown = open ? 1 : 0
-    onOpenChanged: animateSheet(open ? 1 : 0)
+    onOpenChanged: {
+        if (!open)
+            zen = false
+        animateSheet(open ? 1 : 0)
+    }
 
     function animateSheet(target) {
         sheetAnim.stop()
@@ -97,8 +143,12 @@ FocusScope {
     readonly property real groupLeft: Math.max(edge, (width - root.art - gutter - sideWidth) / 2)
     // Sin letra ni cola, la carátula va al centro.
     // (`root.art`: dentro de este archivo, `art` a secas es la carátula, que tiene ese id.)
-    readonly property real artLeft: (big ? groupLeft : width * 0.45 - root.art) * sideShown
-                                    + (width - root.art) / 2 * (1 - sideShown)
+    readonly property real artLeft: ((big ? groupLeft : width * 0.45 - root.art) * sideShown
+                                    + (width - root.art) / 2 * (1 - sideShown)) * (1 - zenShown)
+                                    + zenLeft * zenShown
+    // En Zen, carátula y decorado (80 % del lado de la carátula) centrados juntos.
+    readonly property real zenArtWidth: root.art * 0.8
+    readonly property real zenLeft: Math.max(edge, (width - root.art - gutter - zenArtWidth) / 2)
     readonly property real artRight: artLeft + root.art
     // Esquinas de la carátula (opción `esquinas`).
     readonly property real artRadius: Theme.coverRadius(root.art)
@@ -162,8 +212,30 @@ FocusScope {
     visible: shown > 0.001
     clip: true
 
-    Keys.onEscapePressed: root.closeRequested()
+    Keys.onEscapePressed: {
+        if (root.zen)
+            root.zen = false
+        else
+            root.closeRequested()
+    }
     Keys.onDownPressed: root.closeRequested()
+
+    // S21 · Revelado al arrastrar: detrás de la hoja, en el hueco que deja al bajar, la figura
+    // (zona «sonando») con la opacidad del gesto, 1:1 y sin fundido propio. Solo existe mientras
+    // se arrastra.
+    Decorado {
+        x: Theme.margin
+        width: root.width - 2 * Theme.margin
+        y: 16
+        height: Math.max(0, (1 - root.shown) * root.height - 32)
+        zona: "sonando"
+        align: Qt.AlignHCenter
+        maxHeight: 260
+        minHeight: 60
+        smoothLevel: false
+        strength: Math.min(0.75, (1 - root.shown) / 0.25 * 0.75) * Theme.decoradoOpacidad("sonando", 1, 1)
+        wanted: root.dragging
+    }
 
     // El mismo fondo ambiente que el resto de secciones, teñido por la carátula. Fuera de `sheet`
     // (pero subiendo con ella) para que el vidrio de la barra lo capture solo a él.
@@ -213,6 +285,31 @@ FocusScope {
         SequentialAnimation {
             NumberAnimation { target: beatGlow; property: "opacity"; to: 0.16; duration: 150; easing.type: Easing.OutQuad }
             NumberAnimation { target: beatGlow; property: "opacity"; to: 0; duration: 420; easing.type: Easing.OutCubic }
+        }
+        // S3: con el prisma, un aro iridiscente se abre desde el borde de la carátula y se apaga.
+        SequentialAnimation {
+            PropertyAction { target: artRing; property: "spread"; value: 0 }
+            PropertyAction { target: artRing; property: "opacity"; value: Theme.prismOn ? 0.95 : 0 }
+            ParallelAnimation {
+                NumberAnimation { target: artRing; property: "spread"; to: 1; duration: 450; easing.type: Easing.OutCubic }
+                NumberAnimation { target: artRing; property: "opacity"; to: 0; duration: 450; easing.type: Easing.InQuad }
+            }
+        }
+    }
+
+    // S20: saludo prismático de 300 ms al empezar otra canción, alrededor de la carátula.
+    SequentialAnimation {
+        id: greetAnimation
+        PropertyAction { target: artRing; property: "spread"; value: 0.15 }
+        NumberAnimation { target: artRing; property: "opacity"; to: 0.85; duration: 100; easing.type: Easing.OutQuad }
+        NumberAnimation { target: artRing; property: "opacity"; to: 0; duration: 200; easing.type: Easing.InQuad }
+    }
+    Connections {
+        target: Player
+        enabled: root.visible && Theme.prismOn && !Theme.reducedMotion
+        function onTitleChanged() {
+            if (Player.title !== "" && !beatAnimation.running)
+                greetAnimation.restart()
         }
     }
 
@@ -398,6 +495,16 @@ FocusScope {
                     placeholder: false
                 }
 
+                // Nada sonando: el decorado (Opciones › Apariencia) llena el hueco de la carátula,
+                // recortado por luz sobre el recuadro vacío; se suelta al empezar una canción.
+                Decorado {
+                    anchors.fill: parent
+                    anchors.margins: root.art * 0.06
+                    zona: "arranque"
+                    align: Qt.AlignHCenter
+                    wanted: root.visible && Player.title === ""
+                }
+
                 // Carátula animada: solo existe con la pantalla a la vista y un vídeo para lo que
                 // suena; al bajar «Sonando» se destruye y suelta el decodificador. Aparece con un
                 // fundido cuando ya pinta el primer fotograma, encima de la fija.
@@ -456,6 +563,23 @@ FocusScope {
                 Accessible.onPressAction: root.beat()
             }
 
+            // Aro prismático del latido (S3) y del saludo al cambiar de canción (S20). A 0 en
+            // reposo: no se pinta.
+            Prisma {
+                id: artRing
+                property real spread: 0
+                readonly property real gap: 6 + spread * root.art * 0.06
+                x: art.x - gap
+                y: art.y - gap
+                width: root.art + 2 * gap
+                height: root.art + 2 * gap
+                radius: root.artRadius + gap
+                lineWidth: 3
+                conical: true
+                opacity: 0
+                visible: opacity > 0.001
+            }
+
             Column {
                 id: info
                 visible: root.showTitle
@@ -484,6 +608,43 @@ FocusScope {
                     elide: Text.ElideRight
                 }
             }
+        }
+
+        // S2 · Margen libre (disposición Grande): el grupo carátula + letra va centrado y deja un
+        // margen a la derecha; si mide al menos 220 px, la figura (zona «sonando») ocupa ese
+        // margen, del alto de la carátula, pegada abajo. Con el panel cerrado, al lado derecho de
+        // la carátula centrada. S4: tras un rato sin tocar nada, sube (zona «tranquila»). S22: en
+        // Zen, a la derecha de la carátula. Nunca detrás de la letra: se mide el hueco real.
+        Decorado {
+            id: marginArt
+            readonly property real freeLeft: root.zenShown > 0.5 ? root.artRight + root.gutter
+                : root.sideShown > 0.5 ? root.sideX + root.sideWidth + 24 : root.artRight + 24
+            readonly property bool roomy: root.width - Theme.margin - freeLeft >= 220
+            x: freeLeft
+            width: Math.max(0, root.width - Theme.margin - freeLeft)
+            y: root.big || root.zen ? root.artTop : column.y
+            height: root.art
+            zona: root.calm && !root.zen && Theme.decoradoActivoEn("tranquila") ? "tranquila" : "sonando"
+            align: root.zen ? Qt.AlignLeft : Theme.decorAlign
+            maxHeight: root.zen ? root.art : 0
+            minHeight: 160
+            base: root.zen ? 0.95 : root.calm ? 0.62 : root.sideShown > 0.5 ? 0.35 : 0.42
+            cap: root.zen ? 1 : 0.62
+            edge: 0.1
+            wanted: root.visible && Player.title !== "" && (root.big || root.zen) && roomy
+                    && (root.zen || root.calm || Theme.decoradoActivoEn("sonando"))
+        }
+
+        // Botón discreto «Zen» arriba a la derecha (S22).
+        PillButton {
+            visible: Player.title !== ""
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.margin
+            y: 20
+            icon: Theme.iconSparkle
+            text: root.zen ? "Salir de Zen" : "Zen"
+            Accessible.description: "Oculta la letra y la cola; Esc vuelve"
+            onClicked: root.zen = !root.zen
         }
 
         // ---- Derecha: pestañas Letra (solo si la hay) y Cola ----
@@ -556,6 +717,36 @@ FocusScope {
             color: Theme.ambientFluid ? "transparent" : Theme.well
             border.width: Theme.ambientFluid ? 0 : 1
             border.color: Theme.glassBorder
+
+            // Sin nada sonando ni en cola: el decorado ocupa el recuadro vacío (Opciones ›
+            // Apariencia; se suelta al empezar una canción).
+            Decorado {
+                anchors.fill: parent
+                anchors.margins: 12
+                zona: "arranque"
+                align: Qt.AlignHCenter
+                wanted: root.visible && Player.title === "" && Catalog.queue.length === 0
+                base: 0.9
+            }
+
+            // S13: cola corta, el decorado (zona «panel») asoma desde abajo bajo la última fila.
+            Decorado {
+                readonly property real free: queueList.height - queueList.contentHeight - 16
+                x: 12
+                width: parent.width - 24
+                height: Math.max(0, Math.min(free, 210 * Theme.decorScale))
+                y: queueList.y + queueList.height - height
+                zona: "panel"
+                recorte: "cara"
+                align: Qt.AlignHCenter
+                maxHeight: 210
+                minHeight: 110
+                base: 0.55
+                edge: 0.1
+                fadeTop: 0.4
+                wanted: root.visible && Player.title !== "" && queueList.count > 0
+                        && queueList.contentHeight < queueList.height / 2
+            }
 
             QueueList {
                 id: queueList

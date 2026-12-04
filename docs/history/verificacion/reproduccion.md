@@ -18,6 +18,24 @@ Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` enc
 - **No verificado:** estilos Clásica y Compacta en captura nueva con pista sonando; transición de
   tinte entre dos pistas con carátula real de red; sonido real; Linux y Windows.
 
+## 2026-12-04 · Decorados por zonas (rama `t3/decorados-por-zona`)
+
+- **Cambio:** `Player.radioLoading` (cualidad nueva), fila de «Radio sin fin» buscando en `QueueList`, volumen en prisma (M6) y saludo prismático al cambiar de canción en `PlayerBar`.
+- **Cómo y resultado:** capturas `--shot` en release con `HOME` temporal; detalle en el
+  [historial de personalizacion](personalizacion.md) y [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md).
+- **No verificado:** Linux, Windows, con sesión y los gestos temporales (ver personalizacion).
+
+## 2026-12-04 · Decorados y detalles prismáticos (rama `t3/decorados-ralsei-prisma`)
+
+- **Cambio:** detalles prismáticos en la barra de progreso y «Me gusta» (`PlayerBar.qml`); ver [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md) y
+  [personalizacion](../../areas/personalizacion.md). Archivos: `qml/PlayerBar.qml`.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test --release` y `python3 scripts/docs.py
+  check`; capturas `--shot` en release con `HOME` temporal, `MUSICPLAYER_SILENT=1` y un decorado de
+  prueba (`mezcla: luz`, paleta `prisma`): `--autoplay` con el decorado de prueba: el progreso sale con el degradado; `sonando true`, sin `error`.
+- **Resultado:** el decorado funde sin rectángulo negro ni comerse el sombrero petróleo, no tapa
+  avisos ni controles y desaparece con «Ninguno»; sin errores de QML en la terminal.
+- **No verificado:** Linux, Windows, ventanas pequeñas, con sesión, la app empaquetada.
+
 ## 2026-12-04 · Respuesta táctil, `ColorAnimation` y micro-latido de «Me gusta» en `PlayerBar`
 
 - **Cambio:** respuesta táctil `pressed` y `ColorAnimation` en los botones de `PlayerBar` (vía

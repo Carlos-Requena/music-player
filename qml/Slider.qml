@@ -8,6 +8,8 @@ Item {
     property real value: 0
     property string label
     property color fill: Theme.accent
+    // Relleno con el degradado prismático (`Theme.prismGradient`) en vez de `fill`.
+    property bool prism: false
     // Lo que mueve cada flecha del teclado (0–1).
     property real stepSize: 0.05
 
@@ -38,6 +40,7 @@ Item {
             height: parent.height
             radius: height / 2
             color: root.fill
+            gradient: root.prism ? Theme.prismGradient : null
         }
     }
 
@@ -62,6 +65,16 @@ Item {
         FocusRing {
             shown: root.activeFocus
             corner: width / 2
+        }
+
+        // M11: aro prismático alrededor del tirador al arrastrar (con el prisma activo).
+        Prisma {
+            visible: Theme.prismOn && area.pressed
+            anchors.fill: parent
+            anchors.margins: -3
+            radius: width / 2
+            lineWidth: 2
+            conical: true
         }
     }
 

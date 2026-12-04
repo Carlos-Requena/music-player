@@ -16,4 +16,16 @@ Rectangle {
     border.width: 2
     border.color: Theme.text
     visible: shown
+
+    // M1: con el prisma, un segundo filo iridiscente por fuera del blanco (el contraste del foco
+    // no baja). Solo existe con el foco puesto.
+    Loader {
+        anchors.fill: parent
+        anchors.margins: -2
+        active: parent.shown && Theme.prismOn
+        sourceComponent: Prisma {
+            radius: parent ? parent.parent.radius + 2 : 0
+            lineWidth: 2
+        }
+    }
 }

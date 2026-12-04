@@ -51,7 +51,7 @@ Item {
         width: 28
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignRight
-        text: root.playing ? "▸" : root.number
+        text: root.playing ? (Theme.prismOn ? "" : "▸") : root.number
         color: root.playing ? Theme.accent : Theme.textMuted
         font.pixelSize: Theme.fontSmall
         font.features: ({ "tnum": 1 })
@@ -77,11 +77,33 @@ Item {
         color: Qt.rgba(0, 0, 0, 0.5)
 
         Icon {
+            visible: !Theme.prismOn
             anchors.centerIn: parent
             path: Theme.iconPlay
             filled: true
             size: 16
             color: Theme.accent
+        }
+    }
+
+    // M7: con el prisma, la que suena lleva tres barras quietas con los colores de la llama, en
+    // el sitio del número o sobre la miniatura.
+    Row {
+        visible: root.playing && Theme.prismOn
+        x: root.number > 0 ? 8 + 28 - width : cover.x + (cover.width - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+        Repeater {
+            model: [0.55, 1, 0.75]
+            Rectangle {
+                required property real modelData
+                required property int index
+                anchors.bottom: parent.bottom
+                width: 3
+                height: 14 * modelData
+                radius: height / 2
+                color: Theme.prismAt(index / 2)
+            }
         }
     }
 

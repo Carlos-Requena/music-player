@@ -78,6 +78,19 @@ Item {
         Behavior on width { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
         Behavior on height { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
         Behavior on opacity { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.animFast } }
+
+        // M2: bajo la píldora blanca de la navegación, un hilo prismático de 2 px y 40 % del
+        // ancho (la píldora sigue blanca: regla de dos). Viaja con ella.
+        Rectangle {
+            visible: Theme.prismOn && root.navigate && !root.vertical
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.bottom
+            anchors.topMargin: 3
+            width: parent.width * 0.4
+            height: 2
+            radius: height / 2
+            gradient: Theme.prismGradient
+        }
     }
 
     Grid {

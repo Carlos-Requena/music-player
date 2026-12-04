@@ -182,6 +182,29 @@ Item {
 
     clip: true
 
+    // Letra vacía (nada suena, o la canción no tiene letra): el decorado, tenue y abajo. Sonando,
+    // espera un momento antes de salir: mientras llega la letra de la canción nueva no parpadea.
+    property bool emptySettled: false
+    Timer {
+        interval: 1500
+        running: root.lines.length === 0 && Player.title !== "" && !root.emptySettled
+        onTriggered: root.emptySettled = true
+    }
+    Connections {
+        target: Player
+        function onTitleChanged() { root.emptySettled = false }
+    }
+
+    Decorado {
+        width: parent.width
+        height: Math.min(parent.height * 0.62, 380)
+        y: parent.height - height - root.timingHeight
+        zona: "arranque"
+        align: Qt.AlignHCenter
+        wanted: root.lines.length === 0 && (Player.title === "" || root.emptySettled)
+        base: 0.6
+    }
+
     Text {
         visible: root.lines.length === 0 && Player.title !== ""
         width: parent.width
@@ -231,7 +254,11 @@ Item {
     onWidthChanged: Qt.callLater(place, false)
     onFontSizeChanged: Qt.callLater(place, false)
     onAnchorRatioChanged: Qt.callLater(place, false)
-    onLinesChanged: Qt.callLater(place, false)
+    onLinesChanged: {
+        if (lines.length > 0)
+            emptySettled = false
+        Qt.callLater(place, false)
+    }
 
     // Ratón: un solo gestor de clic para toda la letra, que averigua la línea pinchada, y sin
     // seguir el puntero (nada de HoverHandler): mientras la letra se mueve bajo el puntero, Qt
@@ -566,6 +593,38 @@ Item {
                             ? 1 + 0.075 * (1 - Math.cos(2 * Math.PI * Math.max(0, root.clock - line.start) / 2.5))
                             : 1
                     }
+                }
+            }
+
+            // Fin de la letra (zona «panel»): tras la última línea, la llama pequeña con un hilo
+            // prismático, centrada como el pie de retraso. Solo existe al llegar al final.
+            Item {
+                readonly property bool reached: root.lines.length > 2 && root.scrollLine >= root.lines.length - 2
+                width: parent.width
+                height: reached ? 96 : 0
+
+                Rectangle {
+                    visible: parent.reached && Theme.prismOn
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 18
+                    width: 72
+                    height: 1
+                    gradient: Theme.prismGradient
+                }
+
+                Decorado {
+                    x: 0
+                    y: 26
+                    width: parent.width
+                    height: 60
+                    zona: "panel"
+                    recorte: "llama"
+                    align: Qt.AlignHCenter
+                    valign: Qt.AlignTop
+                    maxHeight: 56
+                    base: 0.8
+                    edge: 0.08
+                    wanted: parent.reached && root.visible
                 }
             }
         }

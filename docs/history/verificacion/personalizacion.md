@@ -17,6 +17,57 @@ Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` enc
   y `rioFlujo: "no"` detiene el reloj del río al vuelo sin errores de QML.
 - **No verificado:** conmutación interactiva de `rioFlujo` en modo hoja compacta y Linux/Windows.
 
+## 2026-12-04 · Decorados por zonas, imagen por zona y micro-acentos M1–M11 (rama `t3/decorados-por-zona`)
+
+- **Cambio:** zonas del decorado y su resolución en `Theme.qml` (`decorZones`, `decorProfiles`,
+  `decorZoneMap`, `decoradoFor`, `decoradoActivoEn`, `decoradoOpacidad`, `decorScale`,
+  `decorSide`, `decorCalmMs`, modo nocturno con un temporizador de un disparo); `Decorado.qml` con
+  `zona`, `recorte`, `maxHeight`, `fadeTop`, `saturation`; `shaders/arte.frag` con recorte,
+  fundido de arriba y saturación; `qml/Prisma.qml`; `decorados_list` con `imagenes`, `recortes`,
+  `alto` y `prisma` (`zone_images`); `Player.radioLoading`; filas nuevas y «Personalizar cada zona»
+  en Opciones; sitios S1–S30 y M1–M11 en sus vistas.
+- **Cómo:** `cargo build --release` sin avisos; `cargo test --release` (83); `docs.py check`;
+  capturas `--shot` en release con `HOME` temporal, `MUSICPLAYER_SILENT=1`, `ralsei-llama` (la
+  ilustración, con `recortes`) y `geometrico` (PNG generado), perfil Personalizado con
+  `decoradoZona:estanterias = geometrico` y `decoradoZona:mini = ninguno`: Opciones › Apariencia
+  (filas y lista de zonas con la miniatura de cada una), Plugins (ecualizador y figura al pie),
+  Cuenta, «Sonando» (Grande con y sin letra), panel de cola corta, Hitos, fin del Muro, búsqueda
+  vacía, Cubeta y Lomos (con el decorado geométrico), Inspeccionar, «Tu año», resumen mensual,
+  detalle de álbum y mini sonando. Memoria y CPU con `/usr/bin/time -l`.
+- **Resultado:** la imagen por zona cambia de verdad (Lomos y Cubeta pintan el geométrico, el mini
+  no pinta nada en pausa por «Ninguno»). Con el perfil Personalizado la zona «fondo» se superponía
+  a la figura del fin del Muro, de Cubeta, del detalle e Historia: ahora cede. Dos nombres de
+  propiedad (`left`, `top`) chocaban con los de `Item` y tumbaban la carga de QML: renombrados.
+  +6 MB de máximo residente en la búsqueda vacía, +10 MB en «Sonando», 0 % de CPU en reposo.
+- **No verificado:** Linux, Windows, con sesión (guardar en playlist, «Me gusta»), los sitios
+  temporales (escucha tranquila, revelado al arrastrar, Zen, latido y saludo), el modo nocturno a
+  esas horas, la llama del mini en pausa, el guardián de la Órbita (ventana ≥ 1500 px con un
+  artista), «Radio sin fin» buscando, otras skins, la app empaquetada.
+
+## 2026-12-04 · Decorados y detalles prismáticos (rama `t3/decorados-ralsei-prisma`)
+
+- **Cambio:** decorados en carpeta (`<config>/musicplayer/decorados/<id>/decorado.json`):
+  `decorado`, `decorado_data`, `decorados`, `elegir_decorado`, `carpeta_decorados` y
+  `decorados_en` en `src/settings.rs`; `Theme.decor*` y `Theme.prism*`; pieza `qml/Decorado.qml`
+  con `shaders/arte.frag`; selector «Decorado» y filas `decoradoSitios` y `prisma` en Opciones ›
+  Apariencia ([ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md)).
+- **Cómo:** `cargo build --release` sin avisos; `cargo test --release` (83, con
+  `decorados_de_carpeta` y `preferencias_antiguas_sin_decorado`); `python3 scripts/docs.py check`;
+  capturas `--shot` en release (`HOME` temporal, `MUSICPLAYER_SILENT=1`) con la ilustración de
+  Ralsei como decorado de prueba (`mezcla: luz`, `umbral: 0.05`, paleta `prisma`): sección vacía
+  (Vidrio y Neón), «Sonando» sin música, letra vacía en el panel, Opciones › Apariencia (selector y
+  filas), «Ninguno» en la sección y en Opciones, y `--autoplay` para el prisma del progreso.
+  Memoria y CPU con `/usr/bin/time -l` (ver «Medidas» de la ficha).
+- **Resultado:** el recorte por luz funde sin rectángulo negro y conserva el sombrero y la túnica
+  petróleo; con un fundido de borde de 0,06 la figura, cortada por el marco de la imagen, dejaba
+  una línea vertical a la derecha: con 0,15 desaparece. En Opciones, a 0,34 de opacidad restaba
+  legibilidad a las descripciones: queda a 0,2 y más pequeño. En «Grande», el recuadro de la cola
+  está oculto sin música: el decorado va en el hueco de la carátula. Con el decorado a la vista,
+  ~+9 MB de memoria máxima y la misma CPU en reposo; con «Ninguno», igual que antes.
+- **No verificado:** Linux (Wayland), Windows, ventanas pequeñas, «Siempre» detrás de un Muro
+  lleno (sin sesión, Me gusta quedó vacío), PNG con `mezcla: normal`, el destello de «Me gusta»
+  (necesita sesión), la app empaquetada.
+
 ## 2026-12-04 · Tokens de movimiento, opción `movimiento`, catálogo SVG y `SettingsSheet`
 
 - **Cambio:** tokens de movimiento en `Theme.qml` (`reducedMotion`, `animPress`, `animFast`,

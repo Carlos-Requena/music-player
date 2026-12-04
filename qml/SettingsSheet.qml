@@ -90,6 +90,27 @@ Item {
         { cat: "apariencia", key: "mascotaContenido", label: "Mascota sobre el contenido",
           hint: "Se aparta: al acercar el ratón se agacha tras la barra y solo asoma la cabeza, que se puede seguir pinchando. Asomada: siempre así. De pie: siempre entera (tapa la esquina inferior izquierda).",
           fallback: "aparta", options: [{ id: "aparta", label: "Se aparta" }, { id: "asomada", label: "Asomada" }, { id: "pie", label: "De pie" }] },
+        { cat: "decorado", key: "decoradoSitios", label: "Dónde se ve",
+          hint: "Discreto: vacíos, arranque, búsqueda, fin del Muro e Historia. Equilibrado: además «Sonando», escucha tranquila, panel, detalle, Inspeccionar, guardar y esta hoja. En toda la app: también Lomos, Cubeta, el mini y tenue detrás del contenido. Personalizado: cada zona a mano. Quieto: no gasta CPU.",
+          fallback: "equilibrado", options: [{ id: "discreto", label: "Discreto" }, { id: "equilibrado", label: "Equilibrado" }, { id: "todo", label: "En toda la app" }, { id: "personal", label: "Personalizado" }] },
+        { cat: "decorado", key: "decoradoPresencia", label: "Presencia",
+          hint: "Lo visible que es en cada sitio. Nunca tapa texto ni controles.",
+          fallback: "normal", options: [{ id: "sutil", label: "Sutil" }, { id: "normal", label: "Normal" }, { id: "destacada", label: "Destacada" }] },
+        { cat: "decorado", key: "decoradoTamano", label: "Tamaño",
+          hint: "Alto máximo en cada sitio; nunca más grande que el hueco ni que la imagen.",
+          fallback: "medio", options: [{ id: "compacto", label: "Compacto" }, { id: "medio", label: "Medio" }, { id: "amplio", label: "Amplio" }] },
+        { cat: "decorado", key: "decoradoLado", label: "Lado sin mascota",
+          hint: "Con mascota va siempre a la derecha (ella, a la izquierda). Centro: solo en los vacíos.",
+          fallback: "derecha", options: [{ id: "derecha", label: "Derecha" }, { id: "centro", label: "Centro" }, { id: "izquierda", label: "Izquierda" }] },
+        { cat: "decorado", key: "decoradoNocturno", label: "Modo nocturno",
+          hint: "De 22:00 a 07:00, un escalón más de presencia.",
+          fallback: "no", options: [{ id: "no", label: "No" }, { id: "si", label: "Sí" }] },
+        { cat: "decorado", key: "decoradoTranquila", label: "Escucha tranquila",
+          hint: "En «Sonando», aparece en el margen libre tras ese tiempo sin mover el ratón ni pulsar teclas.",
+          fallback: "45", options: [{ id: "no", label: "No" }, { id: "30", label: "30 s" }, { id: "45", label: "45 s" }, { id: "120", label: "2 min" }] },
+        { cat: "decorado", key: "prisma", label: "Detalles prismáticos",
+          hint: "Barra de progreso, «Me gusta», foco, pestañas, avisos, tirador y más con el degradado iridiscente de la llama, quieto. Con decorado: solo si el elegido trae sus colores «prisma».",
+          fallback: "decorado", options: [{ id: "no", label: "No" }, { id: "decorado", label: "Con decorado" }, { id: "siempre", label: "Siempre" }] },
         { cat: "apariencia", key: "letraCalidad", label: "Calidad de la letra",
           hint: "CPU con la letra a la vista: Calidad ~32 %, Equilibrado ~20 %, Bajo ~14 % (como con la cola).",
           fallback: "equilibrado", options: [{ id: "calidad", label: "Calidad" }, { id: "equilibrado", label: "Equilibrado" }, { id: "bajo", label: "Bajo" }] },
@@ -202,6 +223,59 @@ Item {
     }
 
     component Heading: SectionLabel {}
+
+    // Fila de una opción suelta (`optionRows`): nombre, descripción y segmentos.
+    component OptionRow: Item {
+        id: optionRow
+        required property var modelData
+        readonly property string value: {
+            const chosen = AppSettings.opcion(modelData.key, AppSettings.revision)
+            return chosen !== "" ? chosen : modelData.fallback
+        }
+
+        width: parent ? parent.width : 0
+        height: Math.max(root.compact ? Theme.hit + 4 : Theme.hit + 8, optionLabels.implicitHeight)
+
+        HoverHandler {
+            onHoveredChanged: root.showHint(optionRow.modelData.hint, hovered)
+        }
+
+        Column {
+            id: optionLabels
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - optionSegments.width - 20
+            spacing: 2
+
+            Text {
+                width: parent.width
+                text: optionRow.modelData.label
+                color: Theme.text
+                font.pixelSize: Theme.fontBody
+                font.weight: Font.DemiBold
+                wrapMode: Text.WordWrap
+            }
+
+            Text {
+                width: parent.width
+                visible: optionRow.modelData.hint !== undefined && !root.compact
+                text: optionRow.modelData.hint || ""
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                wrapMode: Text.WordWrap
+            }
+        }
+
+        Segmented {
+            id: optionSegments
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(optionRow.width * 0.68, optionRow.modelData.options.length
+                            * (optionRow.modelData.options.some(o => o.label.length > 10) ? 165 : 100))
+            options: optionRow.modelData.options
+            value: optionRow.value
+            onPicked: id => AppSettings.setOpcion(optionRow.modelData.key, id)
+        }
+    }
 
     // Encabezado con dos botones a la derecha: abrir la carpeta del usuario y recargar.
     component FolderHeading: Item {
@@ -395,6 +469,20 @@ Item {
         opacity: root.shown
         transform: Translate { y: Theme.reducedMotion ? 0 : (1 - root.shown) * 10 }
 
+        // Decorado (zona «opciones»), tenue abajo a la derecha, debajo de todo lo de la hoja: la
+        // mascota va abajo a la izquierda y nada de esto recibe clics. En Cuenta y Plugins tiene
+        // su sitio propio (tarjeta de la cuenta, pie del ecualizador).
+        Decorado {
+            x: parent.width * 0.5
+            width: parent.width * 0.5 - 8
+            height: parent.height * 0.55
+            y: parent.height - height - 8
+            zona: "opciones"
+            wanted: root.open && root.category !== "cuenta" && root.category !== "plugins"
+            base: Theme.decorSettings
+            cap: 0.32
+        }
+
         Item {
             id: header
             x: 32
@@ -514,12 +602,82 @@ Item {
                 Heading { text: "Cuenta" }
 
                 Item {
+                    id: accountCard
                     width: parent.width
-                    height: Theme.hit + 8
+                    height: Theme.hit + 8 + (accountMark.active ? 48 : 0)
+
+                    readonly property bool marked: Theme.prismOn || accountMark.active
+
+                    // Filo prismático arriba de la tarjeta (S24) con el prisma activo.
+                    Rectangle {
+                        visible: Theme.prismOn
+                        width: parent.width
+                        height: 2
+                        radius: height / 2
+                        gradient: Theme.prismGradient
+                        opacity: 0.8
+                    }
+
+                    // La cara del decorado asoma desde abajo a la izquierda del botón (zona
+                    // «opciones»), fundida hacia arriba.
+                    Decorado {
+                        id: accountMark
+                        readonly property bool active: Theme.decoradoActivoEn("opciones")
+                        anchors.right: actionButton.left
+                        anchors.rightMargin: 12
+                        anchors.bottom: parent.bottom
+                        width: 150
+                        height: parent.height - 4
+                        zona: "opciones"
+                        recorte: "cara"
+                        maxHeight: 120
+                        base: 0.7
+                        edge: 0.08
+                        fadeTop: 0.35
+                        wanted: root.open && root.category === "cuenta"
+                    }
+
+                    // Avatar con aro prismático.
+                    Rectangle {
+                        id: avatar
+                        visible: accountCard.marked
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 44
+                        height: 44
+                        radius: width / 2
+                        color: Theme.control
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: Account.signedIn && Account.name !== ""
+                            text: Account.name.charAt(0).toUpperCase()
+                            color: Theme.text
+                            font.pixelSize: Theme.fontHeading
+                            font.weight: Font.Bold
+                        }
+
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: !Account.signedIn || Account.name === ""
+                            path: Theme.iconAccount
+                            size: 22
+                            color: Theme.textMuted
+                        }
+
+                        Prisma {
+                            visible: Theme.prismOn
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            radius: width / 2
+                            lineWidth: 1.5
+                            conical: true
+                        }
+                    }
 
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - actionButton.width - 16
+                        x: accountCard.marked ? avatar.width + 16 : 0
+                        width: parent.width - x - actionButton.width - 16 - (accountMark.active ? 162 : 0)
                         spacing: 2
 
                         Text {
@@ -975,6 +1133,412 @@ Item {
                         TapHandler {
                             gesturePolicy: TapHandler.ReleaseWithinBounds
                             onTapped: mascotSection.openFolder()
+                        }
+                    }
+                }
+            }
+
+            // Decorados: una ilustración quieta para los vacíos y Opciones, aparte de la skin y
+            // la mascota (`qml/Decorado.qml`). Cada miniatura se recorta como el decorado;
+            // «Añadir…» abre su carpeta.
+            Column {
+                visible: root.category === "apariencia"
+                id: decorSection
+                width: parent.width
+                spacing: 16
+
+                readonly property var decors: [{ id: "", nombre: "Ninguno", imagen: "" }]
+                    .concat(Catalog.parse(AppSettings.decorados))
+                readonly property var chosenDecor: decors.find(decor => decor.id === AppSettings.decorado) || null
+                readonly property real tileWidth: root.compact ? 80 : 104
+                readonly property real tileHeight: root.compact ? 60 : 78
+
+                function openFolder() {
+                    Qt.openUrlExternally("file://" + encodeURI(AppSettings.carpetaDecorados()))
+                }
+
+                FolderHeading {
+                    text: "Decorado"
+                    what: "decorados"
+                    onOpenFolder: decorSection.openFolder()
+                }
+
+                Flow {
+                    width: parent.width
+                    spacing: 16
+
+                    Repeater {
+                        model: decorSection.decors
+
+                        Item {
+                            id: decorCard
+                            required property var modelData
+                            readonly property bool chosen: AppSettings.decorado === modelData.id
+
+                            width: decorSection.tileWidth
+                            height: decorTile.height + 10 + decorName.implicitHeight
+                            activeFocusOnTab: true
+
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: "Decorado " + modelData.nombre
+                            Accessible.description: modelData.autor ? "Arte de " + modelData.autor : ""
+                            Accessible.checked: chosen
+                            Accessible.onPressAction: AppSettings.elegirDecorado(modelData.id)
+                            Keys.onReturnPressed: AppSettings.elegirDecorado(modelData.id)
+                            Keys.onSpacePressed: AppSettings.elegirDecorado(modelData.id)
+
+                            Rectangle {
+                                id: decorTile
+                                width: parent.width
+                                height: decorSection.tileHeight
+                                radius: Theme.radiusM
+                                color: decorHover.hovered ? Theme.controlActive : Theme.control
+                                border.width: 1
+                                border.color: Theme.glassBorder
+                                clip: true
+
+                                // La imagen, recortada por luz como en la app (solo con la
+                                // hoja abierta en Apariencia).
+                                Decorado {
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    align: Qt.AlignHCenter
+                                    edge: 0.04
+                                    source: decorCard.modelData.imagen || ""
+                                    light: decorCard.modelData.mezcla !== "normal"
+                                    threshold: typeof decorCard.modelData.umbral === "number"
+                                        ? Math.max(0, Math.min(0.5, decorCard.modelData.umbral)) : 0.05
+                                    wanted: root.open && root.category === "apariencia"
+                                }
+
+                                // «Ninguno»: el recuadro tachado.
+                                Icon {
+                                    anchors.centerIn: parent
+                                    visible: decorCard.modelData.id === ""
+                                    path: Theme.iconClose
+                                    size: 22
+                                    color: Theme.textFaint
+                                }
+                            }
+
+                            ChosenRing {
+                                target: decorTile
+                                visible: decorCard.chosen || decorCard.activeFocus
+                            }
+
+                            Text {
+                                id: decorName
+                                anchors.top: decorTile.bottom
+                                anchors.topMargin: 10
+                                x: 4
+                                width: parent.width - 4
+                                text: decorCard.modelData.nombre
+                                color: Theme.text
+                                font.pixelSize: Theme.fontBody
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            HoverHandler {
+                                id: decorHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            TapHandler {
+                                id: decorTap
+                                gesturePolicy: TapHandler.ReleaseWithinBounds
+                                onTapped: AppSettings.elegirDecorado(decorCard.modelData.id)
+                            }
+
+                            scale: !Theme.reducedMotion && decorTap.pressed ? Theme.pressScale : 1
+                            Behavior on scale {
+                                enabled: !Theme.reducedMotion
+                                NumberAnimation {
+                                    duration: Theme.animPress
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Theme.easeOutCurve
+                                }
+                            }
+                        }
+                    }
+
+                    // Añadir uno: abre la carpeta de decorados (una carpeta con decorado.json y
+                    // su imagen; el formato está en el README).
+                    Item {
+                        id: addDecor
+                        width: decorSection.tileWidth
+                        height: addDecorTile.height + 10 + addDecorName.implicitHeight
+                        activeFocusOnTab: true
+
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Añadir un decorado: abre la carpeta de decorados"
+                        Accessible.onPressAction: decorSection.openFolder()
+                        Keys.onReturnPressed: decorSection.openFolder()
+                        Keys.onSpacePressed: decorSection.openFolder()
+
+                        Item {
+                            id: addDecorTile
+                            width: parent.width
+                            height: decorSection.tileHeight
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Theme.radiusM
+                                color: addDecorHover.hovered ? Theme.control : "transparent"
+
+                                FocusRing {
+                                    shown: addDecor.activeFocus
+                                    corner: parent.radius
+                                }
+                            }
+
+                            Shape {
+                                anchors.fill: parent
+
+                                ShapePath {
+                                    strokeColor: Theme.textFaint
+                                    strokeWidth: 1.5
+                                    strokeStyle: ShapePath.DashLine
+                                    dashPattern: [3, 3]
+                                    fillColor: "transparent"
+                                    PathRectangle {
+                                        x: 1
+                                        y: 1
+                                        width: addDecorTile.width - 2
+                                        height: addDecorTile.height - 2
+                                        radius: Theme.radiusM - 1
+                                    }
+                                }
+                            }
+
+                            Icon {
+                                anchors.centerIn: parent
+                                path: Theme.iconPlus
+                                size: 22
+                                color: Theme.textMuted
+                            }
+                        }
+
+                        Text {
+                            id: addDecorName
+                            anchors.top: addDecorTile.bottom
+                            anchors.topMargin: 10
+                            x: 4
+                            text: "Añadir…"
+                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontBody
+                        }
+
+                        HoverHandler {
+                            id: addDecorHover
+                            cursorShape: Qt.PointingHandCursor
+                        }
+
+                        TapHandler {
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: decorSection.openFolder()
+                        }
+                    }
+                }
+
+                // El elegido y su autor: «Ralsei, llama de mago · arte de …».
+                Text {
+                    width: parent.width
+                    visible: text !== "" && !root.compact
+                    text: {
+                        const decor = decorSection.chosenDecor
+                        if (!decor || decor.id === "")
+                            return ""
+                        return decor.nombre + (decor.autor ? " · arte de " + decor.autor : "")
+                    }
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.fontSmall
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            // Opciones del decorado (`cat: "decorado"` de `optionRows`) y, plegable, la imagen de
+            // cada zona (`decoradoZona:<zona>`: principal, ninguna u otro decorado de la carpeta).
+            // Se abre sola con el perfil «Personalizado».
+            Column {
+                id: decorOptions
+                visible: root.category === "apariencia"
+                width: parent.width
+                spacing: root.compact ? 4 : 12
+
+                property bool zonesOpen: Theme.decorProfile === "personal"
+                Connections {
+                    target: Theme
+                    function onDecorProfileChanged() {
+                        if (Theme.decorProfile === "personal")
+                            decorOptions.zonesOpen = true
+                    }
+                }
+                // Selector de cada zona: «Principal», «Ninguno» y los demás decorados.
+                readonly property var zonePicks: [{ id: "", label: "Principal" }, { id: "ninguno", label: "Ninguno" }]
+                    .concat(Theme.decorList.filter(item => item.id !== AppSettings.decorado)
+                            .map(item => ({ id: item.id, label: item.nombre })))
+
+                Repeater {
+                    model: root.optionRows.filter(row => row.cat === "decorado")
+                    OptionRow {}
+                }
+
+                // Cabecera plegable.
+                Item {
+                    id: zonesHeader
+                    width: parent.width
+                    height: Theme.hit
+                    activeFocusOnTab: true
+
+                    Accessible.role: Accessible.Button
+                    Accessible.name: (decorOptions.zonesOpen ? "Plegar" : "Desplegar") + " «Personalizar cada zona»"
+                    Accessible.onPressAction: decorOptions.zonesOpen = !decorOptions.zonesOpen
+                    Keys.onReturnPressed: decorOptions.zonesOpen = !decorOptions.zonesOpen
+                    Keys.onSpacePressed: decorOptions.zonesOpen = !decorOptions.zonesOpen
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusM
+                        color: zonesHover.hovered ? Theme.control : "transparent"
+
+                        FocusRing {
+                            shown: zonesHeader.activeFocus
+                            corner: parent.radius
+                        }
+                    }
+
+                    Icon {
+                        id: zonesChevron
+                        x: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        path: Theme.iconDown
+                        size: 18
+                        color: Theme.textMuted
+                        rotation: decorOptions.zonesOpen ? 0 : -90
+                        Behavior on rotation {
+                            enabled: !Theme.reducedMotion
+                            NumberAnimation { duration: Theme.animFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve }
+                        }
+                    }
+
+                    Text {
+                        anchors.left: zonesChevron.right
+                        anchors.leftMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Personalizar cada zona"
+                        color: Theme.text
+                        font.pixelSize: Theme.fontBody
+                        font.weight: Font.DemiBold
+                    }
+
+                    Text {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: {
+                            const changed = Theme.decorZones.filter(zone => Theme.decoradoZonaElegida(zone.id) !== "").length
+                            return changed === 0 ? "Todas con el principal" : changed === 1 ? "1 zona cambiada" : changed + " zonas cambiadas"
+                        }
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontSmall
+                    }
+
+                    HoverHandler {
+                        id: zonesHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
+                    TapHandler {
+                        gesturePolicy: TapHandler.ReleaseWithinBounds
+                        onTapped: decorOptions.zonesOpen = !decorOptions.zonesOpen
+                    }
+                }
+
+                Repeater {
+                    model: decorOptions.zonesOpen ? Theme.decorZones : []
+
+                    Item {
+                        id: zoneRow
+                        required property var modelData
+                        readonly property string pick: Theme.decoradoZonaElegida(modelData.id)
+                        readonly property bool lit: Theme.decoradoActivoEn(modelData.id)
+
+                        width: parent.width
+                        height: root.compact ? 48 : 56
+
+                        HoverHandler {
+                            onHoveredChanged: root.showHint(zoneRow.modelData.hint, hovered)
+                        }
+
+                        // Lo que se ve en esa zona, recortado como en la app.
+                        Rectangle {
+                            id: zoneThumb
+                            x: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 44
+                            height: 44
+                            radius: Theme.radiusS
+                            color: Theme.well
+                            border.width: 1
+                            border.color: Theme.glassBorder
+                            clip: true
+
+                            Decorado {
+                                anchors.fill: parent
+                                anchors.margins: 3
+                                zona: zoneRow.modelData.id
+                                align: Qt.AlignHCenter
+                                edge: 0.04
+                                strength: 1
+                                wanted: root.open && root.category === "apariencia"
+                            }
+
+                            Icon {
+                                anchors.centerIn: parent
+                                visible: !zoneRow.lit
+                                path: Theme.iconClose
+                                size: 16
+                                color: Theme.textFaint
+                            }
+                        }
+
+                        Column {
+                            anchors.left: zoneThumb.right
+                            anchors.leftMargin: 14
+                            anchors.right: zoneSegments.left
+                            anchors.rightMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+
+                            Text {
+                                width: parent.width
+                                text: zoneRow.modelData.label
+                                color: Theme.text
+                                font.pixelSize: Theme.fontBase
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                width: parent.width
+                                visible: !root.compact
+                                text: zoneRow.pick === "" && !zoneRow.lit && AppSettings.decorado !== ""
+                                    ? "No entra en el perfil elegido" : zoneRow.modelData.hint
+                                color: Theme.textMuted
+                                font.pixelSize: Theme.fontSmall
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Segmented {
+                            id: zoneSegments
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(zoneRow.width * 0.5, decorOptions.zonePicks.length * 104)
+                            options: decorOptions.zonePicks
+                            value: decorOptions.zonePicks.some(option => option.id === zoneRow.pick) ? zoneRow.pick : ""
+                            onPicked: id => AppSettings.setOpcion("decoradoZona:" + zoneRow.modelData.id, id)
                         }
                     }
                 }
@@ -1464,6 +2028,9 @@ Item {
                                         y: 28 + 75 - height / 2
                                         rotation: -90
                                         label: "Banda de " + effects.freqs[band.index] + " Hz"
+                                        // Con el prisma, cada banda con su color de la llama:
+                                        // de los graves (rosa) a los agudos.
+                                        fill: Theme.prismOn ? Theme.prismAt(band.index / 9) : Theme.accent
                                         stepSize: 0.5 / (2 * 12)
                                         value: (band.gain + 12) / 24
                                         onMoved: v => effects.setGain(band.index, v * 24 - 12)
@@ -1525,6 +2092,7 @@ Item {
                         width: 300
                         height: 44
                         label: "Amplificador de volumen"
+                        prism: Theme.prismOn
                         stepSize: 0.5 / 12
                         value: effects.boost / 12
                         onMoved: v => effects.setBoost(v * 12)
@@ -1541,6 +2109,25 @@ Item {
                         font.pixelSize: Theme.fontBase
                         font.weight: Font.DemiBold
                         font.features: ({ "tnum": 1 })
+                    }
+                }
+
+                // Pie del ecualizador (zona «opciones»): la figura entera a la derecha, junto al
+                // amplificador. Solo con Plugins a la vista y el ecualizador encendido.
+                Item {
+                    width: parent.width
+                    height: effects.eqOn && Theme.decoradoActivoEn("opciones") ? Math.round(150 * Theme.decorScale) : 0
+                    visible: height > 0
+
+                    Decorado {
+                        id: eqFoot
+                        anchors.fill: parent
+                        zona: "opciones"
+                        maxHeight: 150
+                        minHeight: 60
+                        base: 0.85
+                        edge: 0.06
+                        wanted: root.open && root.category === "plugins" && effects.eqOn
                     }
                 }
             }

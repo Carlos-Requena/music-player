@@ -191,10 +191,61 @@ Item {
                     border.width: 1
                     border.color: card.error ? Theme.error : Theme.glassBorder
 
+                    // S25 y M5: guardar en una playlist y «Me gusta» llevan el sello del decorado
+                    // (zona «guardar»: la figura al guardar, la llama al dar «Me gusta») y una
+                    // franja prismática a la izquierda.
+                    readonly property bool sealed: !card.error && (card.toastId === "playlist" || card.toastId === "megusta")
+
+                    Rectangle {
+                        visible: pill.sealed && Theme.prismOn
+                        x: 1
+                        y: 8
+                        width: 3
+                        height: parent.height - 16
+                        radius: height / 2
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: Theme.prismAt(0) }
+                            GradientStop { position: 0.5; color: Theme.prismAt(0.5) }
+                            GradientStop { position: 1; color: Theme.prismAt(1) }
+                        }
+                    }
+
+                    // M10: los avisos informativos, con una línea prismática de 2 px abajo; los de
+                    // error siguen con su color.
+                    Rectangle {
+                        visible: !card.error && Theme.prismOn
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 1
+                        x: Theme.radiusM
+                        width: parent.width - 2 * Theme.radiusM
+                        height: 2
+                        radius: height / 2
+                        gradient: Theme.prismGradient
+                    }
+
                     Row {
                         id: content
                         anchors.centerIn: parent
                         spacing: 10
+
+                        Item {
+                            visible: toastSeal.active
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 30
+                            height: 34
+
+                            Decorado {
+                                id: toastSeal
+                                readonly property bool active: pill.sealed && Theme.decoradoActivoEn("guardar")
+                                anchors.fill: parent
+                                zona: "guardar"
+                                recorte: card.toastId === "megusta" ? "llama" : "completo"
+                                align: Qt.AlignHCenter
+                                valign: Qt.AlignVCenter
+                                edge: 0.06
+                                wanted: active
+                            }
+                        }
 
                         Rectangle {
                             visible: card.error
@@ -207,7 +258,7 @@ Item {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, root.width - (card.error ? 52 : 34))
+                            width: Math.min(implicitWidth, root.width - (card.error ? 52 : toastSeal.active ? 74 : 34))
                             text: card.text
                             color: Theme.text
                             font.pixelSize: Theme.fontBase

@@ -446,8 +446,22 @@ FocusScope {
             anchors.fill: parent
             visible: root.isEmpty
 
+            // S15d: sin escuchas, la figura del decorado (zona «historia») a la derecha, como en
+            // los vacíos; el aviso se aparta a la izquierda.
+            Decorado {
+                id: emptyHistoryArt
+                x: parent.width * 0.56
+                width: parent.width * 0.44 - Theme.margin
+                height: parent.height * 0.62 * Theme.decorScale
+                y: parent.height - height - 16
+                zona: "historia"
+                base: 0.55
+                wanted: root.isEmpty && root.visible
+            }
+
             Column {
                 anchors.centerIn: parent
+                anchors.horizontalCenterOffset: emptyHistoryArt.shown > 0.001 ? -parent.width * 0.12 : 0
                 width: Math.min(500, parent.width - 2 * Theme.margin)
                 spacing: 18
 

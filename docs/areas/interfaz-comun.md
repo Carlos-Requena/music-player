@@ -33,6 +33,8 @@ esta ficha), no se copia con otro nombre.
 | `FocusedCaption` | Nombre y subtítulo del elemento enfocado (Muro, Lomos, Cubeta) con micro-transición vertical al cambiar de título (omitida en `Theme.reducedMotion`) |
 | `EmptyState` | Aviso de algo vacío: icono, frase y botón opcional (secciones sin sesión, búsqueda, temporal) |
 | `ToastStack` | Pila compacta de hasta 3 avisos breves estilo Sonner en vidrio denso (`Theme.glassStrong`, sin `backdrop`), actualización en su sitio por `id`, pausa en hover, arrastre hacia abajo para cerrar y 0 temporizadores en vacío |
+- **`Slider` con prisma**: `prism: true` rellena lo recorrido con `Theme.prismGradient` en vez
+  de `fill` (lo usa la posición de `PlayerBar`).
 
 ## Reglas y decisiones
 
@@ -104,7 +106,7 @@ esta ficha), no se copia con otro nombre.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, micro-transición en `FocusedCaption`, fundido del aro y halo en `SongTile` y `Theme.easeOutCurve` en `WheelScroll` ([historial](../history/verificacion/interfaz-comun.md)).
+- **Última verificación:** 2026-12-04, micro-transición en `FocusedCaption`, fundido del aro y halo en `SongTile`, `Theme.easeOutCurve` en `WheelScroll` y propiedad `prism` de `Slider` / `Prisma.qml` ([historial](../history/verificacion/interfaz-comun.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el sombreador de `Cover` en Linux (OpenGL y Vulkan) y en una pantalla sin
   Retina; el foco de teclado (`FocusRing`) en las pestañas con el teclado de verdad (las capturas no

@@ -4,7 +4,7 @@ titulo: Ventana y navegación
 resumen: Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho.
 archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml]
 opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada]
-adr: [ADR-10, ADR-21, ADR-23, ADR-26]
+adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29]
 ---
 
 # Ventana y navegación
@@ -117,6 +117,11 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   la recorta por el borde superior de la barra cuando se agacha para no tapar el contenido; con las
   opciones abiertas, entera en la esquina inferior izquierda de su panel (`SettingsSheet.panel`)
   ([mascotas](mascotas.md)).
+- **Decorado en los vacíos** ([ADR-29](../decisions/ADR-29-decorados-en-carpeta.md)): en el escenario, cuando la sección no tiene nada que
+  enseñar (vacía, cargando al arrancar, sin sesión), el decorado elegido sale entero en la mitad
+  derecha, debajo del contenido y lejos de la mascota; con `decoradoSitios: siempre`, además tenue
+  detrás del Muro. En «Sonando» sin nada sonando llena el hueco de la carátula (y el recuadro de la
+  cola vacía). El mini reproductor pinta su progreso con el prisma si está activado.
 
 ## Reglas y decisiones
 
@@ -242,7 +247,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, aislamiento `stageBackdrop`, retroceso de profundidad bajo `DetailView`, navegación direccional, transición Letra↔Cola y retirada de la etiqueta de número de escucha en `NowPlayingView` ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-04, aislamiento `stageBackdrop`, retroceso de profundidad bajo `DetailView`, navegación direccional, transición Letra↔Cola, retirada de la etiqueta de número de escucha en `NowPlayingView` y decorados por zonas en `Main`, `NowPlayingView` y `MiniPlayer` ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px

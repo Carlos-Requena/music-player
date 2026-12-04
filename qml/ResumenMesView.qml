@@ -604,10 +604,45 @@ Item {
                         }
                     }
 
+                    // S28 · Tarjeta editorial: a la derecha de la cabecera, un marco de vidrio con
+                    // la figura entera del decorado (zona «historia»); el mes y sus cifras, a la
+                    // izquierda.
+                    Rectangle {
+                        id: monthArtFrame
+                        readonly property bool active: Theme.decoradoActivoEn("historia") && heroTop.width >= 640
+                        visible: active
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: active ? Math.round(height * 0.92) : 0
+                        height: parent.height + 24
+                        radius: Theme.radiusM
+                        color: Theme.well
+                        border.width: 1
+                        border.color: Theme.glassBorder
+
+                        Rectangle {
+                            visible: Theme.prismOn
+                            x: Theme.radiusM
+                            width: parent.width - 2 * Theme.radiusM
+                            height: 2
+                            gradient: Theme.prismGradient
+                        }
+
+                        Decorado {
+                            anchors.fill: parent
+                            anchors.margins: parent.width * 0.06
+                            zona: "historia"
+                            align: Qt.AlignHCenter
+                            base: 0.9
+                            edge: 0.06
+                            wanted: monthArtFrame.active && root.visible && root.openMes !== ""
+                        }
+                    }
+
                     Column {
                         x: 136
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 136
+                        width: parent.width - 136 - (monthArtFrame.active ? monthArtFrame.width + 20 : 0)
                         spacing: 6
 
                         SectionLabel {

@@ -115,6 +115,32 @@ Item {
             pixels: 120
         }
 
+        // S20: saludo prismático de 300 ms alrededor de la carátula al empezar otra canción.
+        Prisma {
+            id: greet
+            anchors.centerIn: cover
+            width: cover.width + 8
+            height: cover.height + 8
+            radius: now.coverRadius + 4
+            lineWidth: 2
+            conical: true
+            opacity: 0
+            visible: opacity > 0.001
+        }
+        SequentialAnimation {
+            id: greetAnim
+            NumberAnimation { target: greet; property: "opacity"; to: 1; duration: 100; easing.type: Easing.OutQuad }
+            NumberAnimation { target: greet; property: "opacity"; to: 0; duration: 200; easing.type: Easing.InQuad }
+        }
+        Connections {
+            target: Player
+            enabled: now.visible && Theme.prismOn && !Theme.reducedMotion
+            function onTitleChanged() {
+                if (Player.title !== "")
+                    greetAnim.restart()
+            }
+        }
+
         Column {
             id: trackMeta
             anchors.left: cover.right
@@ -189,7 +215,7 @@ Item {
             icon: Theme.iconHeart
             iconSize: 20
             filled: root.liked
-            foreground: root.liked ? Theme.accent : Theme.textMuted
+            foreground: root.liked ? (Theme.prismOn ? Theme.prismHeart : Theme.accent) : Theme.textMuted
             label: root.liked ? "Quitar «Me gusta»" : "Me gusta"
             transform: Scale {
                 origin.x: heart.width / 2
@@ -197,7 +223,27 @@ Item {
                 xScale: heart.pulseScale
                 yScale: heart.pulseScale
             }
+            // Destello prismático detrás del corazón al dar «Me gusta» (solo con `Theme.prismOn`):
+            // un círculo con el degradado de la llama que aparece y se apaga con el latido. En
+            // reposo está a 0 y no se pinta.
+            Rectangle {
+                id: heartFlash
+                z: -1
+                anchors.centerIn: parent
+                width: 30
+                height: 30
+                radius: width / 2
+                rotation: -35
+                gradient: Theme.prismGradient
+                opacity: 0
+                visible: opacity > 0.001
+            }
             // Micro-latido único (240 ms) al activar «Me gusta»; omitido en movimiento reducido.
+            SequentialAnimation {
+                id: heartFlashAnim
+                NumberAnimation { target: heartFlash; property: "opacity"; to: 0.55; duration: Theme.animPress; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve }
+                NumberAnimation { target: heartFlash; property: "opacity"; to: 0; duration: Theme.animSheet; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve }
+            }
             SequentialAnimation {
                 id: heartPulse
                 NumberAnimation {
@@ -220,8 +266,11 @@ Item {
             onClicked: {
                 const willLike = !root.liked
                 root.like()
-                if (willLike && !Theme.reducedMotion)
+                if (willLike && !Theme.reducedMotion) {
                     heartPulse.restart()
+                    if (Theme.prismOn)
+                        heartFlashAnim.restart()
+                }
             }
         }
     }
@@ -320,6 +369,8 @@ Item {
             width: parent.width - 2 * (38 + 10)
             label: "Posición"
             fill: Theme.text
+            // Lo escuchado, con el prisma de la llama si está activado (quieto).
+            prism: Theme.prismOn
             value: Player.duration > 0 ? Player.position / Player.duration : 0
             onMoved: value => Player.seek(value * Player.duration)
         }
@@ -359,6 +410,8 @@ Item {
             width: 104
             label: "Volumen"
             fill: Theme.text
+            // M6: el volumen, con el prisma como el progreso.
+            prism: Theme.prismOn
             value: Player.volume / 100
             onMoved: value => Player.changeVolume(value * 100)
         }
@@ -636,6 +689,7 @@ Item {
                         height: parent.height
                         radius: height / 2
                         color: Theme.accent
+                        gradient: Theme.prismOn ? Theme.prismGradient : null
                     }
                 }
 

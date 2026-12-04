@@ -34,6 +34,57 @@ ListView {
     interactive: dragFrom < 0
     model: Catalog.queue.length
 
+    // S29: mientras «Radio sin fin» pide más canciones, una fila discreta al pie con la llama del
+    // decorado (zona «panel») y un hilo prismático. Desaparece al llegar.
+    footer: Item {
+        width: root.width
+        height: Player.radioLoading ? Theme.rowHeight : 0
+        visible: height > 0
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 6
+            anchors.bottomMargin: 6
+            radius: Theme.radiusS
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.glassBorder
+        }
+
+        Rectangle {
+            visible: Theme.prismOn
+            x: Theme.radiusS
+            y: 6
+            width: parent.width - 2 * Theme.radiusS
+            height: 1
+            gradient: Theme.prismGradient
+        }
+
+        Decorado {
+            id: radioFlame
+            x: 8
+            y: 10
+            width: 32
+            height: parent.height - 20
+            zona: "panel"
+            recorte: "llama"
+            align: Qt.AlignHCenter
+            valign: Qt.AlignVCenter
+            edge: 0.08
+            wanted: Player.radioLoading && root.visible
+        }
+
+        Text {
+            x: radioFlame.shown > 0 ? 50 : 16
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - x - 12
+            text: "Buscando más canciones parecidas…"
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontSmall
+            elide: Text.ElideRight
+        }
+    }
+
     function follow() {
         if (dragFrom < 0 && count > 0)
             positionViewAtIndex(Math.max(0, Player.index), followTop ? ListView.Beginning : ListView.Contain)

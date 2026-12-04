@@ -149,6 +149,65 @@ Previa quita el fondo blanco (Herramientas › Quitar fondo). «Añadir…», en
 abre la carpeta de mascotas; pulsa el botón de recargar junto a «Mascota» tras añadir o editar
 una (en su recuadro sale la pose `reposo`). Solo se carga la pose visible, a su tamaño en pantalla: unos cientos de KB.
 
+## Decorados
+
+Una ilustración tuya que adorna la app en sus huecos: el arranque y las pantallas vacías, la
+búsqueda, el margen libre de «Sonando», el fin del Muro, del álbum y de la letra, la cola corta,
+Lomos y Cubeta, Historia y sus Hitos, Opciones, el ecualizador y el menú de guardar en una
+playlist. Va aparte de la skin y de la mascota, está quieta (no gasta CPU) y no tapa ni recibe
+clics. Se elige en **Opciones › Apariencia › Decorado** («Ninguno» la quita del todo), con:
+
+- **Dónde se ve**: Discreto, Equilibrado (por defecto), En toda la app o Personalizado.
+- **Presencia** (Sutil, Normal, Destacada), **Tamaño** (Compacto, Medio, Amplio), **Lado sin
+  mascota** (Derecha, Centro, Izquierda), **Modo nocturno** (de 22:00 a 07:00, algo más presente) y
+  **Escucha tranquila** (en «Sonando», aparece tras 30 s, 45 s o 2 min sin tocar nada).
+- **Detalles prismáticos**: los colores de la llama en el progreso, «Me gusta», el foco, las
+  pestañas, los avisos, el tirador y más (No, Con decorado, Siempre).
+- **Personalizar cada zona** (plegable): en cada zona, el decorado principal, ninguno u otro de tus
+  decorados. Así puedes quitar la imagen solo de una zona, o poner otra, sin perder el diseño ni
+  los detalles prismáticos.
+- En «Sonando», el botón **Zen** oculta letra y cola y deja la carátula con el decorado al lado
+  (Esc vuelve).
+
+Cada decorado es una carpeta en `decorados/` junto a la de skins
+(`~/Library/Application Support/musicplayer/decorados/<id>/` en macOS,
+`~/.config/musicplayer/decorados/<id>/` en Linux) con su imagen y un `decorado.json`:
+
+```json
+{
+  "nombre": "Ralsei, llama de mago",
+  "autor": "nombre del artista",
+  "imagen": "ralsei-llama.jpg",
+  "mezcla": "luz",
+  "umbral": 0.05,
+  "alto": 0.62,
+  "prisma": ["#FFB3D9", "#FFF3C4", "#9EF0FF", "#C9B3FF", "#B8FFD9"],
+  "recortes": { "llama": [0, 0.12, 0.44, 0.44], "cara": [0.35, 0.04, 0.61, 0.52] },
+  "imagenes": { "muro": "otra-imagen.png" }
+}
+```
+
+- `nombre` e `imagen` son obligatorios (JPG o PNG, con ruta relativa a la carpeta).
+- `mezcla`: `"luz"` (por defecto) vuelve transparente el fondo negro de la imagen, ideal para
+  dibujos sobre negro; `"normal"` respeta la transparencia de un PNG.
+- `umbral` (0–0,5, por defecto 0,05): cuánto negro se quita. Súbelo si queda un velo oscuro
+  alrededor; bájalo si se comen las sombras de la figura.
+- `alto` (0,2–1, por defecto 0,62): alto en las pantallas vacías, como fracción del espacio libre.
+- `autor`: se muestra en Opciones, junto al nombre.
+- `prisma`: colores (`#RRGGBB`) para los **detalles prismáticos**: con la opción en «Con
+  decorado» (por defecto), la barra de progreso y «Me gusta» se pintan con ese degradado; en
+  «Siempre», con el del decorado o uno pastel de serie; en «No», nunca.
+
+- `recortes` (opcional): trozos de la imagen para los sitios pequeños (`llama`: fin de la letra, mini,
+  aviso de «Me gusta», fin del álbum; `cara`: cola corta, cuenta, librillo del CD), como
+  `[x, y, ancho, alto]` en fracciones de la imagen (0–1). Sin ellos, se usa la figura entera.
+- `imagenes` (opcional): otra imagen para una zona concreta (`arranque`, `busqueda`, `sonando`,
+  `tranquila`, `inspeccionar`, `estanterias`, `detalle`, `muro`, `panel`, `mini`, `historia`,
+  `opciones`, `guardar`, `fondo`).
+
+«Añadir…» abre la carpeta de decorados; pulsa el botón de recargar junto a «Decorado» tras añadir
+o editar uno. La imagen solo se carga mientras se ve (unos MB) y se suelta al apartarse.
+
 ## Plugins
 
 En **Opciones › Plugins**:

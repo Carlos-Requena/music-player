@@ -52,6 +52,13 @@ Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` enc
 - **No verificado:** scrub 1:1 interactivo con ratón/trackpad real, destello al cruzar picos en
   vídeo, carátulas reales en `dayProbe`, Linux y Windows.
 
+## 2026-12-04 · Decorados por zonas (rama `t3/decorados-por-zona`)
+
+- **Cambio:** Portada y cierre de «Tu año» con la figura y barra prismática (S15), tarjeta editorial del mes (S28), Hito destacado con la figura entera (S18) e historia vacía (S15d).
+- **Cómo y resultado:** capturas `--shot` en release con `HOME` temporal; detalle en el
+  [historial de personalizacion](personalizacion.md) y [ADR-29](../../decisions/ADR-29-decorados-en-carpeta.md).
+- **No verificado:** Linux, Windows, con sesión y los gestos temporales (ver personalizacion).
+
 ## 2026-12-04 · Interfaz completa de Historia musical (Estilo 3: Río Cromático)
 
 - **Cómo:** en macOS (Apple Silicon), `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test`

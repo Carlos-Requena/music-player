@@ -50,6 +50,8 @@ const QML_FILES: &[&str] = &[
     "qml/ResumenMesView.qml",
     "qml/PatronesHitosView.qml",
     "qml/TuAnoView.qml",
+    "qml/Decorado.qml",
+    "qml/Prisma.qml",
 ];
 
 /// Singletons QML (tema y datos de ejemplo).
@@ -64,6 +66,7 @@ const SHADERS: &[&str] = &[
     "shaders/caratula.frag",
     "shaders/orbita.frag",
     "shaders/rio.frag",
+    "shaders/arte.frag",
 ];
 
 fn main() {

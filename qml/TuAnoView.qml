@@ -289,7 +289,10 @@ FocusScope {
                         width: parent.width
                         height: 4
                         radius: height / 2
-                        color: index <= root.slideIndex ? Theme.text : Theme.controlActive
+                        // Con el prisma, lo visto toma los colores de la llama (S15a).
+                        color: index <= root.slideIndex
+                               ? (Theme.prismOn ? Theme.prismAt(index / Math.max(1, root.slides.length - 1)) : Theme.text)
+                               : Theme.controlActive
                         opacity: index === root.slideIndex ? 1.0 : (index < root.slideIndex ? 0.65 : 0.35)
 
                         Behavior on opacity { ColorAnimation { duration: Theme.animFast } }
@@ -363,6 +366,24 @@ FocusScope {
             label: "Siguiente diapositiva"
             solid: true
             onClicked: root.nextSlide()
+        }
+
+        // S15a/S15b · Portada y cierre de «Tu año»: la figura entera del decorado (zona
+        // «historia») a la derecha, fuera del escenario de texto (nunca encima de él), como la
+        // portada de un recopilatorio. En el cierre, más tenue.
+        Decorado {
+            readonly property bool cover: slideStage.tipo === "portada"
+            readonly property bool closing: slideStage.tipo === "cierre"
+            x: Math.max(slideStage.x + slideStage.width + 12, parent.width * 0.6)
+            width: Math.max(0, parent.width - x - Theme.margin - 56)
+            y: 80
+            height: parent.height - 80 - 40
+            zona: "historia"
+            align: Qt.AlignHCenter
+            minHeight: 200
+            base: cover ? 0.8 : 0.5
+            edge: 0.1
+            wanted: root.visible && (cover || closing)
         }
 
         // ── Escenario central de la diapositiva activa ──────────────────────────────────────

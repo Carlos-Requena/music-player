@@ -62,6 +62,8 @@ pub mod qobject {
         /// Carátula animada de Apple Music de lo que suena (URL `file://` de un MP4 en caché) o
         /// vacío si no tiene o no se ha pedido (`buscar_animada`).
         #[qproperty(QString, animada)]
+        /// La radio está pidiendo más canciones (la cola lo enseña con una fila discreta).
+        #[qproperty(bool, radio_loading)]
         type Player = super::PlayerRust;
 
         /// Reproduce un elemento del catálogo (JSON de `ytm::Item`): una canción con
@@ -1062,7 +1064,7 @@ impl qobject::Player {
         self.as_mut().rust_mut().request = request;
         // Una cola nueva deja de ser la radio anterior.
         self.as_mut().rust_mut().radio_more = None;
-        self.as_mut().rust_mut().radio_loading = false;
+        self.as_mut().set_radio_loading(false);
         self.set_error(QString::default());
         request
     }
@@ -1116,7 +1118,7 @@ impl qobject::Player {
             return;
         }
         let Some(continuation) = self.radio_more.clone() else { return };
-        self.as_mut().rust_mut().radio_loading = true;
+        self.as_mut().set_radio_loading(true);
         let request = self.request;
         let qt = self.qt_thread();
         thread::spawn(move || {
@@ -1125,7 +1127,7 @@ impl qobject::Player {
                 if player.request != request {
                     return;
                 }
-                player.as_mut().rust_mut().radio_loading = false;
+                player.as_mut().set_radio_loading(false);
                 let (added, more) = match result {
                     Ok(page) => page,
                     Err(error) => {

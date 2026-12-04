@@ -414,6 +414,37 @@ Window {
             scale: Theme.reducedMotion ? 1 : 1 - 0.015 * detailView.shown
             opacity: Theme.reducedMotion ? (win.detailOpen ? 0 : 1) : 1 - 0.35 * detailView.shown
 
+        // Decorado (Opciones › Apariencia). Cuando la sección no tiene nada que enseñar (vacía,
+        // cargando al arrancar, sin sesión, sin red, búsqueda sin texto o sin resultados), entero
+        // en la mitad derecha (o el lado elegido sin mascota), lejos del aviso y de la mascota.
+        // Al llegar el contenido se retira: muy tenue detrás de él (zona «fondo») o fuera. Debajo
+        // de las carátulas: nunca tapa nada ni recibe clics.
+        Decorado {
+            id: idleDecor
+            readonly property bool idle: sectionView.zonas.length === 0 && !win.detailOpen && win.section !== "historial"
+            readonly property string idleZone: win.section === "buscar" ? "busqueda" : "arranque"
+            readonly property bool offline: Library.error !== "" && !Library.loading
+            readonly property real barTop: win.height - win.barHeight - 2 * Theme.gap
+            readonly property string side: idle ? Theme.decorSide : (Theme.decorSide === "centro" ? "derecha" : Theme.decorSide)
+            readonly property bool showing: shown > 0.001 && idle
+            x: side === "derecha" ? win.stageX + win.stageWidth * 0.56 : win.stageX + Theme.margin
+            width: side === "centro" ? win.stageWidth - 2 * Theme.margin : win.stageWidth * 0.44 - Theme.margin
+            height: side === "centro" ? Math.max(0, barTop - (emptyState.y + emptyState.height + 24))
+                  : Math.min(barTop - 84, (barTop - 84) * Theme.decorHeight * Theme.decorScale)
+            y: barTop - height
+            align: side === "centro" ? Qt.AlignHCenter : side === "izquierda" ? Qt.AlignLeft : Qt.AlignRight
+            zona: idle ? idleZone : "fondo"
+            wanted: stage.visible && Theme.decoradoActivoEn(zona)
+                    && (idle || win.section !== "historial" && !win.detailOpen && !Theme.decorFondoPaused
+                        && !(win.view !== "muro" && Theme.decoradoActivoEn("estanterias")))
+            // S12: sin resultados, más tenue. S19: sin red, apagada y serena (nunca roja).
+            base: !idle ? Theme.decorFaint
+                : offline ? 0.42
+                : win.section === "buscar" && win.lastQuery !== "" && !Library.searching ? 0.45 : 1
+            cap: idle ? 1 : 0.22
+            saturation: idle && offline ? 0.15 : 1
+        }
+
         SectionView {
             id: sectionView
             x: win.stageX
@@ -607,9 +638,17 @@ Window {
 
         // Estado de la sección cuando aún no hay nada que mostrar.
         EmptyState {
+            id: emptyState
             readonly property bool needsLogin: Catalog.needsAccount(win.section) && !Account.signedIn
             visible: sectionView.zonas.length === 0 && detailView.shown < 0.999 && win.section !== "historial"
+            // Con el decorado al lado, el aviso se aparta un 12 % hacia el otro (S12, S30).
             x: win.stageX + (win.stageWidth - width) / 2
+               + (idleDecor.showing && idleDecor.side === "derecha" ? -0.12 * win.stageWidth
+                  : idleDecor.showing && idleDecor.side === "izquierda" ? 0.12 * win.stageWidth : 0)
+            Behavior on x {
+                enabled: !Theme.reducedMotion
+                NumberAnimation { duration: Theme.animSheet; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve }
+            }
             y: win.height * 0.36
             width: Math.min(480, win.stageWidth - 2 * Theme.margin)
             icon: needsLogin ? Theme.iconAccount : win.section === "buscar" && !Library.searching ? Theme.iconSearch : ""
