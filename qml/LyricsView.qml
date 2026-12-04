@@ -35,6 +35,13 @@ Item {
     // Tamaño base; Opciones › Apariencia lo escala.
     property real baseSize: 24
     readonly property real fontSize: Math.round(baseSize * Theme.lyricsScale)
+    // Traducción y romaji (NetEase y Kugou): por instrucción del propietario (ADR-31), solo se
+    // muestran cuando el idioma de la aplicación es español.
+    readonly property string translationMode: Theme.lang === "es"
+        ? (AppSettings.opcion("letraTraduccion", AppSettings.revision) || "si")
+        : "no"
+    readonly property bool showRoma: translationMode === "si" || translationMode === "romaji"
+    readonly property bool showTranslation: translationMode === "si" || translationMode === "traduccion"
     // Mide las palabras a tamaño completo, para encoger las que no caben en una línea.
     FontMetrics {
         id: metrics
@@ -209,7 +216,7 @@ Item {
         visible: root.lines.length === 0 && Player.title !== ""
         width: parent.width
         horizontalAlignment: root.centered ? Text.AlignHCenter : Text.AlignLeft
-        text: "Sin letra sincronizada para esta canción."
+        text: Theme.t("Sin letra sincronizada para esta canción.")
         color: Theme.textFaint
         font.pixelSize: Theme.fontBody
         wrapMode: Text.WordWrap
@@ -254,6 +261,8 @@ Item {
     onWidthChanged: Qt.callLater(place, false)
     onFontSizeChanged: Qt.callLater(place, false)
     onAnchorRatioChanged: Qt.callLater(place, false)
+    onShowRomaChanged: Qt.callLater(place, false)
+    onShowTranslationChanged: Qt.callLater(place, false)
     onLinesChanged: {
         if (lines.length > 0)
             emptySettled = false
@@ -365,8 +374,13 @@ Item {
                         return out
                     }
 
+                    readonly property string romaText: !gap && root.showRoma ? (modelData.roma || "") : ""
+                    readonly property string trText: !gap && root.showTranslation ? (modelData.tr || "") : ""
+                    readonly property bool hasSubLines: romaText !== "" || trText !== ""
+
                     width: column.width
-                    height: gap ? (gapShown ? root.fontSize * 1.5 : 0) : body.height + root.fontSize * 0.6
+                    height: gap ? (gapShown ? root.fontSize * 1.5 : 0)
+                                : body.height + (hasSubLines ? subLines.implicitHeight + 6 : 0) + root.fontSize * 0.6
                     // Ocultar con `visible` sacaría la línea del `Column` y movería las demás: las
                     // lejanas solo dejan de pintarse (opacidad 0 no se dibuja).
                     visible: !gap || gapShown
@@ -556,6 +570,42 @@ Item {
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    // Romaji y traducción debajo de la línea principal (solo en español, ADR-31).
+                    // Fuera de `body` para no añadir trabajo al brillo de la línea activa.
+                    Column {
+                        id: subLines
+                        visible: line.hasSubLines
+                        anchors.top: body.bottom
+                        anchors.topMargin: 4
+                        width: parent.width
+                        spacing: 2
+
+                        Text {
+                            visible: line.romaText !== ""
+                            width: parent.width
+                            horizontalAlignment: root.centered ? Text.AlignHCenter : Text.AlignLeft
+                            text: line.romaText
+                            color: Theme.textMuted
+                            opacity: line.active ? 0.82 : 0.6
+                            font.family: Theme.lyricsFamily
+                            font.pixelSize: Math.max(Theme.fontSmall, Math.round(root.fontSize * 0.52))
+                            font.italic: true
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Text {
+                            visible: line.trText !== ""
+                            width: parent.width
+                            horizontalAlignment: root.centered ? Text.AlignHCenter : Text.AlignLeft
+                            text: line.trText
+                            color: Theme.textMuted
+                            opacity: line.active ? 0.92 : 0.68
+                            font.family: Theme.lyricsFamily
+                            font.pixelSize: Math.max(Theme.fontSmall, Math.round(root.fontSize * 0.56))
+                            wrapMode: Text.WordWrap
                         }
                     }
 

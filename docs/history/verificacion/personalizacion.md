@@ -5,6 +5,21 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 4: internacionalización (`es`, `en`, `ja`) y selector de idioma
+
+- **Cambio:** `src/i18n.rs`, `i18n/en.json`, `i18n/ja.json`, `AppSettings.traducciones`,
+  `Theme.lang`/`t`/`tf`, opción `idioma` en Opciones › Apariencia, traducción de las vistas QML
+  principales (incluidas descripciones de skins integradas y buscador de Opciones en los 3 idiomas)
+  y de los avisos de `src/resolver.rs` y `src/library.rs` ([ADR-31](../../decisions/ADR-31-internacionalizacion-unificada.md)).
+- **Cómo:** `RUSTFLAGS="-D warnings" cargo build --release`, `cargo test` (108/108 en verde,
+  incluidas paridad de claves, marcadores `{0}`/`{1}` y cobertura de todas las llamadas `Theme.t`/
+  `Theme.tf`/`i18n::t`/`i18n::tf`), y capturas en `HOME` aislado (`opciones-en.png`,
+  `opciones-ja.png`, `idioma-en.png`, `idioma-ja.png`, `ventana-ja.png`) revisadas a ojo.
+- **Resultado:** interfaz completa en inglés y japonés sin cortes ni elipsis en `TopNav`, barra
+  lateral ni segmentos; cambio de idioma en caliente con `--set idioma`.
+- **Sin verificar:** cambio interactivo con clic en Windows y Linux, y traducción de cadenas
+  generadas dinámicamente dentro de Historia (`analitica.rs`, meses/hitos en Rust).
+
 ## 2026-12-04 · Hito 2: rediseño de Opciones (Propuesta A: Esencial + Avanzado + buscador)
 
 - **Cambio:** `qml/SettingsSheet.qml` pasa a 6 categorías (`Letra` propia fuera de `Apariencia`),

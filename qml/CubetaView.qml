@@ -136,7 +136,7 @@ FocusScope {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 20
-            text: root.items.length ? (root.index + 1) + " de " + root.items.length : ""
+            text: root.items.length ? Theme.tf("{0} de {1}", root.index + 1, root.items.length) : ""
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
             font.features: ({ "tnum": 1 })

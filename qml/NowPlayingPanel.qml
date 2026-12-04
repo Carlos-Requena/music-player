@@ -29,7 +29,7 @@ Glass {
 
         Text {
             width: parent.width
-            text: Player.title !== "" ? Player.title : "Elige algo para escuchar"
+            text: Player.title !== "" ? Player.title : Theme.t("Elige algo para escuchar")
             color: Theme.text
             font.pixelSize: Theme.fontHeading
             font.weight: Font.Bold
@@ -66,9 +66,9 @@ Glass {
         well: true
         current: root.tab
         tabs: [
-            { id: "letra", label: "Letra" },
-            { id: "cola", label: "Cola" },
-            { id: "temporal", label: "Temporal" + (Catalog.temporal.length ? " · " + Catalog.temporal.length : "") }
+            { id: "letra", label: Theme.t("Letra") },
+            { id: "cola", label: Theme.t("Cola") },
+            { id: "temporal", label: Theme.t("Temporal") + (Catalog.temporal.length ? " · " + Catalog.temporal.length : "") }
         ]
         onPicked: id => root.tab = id
     }
@@ -134,7 +134,7 @@ Glass {
             width: parent.width
             topPadding: 18
             icon: Theme.iconTemporal
-            text: "Haz clic derecho en una canción, un álbum o una playlist y elige «Añadir a la lista temporal» para escucharlas juntas en bucle."
+            text: Theme.t("Haz clic derecho en una canción, un álbum o una playlist y elige «Añadir a la lista temporal» para escucharlas juntas en bucle.")
         }
 
         Row {
@@ -143,14 +143,14 @@ Glass {
             spacing: 8
 
             PillButton {
-                text: "Reproducir en bucle"
+                text: Theme.t("Reproducir en bucle")
                 icon: Theme.iconRepeat
                 primary: true
                 onClicked: Player.playTemporal(0)
             }
 
             PillButton {
-                text: "Vaciar"
+                text: Theme.t("Vaciar")
                 onClicked: Player.clearTemporal()
             }
         }
@@ -202,7 +202,7 @@ Glass {
                     anchors.verticalCenter: parent.verticalCenter
                     icon: Theme.iconClose
                     iconSize: 16
-                    label: "Quitar «" + entry.modelData.title + "» de la lista temporal"
+                    label: Theme.tf("Quitar «{0}» de la lista temporal", entry.modelData.title)
                     onClicked: Player.removeFromTemporal(entry.index)
                 }
             }

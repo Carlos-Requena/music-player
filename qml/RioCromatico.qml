@@ -573,7 +573,7 @@ Item {
 
                     IconButton {
                         icon: Theme.iconBack
-                        label: "Periodo anterior"
+                        label: Theme.t("Periodo anterior")
                         solid: true
                         enabled: !!(root.linea.anterior && root.linea.anterior !== "")
                         opacity: enabled ? 1 : 0.35
@@ -582,7 +582,7 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.linea.titulo || "Cargando historia…"
+                        text: root.linea.titulo || Theme.t("Cargando historia…")
                         color: Theme.text
                         font.pixelSize: Theme.fontHeading
                         font.weight: Font.Bold
@@ -590,7 +590,7 @@ Item {
 
                     IconButton {
                         icon: Theme.iconForward
-                        label: "Periodo siguiente"
+                        label: Theme.t("Periodo siguiente")
                         solid: true
                         enabled: !!(root.linea.siguiente && root.linea.siguiente !== "")
                         opacity: enabled ? 1 : 0.35
@@ -600,7 +600,7 @@ Item {
                     PillButton {
                         visible: !!(root.linea.siguiente && root.linea.siguiente !== "")
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Hoy"
+                        text: Theme.t("Hoy")
                         onClicked: Historia.loadLinea(root.escala, "", "")
                     }
                 }
@@ -857,7 +857,7 @@ Item {
 
                         SectionLabel {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Río cromático"
+                            text: Theme.t("Río cromático")
                         }
 
                         Text {
@@ -868,7 +868,7 @@ Item {
                                 if (!p)
                                     return ""
                                 if ((p.segundos || 0) <= 0)
-                                    return root.shortDate(p.clave) + " · sin escuchas"
+                                    return root.shortDate(p.clave) + " · " + Theme.t("sin escuchas")
                                 const when = (root.linea.escala === "mes" || root.linea.escala === "semana") ? root.shortDate(p.clave) : p.etiqueta
                                 const what = p.obra ? (" · " + p.obra + (p.artista ? " — " + p.artista : "")) : ""
                                 return when + " · " + root.formatHoras(p.segundos) + what
@@ -896,7 +896,7 @@ Item {
                                 color: Theme.accent
                             }
                             Text {
-                                text: "Esta app"
+                                text: Theme.t("Esta app")
                                 color: Theme.textFaint
                                 font.pixelSize: Theme.fontMini
                             }
@@ -911,7 +911,7 @@ Item {
                                 color: Theme.textFaint
                             }
                             Text {
-                                text: "Rayado = móvil"
+                                text: Theme.t("Rayado = móvil")
                                 color: Theme.textFaint
                                 font.pixelSize: Theme.fontMini
                             }
@@ -926,7 +926,7 @@ Item {
                                 color: Theme.accent
                             }
                             Text {
-                                text: "Pico"
+                                text: Theme.t("Pico")
                                 color: Theme.textFaint
                                 font.pixelSize: Theme.fontMini
                             }
@@ -1512,7 +1512,7 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: root.dia.titulo || (root.selectedDate !== "" ? root.selectedDate : "Selecciona un día en el río")
+                                text: root.dia.titulo || (root.selectedDate !== "" ? root.selectedDate : Theme.t("Selecciona un día en el río"))
                                 color: Theme.text
                                 font.pixelSize: Theme.fontHeading
                                 font.weight: Font.Bold
@@ -1522,9 +1522,9 @@ Item {
                             Text {
                                 visible: (dayDrawer.diaTotales.escuchas || 0) > 0
                                 text: (dayDrawer.diaTotales.horasTexto || root.formatHoras(dayDrawer.diaTotales.segundos))
-                                      + "  ·  " + root.formatNumber(dayDrawer.diaTotales.escuchas) + " escuchas"
-                                      + "  ·  " + root.formatNumber(dayDrawer.diaTotales.canciones) + " canciones"
-                                      + "  ·  " + root.formatNumber(dayDrawer.diaTotales.artistas) + " artistas"
+                                      + "  ·  " + Theme.tf("{0} escuchas", root.formatNumber(dayDrawer.diaTotales.escuchas))
+                                      + "  ·  " + Theme.tf("{0} canciones", root.formatNumber(dayDrawer.diaTotales.canciones))
+                                      + "  ·  " + Theme.tf("{0} artistas", root.formatNumber(dayDrawer.diaTotales.artistas))
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontSmall
                                 font.features: ({ "tnum": 1 })
@@ -1546,7 +1546,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             primary: true
                             icon: Theme.iconPlay
-                            text: "Reproducir día"
+                            text: Theme.t("Reproducir día")
                             enabled: !!(root.dia.fecha && (dayDrawer.diaTotales.escuchas || 0) > 0)
                             onClicked: Historia.requestPeriodTracks("dia", root.dia.fecha)
                         }
@@ -1641,7 +1641,7 @@ Item {
                         // Vacío para un día sin escuchas
                         Text {
                             visible: dayDrawer.sesiones.length === 0
-                            text: "Sin escuchas registradas este día."
+                            text: Theme.t("Sin escuchas registradas este día.")
                             color: Theme.textFaint
                             font.pixelSize: Theme.fontBody
                             topPadding: 8

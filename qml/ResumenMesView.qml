@@ -505,14 +505,14 @@ Item {
 
                     IconButton {
                         icon: Theme.iconBack
-                        label: "Volver a los meses"
+                        label: Theme.t("Volver a los meses")
                         solid: true
                         onClicked: root.closeMonthDetail()
                     }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Todos los meses"
+                        text: Theme.t("Todos los meses")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontBase
                     }
@@ -524,7 +524,7 @@ Item {
                     spacing: 10
 
                     PillButton {
-                        text: "Guardar tarjeta PNG"
+                        text: Theme.t("Guardar tarjeta PNG")
                         icon: Theme.iconImage
                         enabled: !!(root.resumen && root.resumen.clave)
                         onClicked: {
@@ -535,7 +535,7 @@ Item {
 
                     PillButton {
                         primary: true
-                        text: "Reproducir el mes"
+                        text: Theme.t("Reproducir el mes")
                         icon: Theme.iconPlay
                         enabled: !!(root.resumen && root.resumen.clave)
                         onClicked: Historia.requestPeriodTracks("mes", root.resumen.clave)
@@ -846,11 +846,11 @@ Item {
 
                 Repeater {
                     model: [
-                        { label: "Tiempo escuchado", value: detailFlick.tot.horasTexto || root.formatHoras(detailFlick.tot.segundos) },
-                        { label: "Escuchas", value: root.formatNumber(detailFlick.tot.escuchas) },
-                        { label: "Canciones", value: root.formatNumber(detailFlick.tot.canciones) },
-                        { label: "Artistas", value: root.formatNumber(detailFlick.tot.artistas) },
-                        { label: "Días activos", value: (detailFlick.tot.dias || 0) + " / " + (detailFlick.tot.diasDelRango || 30) }
+                        { label: Theme.t("Tiempo escuchado"), value: detailFlick.tot.horasTexto || root.formatHoras(detailFlick.tot.segundos) },
+                        { label: Theme.t("Escuchas"), value: root.formatNumber(detailFlick.tot.escuchas) },
+                        { label: Theme.t("Canciones"), value: root.formatNumber(detailFlick.tot.canciones) },
+                        { label: Theme.t("Artistas"), value: root.formatNumber(detailFlick.tot.artistas) },
+                        { label: Theme.t("Días activos"), value: (detailFlick.tot.dias || 0) + " / " + (detailFlick.tot.diasDelRango || 30) }
                     ]
 
                     Glass {
@@ -1068,7 +1068,7 @@ Item {
                         SectionLabel {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Top 10 del mes"
+                            text: Theme.t("Top 10 del mes")
                         }
 
                         Tabs {
@@ -1078,9 +1078,9 @@ Item {
                             well: true
                             current: root.topTab
                             tabs: [
-                                { id: "canciones", label: "Canciones" },
-                                { id: "artistas", label: "Artistas" },
-                                { id: "albumes", label: "Álbumes" }
+                                { id: "canciones", label: Theme.t("Canciones") },
+                                { id: "artistas", label: Theme.t("Artistas") },
+                                { id: "albumes", label: Theme.t("Álbumes") }
                             ]
                             onPicked: id => root.topTab = id
                         }
@@ -1088,7 +1088,7 @@ Item {
 
                     Text {
                         visible: topCard.activeList.length === 0
-                        text: "No hay elementos suficientes en esta categoría."
+                        text: Theme.t("No hay elementos suficientes en esta categoría.")
                         color: Theme.textFaint
                         font.pixelSize: Theme.fontSmall
                         topPadding: 6

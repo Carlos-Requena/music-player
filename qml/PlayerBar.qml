@@ -103,7 +103,7 @@ Item {
             cursorShape: Qt.PointingHandCursor
         }
         Accessible.role: Accessible.Button
-        Accessible.name: "Abrir la pantalla Sonando"
+        Accessible.name: Theme.t("Abrir la pantalla Sonando")
 
         Cover {
             id: cover
@@ -189,7 +189,7 @@ Item {
             Text {
                 id: titleText
                 width: parent.width
-                text: Player.title !== "" ? Player.title : "Nada sonando"
+                text: Player.title !== "" ? Player.title : Theme.t("Nada sonando")
                 color: Theme.text
                 font.pixelSize: Theme.fontBase
                 font.weight: Font.DemiBold
@@ -199,7 +199,7 @@ Item {
             Text {
                 id: artistText
                 width: parent.width
-                text: Player.error !== "" ? Player.error : (Player.loading ? "Cargando…" : Player.artist)
+                text: Player.error !== "" ? Player.error : (Player.loading ? Theme.t("Cargando…") : Player.artist)
                 color: Player.error !== "" ? Theme.error : Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 elide: Text.ElideRight
@@ -216,7 +216,7 @@ Item {
             iconSize: 20
             filled: root.liked
             foreground: root.liked ? (Theme.prismOn ? Theme.prismHeart : Theme.accent) : Theme.textMuted
-            label: root.liked ? "Quitar «Me gusta»" : "Me gusta"
+            label: root.liked ? Theme.t("Quitar «Me gusta»") : Theme.t("Me gusta")
             transform: Scale {
                 origin.x: heart.width / 2
                 origin.y: heart.height / 2
@@ -278,7 +278,7 @@ Item {
     component PreviousButton: IconButton {
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         icon: Theme.iconPrevious
-        label: "Anterior"
+        label: Theme.t("Anterior")
         filled: true
         iconSize: 18
         onClicked: Player.previous()
@@ -287,7 +287,7 @@ Item {
     component NextButton: IconButton {
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         icon: Theme.iconNext
-        label: "Siguiente"
+        label: Theme.t("Siguiente")
         filled: true
         iconSize: 18
         onClicked: Player.next()
@@ -298,7 +298,7 @@ Item {
         width: 46
         height: 46
         icon: Player.playing ? Theme.iconPause : Theme.iconPlay
-        label: Player.playing ? "Pausa" : "Reproducir"
+        label: Player.playing ? Theme.t("Pausa") : Theme.t("Reproducir")
         filled: true
         active: true
         onClicked: Player.toggle()
@@ -318,7 +318,7 @@ Item {
         readonly property bool usable: Player.index + 2 < Catalog.queue.length
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         icon: Theme.iconShuffle
-        label: "Barajar lo que queda de la cola"
+        label: Theme.t("Barajar lo que queda de la cola")
         iconSize: 18
         foreground: Theme.textMuted
         opacity: usable ? 1 : 0.4
@@ -328,9 +328,9 @@ Item {
     component RepeatButton: IconButton {
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         icon: Player.repetirUna ? Theme.iconRepeatOne : Theme.iconRepeat
-        label: Player.repetirUna ? "Repetir esta canción (pulsa para desactivar)"
-             : Player.repetir ? "Repetir la cola (pulsa para repetir solo esta canción)"
-             : "Repetir"
+        label: Player.repetirUna ? Theme.t("Repetir esta canción (pulsa para desactivar)")
+             : Player.repetir ? Theme.t("Repetir la cola (pulsa para repetir solo esta canción)")
+             : Theme.t("Repetir")
         iconSize: 18
         foreground: Player.repetir || Player.repetirUna ? Theme.accent : Theme.textMuted
         onClicked: Player.cycleRepeat()
@@ -367,7 +367,7 @@ Item {
         Slider {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 2 * (38 + 10)
-            label: "Posición"
+            label: Theme.t("Posición")
             fill: Theme.text
             // Lo escuchado, con el prisma de la llama si está activado (quieto).
             prism: Theme.prismOn
@@ -387,14 +387,14 @@ Item {
         IconButton {
             anchors.verticalCenter: parent.verticalCenter
             icon: Theme.iconMini
-            label: "Mini reproductor"
+            label: Theme.t("Mini reproductor")
             onClicked: root.miniRequested()
         }
 
         IconButton {
             anchors.verticalCenter: parent.verticalCenter
             icon: Theme.iconLyrics
-            label: "Panel de letra y cola"
+            label: Theme.t("Panel de letra y cola")
             solid: root.lyricsOn
             onClicked: root.lyricsToggled()
         }
@@ -408,7 +408,7 @@ Item {
         Slider {
             anchors.verticalCenter: parent.verticalCenter
             width: 104
-            label: "Volumen"
+            label: Theme.t("Volumen")
             fill: Theme.text
             // M6: el volumen, con el prisma como el progreso.
             prism: Theme.prismOn
@@ -664,7 +664,7 @@ Item {
                     ? Math.round(Math.min(1, Player.position / Player.duration) * width) / width : 0
 
                 Accessible.role: Accessible.Slider
-                Accessible.name: "Posición"
+                Accessible.name: Theme.t("Posición")
                 Keys.onLeftPressed: Player.seek(Math.max(0, Player.position - 5))
                 Keys.onRightPressed: Player.seek(Math.min(Player.duration, Player.position + 5))
 

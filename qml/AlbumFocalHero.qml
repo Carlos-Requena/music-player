@@ -689,7 +689,7 @@ Item {
             spacing: 10
 
             PillButton {
-                text: "Reproducir"
+                text: Theme.t("Reproducir")
                 icon: Theme.iconPlay
                 primary: true
                 enabled: root.count > 0
@@ -700,7 +700,7 @@ Item {
             }
 
             PillButton {
-                text: "Aleatorio"
+                text: Theme.t("Aleatorio")
                 icon: Theme.iconShuffle
                 enabled: root.count > 0
                 onClicked: {
@@ -711,7 +711,7 @@ Item {
 
             IconButton {
                 icon: Theme.iconInspect
-                label: "Inspeccionar"
+                label: Theme.t("Inspeccionar")
                 solid: true
                 onClicked: root.inspect()
             }

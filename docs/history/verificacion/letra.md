@@ -5,6 +5,19 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/l
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 4: romaji y traducción de letra (NetEase y Kugou, solo en español)
+
+- **Cambio:** campos `roma` y `tr` en `lyrics::Line`, `tv=1`/`rv=1` + `attach_lrc_extras` en
+  NetEase, lectura de cabecera `[language:<base64>]` (`attach_krc_language`) en Kugou, sublíneas
+  discretas en `qml/LyricsView.qml` estrictamente condicionadas a `Theme.lang === "es"` y opción
+  `letraTraduccion` (`Todo | Romaji | Traducción | No`) en Opciones › Letra
+  ([ADR-31](../../decisions/ADR-31-internacionalizacion-unificada.md)).
+- **Cómo:** `cargo test` (2 pruebas nuevas de NetEase y Kugou en verde), sonda en vivo
+  `--probe lyrics "紅蓮華" "LiSA" 236` (NetEase: 46 líneas, 40 romaji, 44 trad; Kugou: 53 líneas,
+  49 trad) y captura de Opciones › Letra (`opciones-letra-es.png`) revisada a ojo.
+- **Sin verificar:** renderizado en pantalla de una canción japonesa reproduciéndose en «Sonando»
+  en español frente a inglés/japonés.
+
 ## 2026-12-04 · Decorados por zonas (rama `t3/decorados-por-zona`)
 
 - **Cambio:** Letra vacía en la zona «arranque» y llama pequeña al final de la letra (zona «panel»).

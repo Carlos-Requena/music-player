@@ -65,7 +65,7 @@ Glass {
                 id: tab
                 required property string modelData
                 readonly property bool renaming: modelData !== "" && root.editing === modelData
-                readonly property string label: modelData === "" ? "Todas" : modelData
+                readonly property string label: modelData === "" ? Theme.t("Todas") : modelData
 
                 width: renaming ? 180 : button.implicitWidth
                 height: Theme.hit
@@ -78,7 +78,7 @@ Glass {
                     text: tab.label
                     chosen: tab.modelData === Catalog.categoria
                     navigate: true
-                    Accessible.name: "Categoría " + tab.label
+                    Accessible.name: Theme.tf("Categoría {0}", tab.label)
                     onClicked: Catalog.chooseCategoria(tab.modelData)
                     onContextRequested: scenePoint => {
                         if (tab.modelData !== "")
@@ -108,7 +108,7 @@ Glass {
                 visible: root.editing !== "+"
                 icon: Theme.iconPlus
                 iconSize: 18
-                label: "Nueva categoría de playlists"
+                label: Theme.t("Nueva categoría de playlists")
                 onClicked: root.create("")
             }
 
@@ -126,7 +126,7 @@ Glass {
 
         TextField {
             radius: height / 2
-            placeholder: "Nombre de la categoría"
+            placeholder: Theme.t("Nombre de la categoría")
 
             function start() {
                 forceFocus()

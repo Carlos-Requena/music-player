@@ -33,6 +33,34 @@ QtObject {
     // Errores (reproducción, cuenta). El acento queda para «activado» y «suena».
     readonly property color error: pick("error", "#FF6B6B")
 
+    // Idioma de la interfaz (opción `idioma`, ADR-31): «es» (por defecto), «en» o «ja».
+    readonly property string lang: {
+        const value = AppSettings.opcion("idioma", AppSettings.revision)
+        return value === "en" || value === "ja" ? value : "es"
+    }
+    readonly property var translations: {
+        if (lang === "es")
+            return ({})
+        try {
+            const raw = AppSettings.traducciones(lang)
+            return raw === "" ? ({}) : JSON.parse(raw)
+        } catch (error) {
+            return ({})
+        }
+    }
+    function t(text) {
+        if (lang === "es" || !text)
+            return text || ""
+        const hit = translations[text]
+        return hit !== undefined ? hit : text
+    }
+    function tf(text) {
+        let out = t(text)
+        for (let i = 1; i < arguments.length; i++)
+            out = out.split("{" + (i - 1) + "}").join(String(arguments[i]))
+        return out
+    }
+
     // Opciones de disposición que afectan al aspecto (Opciones › Disposición).
     readonly property bool blur: AppSettings.opcion("desenfoque", AppSettings.revision) !== "no"
     // Letra: tamaño (factor), familia y grosor, de Opciones › Letra.

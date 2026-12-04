@@ -658,7 +658,7 @@ impl qobject::Library {
                     Err(error) => {
                         eprintln!("relacionado: {error}");
                         library.as_mut().close_detail();
-                        library.aviso(QString::from("No se pudieron cargar los relacionados"));
+                        library.aviso(QString::from(&crate::i18n::t("No se pudieron cargar los relacionados")));
                     }
                 }
             });
@@ -710,9 +710,11 @@ impl qobject::Library {
         thread::spawn(move || {
             // YouTube rechaza imágenes enormes; con 10 MB sobra para una portada.
             let result = match std::fs::read(&path) {
-                Ok(bytes) if bytes.len() > 10 * 1024 * 1024 => Err("La imagen pesa demasiado (máximo 10 MB).".to_owned()),
+                Ok(bytes) if bytes.len() > 10 * 1024 * 1024 => {
+                    Err(crate::i18n::t("La imagen pesa demasiado (máximo 10 MB)."))
+                }
                 Ok(bytes) => ytm::set_playlist_cover(&playlist_id, &bytes),
-                Err(error) => Err(format!("No se pudo leer la imagen: {error}")),
+                Err(error) => Err(crate::i18n::tf("No se pudo leer la imagen: {0}", &[&error.to_string()])),
             };
             if let Err(error) = &result {
                 eprintln!("portada de {playlist_id}: {error}");
@@ -742,9 +744,9 @@ impl qobject::Library {
                 Ok(true) => {
                     // La cola guardada de esa playlist ya no está completa.
                     crate::player::forget_queue(&playlist_id);
-                    (format!("«{name}» guardada en «{titulo}»"), false)
+                    (crate::i18n::tf("«{0}» guardada en «{1}»", &[&name, &titulo]), false)
                 }
-                Ok(false) => (format!("«{name}» ya estaba en «{titulo}»"), false),
+                Ok(false) => (crate::i18n::tf("«{0}» ya estaba en «{1}»", &[&name, &titulo]), false),
                 Err(error) => {
                     eprintln!("guardar en {playlist_id}: {error}");
                     (error, true)
@@ -765,8 +767,8 @@ impl qobject::Library {
                 eprintln!("me gusta {video_id} ({gusta}): {error}");
             }
             let (mensaje, error) = match &result {
-                Ok(()) if gusta => (format!("«{titulo}» está en tus «Me gusta»"), false),
-                Ok(()) => (format!("«{titulo}» ya no está en tus «Me gusta»"), false),
+                Ok(()) if gusta => (crate::i18n::tf("«{0}» está en tus «Me gusta»", &[&titulo]), false),
+                Ok(()) => (crate::i18n::tf("«{0}» ya no está en tus «Me gusta»", &[&titulo]), false),
                 Err(error) => (error.clone(), true),
             };
             let id = video_id.clone();
@@ -799,8 +801,8 @@ impl qobject::Library {
                 eprintln!("guardar álbum {playlist_id} ({guardar}): {error}");
             }
             let (mensaje, error) = match &result {
-                Ok(()) if guardar => (format!("«{titulo}» guardado en tu biblioteca"), false),
-                Ok(()) => (format!("«{titulo}» quitado de tu biblioteca"), false),
+                Ok(()) if guardar => (crate::i18n::tf("«{0}» guardado en tu biblioteca", &[&titulo]), false),
+                Ok(()) => (crate::i18n::tf("«{0}» quitado de tu biblioteca", &[&titulo]), false),
                 Err(error) => (error.clone(), true),
             };
             let id = playlist_id.clone();

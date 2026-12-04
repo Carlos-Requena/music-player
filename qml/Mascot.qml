@@ -166,7 +166,7 @@ Item {
     implicitHeight: tall
 
     Accessible.role: Accessible.Button
-    Accessible.name: likes && Player.playing ? "Mascota: dar «Me gusta» a la canción" : "Mascota"
+    Accessible.name: likes && Player.playing ? Theme.t("Mascota: dar «Me gusta» a la canción") : Theme.t("Mascota")
     Accessible.onPressAction: poke()
 
     // «Cargando» solo si tarda: las pistas suelen arrancar en décimas y la pose parpadearía.

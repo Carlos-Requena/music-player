@@ -300,21 +300,21 @@ QtObject {
     // Nombre de una sección personal dentro de una frase («tus playlists»).
     function ownLabel(section) {
         switch (section) {
-        case "playlists": return "tus playlists"
-        case "megusta": return "tus «Me gusta»"
-        case "historial": return "tu historial de escucha"
-        default: return "tu biblioteca"
+        case "playlists": return Theme.t("tus playlists")
+        case "megusta": return Theme.t("tus «Me gusta»")
+        case "historial": return Theme.t("tu historial de escucha")
+        default: return Theme.t("tu biblioteca")
         }
     }
 
     function label(section) {
         if (section === "buscar")
-            return "Búsqueda"
+            return Theme.t("Búsqueda")
         if (section === "playlists" && categoria !== "")
             return categoria
         for (const s of sections)
             if (s.id === section)
-                return s.label
+                return Theme.t(s.label)
         return ""
     }
 

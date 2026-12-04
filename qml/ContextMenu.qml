@@ -62,10 +62,10 @@ Item {
         // Pestaña de categoría (clic derecho en la barra de Playlists).
         if (item.kind === "categoria")
             return [
-                { id: "renombrar", label: "Renombrar", icon: Theme.iconEdit },
-                { id: "borrar", label: "Borrar la categoría", icon: Theme.iconTrash }
+                { id: "renombrar", label: Theme.t("Renombrar"), icon: Theme.iconEdit },
+                { id: "borrar", label: Theme.t("Borrar la categoría"), icon: Theme.iconTrash }
             ]
-        const back = { id: "volver", label: "Volver", icon: Theme.iconBack }
+        const back = { id: "volver", label: Theme.t("Volver"), icon: Theme.iconBack }
         if (page === "listas") {
             const out = [back]
             for (const list of Catalog.editablePlaylists)
@@ -80,47 +80,47 @@ Item {
                 out.push({ id: "cat:" + cat.nombre, label: cat.nombre,
                            icon: inside ? Theme.iconCheck : Theme.iconPlus, checked: inside })
             }
-            out.push({ id: "nueva", label: "Nueva categoría…", icon: Theme.iconFolder })
+            out.push({ id: "nueva", label: Theme.t("Nueva categoría…"), icon: Theme.iconFolder })
             return out
         }
 
-        const out = [{ id: "play", label: "Reproducir", icon: Theme.iconPlay }]
+        const out = [{ id: "play", label: Theme.t("Reproducir"), icon: Theme.iconPlay }]
         if (inQueue) {
             // Pista de la cola: se reordena o se quita (la que suena se queda).
             const current = item.queueIndex === Player.index
             if (!current && item.queueIndex !== Player.index + 1)
-                out.push({ id: "subir", label: "Reproducir a continuación", icon: Theme.iconPlayNext })
+                out.push({ id: "subir", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext })
             if (!current)
-                out.push({ id: "quitar", label: "Quitar de la cola", icon: Theme.iconClose })
+                out.push({ id: "quitar", label: Theme.t("Quitar de la cola"), icon: Theme.iconClose })
         } else {
-            out.push({ id: "siguiente", label: "Reproducir a continuación", icon: Theme.iconPlayNext })
-            out.push({ id: "cola", label: "Añadir a la cola", icon: Theme.iconAddQueue })
+            out.push({ id: "siguiente", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext })
+            out.push({ id: "cola", label: Theme.t("Añadir a la cola"), icon: Theme.iconAddQueue })
         }
         // Ir a lo que rodea a la canción o al álbum (se busca al elegirlo: ver `Library.openRelated`).
         if (isSong && item.videoId)
-            out.push({ id: "album", label: "Ir al álbum", icon: Theme.iconAlbum })
+            out.push({ id: "album", label: Theme.t("Ir al álbum"), icon: Theme.iconAlbum })
         if ((isSong && item.videoId) || (item.kind === "album" && item.browseId))
-            out.push({ id: "artista", label: "Ver artista", icon: Theme.iconArtist })
+            out.push({ id: "artista", label: Theme.t("Ver artista"), icon: Theme.iconArtist })
         // Lo que se parece a la canción: la pestaña «Relacionado» de YouTube Music.
         if (isSong && item.videoId)
-            out.push({ id: "relacionado", label: "Relacionado", icon: Theme.iconRelated })
+            out.push({ id: "relacionado", label: Theme.t("Relacionado"), icon: Theme.iconRelated })
         if (Account.signedIn && isSong && item.videoId) {
             const liked = Catalog.isLiked(item.videoId)
-            out.push({ id: "megusta", label: liked ? "Quitar «Me gusta»" : "Me gusta", icon: Theme.iconHeart, checked: liked })
+            out.push({ id: "megusta", label: liked ? Theme.t("Quitar «Me gusta»") : Theme.t("Me gusta"), icon: Theme.iconHeart, checked: liked })
         }
         if (Account.signedIn && item.kind === "album" && item.playlistId) {
             const saved = Catalog.isSavedAlbum(item)
-            out.push({ id: "guardarAlbum", label: saved ? "Quitar de tu biblioteca" : "Guardar álbum en biblioteca",
+            out.push({ id: "guardarAlbum", label: saved ? Theme.t("Quitar de tu biblioteca") : Theme.t("Guardar álbum en biblioteca"),
                        icon: saved ? Theme.iconCheck : Theme.iconPlus, checked: saved })
         }
-        out.push({ id: "temporal", label: isSong ? "Añadir a la lista temporal" : "Añadir todo a la lista temporal", icon: Theme.iconTemporal })
+        out.push({ id: "temporal", label: isSong ? Theme.t("Añadir a la lista temporal") : Theme.t("Añadir todo a la lista temporal"), icon: Theme.iconTemporal })
         if (canSave)
-            out.push({ id: "page:listas", label: "Guardar en una playlist", icon: Theme.iconSaveList, more: true })
+            out.push({ id: "page:listas", label: Theme.t("Guardar en una playlist"), icon: Theme.iconSaveList, more: true })
         // Playlists de la cuenta: categorías y portada.
         if (Catalog.isOwnPlaylist(item)) {
             const count = Catalog.categorias.filter(c => c.ids.indexOf(item.playlistId) >= 0).length
-            out.push({ id: "page:categorias", label: count ? "Categorías · " + count : "Categorías", icon: Theme.iconFolder, more: true })
-            out.push({ id: "portada", label: "Cambiar portada…", icon: Theme.iconImage })
+            out.push({ id: "page:categorias", label: count ? Theme.t("Categorías") + " · " + count : Theme.t("Categorías"), icon: Theme.iconFolder, more: true })
+            out.push({ id: "portada", label: Theme.t("Cambiar portada…"), icon: Theme.iconImage })
         }
         return out
     }
@@ -166,12 +166,12 @@ Item {
             root.renameCategoryRequested(target.title)
         } else if (action === "borrar") {
             Catalog.removeCategoria(target.title)
-            notify("Categoría «" + target.title + "» borrada")
+            notify(Theme.tf("Categoría «{0}» borrada", target.title))
         } else if (action.startsWith("cat:")) {
             const name = action.slice(4)
             const inside = Catalog.inCategoria(name, target.playlistId)
             Catalog.toggleInCategoria(name, target.playlistId)
-            notify(inside ? "«" + target.title + "» fuera de «" + name + "»" : "«" + target.title + "» añadida a «" + name + "»")
+            notify(inside ? Theme.tf("«{0}» fuera de «{1}»", target.title, name) : Theme.tf("«{0}» añadida a «{1}»", target.title, name))
         } else if (action.startsWith("lista:")) {
             const id = action.slice(6)
             const list = Catalog.editablePlaylists.find(l => l.playlistId === id)
@@ -192,18 +192,18 @@ Item {
             const nothing = Catalog.queue.length === 0
             Player.enqueue(JSON.stringify(target), next)
             if (nothing)
-                notify("Reproduciendo «" + target.title + "»")
+                notify(Theme.tf("Reproduciendo «{0}»", target.title))
             else if (isSongItem(target))
-                notify(next ? "«" + target.title + "» sonará a continuación" : "«" + target.title + "» añadida a la cola")
+                notify(next ? Theme.tf("«{0}» sonará a continuación", target.title) : Theme.tf("«{0}» añadida a la cola", target.title))
             else
-                notify(next ? "«" + target.title + "» sonará a continuación" : "Añadiendo «" + target.title + "» a la cola")
+                notify(next ? Theme.tf("«{0}» sonará a continuación", target.title) : Theme.tf("Añadiendo «{0}» a la cola", target.title))
         } else if (action === "subir") {
             const to = target.queueIndex < Player.index ? Player.index : Player.index + 1
             Player.moveInQueue(target.queueIndex, to)
-            notify("«" + target.title + "» sonará a continuación")
+            notify(Theme.tf("«{0}» sonará a continuación", target.title))
         } else if (action === "quitar") {
             Player.removeFromQueue(target.queueIndex)
-            notify("«" + target.title + "» quitada de la cola")
+            notify(Theme.tf("«{0}» quitada de la cola", target.title))
         } else if (action === "album" || action === "artista" || action === "relacionado") {
             root.relatedRequested(target, action === "album" ? "album" : action === "artista" ? "artist" : "related")
         } else if (action === "megusta") {
@@ -212,8 +212,8 @@ Item {
             Library.saveAlbum(target.playlistId, target.title, !Catalog.isSavedAlbum(target))
         } else if (action === "temporal") {
             Player.addToTemporal(JSON.stringify(target))
-            notify(isSongItem(target) ? "«" + target.title + "» añadida a la lista temporal"
-                                      : "Añadiendo las canciones de «" + target.title + "» a la lista temporal")
+            notify(isSongItem(target) ? Theme.tf("«{0}» añadida a la lista temporal", target.title)
+                                      : Theme.tf("Añadiendo las canciones de «{0}» a la lista temporal", target.title))
         }
     }
 
@@ -332,8 +332,8 @@ Item {
                     topPadding: 6
                     bottomPadding: 6
                     text: !root.item ? ""
-                        : root.page === "listas" ? "Guardar «" + root.item.title + "» en…"
-                        : root.page === "categorias" ? "Categorías de «" + root.item.title + "»"
+                        : root.page === "listas" ? Theme.tf("Guardar «{0}» en…", root.item.title)
+                        : root.page === "categorias" ? Theme.tf("Categorías de «{0}»", root.item.title)
                         : root.item.title
                     color: Theme.textMuted
                     font.pixelSize: Theme.fontSmall

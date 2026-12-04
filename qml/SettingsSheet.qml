@@ -86,17 +86,18 @@ Item {
     function matchesSearch(row, needle) {
         if (needle === "")
             return false
-        if (normalizeSearch(row.label).indexOf(needle) >= 0)
+        if (normalizeSearch(row.label).indexOf(needle) >= 0 || normalizeSearch(Theme.t(row.label)).indexOf(needle) >= 0)
             return true
-        if (normalizeSearch(row.hint || "").indexOf(needle) >= 0)
+        if (normalizeSearch(row.hint || "").indexOf(needle) >= 0 || normalizeSearch(Theme.t(row.hint || "")).indexOf(needle) >= 0)
             return true
         if (normalizeSearch(row.key).indexOf(needle) >= 0)
             return true
-        if (normalizeSearch(categoryLabels[row.cat] || row.cat).indexOf(needle) >= 0)
+        const catText = categoryLabels[row.cat] || row.cat
+        if (normalizeSearch(catText).indexOf(needle) >= 0 || normalizeSearch(Theme.t(catText)).indexOf(needle) >= 0)
             return true
         if (row.options) {
             for (const opt of row.options)
-                if (normalizeSearch(opt.label).indexOf(needle) >= 0)
+                if (normalizeSearch(opt.label).indexOf(needle) >= 0 || normalizeSearch(Theme.t(opt.label)).indexOf(needle) >= 0)
                     return true
         }
         return false
@@ -143,6 +144,9 @@ Item {
         { cat: "reproduccion", key: "ytdlp", label: "yt-dlp residente", hint: "Suena ~1 s antes; ocupa ~120 MB mientras navegas.", fallback: "si",
           options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }], advanced: true },
 
+        { cat: "apariencia", key: "idioma", label: "Idioma",
+          hint: "Idioma de la interfaz. La traducción y el romaji de la letra solo se muestran en español.",
+          fallback: "es", options: [{ id: "es", label: "Español" }, { id: "en", label: "English" }, { id: "ja", label: "日本語" }] },
         { cat: "apariencia", key: "ambiente", label: "Modo ambiente",
           hint: "Suave y Tenue: un solo color; Tenue, apenas un velo. Plano: un color sólido, sin degradados (para pantallas antiguas). Fluido: la carátula desenfocada como fondo.",
           fallback: "si",
@@ -232,6 +236,9 @@ Item {
         { cat: "letra", key: "letraOrigen", label: "Origen de la letra",
           hint: "Automática elige la que trae el tiempo de cada palabra y la duración de la canción. NetEase y Kugou tienen mucho anime. En cada canción se cambia pulsando su nombre, bajo la letra.",
           fallback: "auto", options: [{ id: "auto", label: "Automática" }, { id: "lrclib", label: "LRCLIB" }, { id: "netease", label: "NetEase" }, { id: "kugou", label: "Kugou" }] },
+        { cat: "letra", key: "letraTraduccion", label: "Traducción y romaji",
+          hint: "Muestra el romaji y la traducción de NetEase y Kugou bajo cada línea (solo cuando el idioma de la app es español).",
+          fallback: "si", options: [{ id: "si", label: "Todo" }, { id: "romaji", label: "Romaji" }, { id: "traduccion", label: "Traducción" }, { id: "no", label: "No" }] },
         { cat: "letra", key: "letraTamano", label: "Tamaño de la letra", hint: "El retraso se ajusta en cada canción, bajo su letra.", fallback: "mediana",
           options: [{ id: "pequena", label: "Pequeña" }, { id: "mediana", label: "Mediana" }, { id: "grande", label: "Grande" }, { id: "enorme", label: "Enorme" }] },
         { cat: "letra", key: "letraAlineacion", label: "Alineación de la letra", fallback: "centro",
@@ -279,7 +286,7 @@ Item {
 
     function shortPath(path) {
         if (!path || path === "")
-            return "Solo en este equipo"
+            return Theme.t("Solo en este equipo")
         const sep = path.indexOf("\\") >= 0 ? "\\" : "/"
         const parts = path.split(/[\\/]/).filter(p => p.length > 0)
         if (parts.length <= 3)
@@ -296,7 +303,7 @@ Item {
             item.open()
         }
         sourceComponent: FolderDialog {
-            title: "Elegir carpeta compartida para los diarios de Historia"
+            title: Theme.t("Elegir carpeta compartida para los diarios de Historia")
             onAccepted: {
                 const folder = selectedFolder.toString()
                 historiaFolderDialogLoader.active = false
@@ -335,11 +342,15 @@ Item {
         readonly property bool carpetaSinConexion: isFolder && rawValue !== "" && carpetaEstado !== null && carpetaEstado.carpeta === rawValue && carpetaEstado.disponible === false
         readonly property int carpetaEquipos: isFolder && carpetaEstado !== null && carpetaEstado.disponible && carpetaEstado.equipos ? carpetaEstado.equipos.length : 0
 
+        readonly property var translatedOptions: isFolder ? []
+            : modelData.options.map(o => ({ id: o.id, label: modelData.key === "idioma" ? o.label : Theme.t(o.label) }))
+        readonly property string translatedHint: modelData.hint !== undefined ? Theme.t(modelData.hint) : ""
+
         width: parent ? parent.width : 0
         height: Math.max(root.compact ? Theme.hit + 4 : Theme.hit + 8, optionLabels.implicitHeight)
 
         HoverHandler {
-            onHoveredChanged: root.showHint(optionRow.modelData.hint, hovered)
+            onHoveredChanged: root.showHint(optionRow.translatedHint, hovered)
         }
 
         Column {
@@ -354,7 +365,7 @@ Item {
 
                 Text {
                     width: Math.min(implicitWidth, parent.width - (categoryBadge.visible ? categoryBadge.width + 8 : 0))
-                    text: optionRow.modelData.label
+                    text: Theme.t(optionRow.modelData.label)
                     color: Theme.text
                     font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
@@ -365,7 +376,7 @@ Item {
                     id: categoryBadge
                     visible: optionRow.showCategory
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.categoryLabels[optionRow.modelData.cat] || ""
+                    text: Theme.t(root.categoryLabels[optionRow.modelData.cat] || "")
                     color: Theme.textFaint
                     font.pixelSize: Theme.fontMini
                     font.weight: Font.Medium
@@ -380,9 +391,9 @@ Item {
                     if (optionRow.rawValue === "")
                         return base
                     if (optionRow.carpetaSinConexion)
-                        return base + " · Sin conexión"
+                        return base + " · " + Theme.t("Sin conexión")
                     if (optionRow.carpetaEquipos > 1)
-                        return base + " · " + optionRow.carpetaEquipos + " equipos"
+                        return base + " · " + Theme.tf("{0} equipos", optionRow.carpetaEquipos)
                     return base
                 }
                 color: optionRow.rawValue === "" ? Theme.textFaint
@@ -396,7 +407,7 @@ Item {
             Text {
                 width: parent.width
                 visible: optionRow.modelData.hint !== undefined && !root.compact
-                text: optionRow.modelData.hint || ""
+                text: optionRow.translatedHint
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap
@@ -408,9 +419,9 @@ Item {
             visible: !optionRow.isFolder
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(430, optionRow.width * 0.64, optionRow.modelData.options.length
-                            * (optionRow.modelData.options.some(o => o.label.length > 10) ? 165 : 108))
-            options: optionRow.isFolder ? [] : optionRow.modelData.options
+            width: Math.min(440, optionRow.width * 0.64, optionRow.translatedOptions.length
+                            * (optionRow.translatedOptions.some(o => o.label.length > 10) ? 165 : 112))
+            options: optionRow.translatedOptions
             value: optionRow.value
             onPicked: id => AppSettings.setOpcion(optionRow.modelData.key, id)
         }
@@ -423,14 +434,14 @@ Item {
             spacing: 8
 
             PillButton {
-                text: "Elegir…"
+                text: Theme.t("Elegir…")
                 icon: Theme.iconFolder
                 onClicked: historiaFolderDialogLoader.openPicker()
             }
 
             PillButton {
                 visible: optionRow.rawValue !== ""
-                text: "Quitar"
+                text: Theme.t("Quitar")
                 onClicked: AppSettings.setOpcion(optionRow.modelData.key, "")
             }
         }
@@ -450,7 +461,7 @@ Item {
         activeFocusOnTab: true
 
         Accessible.role: Accessible.Button
-        Accessible.name: (expanded ? "Plegar " : "Desplegar ") + title
+        Accessible.name: expanded ? Theme.tf("Plegar {0}", title) : Theme.tf("Desplegar {0}", title)
         Accessible.onPressAction: toggled()
         Keys.onReturnPressed: toggled()
         Keys.onSpacePressed: toggled()
@@ -511,7 +522,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter
-            text: disclosure.expanded ? "Ocultar" : "Mostrar"
+            text: disclosure.expanded ? Theme.t("Ocultar") : Theme.t("Mostrar")
             color: Theme.textFaint
             font.pixelSize: Theme.fontSmall
         }
@@ -548,14 +559,14 @@ Item {
 
             IconButton {
                 icon: Theme.iconFolder
-                label: "Abrir la carpeta de " + folderHeading.what
+                label: Theme.tf("Abrir la carpeta de {0}", folderHeading.what)
                 solid: true
                 onClicked: folderHeading.openFolder()
             }
 
             IconButton {
                 icon: Theme.iconReload
-                label: "Recargar " + folderHeading.what
+                label: Theme.tf("Recargar {0}", folderHeading.what)
                 solid: true
                 onClicked: AppSettings.recargarSkins()
             }
@@ -743,7 +754,7 @@ Item {
             Text {
                 id: titleText
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Opciones"
+                text: Theme.t("Opciones")
                 color: Theme.text
                 font.pixelSize: Theme.fontTitle
                 font.weight: Font.Bold
@@ -762,7 +773,7 @@ Item {
                 TextField {
                     id: searchInput
                     anchors.fill: parent
-                    placeholder: "Buscar opción…"
+                    placeholder: Theme.t("Buscar opción…")
                     onTextChanged: {
                         root.searchQuery = text
                         settingsFlick.contentY = 0
@@ -776,7 +787,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     icon: Theme.iconClose
                     iconSize: 14
-                    label: "Limpiar búsqueda"
+                    label: Theme.t("Limpiar búsqueda")
                     onClicked: root.clearSearch()
                 }
             }
@@ -791,7 +802,7 @@ Item {
                 Segmented {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 220
-                    options: [{ id: "no", label: "Normal" }, { id: "si", label: "Compacta" }]
+                    options: [{ id: "no", label: Theme.t("Normal") }, { id: "si", label: Theme.t("Compacta") }]
                     value: root.compact ? "si" : "no"
                     onPicked: id => AppSettings.setOpcion("compacto", id)
                 }
@@ -799,7 +810,7 @@ Item {
                 IconButton {
                     anchors.verticalCenter: parent.verticalCenter
                     icon: Theme.iconClose
-                    label: "Cerrar"
+                    label: Theme.t("Cerrar")
                     solid: true
                     onClicked: root.closed()
                 }
@@ -823,7 +834,7 @@ Item {
                 vertical: true
                 navigate: true
                 fontSize: Theme.fontBody
-                tabs: root.categories
+                tabs: root.categories.map(c => ({ id: c.id, label: Theme.t(c.label), icon: c.icon }))
                 current: root.category
                 onPicked: id => root.category = id
             }
@@ -869,8 +880,8 @@ Item {
 
                 Heading {
                     text: root.searchMatches.length > 0
-                        ? "Resultados · " + root.searchMatches.length
-                        : "Sin resultados"
+                        ? Theme.t("Resultados") + " · " + root.searchMatches.length
+                        : Theme.t("Sin resultados")
                 }
 
                 Repeater {
@@ -883,8 +894,8 @@ Item {
                     width: parent.width
                     topPadding: 36
                     icon: Theme.iconSearch
-                    text: "Ninguna opción coincide con «" + root.searchQuery.trim() + "».\nPrueba con ambiente, zen, letra, mesa, píldoras o yt-dlp."
-                    action: "Limpiar búsqueda"
+                    text: Theme.tf("Ninguna opción coincide con «{0}».\nPrueba con ambiente, zen, letra, mesa, píldoras o yt-dlp.", root.searchQuery.trim())
+                    action: Theme.t("Limpiar búsqueda")
                     onTriggered: root.clearSearch()
                 }
             }
@@ -912,7 +923,7 @@ Item {
                 readonly property bool webLogin: Account.webLogin
                 property bool importing: !webLogin
 
-                Heading { text: "Cuenta" }
+                Heading { text: Theme.t("Cuenta") }
 
                 Item {
                     id: accountCard
@@ -995,7 +1006,7 @@ Item {
 
                         Text {
                             width: parent.width
-                            text: Account.signedIn ? Account.name : "Sin sesión"
+                            text: Account.signedIn ? Account.name : Theme.t("Sin sesión")
                             color: Theme.text
                             font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
@@ -1005,10 +1016,10 @@ Item {
                         Text {
                             width: parent.width
                             text: Account.signedIn
-                                ? "Tu biblioteca, tus playlists y tus «Me gusta» de YouTube Music."
+                                ? Theme.t("Tu biblioteca, tus playlists y tus «Me gusta» de YouTube Music.")
                                 : accountSection.webLogin
-                                  ? "Entra con tu cuenta de Google para ver tu biblioteca, tus playlists y tus «Me gusta»."
-                                  : "Usa la sesión de YouTube Music que ya tienes abierta en tu navegador."
+                                  ? Theme.t("Entra con tu cuenta de Google para ver tu biblioteca, tus playlists y tus «Me gusta».")
+                                  : Theme.t("Usa la sesión de YouTube Music que ya tienes abierta en tu navegador.")
                             color: Theme.textMuted
                             font.pixelSize: Theme.fontSmall
                             wrapMode: Text.WordWrap
@@ -1019,7 +1030,7 @@ Item {
                         id: actionButton
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Account.busy ? "Conectando…" : (Account.signedIn ? "Cerrar sesión" : "Iniciar sesión")
+                        text: Account.busy ? Theme.t("Conectando…") : (Account.signedIn ? Theme.t("Cerrar sesión") : Theme.t("Iniciar sesión"))
                         primary: !Account.signedIn
                         enabled: !Account.busy
                         onClicked: {
@@ -1040,7 +1051,7 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Navegador"
+                        text: Theme.t("Navegador")
                         color: Theme.text
                         font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
@@ -1060,15 +1071,15 @@ Item {
                     width: parent.width
                     text: Account.message !== "" ? Account.message
                         : !Account.signedIn && !accountSection.webLogin && Qt.platform.os === "windows"
-                          ? "Para iniciar sesión en una ventana, vuelve a instalar el reproductor: falta musicplayer-login.exe."
+                          ? Theme.t("Para iniciar sesión en una ventana, vuelve a instalar el reproductor: falta musicplayer-login.exe.")
                         : !Account.signedIn && !accountSection.webLogin && Qt.platform.os !== "osx"
-                          ? "Para iniciar sesión en una ventana, instala qt6-webengine y vuelve a instalar el reproductor (scripts/instalar-linux.sh)."
+                          ? Theme.t("Para iniciar sesión en una ventana, instala qt6-webengine y vuelve a instalar el reproductor (scripts/instalar-linux.sh).")
                         : !Account.signedIn && Qt.platform.os === "windows" && accountSection.importing && Account.browser !== "firefox"
-                          ? "En Windows, Chrome, Edge y Brave suelen impedir que se lean sus cookies: si falla, usa Firefox o la ventana de inicio de sesión."
+                          ? Theme.t("En Windows, Chrome, Edge y Brave suelen impedir que se lean sus cookies: si falla, usa Firefox o la ventana de inicio de sesión.")
                         : !Account.signedIn && Qt.platform.os === "osx" && accountSection.importing
                           ? (Account.browser === "safari"
-                             ? "macOS exige «Acceso total al disco» para leer los datos de Safari."
-                             : "macOS puede pedir «Acceso total al disco» y permiso para la clave del navegador.")
+                             ? Theme.t("macOS exige «Acceso total al disco» para leer los datos de Safari.")
+                             : Theme.t("macOS puede pedir «Acceso total al disco» y permiso para la clave del navegador."))
                           : ""
                     color: Account.message !== "" && !Account.busy ? Theme.error : Theme.textMuted
                     font.pixelSize: Theme.fontSmall
@@ -1077,7 +1088,7 @@ Item {
 
                 PillButton {
                     visible: Account.needsDiskAccess && Qt.platform.os === "osx"
-                    text: "Abrir «Acceso total al disco»"
+                    text: Theme.t("Abrir «Acceso total al disco»")
                     onClicked: Account.openPrivacySettings()
                 }
 
@@ -1087,19 +1098,19 @@ Item {
 
                     PillButton {
                         visible: !accountSection.importing
-                        text: "Importar desde el navegador"
+                        text: Theme.t("Importar desde el navegador")
                         onClicked: accountSection.importing = true
                     }
 
                     PillButton {
                         visible: accountSection.importing
-                        text: "Importar de " + (accountSection.browsers.find(b => b.id === Account.browser) || { label: Account.browser }).label
+                        text: Theme.tf("Importar de {0}", (accountSection.browsers.find(b => b.id === Account.browser) || { label: Account.browser }).label)
                         onClicked: Account.signIn()
                     }
 
                     PillButton {
                         visible: accountSection.importing
-                        text: "Cancelar"
+                        text: Theme.t("Cancelar")
                         onClicked: accountSection.importing = false
                     }
                 }
@@ -1115,8 +1126,8 @@ Item {
                 readonly property var chosenSkin: skins.find(skin => skin.id === AppSettings.skin) || skins[0] || null
 
                 FolderHeading {
-                    text: "Skin"
-                    what: "skins"
+                    text: Theme.t("Skin")
+                    what: Theme.t("skins")
                     onOpenFolder: Qt.openUrlExternally("file://" + encodeURI(AppSettings.carpetaSkins()))
                 }
 
@@ -1205,7 +1216,8 @@ Item {
                         const skin = skinSection.chosenSkin
                         if (!skin || !skin.descripcion)
                             return ""
-                        return skin.nombre + ": " + skin.descripcion.charAt(0).toLowerCase() + skin.descripcion.slice(1)
+                        const desc = Theme.t(skin.descripcion)
+                        return skin.nombre + ": " + (Theme.lang === "ja" ? desc : desc.charAt(0).toLowerCase() + desc.slice(1))
                     }
                     color: Theme.textMuted
                     font.pixelSize: Theme.fontSmall
@@ -1221,7 +1233,7 @@ Item {
                 width: parent.width
                 spacing: 16
 
-                readonly property var mascots: [{ id: "", nombre: "Ninguna", imagen: "" }]
+                readonly property var mascots: [{ id: "", nombre: Theme.t("Ninguna"), imagen: "" }]
                     .concat(Catalog.parse(AppSettings.mascotas))
                 readonly property real tileWidth: root.compact ? 80 : 104
                 readonly property real tileHeight: root.compact ? 60 : 78
@@ -1231,8 +1243,8 @@ Item {
                 }
 
                 FolderHeading {
-                    text: "Mascota"
-                    what: "mascotas"
+                    text: Theme.t("Mascota")
+                    what: Theme.t("mascotas")
                     onOpenFolder: mascotSection.openFolder()
                 }
 
@@ -1386,7 +1398,7 @@ Item {
                             anchors.top: addTile.bottom
                             anchors.topMargin: 10
                             x: 4
-                            text: "Añadir…"
+                            text: Theme.t("Añadir…")
                             color: Theme.textMuted
                             font.pixelSize: Theme.fontBody
                         }
@@ -1413,7 +1425,7 @@ Item {
                 width: parent.width
                 spacing: 16
 
-                readonly property var decors: [{ id: "", nombre: "Ninguno", imagen: "" }]
+                readonly property var decors: [{ id: "", nombre: Theme.t("Ninguno"), imagen: "" }]
                     .concat(Catalog.parse(AppSettings.decorados))
                 readonly property var chosenDecor: decors.find(decor => decor.id === AppSettings.decorado) || null
                 readonly property real tileWidth: root.compact ? 80 : 104
@@ -1424,8 +1436,8 @@ Item {
                 }
 
                 FolderHeading {
-                    text: "Decorado"
-                    what: "decorados"
+                    text: Theme.t("Decorado")
+                    what: Theme.t("decorados")
                     onOpenFolder: decorSection.openFolder()
                 }
 
@@ -1590,7 +1602,7 @@ Item {
                             anchors.top: addDecorTile.bottom
                             anchors.topMargin: 10
                             x: 4
-                            text: "Añadir…"
+                            text: Theme.t("Añadir…")
                             color: Theme.textMuted
                             font.pixelSize: Theme.fontBody
                         }
@@ -1615,7 +1627,7 @@ Item {
                         const decor = decorSection.chosenDecor
                         if (!decor || decor.id === "")
                             return ""
-                        return decor.nombre + (decor.autor ? " · arte de " + decor.autor : "")
+                        return decor.nombre + (decor.autor ? " · " + Theme.tf("arte de {0}", decor.autor) : "")
                     }
                     color: Theme.textMuted
                     font.pixelSize: Theme.fontSmall
@@ -1641,12 +1653,12 @@ Item {
                     }
                 }
                 // Selector de cada zona: «Principal», «Ninguno» y los demás decorados.
-                readonly property var zonePicks: [{ id: "", label: "Principal" }, { id: "ninguno", label: "Ninguno" }]
+                readonly property var zonePicks: [{ id: "", label: Theme.t("Principal") }, { id: "ninguno", label: Theme.t("Ninguno") }]
                     .concat(Theme.decorList.filter(item => item.id !== AppSettings.decorado)
                             .map(item => ({ id: item.id, label: item.nombre })))
 
                 DisclosureHeader {
-                    title: "Ajustes del decorado"
+                    title: Theme.t("Ajustes del decorado")
                     count: decorOptions.decorRows.length
                     expanded: root.decorDetailsOpen
                     modified: root.hasModifiedAdvanced(decorOptions.decorRows, AppSettings.revision)
@@ -1705,7 +1717,7 @@ Item {
                         anchors.left: zonesChevron.right
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Personalizar cada zona"
+                        text: Theme.t("Personalizar cada zona")
                         color: Theme.text
                         font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
@@ -1717,7 +1729,9 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: {
                             const changed = Theme.decorZones.filter(zone => Theme.decoradoZonaElegida(zone.id) !== "").length
-                            return changed === 0 ? "Todas con el principal" : changed === 1 ? "1 zona cambiada" : changed + " zonas cambiadas"
+                            return changed === 0 ? Theme.t("Todas con el principal")
+                                 : changed === 1 ? Theme.t("1 zona cambiada")
+                                 : Theme.tf("{0} zonas cambiadas", changed)
                         }
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
@@ -1747,7 +1761,7 @@ Item {
                         height: root.compact ? 48 : 56
 
                         HoverHandler {
-                            onHoveredChanged: root.showHint(zoneRow.modelData.hint, hovered)
+                            onHoveredChanged: root.showHint(Theme.t(zoneRow.modelData.hint), hovered)
                         }
 
                         // Lo que se ve en esa zona, recortado como en la app.
@@ -1792,7 +1806,7 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: zoneRow.modelData.label
+                                text: Theme.t(zoneRow.modelData.label)
                                 color: Theme.text
                                 font.pixelSize: Theme.fontBase
                                 font.weight: Font.DemiBold
@@ -1803,7 +1817,7 @@ Item {
                                 width: parent.width
                                 visible: !root.compact
                                 text: zoneRow.pick === "" && !zoneRow.lit && AppSettings.decorado !== ""
-                                    ? "No entra en el perfil elegido" : zoneRow.modelData.hint
+                                    ? Theme.t("No entra en el perfil elegido") : Theme.t(zoneRow.modelData.hint)
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontSmall
                                 elide: Text.ElideRight
@@ -1844,7 +1858,7 @@ Item {
                 width: parent.width
                 spacing: root.compact ? 6 : 12
 
-                Heading { text: optionSection.headings[root.category] || "" }
+                Heading { text: Theme.t(optionSection.headings[root.category] || "") }
 
                 Repeater {
                     model: optionSection.essentialRows
@@ -1853,7 +1867,7 @@ Item {
 
                 DisclosureHeader {
                     visible: optionSection.advancedRows.length > 0
-                    title: optionSection.advancedTitles[root.category] || "Avanzado"
+                    title: Theme.t(optionSection.advancedTitles[root.category] || "Avanzado")
                     count: optionSection.advancedRows.length
                     expanded: optionSection.showAdvanced
                     modified: root.hasModifiedAdvanced(optionSection.advancedRows, AppSettings.revision)
@@ -1878,7 +1892,7 @@ Item {
                 width: parent.width
                 spacing: 12
 
-                Heading { text: "Plugins" }
+                Heading { text: Theme.t("Plugins") }
 
                 component Status: Text {
                     width: pluginSection.width
@@ -1926,24 +1940,24 @@ Item {
 
                     Segmented {
                         anchors.right: parent.right
-                        options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }]
+                        options: [{ id: "si", label: Theme.t("Activado") }, { id: "no", label: Theme.t("Desactivado") }]
                         value: toggle.on ? "si" : "no"
                         onPicked: id => toggle.changed(id === "si")
                     }
                 }
 
                 Toggle {
-                    label: "Controles del sistema"
-                    hint: Qt.platform.os === "osx" ? "Teclas multimedia y Centro de control."
-                        : Qt.platform.os === "windows" ? "Teclas multimedia y el control multimedia de Windows."
-                        : "Teclas multimedia y MPRIS (panel del escritorio)."
+                    label: Theme.t("Controles del sistema")
+                    hint: Qt.platform.os === "osx" ? Theme.t("Teclas multimedia y Centro de control.")
+                        : Qt.platform.os === "windows" ? Theme.t("Teclas multimedia y el control multimedia de Windows.")
+                        : Theme.t("Teclas multimedia y MPRIS (panel del escritorio).")
                     on: Plugins.mediaOn
                     onChanged: on => Plugins.setMedia(on)
                 }
 
                 Toggle {
                     label: "Discord"
-                    hint: "Muestra «Escuchando…» en tu perfil."
+                    hint: Theme.t("Muestra «Escuchando…» en tu perfil.")
                     on: Plugins.discordOn
                     onChanged: on => Plugins.setDiscord(on, discordId.text)
                 }
@@ -1957,8 +1971,8 @@ Item {
                         id: discordId
                         width: parent.width
                         text: Plugins.discordId
-                        placeholder: Plugins.discordBuiltin ? "Opcional: Application ID de otra aplicación de Discord"
-                                                            : "Application ID de tu aplicación de Discord"
+                        placeholder: Plugins.discordBuiltin ? Theme.t("Opcional: Application ID de otra aplicación de Discord")
+                                                            : Theme.t("Application ID de tu aplicación de Discord")
                         onCommitted: text => {
                             if (text !== Plugins.discordId)
                                 Plugins.setDiscord(true, text)
@@ -1967,14 +1981,14 @@ Item {
 
                     Status {
                         text: Plugins.discordStatus !== "" ? Plugins.discordStatus
-                            : Plugins.discordBuiltin ? "Automático: se conecta solo en cuanto abres Discord."
-                            : "Esta compilación no trae ID de Discord: crea una aplicación gratis en discord.com/developers/applications y pega su «Application ID»."
+                            : Plugins.discordBuiltin ? Theme.t("Automático: se conecta solo en cuanto abres Discord.")
+                            : Theme.t("Esta compilación no trae ID de Discord: crea una aplicación gratis en discord.com/developers/applications y pega su «Application ID».")
                     }
                 }
 
                 Toggle {
                     label: "Last.fm"
-                    hint: Plugins.lastfmUser !== "" ? "Conectado como " + Plugins.lastfmUser + "." : "Registra lo que escuchas (scrobbling)."
+                    hint: Plugins.lastfmUser !== "" ? Theme.tf("Conectado como {0}.", Plugins.lastfmUser) : Theme.t("Registra lo que escuchas (scrobbling).")
                     on: Plugins.lastfmOn
                     onChanged: on => {
                         if (on && Plugins.lastfmUser === "")
@@ -1991,7 +2005,7 @@ Item {
                     spacing: 8
 
                     Status {
-                        text: "Crea una clave de API gratis en last.fm/api/account/create y pega aquí la clave y el secreto."
+                        text: Theme.t("Crea una clave de API gratis en last.fm/api/account/create y pega aquí la clave y el secreto.")
                     }
 
                     Row {
@@ -2002,14 +2016,14 @@ Item {
                             id: lastfmKey
                             width: (parent.width - 8) / 2
                             text: Plugins.lastfmKey
-                            placeholder: "Clave de API"
+                            placeholder: Theme.t("Clave de API")
                         }
 
                         TextField {
                             id: lastfmSecret
                             width: (parent.width - 8) / 2
                             secret: true
-                            placeholder: "Secreto compartido"
+                            placeholder: Theme.t("Secreto compartido")
                         }
                     }
 
@@ -2017,7 +2031,7 @@ Item {
                         spacing: 8
 
                         PillButton {
-                            text: "Conectar con Last.fm"
+                            text: Theme.t("Conectar con Last.fm")
                             primary: !Plugins.lastfmPending
                             onClicked: {
                                 Plugins.setLastfmKeys(lastfmKey.text, lastfmSecret.text)
@@ -2028,7 +2042,7 @@ Item {
                         PillButton {
                             visible: Plugins.lastfmPending
                             primary: true
-                            text: "Ya lo he autorizado"
+                            text: Theme.t("Ya lo he autorizado")
                             onClicked: Plugins.lastfmFinish()
                         }
                     }
@@ -2038,14 +2052,14 @@ Item {
 
                 PillButton {
                     visible: Plugins.lastfmUser !== ""
-                    text: "Desconectar Last.fm"
+                    text: Theme.t("Desconectar Last.fm")
                     onClicked: Plugins.lastfmDisconnect()
                 }
 
                 Toggle {
                     label: "ListenBrainz"
-                    hint: Plugins.listenbrainzUser !== "" ? "Conectado como " + Plugins.listenbrainzUser + "."
-                                                          : "Tus escuchas dan forma a Explorar."
+                    hint: Plugins.listenbrainzUser !== "" ? Theme.tf("Conectado como {0}.", Plugins.listenbrainzUser)
+                                                          : Theme.t("Tus escuchas dan forma a Explorar.")
                     on: Plugins.listenbrainzOn
                     onChanged: on => {
                         if (on && Plugins.listenbrainzUser === "")
@@ -2062,7 +2076,7 @@ Item {
                     spacing: 8
 
                     Status {
-                        text: "Crea una cuenta gratis en listenbrainz.org, copia tu token de listenbrainz.org/settings y pégalo aquí. Tu historial de Last.fm se puede importar desde su web."
+                        text: Theme.t("Crea una cuenta gratis en listenbrainz.org, copia tu token de listenbrainz.org/settings y pégalo aquí. Tu historial de Last.fm se puede importar desde su web.")
                     }
 
                     Row {
@@ -2073,13 +2087,13 @@ Item {
                             id: listenbrainzToken
                             width: parent.width - listenbrainzConnect.width - 8
                             secret: true
-                            placeholder: "Token de ListenBrainz"
+                            placeholder: Theme.t("Token de ListenBrainz")
                             onCommitted: text => Plugins.listenbrainzConnect(text)
                         }
 
                         PillButton {
                             id: listenbrainzConnect
-                            text: "Conectar"
+                            text: Theme.t("Conectar")
                             primary: true
                             onClicked: Plugins.listenbrainzConnect(listenbrainzToken.text)
                         }
@@ -2100,7 +2114,7 @@ Item {
 
                 PillButton {
                     visible: Plugins.listenbrainzUser !== ""
-                    text: "Desconectar ListenBrainz"
+                    text: Theme.t("Desconectar ListenBrainz")
                     onClicked: Plugins.listenbrainzDisconnect()
                 }
 
@@ -2170,8 +2184,8 @@ Item {
                 }
 
                 Toggle {
-                    label: "Ecualizador"
-                    hint: "Diez bandas, de 31 Hz a 16 kHz."
+                    label: Theme.t("Ecualizador")
+                    hint: Theme.t("Diez bandas, de 31 Hz a 16 kHz.")
                     on: effects.eqOn
                     onChanged: on => {
                         AppSettings.setOpcion("ecualizador", on ? "si" : "")
@@ -2186,7 +2200,7 @@ Item {
 
                     Segmented {
                         width: Math.min(parent.width, 560)
-                        options: effects.presets
+                        options: effects.presets.map(p => ({ id: p.id, label: Theme.t(p.label) }))
                         value: effects.preset
                         onPicked: id => {
                             effects.gains = effects.presets.find(p => p.id === id).gains.slice()
@@ -2271,7 +2285,7 @@ Item {
                     width: parent.width
                     height: root.compact ? Theme.hit + 4 : Theme.hit + 8
 
-                    readonly property string hint: "Sube el volumen por encima del 100 % para pistas flojas (hasta +12 dB)."
+                    readonly property string hint: Theme.t("Sube el volumen por encima del 100 % para pistas flojas (hasta +12 dB).")
 
                     HoverHandler {
                         onHoveredChanged: root.showHint(boostRow.hint, hovered)
@@ -2283,7 +2297,7 @@ Item {
                         spacing: 2
 
                         Text {
-                            text: "Amplificador de volumen"
+                            text: Theme.t("Amplificador de volumen")
                             color: Theme.text
                             font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
@@ -2305,7 +2319,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 300
                         height: 44
-                        label: "Amplificador de volumen"
+                        label: Theme.t("Amplificador de volumen")
                         prism: Theme.prismOn
                         stepSize: 0.5 / 12
                         value: effects.boost / 12
@@ -2318,7 +2332,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 64
                         horizontalAlignment: Text.AlignRight
-                        text: effects.boost === 0 ? "No" : "+" + effects.label(effects.boost).replace("+", "") + " dB"
+                        text: effects.boost === 0 ? Theme.t("No") : "+" + effects.label(effects.boost).replace("+", "") + " dB"
                         color: effects.boost === 0 ? Theme.textMuted : Theme.text
                         font.pixelSize: Theme.fontBase
                         font.weight: Font.DemiBold
@@ -2358,7 +2372,7 @@ Item {
             width: settingsFlick.width - 12
             height: root.compact ? 36 : 0
             verticalAlignment: Text.AlignVCenter
-            text: root.hint !== "" ? root.hint : "Pasa el ratón por una opción para ver qué hace."
+            text: root.hint !== "" ? root.hint : Theme.t("Pasa el ratón por una opción para ver qué hace.")
             color: root.hint !== "" ? Theme.textMuted : Theme.textFaint
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.WordWrap

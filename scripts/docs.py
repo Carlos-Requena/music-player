@@ -168,6 +168,7 @@ SINGLETONS = {
 
 # Lo que usa casi todo: no hace falta citarlo en «Dependencias».
 TRANSVERSAL = {
+    "src/i18n.rs",
     "qml/Theme.qml", "qml/Icon.qml", "qml/IconButton.qml", "qml/PillButton.qml",
     "qml/Slider.qml", "qml/TextField.qml", "qml/Glass.qml", "qml/Cover.qml",
     "qml/Tabs.qml", "qml/TabButton.qml", "qml/FocusRing.qml", "qml/TrackRow.qml",

@@ -29,7 +29,7 @@ Row {
         icon: "M6 12h12"
         iconSize: 14
         foreground: root.tone
-        label: "Adelantar la letra medio segundo"
+        label: Theme.t("Adelantar la letra medio segundo")
         onClicked: root.change(-0.5)
     }
 
@@ -50,7 +50,7 @@ Row {
         }
 
         Accessible.role: Accessible.Button
-        Accessible.name: root.delay === 0 ? "Letra en hora" : label.text + ". Poner en hora"
+        Accessible.name: root.delay === 0 ? Theme.t("Letra en hora") : Theme.tf("{0}. Poner en hora", label.text)
         Accessible.onPressAction: Catalog.setLyricsDelay(0)
         Keys.onReturnPressed: Catalog.setLyricsDelay(0)
         Keys.onSpacePressed: Catalog.setLyricsDelay(0)
@@ -66,8 +66,8 @@ Row {
         Text {
             id: label
             anchors.centerIn: parent
-            text: root.delay === 0 ? "letra en hora"
-                : "Letra " + (root.delay > 0 ? "+" : "−") + Math.abs(root.delay).toFixed(1).replace(".", ",") + " s"
+            text: root.delay === 0 ? Theme.t("letra en hora")
+                : Theme.tf("Letra {0} s", (root.delay > 0 ? "+" : "−") + Math.abs(root.delay).toFixed(1).replace(".", Theme.lang === "es" ? "," : "."))
             color: root.tone
             font.pixelSize: Theme.fontSmall
             font.features: { "tnum": 1 }
@@ -111,9 +111,9 @@ Row {
         }
 
         Accessible.role: root.canSwitch ? Accessible.Button : Accessible.StaticText
-        Accessible.name: root.chosen ? "Letra de " + root.chosen.label
-            + (root.chosen.words ? ", palabra a palabra" : ", por líneas")
-            + (root.canSwitch ? ". Cambiar a " + nextLabel : "") : ""
+        Accessible.name: root.chosen ? Theme.tf("Letra de {0}", root.chosen.label)
+            + (root.chosen.words ? Theme.t(", palabra a palabra") : Theme.t(", por líneas"))
+            + (root.canSwitch ? Theme.tf(". Cambiar a {0}", nextLabel) : "") : ""
         Accessible.onPressAction: Catalog.nextLyricsSource()
         Keys.onReturnPressed: Catalog.nextLyricsSource()
         Keys.onSpacePressed: Catalog.nextLyricsSource()
@@ -150,7 +150,7 @@ Row {
         icon: Theme.iconPlus
         iconSize: 14
         foreground: root.tone
-        label: "Atrasar la letra medio segundo"
+        label: Theme.t("Atrasar la letra medio segundo")
         onClicked: root.change(0.5)
     }
 }

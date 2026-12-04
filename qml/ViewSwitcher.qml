@@ -19,28 +19,28 @@ Glass {
 
         IconButton {
             icon: Theme.iconLomos
-            label: "Vista Lomos"
+            label: Theme.t("Vista Lomos")
             active: root.view === "lomos"
             onClicked: root.picked("lomos")
         }
 
         IconButton {
             icon: Theme.iconMesa
-            label: "Vista Mesa de luz"
+            label: Theme.t("Vista Mesa de luz")
             active: root.view === "mesa"
             onClicked: root.picked("mesa")
         }
 
         IconButton {
             icon: Theme.iconCubeta
-            label: "Vista Cubeta"
+            label: Theme.t("Vista Cubeta")
             active: root.view === "cubeta"
             onClicked: root.picked("cubeta")
         }
 
         IconButton {
             icon: Theme.iconMuro
-            label: "Vista Muro"
+            label: Theme.t("Vista Muro")
             active: root.view === "muro"
             onClicked: root.picked("muro")
         }

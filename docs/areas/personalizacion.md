@@ -2,9 +2,9 @@
 area: personalizacion
 titulo: Opciones, skins y aspecto
 resumen: Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente.
-archivos: [src/settings.rs, src/tintes.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json]
-opciones: [ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma]
-adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29]
+archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json]
+opciones: [idioma, ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma]
+adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31]
 ---
 
 # Opciones, skins y aspecto
@@ -14,6 +14,11 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
 
 ## Qué hace
 
+- **Idiomas de interfaz (`idioma`)** ([ADR-31](../decisions/ADR-31-internacionalizacion-unificada.md)):
+  español (`es`, por defecto), inglés (`en`) y japonés (`ja`), con cambio en caliente sin reiniciar.
+  Los diccionarios `i18n/en.json` e `i18n/ja.json` van incrustados en `src/i18n.rs` (coste cero en
+  español). `AppSettings.traducciones(idioma)` entrega el JSON a `Theme.qml` (`Theme.lang`,
+  `Theme.t`, `Theme.tf`) y `i18n::t`/`i18n::tf` traducen los avisos de Rust.
 - **Skins**: Vidrio, Medianoche, Grafito y Neón incluidas, más las del usuario en
   `<config>/musicplayer/skins/` (archivo JSON o carpeta con imagen de fondo). Cambiar de skin no
   necesita reiniciar.
@@ -201,8 +206,9 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 | Archivo | Contenido |
 |---|---|
-| `src/settings.rs` | Singleton `AppSettings`: vistas, skin, mascota, opciones; skins incluidas y del usuario |
-| `qml/Theme.qml` | Tokens visuales: colores de la skin, medidas comunes (letra, margen, radios), opciones de aspecto, iconos, `renderEpoch` |
+| `src/settings.rs` | Singleton `AppSettings`: vistas, skin, mascota, opciones y traducciones; skins incluidas y del usuario |
+| `src/i18n.rs` | Internacionalización (`es`, `en`, `ja`) compartida entre QML y Rust con `i18n/en.json` e `i18n/ja.json` |
+| `qml/Theme.qml` | Tokens visuales, idioma (`lang`, `t`, `tf`), colores de la skin, medidas comunes (letra, margen, radios), opciones de aspecto, iconos, `renderEpoch` |
 | `qml/SettingsSheet.qml` | Hoja de Opciones |
 | `qml/Ambient.qml` | Modo ambiente |
 | `qml/TintProbe.qml` | Color dominante de una carátula |
@@ -218,6 +224,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | Concepto | Símbolo |
 |---|---|
 | Leer y guardar una opción | [`opcion`](../../src/settings.rs), [`set_opcion`](../../src/settings.rs) |
+| Diccionarios de idioma y traducción | [`catalog_json`](../../src/i18n.rs), [`set_lang`](../../src/i18n.rs), [`traducciones`](../../src/settings.rs), [`translations`](../../qml/Theme.qml) |
 | Vistas fijas por sección | [`FIXED_VIEWS`](../../src/settings.rs) |
 | Caché de tintes de carátula | [`guardar`](../../src/tintes.rs), [`normalizar_clave`](../../src/tintes.rs), [`TOPE`](../../src/tintes.rs) |
 | Skins incluidas | [`BUILTIN_SKINS`](../../src/settings.rs) |
@@ -257,7 +264,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, rediseño de `SettingsSheet.qml` según Propuesta A («Esencial + Avanzado»): 6 categorías laterales (`Letra` separada de `Apariencia`), buscador instantáneo global en la cabecera, acordeones «Avanzado» por categoría y «Ajustes del decorado» plegado por defecto, Sonando y Zen reunidos en `Vistas`, y ancho de segmentos ajustado; capturas `--settings-cat vistas|apariencia|letra` revisadas ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-04, soporte completo de idiomas (`es`, `en`, `ja`) en `src/i18n.rs`, `i18n/{en,ja}.json`, `Theme.qml` y `SettingsSheet.qml` ([ADR-31](../decisions/ADR-31-internacionalizacion-unificada.md)); compilación release con `-D warnings`, pruebas de paridad y cobertura de traducciones en `cargo test`, y capturas `--set idioma en|ja` revisadas a ojo ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta` y
   `preferencias_antiguas_sin_decorado` en `cargo test`; capturas con `--settings-cat`;
   `--set clave valor` cambia una opción en marcha y la línea `opciones:` dice si se aplicó.

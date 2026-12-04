@@ -24,7 +24,7 @@ Window {
     height: 112
     flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
-    title: "Mini reproductor"
+    title: Theme.t("Mini reproductor")
 
     Rectangle {
         id: card
@@ -69,7 +69,7 @@ Window {
 
             Text {
                 width: parent.width - 36
-                text: Player.title !== "" ? Player.title : "Nada sonando"
+                text: Player.title !== "" ? Player.title : Theme.t("Nada sonando")
                 color: Theme.text
                 font.pixelSize: Theme.fontBase
                 font.weight: Font.DemiBold
@@ -89,7 +89,7 @@ Window {
 
                 IconButton {
                     icon: Theme.iconPrevious
-                    label: "Anterior"
+                    label: Theme.t("Anterior")
                     filled: true
                     iconSize: 18
                     onClicked: Player.previous()
@@ -97,7 +97,7 @@ Window {
 
                 IconButton {
                     icon: Player.playing ? Theme.iconPause : Theme.iconPlay
-                    label: Player.playing ? "Pausa" : "Reproducir"
+                    label: Player.playing ? Theme.t("Pausa") : Theme.t("Reproducir")
                     filled: true
                     active: true
                     iconSize: 18
@@ -106,7 +106,7 @@ Window {
 
                 IconButton {
                     icon: Theme.iconNext
-                    label: "Siguiente"
+                    label: Theme.t("Siguiente")
                     filled: true
                     iconSize: 18
                     onClicked: Player.next()
@@ -142,7 +142,7 @@ Window {
             anchors.rightMargin: 6
             y: 6
             icon: Theme.iconExpand
-            label: "Volver a la ventana completa"
+            label: Theme.t("Volver a la ventana completa")
             iconSize: 16
             onClicked: mini.restore()
         }

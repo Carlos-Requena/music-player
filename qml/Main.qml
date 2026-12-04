@@ -211,7 +211,7 @@ Window {
     minimumHeight: 720
     visible: true
     color: Theme.ground
-    title: "Reproductor de música"
+    title: Theme.t("Reproductor de música")
 
     Component.onCompleted: {
         Library.load()
@@ -629,7 +629,7 @@ Window {
             width: win.stageWidth - 2 * Theme.margin
             height: visible ? 36 : 0
             verticalAlignment: Text.AlignVCenter
-            text: "Resultados de «" + win.lastQuery + "»"
+            text: Theme.tf("Resultados de «{0}»", win.lastQuery)
             color: Theme.text
             font.pixelSize: Theme.fontHeading
             font.weight: Font.Bold
@@ -653,13 +653,13 @@ Window {
             width: Math.min(480, win.stageWidth - 2 * Theme.margin)
             icon: needsLogin ? Theme.iconAccount : win.section === "buscar" && !Library.searching ? Theme.iconSearch : ""
             text: needsLogin
-                ? "Inicia sesión para ver " + Catalog.ownLabel(win.section) + "."
+                ? Theme.tf("Inicia sesión para ver {0}.", Catalog.ownLabel(win.section))
                 : win.section === "playlists" && Catalog.categoria !== "" && Catalog.playlists.length > 0
-                ? "«" + Catalog.categoria + "» está vacía. En «Todas», haz clic derecho en una playlist y elige «Añadir a " + Catalog.categoria + "»."
-                : Library.loading || Library.searching ? "Cargando…"
+                ? Theme.tf("«{0}» está vacía. En «Todas», haz clic derecho en una playlist y elige «Añadir a {0}».", Catalog.categoria)
+                : Library.loading || Library.searching ? Theme.t("Cargando…")
                 : Library.error !== "" ? Library.error
-                : "No hay nada que mostrar aquí."
-            action: needsLogin ? "Iniciar sesión" : ""
+                : Theme.t("No hay nada que mostrar aquí.")
+            action: needsLogin ? Theme.t("Iniciar sesión") : ""
             actionIcon: Theme.iconAccount
             onTriggered: {
                 settingsSheet.category = "cuenta"
@@ -691,7 +691,7 @@ Window {
         x: win.stageX + Theme.margin
         y: 20
         icon: Theme.iconSettings
-        label: "Opciones de apariencia"
+        label: Theme.t("Opciones")
         solid: true
         onClicked: win.settingsOpen = true
     }
@@ -747,8 +747,8 @@ Window {
         id: coverDialogLoader
         active: false
         sourceComponent: FileDialog {
-            title: "Portada de «" + (win.coverTarget ? win.coverTarget.title : "") + "»"
-            nameFilters: ["Imágenes (*.jpg *.jpeg *.png)"]
+            title: Theme.tf("Portada de «{0}»", win.coverTarget ? win.coverTarget.title : "")
+            nameFilters: [Theme.t("Imágenes (*.jpg *.jpeg *.png)")]
             onAccepted: coverCheck.source = selectedFile
             onRejected: coverDialogLoader.active = false
         }
@@ -770,11 +770,11 @@ Window {
             if (!target)
                 return
             if (status === Image.Error)
-                toastStack.show("No se pudo abrir la imagen.", "portada", true)
+                toastStack.show(Theme.t("No se pudo abrir la imagen."), "portada", true)
             else if (small)
-                toastStack.show("La imagen es pequeña: YouTube pide al menos 360 × 360 píxeles.", "portada", true)
+                toastStack.show(Theme.t("La imagen es pequeña: YouTube pide al menos 360 × 360 píxeles."), "portada", true)
             else {
-                toastStack.show("Subiendo la portada de «" + target.title + "»…", "portada", false)
+                toastStack.show(Theme.tf("Subiendo la portada de «{0}»…", target.title), "portada", false)
                 win.coverFiles[target.playlistId] = file.toString()
                 Library.setPlaylistCover(target.playlistId, file.toString())
             }
@@ -787,7 +787,7 @@ Window {
         function onPortadaLista(playlistId, error) {
             if (error === "") {
                 Catalog.setPortada(playlistId, win.coverFiles[playlistId])
-                toastStack.show("Portada cambiada en tu cuenta de YouTube Music", "portada", false)
+                toastStack.show(Theme.t("Portada cambiada en tu cuenta de YouTube Music"), "portada", false)
             } else {
                 toastStack.show(error, "portada", true)
             }
@@ -800,7 +800,7 @@ Window {
         x: win.stageX + win.stageWidth - Theme.margin - width
         y: 20
         icon: Theme.iconAccount
-        label: Account.signedIn ? "Cuenta: " + Account.name : "Iniciar sesión"
+        label: Account.signedIn ? Theme.tf("Cuenta: {0}", Account.name) : Theme.t("Iniciar sesión")
         solid: true
         active: Account.signedIn
         onClicked: win.settingsOpen = true
@@ -828,7 +828,7 @@ Window {
         target: Historia
         function onTracksReady(titulo, tracksJson) {
             Player.playTracks(tracksJson, 0, false)
-            toastStack.show(titulo !== "" ? "Reproduciendo «" + titulo + "»" : "Reproduciendo selección de Historia", "historia", false)
+            toastStack.show(titulo !== "" ? Theme.tf("Reproduciendo «{0}»", titulo) : Theme.t("Reproduciendo selección de Historia"), "historia", false)
         }
         function onAviso(mensaje, esError) {
             toastStack.show(mensaje, "historia", esError)

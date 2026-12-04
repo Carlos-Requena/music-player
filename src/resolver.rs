@@ -339,14 +339,14 @@ fn run_ytdlp(video_id: &str) -> Result<String, String> {
     fast_or_ytdlp(video_id).map(|(url, from_ytdlp)| if from_ytdlp { format!("lavf://{url}") } else { url })
 }
 
-/// Traduce un error técnico de resolución o `yt-dlp` a un aviso breve y accionable en español.
+/// Traduce un error técnico de resolución o `yt-dlp` a un aviso breve y accionable en el idioma activo.
 pub fn user_error(raw: &str, signed_in: bool) -> String {
     if raw == NEEDS_SESSION {
-        return "YouTube solo deja escuchar esta canción con tu cuenta. Inicia sesión en Opciones › Cuenta.".to_owned();
+        return crate::i18n::t("YouTube solo deja escuchar esta canción con tu cuenta. Inicia sesión en Opciones › Cuenta.");
     }
     let lower = raw.to_lowercase();
     if lower.contains("no se encuentra yt-dlp") {
-        return "No se encuentra yt-dlp para reproducir esta pista.".to_owned();
+        return crate::i18n::t("No se encuentra yt-dlp para reproducir esta pista.");
     }
     if signed_in
         && (lower.contains("cookies are no longer valid")
@@ -354,10 +354,10 @@ pub fn user_error(raw: &str, signed_in: bool) -> String {
             || lower.contains("login_required")
             || lower.contains("http error 401"))
     {
-        return "Tu sesión de YouTube Music puede haber caducado o YouTube pide verificarla. Vuelve a iniciar sesión en Opciones › Cuenta.".to_owned();
+        return crate::i18n::t("Tu sesión de YouTube Music puede haber caducado o YouTube pide verificarla. Vuelve a iniciar sesión en Opciones › Cuenta.");
     }
     if lower.contains("sign in to confirm") || lower.contains("not a bot") {
-        return "YouTube pidió verificación temporal en esta red. Espera unos minutos o inicia sesión en Opciones › Cuenta.".to_owned();
+        return crate::i18n::t("YouTube pidió verificación temporal en esta red. Espera unos minutos o inicia sesión en Opciones › Cuenta.");
     }
     if lower.contains("requested format is not available")
         || lower.contains("http error 403")
@@ -365,9 +365,9 @@ pub fn user_error(raw: &str, signed_in: bool) -> String {
         || lower.contains("nsig")
         || lower.contains("signature")
     {
-        return "YouTube rechazó la descarga de audio. Puede que haga falta actualizar yt-dlp o esperar unos minutos.".to_owned();
+        return crate::i18n::t("YouTube rechazó la descarga de audio. Puede que haga falta actualizar yt-dlp o esperar unos minutos.");
     }
-    "No se pudo reproducir esta pista.".to_owned()
+    crate::i18n::t("No se pudo reproducir esta pista.")
 }
 
 /// Marca de error: YouTube solo da esta pista con la sesión iniciada.
