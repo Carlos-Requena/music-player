@@ -5,6 +5,24 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · App de macOS para distribuir: QtMultimedia dentro y compilación como en Actions
+
+- **Cambio:** `crear-app-macos.sh` completa tras `macdeployqt` los frameworks de Qt que este no
+  encuentra (`completar_qt`: QtMultimedia, QtMultimediaQuick, QtConcurrent), copia el backend
+  `PlugIns/multimedia/libdarwinmediaplugin.dylib`, quita QtQuick.Timeline (no se usa) y se para si
+  queda algún framework de Qt sin copiar. Las variables junto a «…» o «»» van con llaves.
+- **Cómo:** `LC_ALL=C LANG=C scripts/crear-app-macos.sh --distribuible` en el M4 Pro (como en el
+  ejecutor de GitHub); la misma prueba en cuarentena con `env -i` de la entrada anterior; y un
+  programa mínimo dentro de `Contents/MacOS` que abre con `dlopen` los plugins
+  `PlugIns/quick/libquickmultimediaplugin.dylib` y `PlugIns/multimedia/libdarwinmediaplugin.dylib`
+  con `DYLD_PRINT_LIBRARIES=1`.
+- **Resultado:** `.dmg` de 179 MB (app de 438 MB), firma estricta correcta; los dos plugins cargan
+  y ninguna biblioteca viene de `/opt/homebrew`; residente 3,1 s, `sonando true` sin error,
+  arranque de pista 297 ms. El `.dmg` anterior no llevaba QtMultimedia: la carátula animada no
+  habría funcionado.
+- **No verificado:** la carátula animada reproduciéndose de verdad desde el `.dmg`; el `.dmg` de
+  GitHub Actions (macOS 15).
+
 ## 2026-12-04 · App de macOS para distribuir: mpv de la app y cuarentena
 
 - **Cambio:** `audio::search_path` pone delante `Contents/Helpers/bin` y el mpv oficial de

@@ -35,7 +35,7 @@ else
 fi
 for programa in "${NECESARIOS[@]}"; do
     if ! command -v "$programa" >/dev/null 2>&1; then
-        echo "Falta «$programa». Instala las dependencias (ver COMPILAR.md):" >&2
+        echo "Falta «${programa}». Instala las dependencias (ver COMPILAR.md):" >&2
         echo "  brew install rust qtbase qtdeclarative qtmultimedia qtshadertools mpv yt-dlp deno" >&2
         exit 1
     fi
@@ -72,15 +72,75 @@ cat > "$APP/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
+# Deja dentro de Contents/Frameworks cada framework de Qt que enlace algo de la app, con la
+# referencia apuntando ahí. Repite hasta que no cambie nada: un framework copiado trae los suyos.
+qt_pendientes() {
+    # Imprime «archivo<TAB>dependencia» de cada referencia a un framework de Qt que no está en la
+    # app o que apunta a Homebrew.
+    local fw="$APP/Contents/Frameworks" archivo dep nombre propio
+    find "$APP/Contents/MacOS" "$fw" "$APP/Contents/PlugIns" "$APP/Contents/Resources/qml" \
+        -type f \( -perm -u+x -o -name "*.dylib" \
+        -o \( -path "*.framework/Versions/*/*" ! -path "*/Resources/*" \) \) 2>/dev/null | while IFS= read -r archivo; do
+        file -b "$archivo" | grep -q "Mach-O" || continue
+        # otool -L también lista el nombre propio de una biblioteca (LC_ID_DYLIB): no cuenta.
+        propio=$(otool -D "$archivo" | tail -n +2)
+        otool -L "$archivo" | tail -n +2 | awk '{print $1}' | grep -vxF "${propio:-//}" \
+            | grep -E '^(@rpath|/opt/homebrew|/usr/local)/.*Qt[A-Za-z0-9]*\.framework/' \
+            | while IFS= read -r dep; do
+                nombre=$(printf '%s\n' "$dep" | sed -E 's|.*/(Qt[A-Za-z0-9]*)\.framework/.*|\1|')
+                case "$dep" in
+                    @rpath/*) [ -d "$fw/${nombre}.framework" ] && continue ;;
+                esac
+                printf '%s\t%s\t%s\n' "$archivo" "$dep" "$nombre"
+            done
+    done
+    return 0  # con pipefail, un grep sin resultados no es un error
+}
+
+completar_qt() {
+    local fw="$APP/Contents/Frameworks" archivo dep nombre origen lista vueltas=0
+    while lista=$(qt_pendientes) && [ -n "$lista" ]; do
+        vueltas=$((vueltas + 1))
+        [ "$vueltas" -le 10 ] || { echo "completar_qt no termina:" >&2; echo "$lista" >&2; exit 1; }
+        while IFS=$'\t' read -r archivo dep nombre; do
+            if [ ! -d "$fw/${nombre}.framework" ]; then
+                origen="$(brew --prefix)/lib/${nombre}.framework"
+                [ -d "$origen" ] || { echo "No encuentro ${nombre}.framework" >&2; exit 1; }
+                ditto "$(cd -P "$origen" && pwd)" "$fw/${nombre}.framework"
+                find "$fw/${nombre}.framework" -name Headers -prune -exec rm -rf {} +
+                chmod -R u+w "$fw/${nombre}.framework"
+                install_name_tool -id "@rpath/${nombre}.framework/Versions/A/${nombre}" \
+                    "$fw/${nombre}.framework/Versions/A/${nombre}" 2>/dev/null
+                echo "  copiado ${nombre}.framework"
+            fi
+            install_name_tool -change "$dep" \
+                "@executable_path/../Frameworks/${nombre}.framework/Versions/A/${nombre}" \
+                "$archivo" 2>/dev/null
+        done <<< "$lista"
+    done
+}
+
 if [ "$INDEPENDIENTE" = 1 ]; then
     echo "› Copiando Qt dentro de la app (macdeployqt)…"
-    # Algunos módulos QML de Homebrew enlazan QtSvg, que vive fuera de qtbase.
+    # Cada módulo de Qt de Homebrew vive en su fórmula, y macdeployqt no siempre encuentra los de
+    # otra fórmula que enlaza un plugin QML (QtMultimedia, el de la carátula animada): resuelve su
+    # «@rpath» desde una ruta equivocada. completar_qt copia después lo que falte.
     LIBS=()
-    for formula in qtsvg qtdeclarative qtmultimedia qtbase; do
+    for formula in qtbase qtdeclarative qtsvg qtmultimedia; do
         prefijo=$(brew --prefix "$formula" 2>/dev/null || true)
         [ -n "$prefijo" ] && [ -d "$prefijo/lib" ] && LIBS+=("-libpath=$prefijo/lib")
     done
     macdeployqt "$APP" -qmldir=qml -always-overwrite "${LIBS[@]}"
+    # La app no usa QtQuick.Timeline (macdeployqt lo arrastra con QtQuick).
+    rm -f "$APP"/Contents/PlugIns/quick/libqtquicktimeline*
+    rm -rf "$APP/Contents/Resources/qml/QtQuick/Timeline"
+    # El backend de QtMultimedia en macOS (AVFoundation, sin ffmpeg).
+    MULTIMEDIA="$(brew --prefix qtmultimedia 2>/dev/null)/share/qt/plugins/multimedia"
+    if [ -d "$MULTIMEDIA" ]; then
+        mkdir -p "$APP/Contents/PlugIns/multimedia"
+        cp -f "$MULTIMEDIA"/*.dylib "$APP/Contents/PlugIns/multimedia/"
+    fi
+    completar_qt
 fi
 
 # --- App distribuible: mpv, yt-dlp (con su Python) y deno en Contents/Helpers ------------------
@@ -113,7 +173,7 @@ descargar() {
     read -r id nombre url <<<"$datos"
     destino="$DESCARGAS/$id-$nombre"
     if [ ! -f "$destino" ]; then
-        echo "  descargando $nombre…" >&2
+        echo "  descargando ${nombre}…" >&2
         curl -fsSL -o "$destino.parcial" "$url"
         mv "$destino.parcial" "$destino"
     fi
@@ -208,6 +268,13 @@ fi
 
 if [ "$DISTRIBUIBLE" = 1 ]; then
     codesign --verify --deep --strict "$APP"
+    # Ningún framework de Qt enlazado que falte en la app (macdeployqt no avisa con un error).
+    PENDIENTES=$(qt_pendientes)
+    if [ -n "$PENDIENTES" ]; then
+        echo "Faltan frameworks de Qt en la app:" >&2
+        echo "$PENDIENTES" >&2
+        exit 1
+    fi
     # Solo las dependencias (LC_LOAD_DYLIB…): el nombre propio de cada biblioteca copiada
     # (LC_ID_DYLIB) puede seguir diciendo /opt/homebrew sin que importe al ejecutarse.
     FUERA=$(find "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/PlugIns" -type f \
@@ -220,7 +287,7 @@ if [ "$DISTRIBUIBLE" = 1 ]; then
         exit 1
     fi
     DMG="target/Reproductor-$VERSION-macos-arm64.dmg"
-    echo "› Creando $DMG…"
+    echo "› Creando ${DMG}…"
     DISCO="target/macos/disco"
     rm -rf "$DISCO" "$DMG"
     mkdir -p "$DISCO"
@@ -237,7 +304,7 @@ EOF
     hdiutil create -quiet -volname "Reproductor de música" -srcfolder "$DISCO" -fs APFS -format ULMO "$DMG"
     echo "Listo: $DMG ($(du -h "$DMG" | cut -f1 | tr -d ' '); la app ocupa $(du -sh "$APP" | cut -f1 | tr -d ' '))"
 elif [ "$INSTALAR" = 1 ]; then
-    echo "› Instalando en $DESTINO…"
+    echo "› Instalando en ${DESTINO}…"
     mkdir -p "$DESTINO"
     rm -rf "$DESTINO/Reproductor.app"
     ditto "$APP" "$DESTINO/Reproductor.app"
