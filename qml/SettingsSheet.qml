@@ -28,24 +28,109 @@ Item {
 
     // Categoría que se ve (se recuerda mientras la app sigue abierta).
     property string category: "cuenta"
+    // Búsqueda instantánea sobre todas las opciones (esenciales y avanzadas).
+    property string searchQuery: ""
+    readonly property bool searchActive: searchQuery.trim() !== ""
+    // Acordeones «Avanzado» abiertos por categoría (y ajustes finos del decorado).
+    property var advancedOpen: ({})
+    property bool decorDetailsOpen: false
     readonly property var categories: [
         { id: "cuenta", label: "Cuenta", icon: Theme.iconAccount },
         { id: "reproduccion", label: "Reproducción", icon: Theme.iconPlay },
         { id: "apariencia", label: "Apariencia", icon: Theme.iconImage },
         { id: "vistas", label: "Vistas", icon: Theme.iconMuro },
+        { id: "letra", label: "Letra", icon: Theme.iconLyrics },
         { id: "plugins", label: "Plugins", icon: Theme.iconPlug }
     ]
-    onCategoryChanged: settingsFlick.contentY = 0
+    readonly property var categoryLabels: ({
+        reproduccion: "Reproducción",
+        apariencia: "Apariencia",
+        decorado: "Decorado",
+        vistas: "Vistas",
+        letra: "Letra"
+    })
+    onCategoryChanged: {
+        settingsFlick.contentY = 0
+        if (searchActive)
+            clearSearch()
+    }
+    onOpenChanged: if (!open) clearSearch()
+
+    function clearSearch() {
+        searchQuery = ""
+        if (searchInput.text !== "")
+            searchInput.text = ""
+    }
+
+    function handleEscape() {
+        if (searchActive)
+            clearSearch()
+        else
+            root.closed()
+    }
+
+    function isAdvancedOpen(cat) {
+        return advancedOpen[cat] === true
+    }
+
+    function toggleAdvanced(cat) {
+        const copy = Object.assign({}, advancedOpen)
+        copy[cat] = !copy[cat]
+        advancedOpen = copy
+    }
+
+    function normalizeSearch(text) {
+        return (text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    }
+
+    function matchesSearch(row, needle) {
+        if (needle === "")
+            return false
+        if (normalizeSearch(row.label).indexOf(needle) >= 0)
+            return true
+        if (normalizeSearch(row.hint || "").indexOf(needle) >= 0)
+            return true
+        if (normalizeSearch(row.key).indexOf(needle) >= 0)
+            return true
+        if (normalizeSearch(categoryLabels[row.cat] || row.cat).indexOf(needle) >= 0)
+            return true
+        if (row.options) {
+            for (const opt of row.options)
+                if (normalizeSearch(opt.label).indexOf(needle) >= 0)
+                    return true
+        }
+        return false
+    }
+
+    readonly property var searchMatches: {
+        const needle = normalizeSearch(searchQuery.trim())
+        if (needle === "")
+            return []
+        return optionRows.filter(row => matchesSearch(row, needle))
+    }
+
+    function hasModifiedAdvanced(rows, revision) {
+        for (const row of rows) {
+            const val = AppSettings.opcion(row.key, revision)
+            if (val !== "" && val !== row.fallback)
+                return true
+        }
+        return false
+    }
 
     function stepCategory(delta) {
         const at = categories.findIndex(c => c.id === category)
         category = categories[Math.max(0, Math.min(categories.length - 1, at + delta))].id
     }
 
-    // Opciones sueltas (`AppSettings.opcion`), cada una en su categoría.
+    // Opciones sueltas (`AppSettings.opcion`), cada una en su categoría. Las marcadas `advanced: true`
+    // se agrupan en el bloque plegable «Avanzado» de su categoría (siempre accesibles al buscar).
     readonly property var optionRows: [
         { cat: "reproduccion", key: "calidad", label: "Calidad del audio", hint: "Premium (256 kbps) necesita sesión y suscripción.", fallback: "alta",
           options: [{ id: "alta", label: "Alta · 160 kbps" }, { id: "premium", label: "Premium · 256 kbps" }] },
+        { cat: "reproduccion", key: "clic", label: "Clic en una canción",
+          hint: "En el Muro, el detalle, la cola y la temporal. Doble clic: un clic elige y el doble abre o hace sonar. Un clic: abre o suena al momento, y el nombre de lo que está bajo el ratón sale abajo.",
+          fallback: "doble", options: [{ id: "doble", label: "Doble clic" }, { id: "uno", label: "Un clic" }] },
         { cat: "reproduccion", key: "historial", label: "Registrar en YouTube Music",
           hint: "Con sesión, lo que escuchas cuenta como reproducción: entra en tu historial y tus recomendaciones, y suma para el artista. No retrasa el arranque. YouTube puede pausar otro dispositivo que suene a la vez con tu cuenta.",
           fallback: "si", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] },
@@ -54,48 +139,35 @@ Item {
           fallback: "", options: [{ id: "", label: "Sí" }, { id: "no", label: "No" }] },
         { cat: "reproduccion", key: "historiaCarpeta", label: "Carpeta compartida de historia",
           hint: "Carpeta de Google Drive, iCloud, OneDrive o Syncthing donde compartir los diarios entre tus equipos. El índice SQLite se queda siempre en local.",
-          kind: "folder", fallback: "", options: [] },
-        { cat: "reproduccion", key: "clic", label: "Clic en una canción",
-          hint: "En el Muro, el detalle, la cola y la temporal. Doble clic: un clic elige y el doble abre o hace sonar. Un clic: abre o suena al momento, y el nombre de lo que está bajo el ratón sale abajo.",
-          fallback: "doble", options: [{ id: "doble", label: "Doble clic" }, { id: "uno", label: "Un clic" }] },
+          kind: "folder", fallback: "", options: [], advanced: true },
         { cat: "reproduccion", key: "ytdlp", label: "yt-dlp residente", hint: "Suena ~1 s antes; ocupa ~120 MB mientras navegas.", fallback: "si",
-          options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] },
+          options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }], advanced: true },
+
         { cat: "apariencia", key: "ambiente", label: "Modo ambiente",
           hint: "Suave y Tenue: un solo color; Tenue, apenas un velo. Plano: un color sólido, sin degradados (para pantallas antiguas). Fluido: la carátula desenfocada como fondo.",
           fallback: "si",
           options: [{ id: "si", label: "Vivo" }, { id: "suave", label: "Suave" }, { id: "tenue", label: "Tenue" }, { id: "plano", label: "Plano" }, { id: "fluido", label: "Fluido" }, { id: "no", label: "No" }] },
-        { cat: "apariencia", key: "ambienteMovimiento", label: "Movimiento del ambiente",
-          hint: "Los focos pasean despacio mientras suena. Gasta ~5 % de CPU y unos 100 MB más de memoria; en Plano no se mueve.",
-          fallback: "no", options: [{ id: "no", label: "No" }, { id: "sonando", label: "En Sonando" }, { id: "siempre", label: "Siempre" }] },
-        { cat: "apariencia", key: "caratulaCalidad", label: "Carátula de «Sonando»",
-          hint: "Máxima: al tamaño que ocupa en pantalla (hasta 2400 px); tarda hasta un segundo más la primera vez y usa más memoria. Alta: 1200 px.",
-          fallback: "maxima", options: [{ id: "maxima", label: "Máxima" }, { id: "alta", label: "Alta" }] },
-        { cat: "apariencia", key: "zenRespiracion", label: "Respiración en Zen",
-          hint: "Cuánto respira la carátula en el modo Zen. Suave es leve y ambiental; Marcada se nota más; No la deja quieta.",
-          fallback: "suave", options: [{ id: "suave", label: "Suave" }, { id: "marcada", label: "Marcada" }, { id: "no", label: "No" }] },
-        { cat: "apariencia", key: "zenRitmo", label: "Ritmo de la respiración",
-          hint: "Con la música: más amplia y algo más rápida en los pasajes fuertes (mpv mide el nivel solo mientras respira). Pausado: siempre igual, lenta.",
-          fallback: "musica", options: [{ id: "musica", label: "Con la música" }, { id: "pausado", label: "Pausado" }] },
-        { cat: "apariencia", key: "caratulaAnimada", label: "Carátula animada",
-          hint: "En «Sonando», el vídeo de la carátula de Apple Music si el álbum lo tiene (se busca en Apple y se guarda, unos 6 MB por álbum). Necesita ffmpeg; con el vídeo a la vista, unos 10–15 MB y ~17 % de CPU más.",
-          fallback: "no", options: [{ id: "no", label: "No" }, { id: "si", label: "Sí" }] },
-        { cat: "apariencia", key: "desenfoque", label: "Desenfoque", hint: "Desactivarlo ahorra memoria y batería.", fallback: "si",
-          options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] },
-        { cat: "apariencia", key: "movimiento", label: "Movimiento",
-          hint: "Reducido desactiva escalas, desplazamientos y cascadas en toda la interfaz.",
-          fallback: "normal", options: [{ id: "normal", label: "Normal" }, { id: "reducido", label: "Reducido" }] },
-        { cat: "apariencia", key: "rioFlujo", label: "Flujo del Río Cromático",
-          hint: "Continuo: la corriente fluye despacio mientras miras la línea temporal de Historia (aislado del vidrio de la barra). Solo al interactuar: 0 % de CPU en reposo; se detiene al soltar.",
-          fallback: "continuo", options: [{ id: "continuo", label: "Continuo" }, { id: "no", label: "Solo al interactuar" }] },
-        { cat: "apariencia", key: "esquinas", label: "Esquinas de las carátulas",
-          hint: "Redondeadas: con el radio de la skin. Los artistas van siempre en círculo.",
-          fallback: "redondeadas", options: [{ id: "redondeadas", label: "Redondeadas" }, { id: "cuadradas", label: "Cuadradas" }] },
         { cat: "apariencia", key: "barra", label: "Barra de reproducción",
           hint: "Clásica: la posición bajo los botones. Compacta: más baja, la posición arriba.",
           fallback: "islas", options: [{ id: "islas", label: "Islas" }, { id: "clasica", label: "Clásica" }, { id: "compacta", label: "Compacta" }] },
+        { cat: "apariencia", key: "esquinas", label: "Esquinas de las carátulas",
+          hint: "Redondeadas: con el radio de la skin. Los artistas van siempre en círculo.",
+          fallback: "redondeadas", options: [{ id: "redondeadas", label: "Redondeadas" }, { id: "cuadradas", label: "Cuadradas" }] },
+        { cat: "apariencia", key: "desenfoque", label: "Desenfoque", hint: "Desactivarlo ahorra memoria y batería.", fallback: "si",
+          options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] },
+        { cat: "apariencia", key: "ambienteMovimiento", label: "Movimiento del ambiente",
+          hint: "Los focos pasean despacio mientras suena. Gasta ~5 % de CPU y unos 100 MB más de memoria; en Plano no se mueve.",
+          fallback: "no", options: [{ id: "no", label: "No" }, { id: "sonando", label: "En Sonando" }, { id: "siempre", label: "Siempre" }], advanced: true },
+        { cat: "apariencia", key: "movimiento", label: "Movimiento",
+          hint: "Reducido desactiva escalas, desplazamientos y cascadas en toda la interfaz.",
+          fallback: "normal", options: [{ id: "normal", label: "Normal" }, { id: "reducido", label: "Reducido" }], advanced: true },
+        { cat: "apariencia", key: "rioFlujo", label: "Flujo del Río Cromático",
+          hint: "Continuo: la corriente fluye despacio mientras miras la línea temporal de Historia (aislado del vidrio de la barra). Solo al interactuar: 0 % de CPU en reposo; se detiene al soltar.",
+          fallback: "continuo", options: [{ id: "continuo", label: "Continuo" }, { id: "no", label: "Solo al interactuar" }], advanced: true },
         { cat: "apariencia", key: "mascotaContenido", label: "Mascota sobre el contenido",
           hint: "Se aparta: al acercar el ratón se agacha tras la barra y solo asoma la cabeza, que se puede seguir pinchando. Asomada: siempre así. De pie: siempre entera (tapa la esquina inferior izquierda).",
-          fallback: "aparta", options: [{ id: "aparta", label: "Se aparta" }, { id: "asomada", label: "Asomada" }, { id: "pie", label: "De pie" }] },
+          fallback: "aparta", options: [{ id: "aparta", label: "Se aparta" }, { id: "asomada", label: "Asomada" }, { id: "pie", label: "De pie" }], advanced: true },
+
         { cat: "decorado", key: "decoradoSitios", label: "Dónde se ve",
           hint: "Discreto: vacíos, arranque, búsqueda, fin del Muro e Historia. Equilibrado: además «Sonando», escucha tranquila, panel, detalle, Inspeccionar, guardar y esta hoja. En toda la app: también Lomos, Cubeta, el mini y tenue detrás del contenido. Personalizado: cada zona a mano. Quieto: no gasta CPU.",
           fallback: "equilibrado", options: [{ id: "discreto", label: "Discreto" }, { id: "equilibrado", label: "Equilibrado" }, { id: "todo", label: "En toda la app" }, { id: "personal", label: "Personalizado" }] },
@@ -117,52 +189,66 @@ Item {
         { cat: "decorado", key: "prisma", label: "Detalles prismáticos",
           hint: "Barra de progreso, «Me gusta», foco, pestañas, avisos, tirador y más con el degradado iridiscente de la llama, quieto. Con decorado: solo si el elegido trae sus colores «prisma».",
           fallback: "decorado", options: [{ id: "no", label: "No" }, { id: "decorado", label: "Con decorado" }, { id: "siempre", label: "Siempre" }] },
-        { cat: "apariencia", key: "letraCalidad", label: "Calidad de la letra",
-          hint: "CPU con la letra a la vista: Calidad ~32 %, Equilibrado ~20 %, Bajo ~14 % (como con la cola).",
-          fallback: "equilibrado", options: [{ id: "calidad", label: "Calidad" }, { id: "equilibrado", label: "Equilibrado" }, { id: "bajo", label: "Bajo" }] },
-        { cat: "apariencia", key: "letraOrigen", label: "Origen de la letra",
-          hint: "Automática elige la que trae el tiempo de cada palabra y la duración de la canción. NetEase y Kugou tienen mucho anime. En cada canción se cambia pulsando su nombre, bajo la letra.",
-          fallback: "auto", options: [{ id: "auto", label: "Automática" }, { id: "lrclib", label: "LRCLIB" }, { id: "netease", label: "NetEase" }, { id: "kugou", label: "Kugou" }] },
-        { cat: "apariencia", key: "letraSinTiempos", label: "Letra sin tiempo por palabra",
-          hint: "Cuando la fuente solo da el tiempo de cada línea: iluminarla entera, o estimar el barrido (puede no encajar con la voz).",
-          fallback: "linea", options: [{ id: "linea", label: "Línea entera" }, { id: "estimado", label: "Estimado" }] },
-        { cat: "apariencia", key: "letraTamano", label: "Tamaño de la letra", hint: "El retraso se ajusta en cada canción, bajo su letra.", fallback: "mediana",
-          options: [{ id: "pequena", label: "Pequeña" }, { id: "mediana", label: "Mediana" }, { id: "grande", label: "Grande" }, { id: "enorme", label: "Enorme" }] },
-        { cat: "apariencia", key: "letraFuente", label: "Fuente de la letra", fallback: "sistema",
-          options: [{ id: "sistema", label: "Sistema" }, { id: "serif", label: "Serif" }, { id: "mono", label: "Mono" }] },
-        { cat: "apariencia", key: "letraPeso", label: "Grosor de la letra", fallback: "negrita",
-          options: [{ id: "negrita", label: "Negrita" }, { id: "normal", label: "Normal" }] },
-        { cat: "apariencia", key: "letraAlineacion", label: "Alineación de la letra", fallback: "centro",
-          options: [{ id: "centro", label: "Centrada" }, { id: "izquierda", label: "A la izquierda" }] },
-        { cat: "vistas", key: "panel", label: "Panel de letra y cola", fallback: "derecha",
-          options: [{ id: "izquierda", label: "Izquierda" }, { id: "derecha", label: "Derecha" }] },
-        { cat: "vistas", key: "sonando", label: "Pantalla Sonando", hint: "Grande: carátula sola y letra estrecha. Clásica: con el título y letra ancha.", fallback: "grande",
-          options: [{ id: "grande", label: "Grande" }, { id: "clasica", label: "Clásica" }] },
-        { cat: "vistas", key: "sonandoTitulo", label: "Título en Sonando", hint: "Título y artista bajo la carátula. Automático: solo en la Clásica.", fallback: "auto",
-          options: [{ id: "auto", label: "Automático" }, { id: "si", label: "Siempre" }, { id: "no", label: "Nunca" }] },
-        { cat: "vistas", key: "explorarFuente", label: "Fuente de Explorar",
-          hint: "ListenBrainz: tus listas semanales y recomendaciones (conecta tu cuenta en Plugins). YouTube Music: novedades, listas de éxitos y ánimos.",
-          fallback: "listenbrainz", options: [{ id: "listenbrainz", label: "ListenBrainz" }, { id: "youtube", label: "YouTube Music" }] },
+
         { cat: "vistas", key: "vistaColecciones", label: "Vista de Álbumes y Playlists",
-          hint: "Baldas: pared de hasta tres baldas de lomos con atril a la izquierda (sin tapar ningún disco). Lomos: estantería 3D clásica. Mesa de luz: fotos en perspectiva con regleta.",
-          fallback: "baldas", options: [{ id: "lomos", label: "Lomos" }, { id: "baldas", label: "Baldas" }, { id: "mesa", label: "Mesa de luz" }] },
-        { cat: "vistas", key: "caratulas", label: "Carátulas del Muro", fallback: "medianas",
-          options: [{ id: "pequenas", label: "Pequeñas" }, { id: "medianas", label: "Medianas" }, { id: "grandes", label: "Grandes" }] },
+          hint: "Mesa de luz: fotos en perspectiva con regleta (por defecto). Baldas: pared de hasta tres baldas de lomos con atril a la izquierda. Lomos: estantería 3D clásica.",
+          fallback: "mesa", options: [{ id: "mesa", label: "Mesa de luz" }, { id: "baldas", label: "Baldas" }, { id: "lomos", label: "Lomos" }] },
         { cat: "vistas", key: "detalleAlbum", label: "Detalle de un álbum",
-          hint: "Clásica: carátula a la izquierda y cuadrícula de fichas. Escenario focal: pista elegida al centro con anillo radial y tarjetas vecinas.",
+          hint: "Clásica: carátula a la izquierda y canciones a la derecha. Escenario focal: pista elegida al centro con anillo radial y tarjetas vecinas.",
           fallback: "clasica", options: [{ id: "clasica", label: "Clásica" }, { id: "focal", label: "Escenario focal" }] },
         { cat: "vistas", key: "fichasAlbum", label: "Canciones de un álbum",
-          hint: "Número: el número de pista en grande sobre el color de la carátula (en un álbum todas son la misma). Carátula: con su número en una esquina.",
-          fallback: "numero", options: [{ id: "numero", label: "Número" }, { id: "caratula", label: "Carátula" }] },
+          hint: "Número: el número en grande sobre el color de la carátula. Carátula: con su número en una esquina. Píldoras: rejilla compacta estilo focal sin carrusel.",
+          fallback: "numero", options: [{ id: "numero", label: "Número" }, { id: "caratula", label: "Carátula" }, { id: "pildoras", label: "Píldoras" }] },
         { cat: "vistas", key: "fichasPlaylist", label: "Canciones de una playlist",
-          hint: "Automático: si varias pistas seguidas comparten carátula, solo la primera la enseña y las demás muestran su número teñido del color de ese volumen. Carátula: todas con imagen. Número: todas con el número en grande.",
-          fallback: "auto", options: [{ id: "auto", label: "Automático" }, { id: "caratula", label: "Carátula" }, { id: "numero", label: "Número" }] },
+          hint: "Automático: si varias pistas seguidas comparten carátula, solo la primera la enseña. Carátula: todas con imagen. Número: el número en grande. Píldoras: rejilla compacta estilo focal.",
+          fallback: "auto", options: [{ id: "auto", label: "Automático" }, { id: "caratula", label: "Carátula" }, { id: "numero", label: "Número" }, { id: "pildoras", label: "Píldoras" }] },
+        { cat: "vistas", key: "panel", label: "Panel de letra y cola", fallback: "derecha",
+          options: [{ id: "izquierda", label: "Izquierda" }, { id: "derecha", label: "Derecha" }] },
+        { cat: "vistas", key: "caratulas", label: "Carátulas del Muro", fallback: "medianas",
+          options: [{ id: "pequenas", label: "Pequeñas" }, { id: "medianas", label: "Medianas" }, { id: "grandes", label: "Grandes" }], advanced: true },
         { cat: "vistas", key: "brillo", label: "Brillo al pasar el ratón",
           hint: "Las carátulas del Muro y las tarjetas de Explorar crecen y brillan con el color de su carátula. Con el teclado, la elegida sigue marcada.",
-          fallback: "si", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] }
+          fallback: "si", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }], advanced: true },
+        { cat: "vistas", key: "explorarFuente", label: "Fuente de Explorar",
+          hint: "ListenBrainz: tus listas semanales y recomendaciones (conecta tu cuenta en Plugins). YouTube Music: novedades, listas de éxitos y ánimos.",
+          fallback: "listenbrainz", options: [{ id: "listenbrainz", label: "ListenBrainz" }, { id: "youtube", label: "YouTube Music" }], advanced: true },
+        { cat: "vistas", key: "sonando", label: "Pantalla Sonando", hint: "Grande: carátula sola y letra estrecha. Clásica: con el título y letra ancha.", fallback: "grande",
+          options: [{ id: "grande", label: "Grande" }, { id: "clasica", label: "Clásica" }], advanced: true },
+        { cat: "vistas", key: "sonandoTitulo", label: "Título en Sonando", hint: "Título y artista bajo la carátula. Automático: solo en la Clásica.", fallback: "auto",
+          options: [{ id: "auto", label: "Automático" }, { id: "si", label: "Siempre" }, { id: "no", label: "Nunca" }], advanced: true },
+        { cat: "vistas", key: "caratulaCalidad", label: "Carátula de «Sonando»",
+          hint: "Máxima: al tamaño que ocupa en pantalla (hasta 2400 px); tarda hasta un segundo más la primera vez y usa más memoria. Alta: 1200 px.",
+          fallback: "maxima", options: [{ id: "maxima", label: "Máxima" }, { id: "alta", label: "Alta" }], advanced: true },
+        { cat: "vistas", key: "caratulaAnimada", label: "Carátula animada",
+          hint: "En «Sonando», el vídeo de la carátula de Apple Music si el álbum lo tiene (se busca en Apple y se guarda, unos 6 MB por álbum). Necesita ffmpeg; con el vídeo a la vista, unos 10–15 MB y ~17 % de CPU más.",
+          fallback: "no", options: [{ id: "no", label: "No" }, { id: "si", label: "Sí" }], advanced: true },
+        { cat: "vistas", key: "zenRespiracion", label: "Respiración en Zen",
+          hint: "Cuánto respira la carátula en el modo Zen. Suave es leve y ambiental; Marcada se nota más; No la deja quieta.",
+          fallback: "suave", options: [{ id: "suave", label: "Suave" }, { id: "marcada", label: "Marcada" }, { id: "no", label: "No" }], advanced: true },
+        { cat: "vistas", key: "zenRitmo", label: "Ritmo de la respiración",
+          hint: "Con la música: más amplia y algo más rápida en los pasajes fuertes (mpv mide el nivel solo mientras respira). Pausado: siempre igual, lenta.",
+          fallback: "musica", options: [{ id: "musica", label: "Con la música" }, { id: "pausado", label: "Pausado" }], advanced: true },
+
+        { cat: "letra", key: "letraOrigen", label: "Origen de la letra",
+          hint: "Automática elige la que trae el tiempo de cada palabra y la duración de la canción. NetEase y Kugou tienen mucho anime. En cada canción se cambia pulsando su nombre, bajo la letra.",
+          fallback: "auto", options: [{ id: "auto", label: "Automática" }, { id: "lrclib", label: "LRCLIB" }, { id: "netease", label: "NetEase" }, { id: "kugou", label: "Kugou" }] },
+        { cat: "letra", key: "letraTamano", label: "Tamaño de la letra", hint: "El retraso se ajusta en cada canción, bajo su letra.", fallback: "mediana",
+          options: [{ id: "pequena", label: "Pequeña" }, { id: "mediana", label: "Mediana" }, { id: "grande", label: "Grande" }, { id: "enorme", label: "Enorme" }] },
+        { cat: "letra", key: "letraAlineacion", label: "Alineación de la letra", fallback: "centro",
+          options: [{ id: "centro", label: "Centrada" }, { id: "izquierda", label: "A la izquierda" }] },
+        { cat: "letra", key: "letraCalidad", label: "Calidad de la letra",
+          hint: "CPU con la letra a la vista: Calidad ~32 %, Equilibrado ~20 %, Bajo ~14 % (como con la cola).",
+          fallback: "equilibrado", options: [{ id: "calidad", label: "Calidad" }, { id: "equilibrado", label: "Equilibrado" }, { id: "bajo", label: "Bajo" }], advanced: true },
+        { cat: "letra", key: "letraSinTiempos", label: "Letra sin tiempo por palabra",
+          hint: "Cuando la fuente solo da el tiempo de cada línea: iluminarla entera, o estimar el barrido (puede no encajar con la voz).",
+          fallback: "linea", options: [{ id: "linea", label: "Línea entera" }, { id: "estimado", label: "Estimado" }], advanced: true },
+        { cat: "letra", key: "letraFuente", label: "Fuente de la letra", fallback: "sistema",
+          options: [{ id: "sistema", label: "Sistema" }, { id: "serif", label: "Serif" }, { id: "mono", label: "Mono" }], advanced: true },
+        { cat: "letra", key: "letraPeso", label: "Grosor de la letra", fallback: "negrita",
+          options: [{ id: "negrita", label: "Negrita" }, { id: "normal", label: "Normal" }], advanced: true }
     ]
 
-    Keys.onEscapePressed: root.closed()
+    Keys.onEscapePressed: root.handleEscape()
 
     // Modo compacto (`Theme.compactSettings`): las descripciones no ocupan sitio en las filas; la
     // de la fila bajo el ratón sale en el pie de la hoja, sin mover nada.
@@ -236,14 +322,18 @@ Item {
 
     component Heading: SectionLabel {}
 
-    // Fila de una opción suelta (`optionRows`): nombre, descripción y segmentos.
+    // Fila de una opción suelta (`optionRows`): nombre, descripción y segmentos (o selector de
+    // carpeta). Con `showCategory`, enseña la sección a la que pertenece (resultados de búsqueda).
     component OptionRow: Item {
         id: optionRow
         required property var modelData
-        readonly property string value: {
-            const chosen = AppSettings.opcion(modelData.key, AppSettings.revision)
-            return chosen !== "" ? chosen : modelData.fallback
-        }
+        property bool showCategory: false
+        readonly property bool isFolder: modelData.kind === "folder"
+        readonly property string rawValue: AppSettings.opcion(modelData.key, AppSettings.revision)
+        readonly property string value: rawValue !== "" ? rawValue : modelData.fallback
+        readonly property var carpetaEstado: isFolder && root.historiaEstado.carpetaCompartida ? root.historiaEstado.carpetaCompartida : null
+        readonly property bool carpetaSinConexion: isFolder && rawValue !== "" && carpetaEstado !== null && carpetaEstado.carpeta === rawValue && carpetaEstado.disponible === false
+        readonly property int carpetaEquipos: isFolder && carpetaEstado !== null && carpetaEstado.disponible && carpetaEstado.equipos ? carpetaEstado.equipos.length : 0
 
         width: parent ? parent.width : 0
         height: Math.max(root.compact ? Theme.hit + 4 : Theme.hit + 8, optionLabels.implicitHeight)
@@ -255,16 +345,52 @@ Item {
         Column {
             id: optionLabels
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - optionSegments.width - 20
+            width: Math.max(120, parent.width - (optionRow.isFolder ? optionFolderControls.width : optionSegments.width) - 20)
             spacing: 2
+
+            Row {
+                width: parent.width
+                spacing: 8
+
+                Text {
+                    width: Math.min(implicitWidth, parent.width - (categoryBadge.visible ? categoryBadge.width + 8 : 0))
+                    text: optionRow.modelData.label
+                    color: Theme.text
+                    font.pixelSize: Theme.fontBody
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.WordWrap
+                }
+
+                Text {
+                    id: categoryBadge
+                    visible: optionRow.showCategory
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.categoryLabels[optionRow.modelData.cat] || ""
+                    color: Theme.textFaint
+                    font.pixelSize: Theme.fontMini
+                    font.weight: Font.Medium
+                }
+            }
 
             Text {
                 width: parent.width
-                text: optionRow.modelData.label
-                color: Theme.text
-                font.pixelSize: Theme.fontBody
-                font.weight: Font.DemiBold
-                wrapMode: Text.WordWrap
+                visible: optionRow.isFolder
+                text: {
+                    const base = root.shortPath(optionRow.rawValue)
+                    if (optionRow.rawValue === "")
+                        return base
+                    if (optionRow.carpetaSinConexion)
+                        return base + " · Sin conexión"
+                    if (optionRow.carpetaEquipos > 1)
+                        return base + " · " + optionRow.carpetaEquipos + " equipos"
+                    return base
+                }
+                color: optionRow.rawValue === "" ? Theme.textFaint
+                     : optionRow.carpetaSinConexion ? Theme.error
+                     : Theme.accent
+                font.pixelSize: Theme.fontSmall
+                font.weight: optionRow.rawValue !== "" ? Font.Medium : Font.Normal
+                elide: Text.ElideMiddle
             }
 
             Text {
@@ -279,13 +405,125 @@ Item {
 
         Segmented {
             id: optionSegments
+            visible: !optionRow.isFolder
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(optionRow.width * 0.68, optionRow.modelData.options.length
-                            * (optionRow.modelData.options.some(o => o.label.length > 10) ? 165 : 100))
-            options: optionRow.modelData.options
+            width: Math.min(430, optionRow.width * 0.64, optionRow.modelData.options.length
+                            * (optionRow.modelData.options.some(o => o.label.length > 10) ? 165 : 108))
+            options: optionRow.isFolder ? [] : optionRow.modelData.options
             value: optionRow.value
             onPicked: id => AppSettings.setOpcion(optionRow.modelData.key, id)
+        }
+
+        Row {
+            id: optionFolderControls
+            visible: optionRow.isFolder
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+
+            PillButton {
+                text: "Elegir…"
+                icon: Theme.iconFolder
+                onClicked: historiaFolderDialogLoader.openPicker()
+            }
+
+            PillButton {
+                visible: optionRow.rawValue !== ""
+                text: "Quitar"
+                onClicked: AppSettings.setOpcion(optionRow.modelData.key, "")
+            }
+        }
+    }
+
+    // Cabecera plegable para bloques avanzados o detallados (`Avanzado · N`, `Ajustes del decorado`).
+    component DisclosureHeader: Item {
+        id: disclosure
+        property string title
+        property int count: 0
+        property bool expanded: false
+        property bool modified: false
+        signal toggled()
+
+        width: parent ? parent.width : 0
+        height: Theme.hit
+        activeFocusOnTab: true
+
+        Accessible.role: Accessible.Button
+        Accessible.name: (expanded ? "Plegar " : "Desplegar ") + title
+        Accessible.onPressAction: toggled()
+        Keys.onReturnPressed: toggled()
+        Keys.onSpacePressed: toggled()
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusM
+            color: discHover.hovered ? Theme.control : Theme.glass
+            border.width: 1
+            border.color: discHover.hovered ? Theme.textFaint : Theme.glassBorder
+            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+            Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
+
+            FocusRing {
+                shown: disclosure.activeFocus
+                corner: parent.radius
+            }
+        }
+
+        Icon {
+            id: discChevron
+            x: 12
+            anchors.verticalCenter: parent.verticalCenter
+            path: Theme.iconDown
+            size: 16
+            color: Theme.textMuted
+            rotation: disclosure.expanded ? 0 : -90
+            Behavior on rotation {
+                enabled: !Theme.reducedMotion
+                NumberAnimation { duration: Theme.animFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve }
+            }
+        }
+
+        Text {
+            id: discLabel
+            anchors.left: discChevron.right
+            anchors.leftMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            text: disclosure.count > 0 ? disclosure.title + " · " + disclosure.count : disclosure.title
+            color: Theme.text
+            font.pixelSize: Theme.fontBase
+            font.weight: Font.DemiBold
+        }
+
+        // Punto sutil cuando alguna opción plegada tiene un valor distinto al de fábrica.
+        Rectangle {
+            visible: disclosure.modified && !disclosure.expanded
+            anchors.left: discLabel.right
+            anchors.leftMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            width: 6
+            height: 6
+            radius: height / 2
+            color: Theme.accent
+        }
+
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: disclosure.expanded ? "Ocultar" : "Mostrar"
+            color: Theme.textFaint
+            font.pixelSize: Theme.fontSmall
+        }
+
+        HoverHandler {
+            id: discHover
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        TapHandler {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: disclosure.toggled()
         }
     }
 
@@ -503,6 +741,7 @@ Item {
             height: Theme.hit
 
             Text {
+                id: titleText
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Opciones"
                 color: Theme.text
@@ -510,7 +749,40 @@ Item {
                 font.weight: Font.Bold
             }
 
+            // Buscador instantáneo sobre todas las categorías (esenciales y avanzadas).
+            Item {
+                id: searchBox
+                anchors.left: titleText.right
+                anchors.leftMargin: 24
+                anchors.right: headerControls.left
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                height: Theme.hit
+
+                TextField {
+                    id: searchInput
+                    anchors.fill: parent
+                    placeholder: "Buscar opción…"
+                    onTextChanged: {
+                        root.searchQuery = text
+                        settingsFlick.contentY = 0
+                    }
+                }
+
+                IconButton {
+                    visible: root.searchActive
+                    anchors.right: parent.right
+                    anchors.rightMargin: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: Theme.iconClose
+                    iconSize: 14
+                    label: "Limpiar búsqueda"
+                    onClicked: root.clearSearch()
+                }
+            }
+
             Row {
+                id: headerControls
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 12
@@ -518,7 +790,7 @@ Item {
                 // Hoja compacta: sin descripciones a la vista (salen en el pie al pasar el ratón).
                 Segmented {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 230
+                    width: 220
                     options: [{ id: "no", label: "Normal" }, { id: "si", label: "Compacta" }]
                     value: root.compact ? "si" : "no"
                     onPicked: id => AppSettings.setOpcion("compacto", id)
@@ -588,8 +860,37 @@ Item {
             width: settingsFlick.width - 12
             spacing: root.compact ? 18 : 26
 
+            // Resultados de búsqueda instantánea en todas las categorías.
             Column {
-                visible: root.category === "cuenta"
+                id: searchResultsSection
+                visible: root.searchActive
+                width: parent.width
+                spacing: root.compact ? 6 : 12
+
+                Heading {
+                    text: root.searchMatches.length > 0
+                        ? "Resultados · " + root.searchMatches.length
+                        : "Sin resultados"
+                }
+
+                Repeater {
+                    model: root.searchActive ? root.searchMatches : []
+                    OptionRow { showCategory: true }
+                }
+
+                EmptyState {
+                    visible: root.searchActive && root.searchMatches.length === 0
+                    width: parent.width
+                    topPadding: 36
+                    icon: Theme.iconSearch
+                    text: "Ninguna opción coincide con «" + root.searchQuery.trim() + "».\nPrueba con ambiente, zen, letra, mesa, píldoras o yt-dlp."
+                    action: "Limpiar búsqueda"
+                    onTriggered: root.clearSearch()
+                }
+            }
+
+            Column {
+                visible: !root.searchActive && root.category === "cuenta"
                 id: accountSection
                 width: parent.width
                 spacing: 12
@@ -805,7 +1106,7 @@ Item {
             }
 
             Column {
-                visible: root.category === "apariencia"
+                visible: !root.searchActive && root.category === "apariencia"
                 id: skinSection
                 width: parent.width
                 spacing: 16
@@ -915,7 +1216,7 @@ Item {
             // Mascotas: aparte de las skins, para combinarlas como se quiera. Cada una se ve con
             // su pose de reposo; «Añadir…» abre su carpeta.
             Column {
-                visible: root.category === "apariencia"
+                visible: !root.searchActive && root.category === "apariencia"
                 id: mascotSection
                 width: parent.width
                 spacing: 16
@@ -1107,7 +1408,7 @@ Item {
             // la mascota (`qml/Decorado.qml`). Cada miniatura se recorta como el decorado;
             // «Añadir…» abre su carpeta.
             Column {
-                visible: root.category === "apariencia"
+                visible: !root.searchActive && root.category === "apariencia"
                 id: decorSection
                 width: parent.width
                 spacing: 16
@@ -1322,15 +1623,15 @@ Item {
                 }
             }
 
-            // Opciones del decorado (`cat: "decorado"` de `optionRows`) y, plegable, la imagen de
-            // cada zona (`decoradoZona:<zona>`: principal, ninguna u otro decorado de la carpeta).
-            // Se abre sola con el perfil «Personalizado».
+            // Opciones del decorado (`cat: "decorado"` de `optionRows`), plegadas bajo «Ajustes
+            // del decorado» para no recargar Apariencia, y dentro «Personalizar cada zona».
             Column {
                 id: decorOptions
-                visible: root.category === "apariencia"
+                visible: !root.searchActive && root.category === "apariencia"
                 width: parent.width
-                spacing: root.compact ? 4 : 12
+                spacing: root.compact ? 6 : 12
 
+                readonly property var decorRows: root.optionRows.filter(row => row.cat === "decorado")
                 property bool zonesOpen: Theme.decorProfile === "personal"
                 Connections {
                     target: Theme
@@ -1344,14 +1645,27 @@ Item {
                     .concat(Theme.decorList.filter(item => item.id !== AppSettings.decorado)
                             .map(item => ({ id: item.id, label: item.nombre })))
 
-                Repeater {
-                    model: root.optionRows.filter(row => row.cat === "decorado")
-                    OptionRow {}
+                DisclosureHeader {
+                    title: "Ajustes del decorado"
+                    count: decorOptions.decorRows.length
+                    expanded: root.decorDetailsOpen
+                    modified: root.hasModifiedAdvanced(decorOptions.decorRows, AppSettings.revision)
+                    onToggled: root.decorDetailsOpen = !root.decorDetailsOpen
                 }
 
-                // Cabecera plegable.
-                Item {
-                    id: zonesHeader
+                Column {
+                    visible: root.decorDetailsOpen
+                    width: parent.width
+                    spacing: root.compact ? 4 : 12
+
+                    Repeater {
+                        model: root.decorDetailsOpen ? decorOptions.decorRows : []
+                        OptionRow {}
+                    }
+
+                    // Cabecera plegable de zonas.
+                    Item {
+                        id: zonesHeader
                     width: parent.width
                     height: Theme.hit
                     activeFocusOnTab: true
@@ -1507,124 +1821,59 @@ Item {
                         }
                     }
                 }
+                }
             }
 
-            // Filas de opciones sueltas de la categoría elegida (ver `optionRows`).
+            // Filas de opciones sueltas de la categoría elegida (ver `optionRows`):
+            // esenciales a primera vista y bloque plegable «Avanzado» para el ajuste fino.
             Column {
                 readonly property var rows: root.optionRows.filter(row => row.cat === root.category)
-                readonly property var headings: ({ reproduccion: "Reproducción", apariencia: "Aspecto", vistas: "Disposición" })
+                readonly property var essentialRows: rows.filter(row => !row.advanced)
+                readonly property var advancedRows: rows.filter(row => row.advanced === true)
+                readonly property var headings: ({ reproduccion: "Reproducción", apariencia: "Aspecto", vistas: "Vistas y detalle", letra: "Letra" })
+                readonly property var advancedTitles: ({
+                    reproduccion: "Avanzado · Historia compartida y motor",
+                    apariencia: "Avanzado · Movimiento y mascota",
+                    vistas: "Avanzado · Muro, Explorar, Sonando y Zen",
+                    letra: "Avanzado · Calidad y tipografía"
+                })
+                readonly property bool showAdvanced: root.isAdvancedOpen(root.category)
 
                 id: optionSection
-                visible: rows.length > 0
+                visible: !root.searchActive && rows.length > 0
                 width: parent.width
-                spacing: root.compact ? 4 : 12
+                spacing: root.compact ? 6 : 12
 
                 Heading { text: optionSection.headings[root.category] || "" }
 
                 Repeater {
-                    model: optionSection.rows
+                    model: optionSection.essentialRows
+                    OptionRow {}
+                }
 
-                    Item {
-                        id: layoutRow
-                        required property var modelData
-                        readonly property bool isFolder: modelData.kind === "folder"
-                        readonly property string rawValue: AppSettings.opcion(modelData.key, AppSettings.revision)
-                        readonly property string value: rawValue !== "" ? rawValue : modelData.fallback
-                        readonly property var carpetaEstado: isFolder && root.historiaEstado.carpetaCompartida ? root.historiaEstado.carpetaCompartida : null
-                        readonly property bool carpetaSinConexion: isFolder && rawValue !== "" && carpetaEstado !== null && carpetaEstado.carpeta === rawValue && carpetaEstado.disponible === false
-                        readonly property int carpetaEquipos: isFolder && carpetaEstado !== null && carpetaEstado.disponible && carpetaEstado.equipos ? carpetaEstado.equipos.length : 0
+                DisclosureHeader {
+                    visible: optionSection.advancedRows.length > 0
+                    title: optionSection.advancedTitles[root.category] || "Avanzado"
+                    count: optionSection.advancedRows.length
+                    expanded: optionSection.showAdvanced
+                    modified: root.hasModifiedAdvanced(optionSection.advancedRows, AppSettings.revision)
+                    onToggled: root.toggleAdvanced(root.category)
+                }
 
-                        width: parent.width
-                        height: Math.max(root.compact ? Theme.hit + 4 : Theme.hit + 8, labels.implicitHeight)
+                Column {
+                    visible: optionSection.showAdvanced && optionSection.advancedRows.length > 0
+                    width: parent.width
+                    spacing: root.compact ? 4 : 12
 
-                        HoverHandler {
-                            onHoveredChanged: root.showHint(layoutRow.modelData.hint, hovered)
-                        }
-
-                        Column {
-                            id: labels
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(120, parent.width - (layoutRow.isFolder ? folderControls.width : segmented.width) - 20)
-                            spacing: 2
-
-                            Text {
-                                width: parent.width
-                                text: layoutRow.modelData.label
-                                color: Theme.text
-                                font.pixelSize: Theme.fontBody
-                                font.weight: Font.DemiBold
-                                wrapMode: Text.WordWrap
-                            }
-
-                            Text {
-                                width: parent.width
-                                visible: layoutRow.isFolder
-                                text: {
-                                    const base = root.shortPath(layoutRow.rawValue)
-                                    if (layoutRow.rawValue === "")
-                                        return base
-                                    if (layoutRow.carpetaSinConexion)
-                                        return base + " · Sin conexión"
-                                    if (layoutRow.carpetaEquipos > 1)
-                                        return base + " · " + layoutRow.carpetaEquipos + " equipos"
-                                    return base
-                                }
-                                color: layoutRow.rawValue === "" ? Theme.textFaint
-                                     : layoutRow.carpetaSinConexion ? Theme.error
-                                     : Theme.accent
-                                font.pixelSize: Theme.fontSmall
-                                font.weight: layoutRow.rawValue !== "" ? Font.Medium : Font.Normal
-                                elide: Text.ElideMiddle
-                            }
-
-                            Text {
-                                width: parent.width
-                                visible: layoutRow.modelData.hint !== undefined && !root.compact
-                                text: layoutRow.modelData.hint || ""
-                                color: Theme.textMuted
-                                font.pixelSize: Theme.fontSmall
-                                wrapMode: Text.WordWrap
-                            }
-                        }
-
-                        Segmented {
-                            id: segmented
-                            visible: !layoutRow.isFolder
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            // Estrecho si los textos son cortos; ancho si alguno es largo.
-                            width: Math.min(380, layoutRow.modelData.options.length
-                                            * (layoutRow.modelData.options.some(o => o.label.length > 12) ? 190 : 110))
-                            options: layoutRow.isFolder ? [] : layoutRow.modelData.options
-                            value: layoutRow.value
-                            onPicked: id => AppSettings.setOpcion(layoutRow.modelData.key, id)
-                        }
-
-                        Row {
-                            id: folderControls
-                            visible: layoutRow.isFolder
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 8
-
-                            PillButton {
-                                text: "Elegir…"
-                                icon: Theme.iconFolder
-                                onClicked: historiaFolderDialogLoader.openPicker()
-                            }
-
-                            PillButton {
-                                visible: layoutRow.rawValue !== ""
-                                text: "Quitar"
-                                onClicked: AppSettings.setOpcion(layoutRow.modelData.key, "")
-                            }
-                        }
+                    Repeater {
+                        model: optionSection.showAdvanced ? optionSection.advancedRows : []
+                        OptionRow {}
                     }
                 }
             }
 
             Column {
-                visible: root.category === "plugins"
+                visible: !root.searchActive && root.category === "plugins"
                 id: pluginSection
                 width: parent.width
                 spacing: 12

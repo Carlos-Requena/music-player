@@ -9,9 +9,9 @@ carátula), letra sincronizada palabra a palabra, y cuatro formas de recorrer la
 
 | Vista | Qué es | Sección |
 |---|---|---|
-| **Baldas** | Pared de hasta tres baldas iluminadas de lomos 3D con atril protagonista a la izquierda (sin tapar ningún otro disco) y regleta de colores debajo | Playlists, Álbumes (por defecto, configurable en Opciones › Vistas) |
+| **Mesa de luz** | Carátulas esparcidas en dos filas sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color, con la regleta de colores debajo | Playlists, Álbumes (por defecto, configurable en Opciones › Vistas) |
+| **Baldas** | Pared de hasta tres baldas iluminadas de lomos 3D con atril protagonista a la izquierda (sin tapar ningún otro disco) y regleta de colores debajo | Playlists, Álbumes (opción en Opciones › Vistas) |
 | **Lomos** | Estantería 3D de cajas con reflejo en el suelo, halo de color y barra para recorrerla | Playlists, Álbumes (opción en Opciones › Vistas) |
-| **Mesa de luz** | Carátulas esparcidas en dos filas sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color, con la regleta de colores debajo | Playlists, Álbumes (opción en Opciones › Vistas) |
 | **Muro** | Cuadrícula de carátulas por zonas; en Explorar, una tarjeta por categoría («Recomendados», «Álbumes y singles nuevos»…) que brilla al pasar el ratón y se abre al pulsarla | Inicio, Explorar, Me gusta, Historial |
 
 En el Muro y en Explorar, lo que está bajo el ratón brilla con el color de su carátula

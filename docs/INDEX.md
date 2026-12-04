@@ -174,8 +174,8 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 | `barra` | Barra de reproducción (apariencia) | [Reproducción y cola](areas/reproduccion.md) |
 | `brillo` | Brillo al pasar el ratón (vistas) | [Vistas de las secciones](areas/vistas.md) |
 | `calidad` | Calidad del audio (reproduccion) | [Resolución del audio y arranque instantáneo](areas/resolucion.md) |
-| `caratulaAnimada` | Carátula animada (apariencia) | [Ventana y navegación](areas/ventana.md) |
-| `caratulaCalidad` | Carátula de «Sonando» (apariencia) | [Ventana y navegación](areas/ventana.md) |
+| `caratulaAnimada` | Carátula animada (vistas) | [Ventana y navegación](areas/ventana.md) |
+| `caratulaCalidad` | Carátula de «Sonando» (vistas) | [Ventana y navegación](areas/ventana.md) |
 | `caratulas` | Carátulas del Muro (vistas) | [Vistas de las secciones](areas/vistas.md) |
 | `categoria` | — (interna) | [Catálogo de YouTube Music](areas/catalogo.md) |
 | `categorias` | — (interna) | [Catálogo de YouTube Music](areas/catalogo.md) |
@@ -199,14 +199,14 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 | `historia` | Guardar historia local (reproduccion) | [Historia musical](areas/historia.md) |
 | `historiaCarpeta` | Carpeta compartida de historia (reproduccion) | [Historia musical](areas/historia.md) |
 | `historial` | Registrar en YouTube Music (reproduccion) | [Registro de escuchas](areas/historial.md) |
-| `letraAlineacion` | Alineación de la letra (apariencia) | [Letra sincronizada](areas/letra.md) |
+| `letraAlineacion` | Alineación de la letra (letra) | [Letra sincronizada](areas/letra.md) |
 | `letraAnimada` | — (interna) | [Letra sincronizada](areas/letra.md) |
-| `letraCalidad` | Calidad de la letra (apariencia) | [Letra sincronizada](areas/letra.md) |
-| `letraFuente` | Fuente de la letra (apariencia) | [Letra sincronizada](areas/letra.md) |
-| `letraOrigen` | Origen de la letra (apariencia) | [Letra sincronizada](areas/letra.md) |
-| `letraPeso` | Grosor de la letra (apariencia) | [Letra sincronizada](areas/letra.md) |
-| `letraSinTiempos` | Letra sin tiempo por palabra (apariencia) | [Letra sincronizada](areas/letra.md) |
-| `letraTamano` | Tamaño de la letra (apariencia) | [Letra sincronizada](areas/letra.md) |
+| `letraCalidad` | Calidad de la letra (letra) | [Letra sincronizada](areas/letra.md) |
+| `letraFuente` | Fuente de la letra (letra) | [Letra sincronizada](areas/letra.md) |
+| `letraOrigen` | Origen de la letra (letra) | [Letra sincronizada](areas/letra.md) |
+| `letraPeso` | Grosor de la letra (letra) | [Letra sincronizada](areas/letra.md) |
+| `letraSinTiempos` | Letra sin tiempo por palabra (letra) | [Letra sincronizada](areas/letra.md) |
+| `letraTamano` | Tamaño de la letra (letra) | [Letra sincronizada](areas/letra.md) |
 | `mascotaContenido` | Mascota sobre el contenido (apariencia) | [Mascotas](areas/mascotas.md) |
 | `movimiento` | Movimiento (apariencia) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | `origen:*` | — (interna) | [Letra sincronizada](areas/letra.md) |
@@ -218,8 +218,8 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 | `sonandoTitulo` | Título en Sonando (vistas) | [Ventana y navegación](areas/ventana.md) |
 | `vistaColecciones` | Vista de Álbumes y Playlists (vistas) | [Vistas de las secciones](areas/vistas.md) |
 | `ytdlp` | yt-dlp residente (reproduccion) | [Resolución del audio y arranque instantáneo](areas/resolucion.md) |
-| `zenRespiracion` | Respiración en Zen (apariencia) | [Ventana y navegación](areas/ventana.md) |
-| `zenRitmo` | Ritmo de la respiración (apariencia) | [Ventana y navegación](areas/ventana.md) |
+| `zenRespiracion` | Respiración en Zen (vistas) | [Ventana y navegación](areas/ventana.md) |
+| `zenRitmo` | Ritmo de la respiración (vistas) | [Ventana y navegación](areas/ventana.md) |
 <!-- /generado -->
 
 ## Dependencias entre áreas

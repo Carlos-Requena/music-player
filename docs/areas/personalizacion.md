@@ -257,7 +257,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, caché de tintes de carátula (`src/tintes.rs`, `AppSettings.tintes` y `guardarTinte`) con 4 pruebas y dos arranques con el mismo `HOME`; antes, decorados por zonas, micro-acentos M1–M11 y fila `rioFlujo` ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-04, rediseño de `SettingsSheet.qml` según Propuesta A («Esencial + Avanzado»): 6 categorías laterales (`Letra` separada de `Apariencia`), buscador instantáneo global en la cabecera, acordeones «Avanzado» por categoría y «Ajustes del decorado» plegado por defecto, Sonando y Zen reunidos en `Vistas`, y ancho de segmentos ajustado; capturas `--settings-cat vistas|apariencia|letra` revisadas ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta` y
   `preferencias_antiguas_sin_decorado` en `cargo test`; capturas con `--settings-cat`;
   `--set clave valor` cambia una opción en marcha y la línea `opciones:` dice si se aplicó.

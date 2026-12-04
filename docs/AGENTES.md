@@ -237,8 +237,8 @@ añadas más casos, y actualiza la lista.
   a la derecha por defecto y movible ([ventana](areas/ventana.md)).
 - **Vistas por sección**: Inicio, Explorar, Me gusta, Historial y Búsqueda fijas en Muro (sin
   selector superior ni tecla `V`); Playlists y Álbumes eligen en Opciones › Vistas
-  (`vistaColecciones`) entre **Baldas** (pared de hasta tres baldas de lomos con atril lateral para
-  no tapar nunca ningún otro disco, por defecto), **Lomos** y **Mesa de luz**, compartiendo la
+  (`vistaColecciones`) entre **Mesa de luz** (por defecto), **Baldas** (pared de hasta tres baldas
+  de lomos con atril lateral para no tapar nunca ningún otro disco) y **Lomos**, compartiendo la
   caché persistente de tintes en `<caché>/musicplayer/tintes.json`
   ([vistas](areas/vistas.md), [personalizacion](areas/personalizacion.md)).
 - **Diseño con alternativas**: mockups y decisiones visuales con 2–4 opciones a elegir, no una sola
@@ -325,12 +325,14 @@ añadas más casos, y actualiza la lista.
   [reproduccion](areas/reproduccion.md), [vistas](areas/vistas.md)).
 - **Categoría de Explorar con álbumes**: se recorre igual que Inicio, con el Muro
   ([detalle](areas/detalle.md)).
-- **Canciones del detalle en cuadrícula**: fichas pequeñas con el título debajo, como el Muro; en
-  un artista bajo su cabecera «Órbita», y en álbumes y playlists con la carátula y su información a
-  la izquierda. En álbumes, número sobre color por defecto (`fichasAlbum`); en playlists, modo
-  **Automático** por defecto (`fichasPlaylist`: en rachas con la misma carátula, solo la primera
-  enseña la imagen y el resto usa fichas numéricas teñidas del color de ese volumen, con Carátula y
-  Número también elegibles) ([detalle](areas/detalle.md)).
+- **Canciones del detalle en cuadrícula o píldoras**: fichas pequeñas con el título debajo, como el
+  Muro, o rejilla compacta de píldoras (`Píldoras`, el estilo visual de `FocalTrackPill` sin el
+  carrusel móvil de `AlbumFocalHero`); en un artista bajo su cabecera «Órbita», y en álbumes y
+  playlists con la carátula y su información a la izquierda. En álbumes, número sobre color por
+  defecto (`fichasAlbum`: Número, Carátula o Píldoras); en playlists, modo **Automático** por
+  defecto (`fichasPlaylist`: en rachas con la misma carátula, solo la primera enseña la imagen y el
+  resto usa fichas numéricas teñidas del color de ese volumen, con Carátula, Número y Píldoras
+  también elegibles) ([detalle](areas/detalle.md)).
 - **Rueda del ratón de PC**: baja lo mismo que en el Mac (120 px por muesca)
   ([interfaz-comun](areas/interfaz-comun.md)).
 - **Opciones compactas**: un segmento «Normal / Compacta» junto a la × quita las descripciones de
@@ -383,11 +385,13 @@ añadas más casos, y actualiza la lista.
   mantiene ejecutables sin firma de pago ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md)),
   incluye `ffmpeg` en el instalador y el `.zip` portátil de Windows para la carátula animada, y deja
   la versión de TV (webOS) como hito independiente posterior a 1.0 ([ROADMAP](ROADMAP.md)).
-- **Opciones, Mesa de luz por defecto y estilo focal de canciones (para 1.0)**: simplificar la hoja
-  de Opciones (hoy sobrecargada), pasar **Mesa de luz** a vista por defecto de Álbumes y Playlists
-  (`vistaColecciones`), y permitir el estilo visual de píldoras de canción del modo focal
-  (`FocalTrackPill`) en detalle sin activar el carrusel móvil de `AlbumFocalHero`
-  ([ROADMAP](ROADMAP.md)).
+- **Opciones simplificadas (Propuesta A: Esencial + Avanzado)**: 6 categorías laterales (`Cuenta`,
+  `Reproducción`, `Apariencia`, `Vistas`, `Letra`, `Plugins`), buscador instantáneo global en la
+  cabecera, solo lo esencial visible de entrada y acordeones «Avanzado» / «Ajustes del decorado»
+  plegados por defecto; Mesa de luz como vista por defecto de Álbumes y Playlists
+  (`vistaColecciones`) y estilo visual `Píldoras` (`FocalTrackPill`) elegible en detalle de álbumes
+  y playlists ([personalizacion](areas/personalizacion.md), [vistas](areas/vistas.md),
+  [detalle](areas/detalle.md)).
 - **Idiomas y traducción de la letra (para 1.0)**: interfaz traducible a español, inglés y japonés;
   la traducción y el romaji de la letra (NetEase y Kugou) aparecen solo cuando el idioma de la
   interfaz está en español ([ROADMAP](ROADMAP.md)).

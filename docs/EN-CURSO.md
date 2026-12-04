@@ -10,35 +10,31 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
-## Hoja de ruta hacia `v1.0.0` · rama `feature/hito-1-paridad-diaria`
+## Hoja de ruta hacia `v1.0.0` · rama `feature/hito-2-opciones-y-vistas`
 
 - **Objetivo:** llevar la aplicación a `v1.0.0` en macOS, Windows y Linux/CachyOS según el plan de
   [ROADMAP.md](ROADMAP.md), avanzando hito por hito.
 - **Decisiones del propietario (2026-12-04):**
-  - Los 3 sistemas (macOS, Windows, Linux/CachyOS) son obligatorios para `v1.0.0`; el propietario ya
-    comprobó el funcionamiento general en Windows y Linux, salvo la carátula animada de Apple Music
-    en Windows.
-  - Distribución sin firma de pago ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md));
-    incluir `ffmpeg` en el instalador y el `.zip` portátil de Windows para la carátula animada.
-  - Simplificar la hoja de Opciones (hoy sobrecargada), pasar **Mesa de luz** a vista por defecto de
-    Álbumes y Playlists (`vistaColecciones`), y añadir el estilo visual de canciones del modo focal
-    (`FocalTrackPill`) sin el carrusel móvil de `AlbumFocalHero`.
-  - Traducir la interfaz a inglés y japonés; mostrar traducción y romaji de la letra solo cuando el
-    idioma de la app esté en español.
-  - Dejar la versión de TV (webOS) como hito separado posterior a 1.0.
+  - Los 3 sistemas (macOS, Windows, Linux/CachyOS) son obligatorios para `v1.0.0`; distribución sin
+    firma de pago ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md)); incluir `ffmpeg`
+    en Windows; versión de TV (webOS) como hito separado tras 1.0.
+  - Opciones con **Propuesta A (Esencial + Avanzado + buscador)**, **Mesa de luz** por defecto para
+    Álbumes y Playlists (`vistaColecciones`), y estilo visual **Píldoras** (`FocalTrackPill`) en
+    detalle de álbumes y playlists sin carrusel móvil.
+  - Traducir la interfaz a inglés y japonés; traducción/romaji de la letra solo cuando la interfaz
+    esté en español.
 - **Hecho:**
-  - Hoja de ruta 1.0 unida en `master`.
-  - **Hito 1** completo en `feature/hito-1-paridad-diaria`: carátula animada Windows (`animada::file_url`,
-    `fs::rename` seguro, `ffmpeg`/`ffprobe` y `plugins\multimedia` en el instalador/portable),
-    `historia::cerrar_y_volcar` al salir + `album` en `ytm::Track`/`plugins::Track`/controles
-    multimedia, guardar/quitar álbumes y «Me gusta» en `ContextMenu.qml`, Explorar sin cuenta
-    ListenBrainz («Según tus «Me gusta»» + «Álbumes más escuchados»), y resiliencia de sesión
-    caducada, `yt-dlp` y recuperación de `mpv`. Verificado en macOS (release sin avisos, tests en
-    verde, `--autoplay`, capturas y `--probe explore`).
-- **Falta:** visto bueno del propietario para commit y merge de `feature/hito-1-paridad-diaria` a
-  `master`; después pasar al **Hito 2** (propuestas visuales A/B/C para simplificar Opciones + Mesa
-  de luz por defecto + estilo visual focal de canciones).
-- **Cómo retomarla:** `git switch feature/hito-1-paridad-diaria` y revisar [ROADMAP.md](ROADMAP.md).
+  - Hoja de ruta 1.0 y **Hito 1** unidos en `master`.
+  - **Hito 2** completo en `feature/hito-2-opciones-y-vistas`: `SettingsSheet.qml` rediseñado con
+    Propuesta A (`Letra` separada, buscador instantáneo, acordeones «Avanzado» y «Ajustes del
+    decorado», Sonando/Zen en `Vistas`), `vistaColecciones` por defecto en `mesa` (`src/settings.rs`
+    y `SettingsSheet.qml`), y `pildoras` elegible en `fichasAlbum` y `fichasPlaylist`
+    (`DetailView.qml`). Verificado en release sin avisos, tests en verde y 5 capturas revisadas.
+- **Falta:** visto bueno del propietario para commit y merge de `feature/hito-2-opciones-y-vistas`
+  a `master`; después pasar al **Hito 3** (`PKGBUILD` de CachyOS, `.github/workflows/ci.yml`,
+  arreglar carrera `TMPDIR` de Discord y pruebas sin red con fixtures de InnerTube).
+- **Cómo retomarla:** `git switch feature/hito-2-opciones-y-vistas` y revisar
+  [ROADMAP.md](ROADMAP.md).
 
 ## Publicar `v0.1.0` · rama `feature/publicar-versiones` ya unida en `master`
 

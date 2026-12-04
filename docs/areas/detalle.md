@@ -151,7 +151,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, «Fichas tipográficas inteligentes» en playlists (`fichasPlaylist = auto` por defecto, `runTintProber` de 8×8 px por volumen repetido, `SongTile` con transición suave de tinte y borde sutil) y «Escenario focal» en álbumes elegible únicamente en Opciones › Vistas (`detalleAlbum`, sin selector rápido sobre el álbum); también título libre del aro y el prisma (`SongTile.reach`) y cabecera «Órbita» ([historial](../history/verificacion/detalle.md)).
+- **Última verificación:** 2026-12-04, estilo visual **Píldoras** (`FocalTrackPill`, `pillTracks`) elegible en `fichasAlbum` y `fichasPlaylist` sin activar el carrusel móvil de `AlbumFocalHero` (con artista en segunda línea en playlists y `spacing: focalGap`); captura `--open --set fichasAlbum pildoras` revisada ([historial](../history/verificacion/detalle.md)).
 - **Pruebas:** capturas con `--autoplay --open`, `--related ID`, `--shuffle`, `--detail-at y` e `--inspect flip|open|disc`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** la cuadrícula de canciones con el teclado de verdad y en una ventana

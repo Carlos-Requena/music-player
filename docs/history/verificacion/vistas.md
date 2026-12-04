@@ -5,6 +5,15 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 2: Mesa de luz como vista por defecto de Álbumes y Playlists
+
+- **Cambio:** `FIXED_VIEWS` en `src/settings.rs` y el `fallback` de `vistaColecciones` en
+  `qml/SettingsSheet.qml` pasan a `mesa` (Mesa de luz) como valor por defecto para Álbumes y
+  Playlists, conservando Baldas y Lomos en Opciones › Vistas.
+- **Cómo:** `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test` (95/95) y captura
+  `--section albumes --index 3` en `HOME` aislado (`vista mesa`, revisada a ojo).
+- **Sin verificar:** Playlists con sesión real sin preferencia previa guardada.
+
 ## 2026-12-04 · Nueva vista «Pared de baldas» (`BaldasView.qml`) y selector en Opciones (`vistaColecciones`)
 
 - **Cambio:** nueva vista `qml/BaldasView.qml` registrada en `build.rs`, `qml/SectionView.qml`,

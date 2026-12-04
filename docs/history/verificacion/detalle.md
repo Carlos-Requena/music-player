@@ -5,6 +5,16 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 2: estilo visual «Píldoras» en detalle de álbumes y playlists
+
+- **Cambio:** `qml/DetailView.qml` separa `pillTracks` de `focalAlbum` y permite elegir `pildoras`
+  en `fichasAlbum` y `fichasPlaylist` (`FocalTrackPill` en rejilla compacta de 1–3 columnas junto a
+  la carátula clásica, sin el carrusel móvil de `AlbumFocalHero`, y con artista en segunda línea
+  para playlists).
+- **Cómo:** `cargo build --release` sin avisos y captura `--section albumes --index 3 --autoplay --open --set fichasAlbum pildoras` revisada a ojo.
+- **Sin verificar:** playlists con sesión real en modo `pildoras` y navegación por teclado en la
+  rejilla de píldoras.
+
 ## 2026-12-04 · Fichas tipográficas inteligentes en playlists (`fichasPlaylist = auto`)
 
 - **Cambio:** nuevo modo «Automático» (por defecto) en `fichasPlaylist` (`qml/SettingsSheet.qml` y

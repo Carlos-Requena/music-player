@@ -5,6 +5,18 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Hito 2: rediseño de Opciones (Propuesta A: Esencial + Avanzado + buscador)
+
+- **Cambio:** `qml/SettingsSheet.qml` pasa a 6 categorías (`Letra` propia fuera de `Apariencia`),
+  buscador instantáneo en la cabecera (`searchInput` + `searchResultsSection` + `EmptyState` +
+  `handleEscape` desde `Main.qml`), acordeones plegables `DisclosureHeader` para opciones
+  avanzadas y «Ajustes del decorado», y Sonando/Zen reunidos en `Vistas`.
+- **Cómo:** `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test` (95/95) y capturas
+  `--settings-cat vistas`, `apariencia --settings-end` y `letra` revisadas a ojo (corregido el
+  recorte de «Automático» subiendo el tope de ancho de segmentos a 430 px).
+- **Sin verificar:** escritura interactiva en el buscador y apertura/cierre de acordeones con ratón
+  y teclado reales.
+
 ## 2026-12-04 · Caché de tintes de carátula
 
 - **Cambio:** `src/tintes.rs` nuevo (tintes en memoria de sesión y en `<caché>/musicplayer/tintes.json`,

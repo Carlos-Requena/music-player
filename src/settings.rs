@@ -104,12 +104,12 @@ pub mod qobject {
 }
 
 /// Vista fija de cada sección; Playlists y Álbumes se eligen en Opciones (`vistaColecciones`:
-/// «baldas» por defecto, «lomos» o «mesa»).
+/// «mesa» por defecto, «baldas» o «lomos»).
 const FIXED_VIEWS: &[(&str, &str)] = &[
     ("inicio", "muro"),
     ("explorar", "muro"),
-    ("playlists", "baldas"),
-    ("albumes", "baldas"),
+    ("playlists", "mesa"),
+    ("albumes", "mesa"),
     ("megusta", "muro"),
     ("historial", "muro"),
     ("buscar", "muro"),

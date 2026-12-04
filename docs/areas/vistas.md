@@ -69,7 +69,7 @@ skin.
 - **Vistas por sección**, preferencia del propietario ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario)):
   `FIXED_VIEWS` en `src/settings.rs` fija Muro en Inicio, Explorar, Me gusta, Historial y Búsqueda
   sin selector rápido en la barra ni tecla `V`; Playlists y Álbumes eligen en Opciones › Vistas
-  (`vistaColecciones`) entre **Baldas** (por defecto), **Lomos** y **Mesa de luz** (`set_vista`
+  (`vistaColecciones`) entre **Mesa de luz** (por defecto), **Baldas** y **Lomos** (`set_vista`
   queda solo en memoria para pruebas con `--set-vista`).
 - **Contrato de una vista:** propiedad `zonas`, `currentItem` y `signal activated(var item)`; si
   sigue el puntero, `signal hinted(var item, bool on)` (al entrar y salir de un elemento) para que
@@ -221,7 +221,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, nueva vista «Pared de baldas» (`qml/BaldasView.qml`, hasta 3 baldas de lomos 3D con atril protagonista a la izquierda sin bloquear ningún otro disco y regleta con caché compartida) y opción `vistaColecciones` en Opciones › Vistas (`Lomos | Baldas | Mesa de luz`, `Baldas` por defecto); el resto de secciones fijas en Muro sin selector superior ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-04, **Mesa de luz** como vista por defecto de Álbumes y Playlists (`vistaColecciones = mesa` en `src/settings.rs` y `qml/SettingsSheet.qml`), con Baldas y Lomos elegibles en Opciones › Vistas; verificado con captura `--section albumes --index 3` (`vista mesa`) ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de
