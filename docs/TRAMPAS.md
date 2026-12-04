@@ -67,6 +67,10 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
 - **`TintProbe` (Canvas):** cada lienzo debe llamar a `loadImage` aunque otro ya tenga la imagen, y
   repintar con su propio `Timer`; si no, la segunda sonda con la misma carátula no pinta. Una sonda
   fuera de la zona visible (recortada) tampoco: usa la de `Main.qml` (`playingProbe`).
+- **`ShaderEffectSource` sin tamaño (`width`/`height` 0) devuelve textura vacía:** aunque fijes
+  `textureSize`, dale tamaño explícito (o `anchors.fill`) con `visible: false` y dispara la
+  actualización de un `Canvas` alimentado por propiedades derivadas en el `on<Prop>Changed` de la
+  propiedad derivada (no antes de reevaluarla) (`RioCromatico.qml`).
 - **`Shape` con CurveRenderer no se redibuja** tras liberar los gráficos de la ventana (al ocultarla
   o minimizarla): `Icon.qml` se recrea con un `Loader` cada vez que sube `Theme.renderEpoch`. Una
   `Shape` nueva con ese renderizador necesita lo mismo.

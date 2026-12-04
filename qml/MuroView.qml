@@ -172,7 +172,16 @@ FocusScope {
                         Loader {
                             id: glowBack
                             anchors.fill: parent
-                            active: cell.lit
+                            property real glowOpacity: cell.lit ? 0.7 : 0
+                            Behavior on glowOpacity {
+                                enabled: !Theme.reducedMotion
+                                NumberAnimation {
+                                    duration: Theme.animFast
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Theme.easeOutCurve
+                                }
+                            }
+                            active: cell.lit || glowOpacity > 0.001
                             readonly property color glow: item ? Theme.glow(item.tint) : Theme.text
                             sourceComponent: Item {
                                 property alias tint: probe.tint
@@ -183,7 +192,7 @@ FocusScope {
                                     blur: 36
                                     spread: 3
                                     color: glowBack.glow
-                                    opacity: 0.7
+                                    opacity: glowBack.glowOpacity
                                 }
 
                                 TintProbe {
@@ -218,7 +227,17 @@ FocusScope {
                             color: "transparent"
                             border.width: Theme.cursorWidth
                             border.color: Theme.text
-                            visible: cell.current
+                            opacity: cell.current ? 1 : 0
+                            visible: opacity > 0.001
+
+                            Behavior on opacity {
+                                enabled: !Theme.reducedMotion
+                                NumberAnimation {
+                                    duration: Theme.animFast
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Theme.easeOutCurve
+                                }
+                            }
                         }
 
                         // Brillo: reflejo de luz arriba y borde del color de la carátula.

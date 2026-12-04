@@ -16,13 +16,16 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 - **Detalle** (`Library.openDetail`): se muestra al instante lo conocido (carátula, título) y las
   canciones llegan después. De un artista se usa la playlist de «todas sus canciones» y se añaden
   sus carruseles (álbumes, singles…). Botones Reproducir y Aleatorio.
-- **Artista, en disposición «Órbita»** (elegida por el propietario entre tres, a partir de una
-  muestra suya): ocupa todo el ancho. Arriba (`ArtistHero`), su foto en círculo en el centro, un
-  anillo de rayas del color de la foto (`tint`, la sonda de la ventana) y sus tres canciones más
-  escuchadas en tarjetas de vidrio alrededor, con su botón de reproducir; debajo, el nombre, los
-  oyentes, Reproducir y Aleatorio. Al bajar, la lista de canciones (centrada, hasta 1000 px) y la
-  discografía. Un álbum o playlist sigue con la carátula y su información a la izquierda y las
-  canciones a la derecha.
+- **Artista, en disposición «Órbita» («Escenario Vivo»)** (elegida por el propietario): ocupa todo
+  el ancho. Arriba (`ArtistHero`), su foto en círculo en el centro con halo suave y «latido» táctil
+  al pulsarla, un anillo polar GPU de 168 rayas (`shaders/orbita.frag`) teñido por la foto (`tint`,
+  con `ColorAnimation` suave en `DetailView`) que reacciona en abanico al puntero y a la canción
+  satélite enfocada mezclando su color (`satProbe`), y respira despacio (~15 Hz) únicamente mientras
+  suena música (0 % CPU en reposo y con `Theme.reducedMotion`). Alrededor flotan sus tres canciones
+  más escuchadas con jerarquía orbital, estado «sonando ahora» y micro-inclinación 2.5D en GPU; al
+  bajar, los tres planos (foto, anillo y tarjetas) hacen paralaje ligado al scroll hacia la lista de
+  canciones y la discografía. Un álbum o playlist sigue con la carátula y su información a la
+  izquierda y las canciones a la derecha.
 - **Canciones en cuadrícula** (`SongTile`), como el Muro de Inicio pero con fichas pequeñas (~110
   px, tantas columnas como quepan) y el título debajo, por petición del propietario: en un
   artista, bajo la cabecera «Órbita», a todo el ancho; en un álbum, playlist, «Relacionado» o
@@ -60,13 +63,16 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 
 - **Entrada única del contenedor y tacto**
   ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)): `DetailView` entra
-  y sale con opacidad y un desplazamiento corto de 10 px (`Theme.animNormal` / `Theme.animExit`,
-  conservando el último detalle durante la salida), las fichas (`SongTile` y `ZoneCard`) comprimen
-  en `pressed` y las tres tarjetas de `ArtistHero` reaccionan a hover y `pressed` manteniendo el
-  anillo estático.
-- **La cabecera del artista es estática**: el anillo es una `Shape` con tres `PathMultiline`
-  (sin textura ni animación) y solo existe con un artista (`Loader` en la cabecera de la lista).
-  Las rayas no tienen por qué ser todas del mismo largo: ondulan alrededor del círculo (`rays`).
+  y sale con opacidad, escala suave (`0,985 → 1`) y desplazamiento corto de 16 px (`Theme.animNormal`
+  / `Theme.animExit`, conservando el último detalle durante la salida) mientras el escenario trasero
+  retrocede en `Main.qml`; `tint` transiciona con `ColorAnimation` (`Theme.animColor`), las fichas
+  (`SongTile` y `ZoneCard`) responden en `pressed` y `ZoneCard` se eleva suavemente en hover.
+- **Anillo polar GPU en `ArtistHero`**: `shaders/orbita.frag` (precompilado a `.qsb` con
+  `scripts/shaders.sh` y registrado en `build.rs`) dibuja las 168 rayas analíticamente en un único
+  quad GPU sin `Shape`/`CurveRenderer` ni `Theme.renderEpoch`, solo existe con un artista (`Loader`
+  en la cabecera de la lista) y mantiene 0 % CPU en reposo (la respiración solo avanza si
+  `Player.playing && visible && !Theme.reducedMotion`). Una única `TintProbe` compartida (`satProbe`,
+  tapada tras la foto circular) aporta el color de la canción satélite enfocada.
 - **Cabecera y canciones en la misma `ListView`**: así la rueda baja de la cabecera a la lista
   sin dos zonas de desplazamiento. Cada elemento de la lista es una fila de fichas
   (`tileRows`, de `columns` en `columns`): solo existen las filas a la vista y unas pocas más.
@@ -93,8 +99,9 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 | Archivo | Contenido |
 |---|---|
 | `qml/DetailView.qml` | Detalle con la lista de canciones y la discografía |
-| `qml/ArtistHero.qml` | Cabecera «Órbita» de un artista: foto, anillo y tres canciones |
+| `qml/ArtistHero.qml` | Cabecera «Órbita» («Escenario Vivo») de un artista: foto con latido, anillo polar GPU y tres satélites 2.5D |
 | `qml/InspectView.qml` | Caja 3D: girar, abrir, sacar el disco |
+| `shaders/orbita.frag` (+ `.qsb`) | Sombreador polar de 168 rayas, abanico, halo y onda de latido; se compila con `scripts/shaders.sh` |
 
 ### Dónde está cada cosa
 
@@ -103,7 +110,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 | Reproducir desde una canción | [`play`](../../qml/DetailView.qml) |
 | Tarjeta de las tiras y de la cuadrícula de una categoría | [`ZoneCard`](../../qml/DetailView.qml), [`wall`](../../qml/DetailView.qml) |
 | Medidas de la cabecera del artista | [`photo`](../../qml/ArtistHero.qml), [`ringOuter`](../../qml/ArtistHero.qml) |
-| Rayas del anillo y su color | [`rays`](../../qml/ArtistHero.qml), [`shade`](../../qml/ArtistHero.qml) |
+| Anillo polar GPU, latido y tono | [`orbitaShader`](../../qml/ArtistHero.qml), [`beat`](../../qml/ArtistHero.qml), [`shade`](../../qml/ArtistHero.qml) |
 | Margen de la cuadrícula | [`inset`](../../qml/DetailView.qml) |
 | Columnas, lado de la ficha y filas | [`columns`](../../qml/DetailView.qml), [`tileSide`](../../qml/DetailView.qml), [`tileRows`](../../qml/DetailView.qml) |
 | Número o carátula (`fichasAlbum`, `fichasPlaylist`) | [`numbered`](../../qml/DetailView.qml), [`numberOnly`](../../qml/DetailView.qml) |
@@ -126,7 +133,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, entrada/salida de `DetailView`, respuesta `pressed` en `SongTile`/`ZoneCard` y tarjetas de `ArtistHero` ([historial](../history/verificacion/detalle.md)).
+- **Última verificación:** 2026-12-04, cabecera «Órbita» («Escenario Vivo» con `shaders/orbita.frag.qsb`, hover en abanico + color dual sobre `アイドル` y paralaje con `--detail-at 260` en `YOASOBI`) y `DetailView` ([historial](../history/verificacion/detalle.md)).
 - **Pruebas:** capturas con `--autoplay --open`, `--related ID`, `--shuffle`, `--detail-at y` e `--inspect flip|open|disc`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** la cuadrícula de canciones con el teclado de verdad y en una ventana

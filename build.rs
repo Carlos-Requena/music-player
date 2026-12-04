@@ -57,7 +57,14 @@ const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml"];
 
 /// Sombreadores ya compilados con `scripts/shaders.sh` (qsb). Van en el repositorio para que
 /// compilar no necesite qsb; en QML: `qrc:/qt/qml/app/musicplayer/shaders/<nombre>.qsb`.
-const SHADERS: &[&str] = &["shaders/fluido.frag", "shaders/reflejo.frag", "shaders/redondeo.frag", "shaders/caratula.frag"];
+const SHADERS: &[&str] = &[
+    "shaders/fluido.frag",
+    "shaders/reflejo.frag",
+    "shaders/redondeo.frag",
+    "shaders/caratula.frag",
+    "shaders/orbita.frag",
+    "shaders/rio.frag",
+];
 
 fn main() {
     // Aviso si un sombreador cambió y su .qsb no se volvió a compilar.

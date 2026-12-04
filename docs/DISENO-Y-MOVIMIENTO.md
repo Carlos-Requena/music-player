@@ -54,8 +54,11 @@ ritmo homogéneo y centralizar el soporte de `Theme.reducedMotion`.
 | `Theme.animFast` | `160 ms` | `0 ms` | Hover de color, brillo de carátulas, entrada de menús contextuales y paneles rápidos. |
 | `Theme.animNormal` | `220 ms` | `0 ms` | Indicador deslizante de `Tabs`, entrada de hojas y detalle, avisos `ToastStack`. |
 | `Theme.animExit` | `150 ms` | `0 ms` | Salida de hojas, detalle, avisos y capas (siempre más corta que la entrada). |
-| `Theme.animMove` | `320 ms` | `0 ms` | Desplazamientos estructurales (navegación al abrir panel, `MuroView`, `CubetaView`). |
+| `Theme.animMove` | `320 ms` | `0 ms` | Desplazamientos estructurales (navegación al abrir panel, `MuroView`, `LomosView`, `CubetaView`, morfismo de `RioCromatico`, entrada de `ArtistHero`). |
 | `Theme.animSheet` | `420 ms` | `0 ms` | Subida de pantalla completa («Sonando»); su bajada usa `340 ms` (o `0 ms` en reducido). |
+| `Theme.animColor` | `420 ms` | `0 ms` | Transiciones suaves de tinte dominante (`DetailView`, `PlayerBar`, `RioCromatico`). |
+| `Theme.shiftS` | `14 px` | `0 px` | Micro-deslizamiento direccional al cambiar de sección o pestaña en `SectionView` e `HistoriaView`. |
+| `Theme.rioContinuousFlow` | `true` (si `rioFlujo !== "no"`) | `false` | Flujo continuo sedoso (~18 Hz) del Río Cromático mientras Historia › Línea está visible. |
 | `Theme.easeOutCurve` | `[0.23, 1.0, 0.32, 1.0, 1.0, 1.0]` | — | `Easing.BezierSpline`: curva por defecto para entradas, pulsaciones e indicadores. |
 | `Theme.easeInOutCurve` | `[0.77, 0.0, 0.175, 1.0, 1.0, 1.0]` | — | `Easing.BezierSpline`: cambios de disposición simétricos (p. ej. panel lateral en «Sonando»). |
 | `Theme.easeSheetCurve` | `[0.32, 0.72, 0.0, 1.0, 1.0, 1.0]` | — | `Easing.BezierSpline`: hojas grandes que suben o bajan desde un borde. |

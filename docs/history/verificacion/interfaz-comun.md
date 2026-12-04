@@ -5,6 +5,18 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/i
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Micro-transición en `FocusedCaption`, fundido de aro/halo en `SongTile` y `WheelScroll`
+
+- **Cambio:** micro-transición vertical de `6 px` + opacidad (`Theme.animPress`) al cambiar el
+  título en `FocusedCaption.qml` (omitida en `Theme.reducedMotion`); fundido suave de `opacity` en
+  el aro de selección y en el halo `RectangularShadow` de `SongTile.qml`; curva
+  `Theme.easeOutCurve` en `WheelScroll.qml`.
+- **Cómo:** `cargo build --release`, `python3 scripts/docs.py check` y capturas `--shot` en release
+  de Inicio (`FocusedCaption`) y del artista `YOASOBI` con `--detail-at 260` (cuadrícula `SongTile`).
+- **Resultado:** rótulo inferior y cuadrícula de fichas limpios y sin errores de QML.
+- **No verificado:** transición de `FocusedCaption` y `WheelScroll` interactivo en vivo; Linux y
+  Windows.
+
 ## 2026-12-04 · Coreografía fluida, indicador deslizante en `Tabs` y `ToastStack`
 
 - **Cambio:** respuesta táctil en `pressed` (`Theme.pressScale`, `Theme.animPress`,

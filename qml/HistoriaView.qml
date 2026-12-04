@@ -17,6 +17,7 @@ FocusScope {
     signal openRelatedRequested(var item, string que)
 
     property string tab: initialTab
+    property int tabDir: 0
     property string escala: initialEscala
     property string rangoPatrones: "ano"
 
@@ -108,6 +109,10 @@ FocusScope {
     function selectTab(nextTab) {
         if (tab === nextTab)
             return
+        const order = ["linea", "meses", "patrones", "hitos"]
+        const prevIdx = order.indexOf(tab)
+        const nextIdx = order.indexOf(nextTab)
+        tabDir = (prevIdx >= 0 && nextIdx >= 0) ? (nextIdx > prevIdx ? 1 : -1) : 0
         tab = nextTab
         ensureTabLoaded(nextTab)
         triggerTabFade()
@@ -131,6 +136,7 @@ FocusScope {
     }
 
     function jumpToDateInLinea(fechaIso) {
+        tabDir = tab === "linea" ? 0 : -1
         escala = "mes"
         tab = "linea"
         loadedLinea = true
@@ -144,6 +150,7 @@ FocusScope {
         if (Theme.reducedMotion) {
             tabFade.stop()
             contentArea.opacity = 1
+            contentSlide.x = 0
             return
         }
         tabFade.restart()
@@ -193,15 +200,26 @@ FocusScope {
         }
     }
 
-    NumberAnimation {
+    ParallelAnimation {
         id: tabFade
-        target: contentArea
-        property: "opacity"
-        from: 0
-        to: 1
-        duration: Theme.animFast
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Theme.easeOutCurve
+        NumberAnimation {
+            target: contentArea
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Theme.animFast
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
+        NumberAnimation {
+            target: contentSlide
+            property: "x"
+            from: root.tabDir * Theme.shiftS
+            to: 0
+            duration: Theme.animFast
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
     }
 
     // ── Franja superior de Historia (HistoriaBar) ───────────────────────────────────────────
@@ -421,6 +439,7 @@ FocusScope {
         y: historiaBar.height + 12
         width: parent.width
         height: parent.height - y
+        transform: Translate { id: contentSlide; x: 0 }
 
         // Estado vacío cuando no hay ninguna escucha guardada todavía.
         Item {

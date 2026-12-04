@@ -5,6 +5,19 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Tinte sutil de la pista actual y micro-transición de metadatos en `PlayerBar`
+
+- **Cambio:** recepción de `tint` (`playingProbe.tint` con `ColorAnimation`) en `PlayerBar.qml` para
+  teñir sutilmente la isla izquierda (y el extremo izquierdo en Clásica y Compacta), micro-transición
+  vertical de título/artista al cambiar de pista (`metaAnim`) y `Behavior on height` en la línea de
+  progreso del estilo Compacta; `backdrop` aislado a `stageBackdrop`.
+- **Cómo:** `cargo build --release`, `TMPDIR=/tmp cargo test --release`, `python3 scripts/docs.py
+  check` y captura `--shot` con `--play TqyfmFaZlqw --play-title "紅蓮華 - Gurenge"` +
+  `MUSICPLAYER_DEBUG_AUDIO` (`arranque de pista: 20 ms`, `sonando true`, `error  `, `cola 50`).
+- **Resultado:** barra Islas limpia con reproducción activa y cero errores de QML.
+- **No verificado:** estilos Clásica y Compacta en captura nueva con pista sonando; transición de
+  tinte entre dos pistas con carátula real de red; sonido real; Linux y Windows.
+
 ## 2026-12-04 · Respuesta táctil, `ColorAnimation` y micro-latido de «Me gusta» en `PlayerBar`
 
 - **Cambio:** respuesta táctil `pressed` y `ColorAnimation` en los botones de `PlayerBar` (vía

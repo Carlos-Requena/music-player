@@ -5,6 +5,26 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Cabecera «Órbita» («Escenario Vivo» con `shaders/orbita.frag.qsb`) y `DetailView`
+
+- **Cambio:** sustitución de la `Shape`/`CurveRenderer` de `ArtistHero.qml` por el sombreador polar
+  GPU `shaders/orbita.frag` (compilado con `scripts/shaders.sh` y registrado en `build.rs`) con
+  168 rayas nítidas, abanico polar y color dual hacia la canción satélite enfocada (`satProbe`),
+  respiración suave a ~15 Hz solo mientras suena música, halo y «latido» interactivo en la foto,
+  jerarquía orbital con micro-inclinación 2.5D y paralaje en 3 planos (`scrollY`); `ColorAnimation`
+  suave en `DetailView.tint`, escala `0,985 → 1` y elevación en hover de `ZoneCard`.
+- **Cómo:** `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test --release` (81/81 en verde),
+  `python3 scripts/docs.py check` y 3 capturas `--shot` en release (`HOME` temporal,
+  `MUSICPLAYER_SILENT=1`) sobre el artista real `YOASOBI`: reposo (`artista-orbita-vidrio.png`),
+  hover simulado sobre el satélite #1 `アイドル` (`artista-orbita-hover.png`) y scroll `--detail-at
+  260` (`artista-orbita-scroll.png`).
+- **Resultado:** las 168 rayas renderizan nítidas sin artefactos, el abanico polar y la mezcla de
+  color hacia `アイドル` + jerarquía orbital (atenuación de las otras dos tarjetas y halo) y el
+  paralaje en 3 planos funcionan sin errores ni avisos de QML.
+- **No verificado:** respiración en vivo mientras suena música sobre la página del artista, latido
+  interactivo al pulsar la foto con ratón real, artista en skins Grafito/Neón/Medianoche, Linux y
+  Windows.
+
 ## 2026-12-04 · Entrada/salida de `DetailView`, tacto en fichas y tarjetas de `ArtistHero`
 
 - **Cambio:** entrada y salida suave de `DetailView` (`opacity` + `Translate y: 10 → 0`, salida más

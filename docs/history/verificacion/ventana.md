@@ -22,6 +22,21 @@ Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` enc
 - **No verificado:** Linux, Windows, Wayland, sonido real, con sesión real, con historial previo en
   `Historia` y app empaquetada.
 
+## 2026-12-04 · Aislamiento `stageBackdrop`, profundidad en detalle, navegación direccional y Letra↔Cola
+
+- **Cambio:** separación de `stageBackdrop` (`Ambient` + imagen de skin) para aislar el desenfoque
+  de `PlayerBar` del flujo continuo del Río Cromático; retroceso de profundidad (`stageContent`,
+  `scale: 0,985` + atenuación) mientras `detailView.shown < 0,999`; dirección de cambio de sección
+  (`sectionDir`, deslizamiento en `SectionView` y `historiaLoader`); paso de `playingProbe.tint` a
+  `PlayerBar`; y transición suave Letra↔Cola (`tabProgress`) en `NowPlayingView`.
+- **Cómo:** `cargo build --release`, `TMPDIR=/tmp cargo test --release`, `python3 scripts/docs.py
+  check`, capturas `--shot` en release (Inicio reproduciendo, Explorar, Historia, Artista y
+  Opciones) y medición de CPU en Historia con flujo continuo (confirmando ~5 % con `stageBackdrop`
+  aislado y ~0,2 % en Inicio).
+- **Resultado:** vidrio de `PlayerBar` intacto en todas las pantallas y cero errores de QML.
+- **No verificado:** transición visual en vídeo al abrir/cerrar detalle, cambiar de pestaña en
+  `TopNav` o alternar Letra↔Cola en `NowPlayingView`; Linux y Windows.
+
 ## 2026-12-04 · `ToastStack`, origen de `ContextMenu` y gesto drag-to-dismiss en «Sonando»
 
 - **Cambio:** conexión de `ToastStack` en `Main.qml` (sustituyendo el `toastBox` de `ContextMenu`,

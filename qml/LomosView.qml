@@ -25,8 +25,12 @@ FocusScope {
     property bool animate: false
     onIndexChanged: pos = index
     Behavior on pos {
-        enabled: root.animate
-        NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
+        enabled: root.animate && !Theme.reducedMotion
+        NumberAnimation {
+            duration: Theme.animMove
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
     }
 
     // Geometría, proporcional al espacio. Medidas tomadas del vídeo de referencia.
@@ -158,9 +162,10 @@ FocusScope {
         property real travelled: 0
         onWheel: event => {
             travelled += event.angleDelta.y + event.angleDelta.x
-            if (Math.abs(travelled) >= 120) {
-                root.step(travelled > 0 ? -1 : 1)
-                travelled = 0
+            const steps = Math.trunc(travelled / 120)
+            if (steps !== 0) {
+                root.step(-steps)
+                travelled -= steps * 120
             }
         }
     }
@@ -464,6 +469,7 @@ FocusScope {
             color: Theme.text
             font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
+            font.features: ({ "tnum": 1 })
         }
 
         Slider {
@@ -482,6 +488,7 @@ FocusScope {
             text: root.items.length
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
+            font.features: ({ "tnum": 1 })
         }
     }
 }

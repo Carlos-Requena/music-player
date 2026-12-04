@@ -58,7 +58,16 @@ Item {
         Loader {
             id: glowBack
             anchors.fill: parent
-            active: root.lit
+            property real glowOpacity: root.lit ? 0.7 : 0
+            Behavior on glowOpacity {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
+            active: root.lit || glowOpacity > 0.001
             readonly property color glow: Theme.glow(root.numberOnly || !item ? root.tint : item.tint)
             sourceComponent: Item {
                 property alias tint: probe.tint
@@ -69,7 +78,7 @@ Item {
                     blur: 28
                     spread: 2
                     color: glowBack.glow
-                    opacity: 0.7
+                    opacity: glowBack.glowOpacity
                 }
 
                 TintProbe {
@@ -144,7 +153,17 @@ Item {
             color: "transparent"
             border.width: Theme.cursorWidth
             border.color: Theme.text
-            visible: root.chosen
+            opacity: root.chosen ? 1 : 0
+            visible: opacity > 0.001
+
+            Behavior on opacity {
+                enabled: !Theme.reducedMotion
+                NumberAnimation {
+                    duration: Theme.animFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeOutCurve
+                }
+            }
         }
 
         // Brillo: reflejo de luz arriba y borde del color de la carátula.

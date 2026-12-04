@@ -27,6 +27,31 @@ Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` enc
 - **No verificado:** compilación y ejecución real en Windows, diálogos nativos `FolderDialog` con
   Google Drive para escritorio real (macOS `CloudStorage` y Windows unidad `G:\`), Linux.
 
+## 2026-12-04 · Río Cromático GPU («Orgánica y Fluida», `shaders/rio.frag.qsb`) y opción `rioFlujo`
+
+- **Cambio:** sustitución del `Canvas` completo en CPU de `RioCromatico.qml` por un `Canvas` oculto
+  de `128×3 px` (~1,5 KB, muestreo Catmull-Rom) y el sombreador GPU `shaders/rio.frag.qsb` con
+  morfismo real de forma y color, antialiasing con corrección de pendiente, profundidad vertical
+  sedosa, núcleo luminoso, rayado móvil limpio, crestas elásticas en hover/scrub 1:1, destello
+  expansivo en picos/hitos, sonda `TintProbe` compartida del día activo, despliegue fluido de
+  sesiones, deslizamiento direccional en `HistoriaView` y opción configurable `rioFlujo`
+  (`Continuo` / `Solo al interactuar`) en Opciones › Apariencia, aislada del desenfoque de
+  `PlayerBar` vía `stageBackdrop`.
+- **Cómo:** `scripts/shaders.sh`, `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test
+  --release` (81/81), `python3 scripts/docs.py index && python3 scripts/docs.py check`, capturas
+  `--shot` en release (`HOME` temporal, `MUSICPLAYER_SILENT=1`, `--demo-historia`) de noviembre de
+  2026 en Vidrio, Grafito, Neón, Medianoche y modo `Plano` con `rioFlujo: "no"`, más escala `Año` y
+  Opciones › Apariencia; y mediciones de CPU (25 s acumulados × 2) y `phys_footprint` en Apple M4
+  Pro (con la app instalada del propietario abierta).
+- **Resultado:** cero errores de QML. La revisión visual inicial detectó que `onLineaChanged`
+  construía la textura antes de reevaluar `riverSeries` (dejando `amp = 0`); al enlazar
+  `onRiverSeriesChanged` y fijar tamaño explícito a `dataTexSource`, las 4 skins + `Plano` + `Año`
+  renderizaron sin artefactos ni bandas. Medidas: Historia en reposo (`rioFlujo: "no"`) = 0,05–0,06 s
+  en 25 s (~0,2 % CPU) y 253 MB; flujo continuo (`rioFlujo: "continuo"`, ~18 Hz) = 1,18–1,33 s en
+  25 s (~4,7–5,3 % CPU) y 383–387 MB; Inicio con `rioFlujo: "continuo"` = 0,05 s en 25 s y 241 MB.
+- **No verificado:** scrub 1:1 interactivo con ratón/trackpad real, destello al cruzar picos en
+  vídeo, carátulas reales en `dayProbe`, Linux y Windows.
+
 ## 2026-12-04 · Interfaz completa de Historia musical (Estilo 3: Río Cromático)
 
 - **Cómo:** en macOS (Apple Silicon), `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test`

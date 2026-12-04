@@ -42,7 +42,8 @@ WheelHandler {
         target: root.view
         property: "contentY"
         duration: Theme.animFast
-        easing.type: Easing.OutCubic
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.easeOutCurve
     }
 
     // Muescas seguidas (menos de un cuarto de segundo entre una y otra) acumulan el destino.

@@ -342,6 +342,13 @@ añadas más casos, y actualiza la lista.
   opción `movimiento` (`Normal` / `Reducido`), con 0 % CPU en reposo
   ([DISENO-Y-MOVIMIENTO](DISENO-Y-MOVIMIENTO.md),
   [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
+- **«Escenario Vivo» en la página de artista «Órbita» y fluidez general + Río Cromático «Orgánica y
+  Fluida» con flujo continuo configurable**: sombreador polar GPU (`shaders/orbita.frag`) con
+  abanico reactivo, color dual, latido, micro-inclinación 2.5D y paralaje en 3 planos; navegación
+  direccional y retroceso de profundidad en detalle; y Río Cromático GPU (`shaders/rio.frag`) con
+  textura `128×3 px`, morfismo real, crestas elásticas y flujo continuo configurable en Opciones
+  (`rioFlujo`), aislado del desenfoque de `PlayerBar` ([detalle](areas/detalle.md),
+  [historia](areas/historia.md), [ventana](areas/ventana.md)).
 
 ---
 
