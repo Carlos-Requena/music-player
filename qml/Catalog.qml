@@ -18,6 +18,7 @@ QtObject {
 
     readonly property var views: [
         { id: "lomos", label: "Lomos" },
+        { id: "mesa", label: "Mesa de luz" },
         { id: "cubeta", label: "Cubeta" },
         { id: "muro", label: "Muro" }
     ]

@@ -17,8 +17,17 @@ FocusScope {
 
     // Borde izquierdo y derecho (en una categoría de Explorar abierta, medio margen: ya va tras su carátula).
     property real margin: Theme.margin
-    readonly property real gap: 18
-    readonly property real tile: (width - 2 * margin - (cols - 1) * gap) / cols
+    // La elegida destaca mucho (×`Theme.chosenScale`, aro blanco y prisma): lo que sobresale por
+    // cada lado (`reach`, medido sobre una carátula algo mayor que la real, así nunca se queda
+    // corto) marca el hueco entre carátulas y entre filas, el borde y el espacio bajo cada
+    // etiqueta. Con una vecina bajo el ratón (que también crece) siguen sin tocarse.
+    readonly property real roughTile: Math.max(0, (width - 2 * margin - (cols - 1) * 18) / cols)
+    readonly property real reach: Theme.selectReach(roughTile, Theme.chosenScale)
+    readonly property real clearance: Math.max(6, Theme.litReach(roughTile) + 2)
+    readonly property real gap: Math.max(18, reach + clearance)
+    // Borde: el margen pedido, o más si el aro de la primera o la última columna no cabe.
+    readonly property real pad: Math.max(margin, reach + 6)
+    readonly property real tile: Math.max(0, (width - 2 * pad - (cols - 1) * gap) / cols)
 
     // Cada zona se parte en filas de `cols`; solo la primera fila lleva el título.
     readonly property var rows: {
@@ -73,8 +82,8 @@ FocusScope {
             flick.positionViewAtIndex(row, ListView.Contain)
             return
         }
-        const top = target.y - 16
-        const bottom = target.y + target.height + root.tile * 0.2 + 16
+        const top = target.y - root.reach - 8
+        const bottom = target.y + target.height + root.reach + 8
         if (top < flick.contentY)
             flick.contentY = Math.max(flick.originY - flick.topMargin, top)
         else if (bottom > flick.contentY + flick.height)
@@ -95,12 +104,14 @@ FocusScope {
         anchors.fill: parent
         anchors.bottomMargin: info.height
         // Una lista vertical pone cada fila en x = 0: el margen va en la lista.
-        leftMargin: root.margin
+        leftMargin: root.pad
         // Sin etiqueta encima de la primera fila (una categoría de Explorar abierta), la carátula
         // elegida crece hacia arriba: se reserva el hueco para que su aro no se corte.
-        topMargin: root.rows.length && root.rows[0].titulo === "" ? Math.ceil(root.tile * 0.06) + Theme.cursorWidth + 8 : 12
-        bottomMargin: 48
-        spacing: 20
+        topMargin: root.rows.length && root.rows[0].titulo === "" ? root.reach + 8 : 12
+        bottomMargin: Math.max(48, root.reach + 8)
+        // Entre filas, el mismo hueco que entre columnas: el aro de la elegida no llega a la fila
+        // de arriba ni a la de abajo.
+        spacing: root.gap
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: Math.max(0, Math.round(root.tile * 2))
@@ -127,7 +138,7 @@ FocusScope {
             onPaintingChanged: Theme.decorFondoPaused = painting
             Component.onDestruction: if (painting) Theme.decorFondoPaused = false
             readonly property int total: root.zonas.reduce((sum, zona) => sum + zona.items.length, 0)
-            width: flick.width - root.margin * 2
+            width: flick.width - root.pad * 2
             height: root.rows.length > 1 ? Math.round(Math.max(150, 230 * Theme.decorScale)) : 0
             visible: height > 0
 
@@ -182,8 +193,8 @@ FocusScope {
             required property var modelData
             required property int index
 
-            // Hueco bajo la etiqueta: la carátula elegida crece (×1,12) y su aro no debe pisarla.
-            spacing: Math.ceil(root.tile * 0.06) + Theme.cursorWidth + 8
+            // Hueco bajo la etiqueta: la carátula elegida crece y su aro y su prisma no deben pisarla.
+            spacing: root.reach + 8
             z: index === root.row ? 2 : 1
 
             SectionLabel {
@@ -213,7 +224,7 @@ FocusScope {
                         width: root.tile
                         height: root.tile
                         z: current ? 3 : lit ? 2 : 1
-                        scale: (!Theme.reducedMotion && tap.pressed ? Theme.pressScale : 1) * (current ? 1.12 : lit ? 1.045 : 1)
+                        scale: (!Theme.reducedMotion && tap.pressed ? Theme.pressScale : 1) * (current ? Theme.chosenScale : lit ? Theme.litScale : 1)
 
                         Accessible.role: Accessible.Button
                         Accessible.name: modelData.title + ", " + modelData.subtitle
@@ -282,8 +293,8 @@ FocusScope {
 
                         Rectangle {
                             anchors.fill: parent
-                            anchors.margins: -4
-                            radius: cell.corner + 4
+                            anchors.margins: -Theme.ringGap
+                            radius: cell.corner + Theme.ringGap
                             color: "transparent"
                             border.width: Theme.cursorWidth
                             border.color: Theme.text
@@ -303,8 +314,8 @@ FocusScope {
                             Prisma {
                                 visible: Theme.prismOn
                                 anchors.fill: parent
-                                anchors.margins: -4
-                                radius: parent.radius + 4
+                                anchors.margins: -Theme.ringGap
+                                radius: parent.radius + Theme.ringGap
                                 lineWidth: 2
                                 opacity: 0.9
                             }

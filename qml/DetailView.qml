@@ -41,6 +41,11 @@ FocusScope {
     }
     readonly property var zonas: detail ? (detail.zonas || []) : []
     readonly property bool artist: detail !== null && detail.kind === "artist"
+    readonly property bool album: detail !== null && detail.kind === "album"
+    // Disposición del detalle de álbum (opción `detalleAlbum`): «clasica» (por defecto) o «focal»
+    // («Escenario focal», con anillo polar y satélites como «Órbita»).
+    readonly property bool focalAlbum: album && AppSettings.opcion("detalleAlbum", AppSettings.revision) === "focal"
+    readonly property bool fullWidth: artist || focalAlbum
     // «Relacionado» de una canción: sus canciones parecidas se reproducen como un álbum y debajo
     // van listas, artistas similares y más del artista.
     readonly property bool related: detail !== null && detail.kind === "related"
@@ -57,33 +62,111 @@ FocusScope {
     // Hueco alrededor de la cuadrícula para el halo de la ficha bajo el ratón (`SongTile`: desenfoque
     // de 28 px) y el aro de la elegida: la lista recorta lo que sale de ella.
     readonly property real glowRoom: 36
-    // Margen lateral de la cuadrícula, dentro de la lista: el hueco del halo (en un artista, al
-    // menos el margen de la ventana).
-    readonly property real inset: Math.max(glowRoom, artist ? Theme.margin : 0)
+    // Margen lateral de la cuadrícula, dentro de la lista: el hueco del halo (en vistas a todo el
+    // ancho, al menos el margen de la ventana).
+    readonly property real inset: Math.max(glowRoom, fullWidth ? Theme.margin : 0)
 
     // Cuadrícula de fichas pequeñas (`SongTile`): tantas columnas de ~110 px como quepan.
     readonly property real tileTarget: 110
-    readonly property real tileGap: 16
+    // Lo que sobresale la ficha elegida (escala, aro blanco y prisma) en la más grande posible, y
+    // lo que crece la de al lado bajo el ratón: el hueco entre fichas y entre filas no deja que se
+    // toquen nunca.
+    readonly property real tileReach: Theme.selectReach(tileTarget * 1.25, Theme.chosenTileScale)
+    readonly property real tileGap: Math.max(16, tileReach + Theme.litReach(tileTarget * 1.25) + 4)
     readonly property int columns: Math.max(1, Math.floor((list.width - 2 * inset + tileGap) / (tileTarget + tileGap)))
     readonly property real tileSide: Math.floor((list.width - 2 * inset - (columns - 1) * tileGap) / columns)
-    // Filas de `columns` canciones, con el índice de la primera de cada una.
+    // En «Escenario focal», rejilla compacta de 3–4 columnas bajo el anillo para saltar a cualquier pista.
+    readonly property real focalGap: 10
+    readonly property int focalColumns: Math.max(2, Math.min(4, Math.floor((list.width - 2 * inset + focalGap) / (260 + focalGap))))
+    readonly property real focalPillWidth: Math.floor((list.width - 2 * inset - (focalColumns - 1) * focalGap) / focalColumns)
+    readonly property int activeColumns: focalAlbum ? focalColumns : columns
+    // Filas de `activeColumns` canciones, con el índice de la primera de cada una.
     readonly property var tileRows: {
         const out = []
-        for (let i = 0; i < tracks.length; i += columns)
-            out.push({ first: i, items: tracks.slice(i, i + columns) })
+        for (let i = 0; i < tracks.length; i += activeColumns)
+            out.push({ first: i, items: tracks.slice(i, i + activeColumns) })
         return out
     }
     // Álbum o playlist: número de pista en la ficha, en grande sobre su color o en la esquina de
-    // la carátula. Cada uno con su opción: un álbum, con el número en grande por defecto (todas sus
-    // carátulas son la misma, `fichasAlbum`); una playlist, con carátula (`fichasPlaylist`). Un
-    // artista, «Relacionado» o una categoría no llevan número.
+    // la carátula. Un álbum usa «Número» por defecto (`fichasAlbum`); una playlist usa «Automático»
+    // (`fichasPlaylist`: si varias pistas seguidas comparten carátula, solo la primera muestra su
+    // imagen y las demás pasan a ficha numérica teñida del color de ese volumen). Un artista,
+    // «Relacionado» o una categoría no llevan número.
     readonly property bool numbered: detail !== null && !artist && !related && !zona
-    readonly property bool numberOnly: {
+    readonly property string fichasMode: {
         if (!numbered)
-            return false
+            return "caratula"
         if (detail.kind === "album")
-            return AppSettings.opcion("fichasAlbum", AppSettings.revision) !== "caratula"
-        return AppSettings.opcion("fichasPlaylist", AppSettings.revision) === "numero"
+            return AppSettings.opcion("fichasAlbum", AppSettings.revision) === "caratula" ? "caratula" : "numero"
+        const opt = AppSettings.opcion("fichasPlaylist", AppSettings.revision)
+        return opt === "caratula" || opt === "numero" ? opt : "auto"
+    }
+    readonly property bool numberOnly: fichasMode === "numero"
+    readonly property bool autoTiles: fichasMode === "auto"
+
+    function coverKey(thumb) {
+        if (!thumb)
+            return ""
+        return thumb.replace(/=[ws]\d+.*$/, "")
+    }
+
+    // Por cada pista: si va como ficha numérica y la clave de su carátula (para teñir bloques
+    // repetidos con su propio color en modo automático).
+    readonly property var trackMeta: {
+        const out = []
+        const auto = autoTiles
+        const forced = numberOnly
+        let prevKey = ""
+        for (let i = 0; i < tracks.length; ++i) {
+            const key = coverKey(tracks[i].thumb)
+            const repeated = auto && key !== "" && key === prevKey
+            out.push({ numberOnly: forced || repeated, key: key, repeated: repeated })
+            prevKey = key
+        }
+        return out
+    }
+
+    // Carátulas únicas que tienen fichas numéricas en modo automático: una sola sonda (`runTintProber`)
+    // extrae su color una a una con miniaturas de 60 px y las suelta al instante.
+    readonly property var runThumbs: {
+        if (!autoTiles)
+            return []
+        const seen = {}
+        const out = []
+        for (let i = 0; i < tracks.length; ++i) {
+            const m = trackMeta[i]
+            if (m && m.repeated && m.key !== "" && !seen[m.key]) {
+                seen[m.key] = true
+                out.push({ key: m.key, thumb: tracks[i].thumb || "" })
+            }
+        }
+        return out
+    }
+
+    property var runTintCache: ({})
+    property int runTintRevision: 0
+
+    function runTintOf(key, revision) {
+        const t = key !== "" ? runTintCache[key] : undefined
+        if (!t)
+            return root.tint
+        if (!Theme.isGrafito)
+            return t
+        return Qt.hsla(t.hslHue < 0 ? 0.6 : t.hslHue, Math.min(0.18, t.hslSaturation * 0.35),
+                       Math.max(0.32, Math.min(0.56, t.hslLightness)), 1)
+    }
+
+    onRunThumbsChanged: {
+        if (visible && open && runThumbs.length > 0)
+            runTintProber.next()
+        else
+            runTintProber.stop()
+    }
+    onVisibleChanged: {
+        if (visible && open && runThumbs.length > 0)
+            runTintProber.next()
+        else
+            runTintProber.stop()
     }
 
     signal closed()
@@ -107,12 +190,122 @@ FocusScope {
 
     onDetailChanged: {
         current = 0
+        runTintProber.stop()
+        runTintCache = ({})
+        runTintRevision++
         list.positionViewAtBeginning()
+        if (visible && open && runThumbs.length > 0)
+            runTintProber.next()
+    }
+
+    // Sonda secuencial de 8×8 px para el color de cada volumen repetido en playlists (`fichasPlaylist`
+    // = «auto»). Muestrea solo las carátulas únicas que se repiten y descarga cada miniatura al momento.
+    Canvas {
+        id: runTintProber
+        x: -width
+        width: 8
+        height: 8
+
+        property string key: ""
+        property string url: ""
+        property bool busy: false
+
+        function stop() {
+            probePause.stop()
+            probeTimeout.stop()
+            probeRepaint.stop()
+            if (url !== "")
+                unloadImage(url)
+            url = ""
+            key = ""
+            busy = false
+        }
+
+        function store(color) {
+            if (key !== "")
+                root.runTintCache[key] = color
+            if (url !== "")
+                unloadImage(url)
+            url = ""
+            key = ""
+            busy = false
+            root.runTintRevision++
+            probePause.restart()
+        }
+
+        function next() {
+            if (busy || !root.visible || !root.open)
+                return
+            for (const entry of root.runThumbs) {
+                if (root.runTintCache[entry.key] !== undefined)
+                    continue
+                key = entry.key
+                busy = true
+                if (!entry.thumb) {
+                    store(null)
+                    return
+                }
+                url = entry.thumb.indexOf("=w") > 0
+                    ? entry.thumb.replace(/=w\d+-h\d+/, "=w60-h60")
+                    : entry.thumb
+                loadImage(url)
+                probeTimeout.restart()
+                if (isImageLoaded(url))
+                    probeRepaint.restart()
+                return
+            }
+        }
+
+        onImageLoaded: probeRepaint.restart()
+        onAvailableChanged: if (available) probeRepaint.restart()
+
+        Timer {
+            id: probeRepaint
+            interval: 0
+            onTriggered: {
+                runTintProber.markDirty(Qt.rect(0, 0, runTintProber.width, runTintProber.height))
+                runTintProber.requestPaint()
+            }
+        }
+        Timer {
+            id: probeTimeout
+            interval: 2500
+            onTriggered: if (runTintProber.busy) runTintProber.store(null)
+        }
+        Timer {
+            id: probePause
+            interval: 30
+            onTriggered: runTintProber.next()
+        }
+
+        onPaint: {
+            if (!busy || url === "" || !isImageLoaded(url))
+                return
+            probeTimeout.stop()
+            const ctx = getContext("2d")
+            ctx.drawImage(url, 0, 0, width, height)
+            const data = ctx.getImageData(0, 0, width, height).data
+            let r = 0, g = 0, b = 0, total = 0
+            for (let i = 0; i < data.length; i += 4) {
+                const weight = Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) + 12
+                r += data[i] * weight
+                g += data[i + 1] * weight
+                b += data[i + 2] * weight
+                total += weight
+            }
+            if (total === 0) {
+                store(null)
+                return
+            }
+            const mean = Qt.rgba(r / total / 255, g / total / 255, b / total / 255, 1)
+            store(Qt.hsla(mean.hslHue, Math.min(1, mean.hslSaturation * 1.2),
+                          Math.max(0.28, Math.min(0.56, mean.hslLightness)), 1))
+        }
     }
 
     Keys.onEscapePressed: root.closed()
-    Keys.onUpPressed: step(-columns)
-    Keys.onDownPressed: step(columns)
+    Keys.onUpPressed: step(-activeColumns)
+    Keys.onDownPressed: step(activeColumns)
     Keys.onLeftPressed: step(-1)
     Keys.onRightPressed: step(1)
     Keys.onReturnPressed: play(current, false)
@@ -135,7 +328,7 @@ FocusScope {
     readonly property real coverSide: Math.min(360, height * 0.5, width * 0.32)
 
     // Separada de la navegación de arriba para que no parezca pegada a ella. Va encima de la
-    // lista, que en un artista empieza arriba del todo.
+    // lista, que en un artista o en «Escenario focal» empieza arriba del todo.
     IconButton {
         z: 2
         x: Theme.margin
@@ -148,7 +341,7 @@ FocusScope {
 
     Column {
         id: info
-        visible: !root.artist
+        visible: !root.fullWidth
         x: Theme.margin
         y: 84
         width: root.coverSide
@@ -244,17 +437,17 @@ FocusScope {
         visible: !root.wall
         // Junto a la carátula, la lista empieza antes y llega al borde: su margen interior
         // (`inset`, `glowRoom` arriba) deja las fichas donde iban y el halo no se corta.
-        x: root.artist ? 0 : info.x + info.width + Theme.margin - root.glowRoom
-        width: root.artist ? root.width : root.width - x
-        y: root.artist ? 0 : 84 - root.glowRoom
+        x: root.fullWidth ? 0 : info.x + info.width + Theme.margin - root.glowRoom
+        width: root.fullWidth ? root.width : root.width - x
+        y: root.fullWidth ? 0 : 84 - root.glowRoom
         bottomMargin: root.glowRoom
         height: root.height - y
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         // Una fila de fichas por elemento: solo existen las filas a la vista y unas pocas más.
         model: root.tileRows
-        currentIndex: Math.floor(root.current / root.columns)
-        spacing: 18
+        currentIndex: Math.floor(root.current / root.activeColumns)
+        spacing: root.focalAlbum ? root.focalGap : root.tileGap
         cacheBuffer: Math.max(0, Math.round(root.tileSide * 3))
 
         WheelScroll { view: list }
@@ -276,11 +469,32 @@ FocusScope {
                 }
             }
 
+            // Solo existe en un álbum con «Escenario focal» activado.
+            Loader {
+                width: list.width
+                height: active ? Math.max(430, Math.min(490, list.height * 0.64)) : 0
+                active: root.focalAlbum
+                sourceComponent: AlbumFocalHero {
+                    detail: root.detail
+                    tracks: root.tracks
+                    current: root.current
+                    tint: root.tint
+                    totalSeconds: root.totalSeconds
+                    scrollY: Math.max(0, list.contentY - list.originY)
+                    onSelected: index => {
+                        root.current = index
+                        root.forceActiveFocus()
+                    }
+                    onPlay: (index, shuffle) => root.play(index, shuffle)
+                    onInspect: root.inspect()
+                }
+            }
+
             SectionLabel {
                 x: root.inset + 8
-                visible: (root.artist || root.related) && root.tracks.length > 0
+                visible: (root.artist || root.related || root.focalAlbum) && root.tracks.length > 0
                 height: visible ? 44 : 0
-                text: root.related ? "También te puede interesar" : "Canciones"
+                text: root.related ? "También te puede interesar" : root.focalAlbum ? "Todas las pistas" : "Canciones"
             }
 
             Text {
@@ -300,31 +514,34 @@ FocusScope {
             required property int index
 
             width: list.width
-            height: tiles.y + tiles.height
+            height: root.focalAlbum ? (focalTiles.y + focalTiles.height) : (tiles.y + tiles.height)
 
             Row {
                 id: tiles
+                visible: !root.focalAlbum
                 x: root.inset
-                // Hueco arriba en la primera fila de un álbum (sin cabecera encima): el halo y el aro.
-                y: tileRow.index === 0 && !root.artist ? root.glowRoom : 0
+                // Hueco arriba en la primera fila: en un álbum (sin cabecera encima), el halo y el
+                // aro; en un artista, el aro de la elegida bajo la etiqueta «Canciones».
+                y: tileRow.index === 0 ? (root.artist ? root.tileReach : root.glowRoom) : 0
                 spacing: root.tileGap
 
                 Repeater {
-                    model: tileRow.modelData.items
+                    model: root.focalAlbum ? [] : tileRow.modelData.items
 
                     SongTile {
                         id: tile
                         required property var modelData
                         required property int index
                         readonly property int track: tileRow.modelData.first + index
+                        readonly property var meta: track < root.trackMeta.length ? root.trackMeta[track] : null
 
                         side: root.tileSide
                         title: modelData.title
                         artist: modelData.artist
                         thumb: modelData.thumb || ""
                         number: root.numbered ? track + 1 : 0
-                        numberOnly: root.numberOnly
-                        tint: root.tint
+                        numberOnly: meta ? meta.numberOnly : root.numberOnly
+                        tint: meta && meta.repeated ? root.runTintOf(meta.key, root.runTintRevision) : root.tint
                         playing: Player.queue !== "" && Player.title === modelData.title && Player.artist === modelData.artist
                         chosen: track === root.current
                         pressed: tileTap.pressed
@@ -349,6 +566,36 @@ FocusScope {
                             }
                             onDoubleTapped: if (!Theme.singleClick) root.play(tile.track, false)
                         }
+                    }
+                }
+            }
+
+            // Rejilla compacta de píldoras de pista en «Escenario focal».
+            Row {
+                id: focalTiles
+                visible: root.focalAlbum
+                x: root.inset
+                y: tileRow.index === 0 ? 4 : 0
+                spacing: root.focalGap
+
+                Repeater {
+                    model: root.focalAlbum ? tileRow.modelData.items : []
+
+                    FocalTrackPill {
+                        required property var modelData
+                        required property int index
+                        readonly property int trackIndex: tileRow.modelData.first + index
+
+                        width: root.focalPillWidth
+                        track: modelData
+                        number: trackIndex + 1
+                        chosen: trackIndex === root.current
+                        playing: Player.queue !== "" && Player.title === modelData.title && Player.artist === modelData.artist
+                        onSelected: {
+                            root.current = trackIndex
+                            root.forceActiveFocus()
+                        }
+                        onActivated: root.play(trackIndex, false)
                     }
                 }
             }
@@ -469,7 +716,7 @@ FocusScope {
     Decorado {
         id: freeColumn
         readonly property real topY: list.y + list.contentHeight + 12
-        readonly property bool roomy: !root.artist && !root.zona && !root.related && root.tracks.length > 0
+        readonly property bool roomy: !root.fullWidth && !root.zona && !root.related && root.tracks.length > 0
                                       && root.tracks.length <= 6 && root.height - topY > root.height * 0.4
         x: list.x + list.width * 0.45
         width: list.width * 0.55 - Theme.margin
@@ -496,6 +743,137 @@ FocusScope {
         base: 0.8
         edge: 0.08
         wanted: root.zona && root.visible
+    }
+
+    // Píldora compacta de pista para la rejilla inferior de «Escenario focal».
+    component FocalTrackPill: Rectangle {
+        id: pill
+        property var track: null
+        property int number: 0
+        property bool chosen: false
+        property bool playing: false
+
+        signal selected()
+        signal activated()
+
+        height: Theme.hit + 4
+        radius: Theme.radiusS
+        color: playing ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)
+             : chosen ? Theme.controlActive
+             : pillHover.hovered ? Theme.control : Theme.glass
+        border.width: chosen ? 1.5 : 1
+        border.color: chosen ? Theme.text
+                    : playing ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55)
+                    : pillHover.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.25)
+                    : Theme.glassBorder
+        scale: !Theme.reducedMotion && pillTap.pressed ? Theme.pressScale : 1
+
+        Behavior on color { ColorAnimation { duration: Theme.animFast } }
+        Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
+        Behavior on scale {
+            enabled: !Theme.reducedMotion
+            NumberAnimation {
+                duration: Theme.animPress
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.easeOutCurve
+            }
+        }
+
+        Accessible.role: Accessible.Button
+        Accessible.name: (track ? track.title : "") + ", pista " + number
+        Accessible.onPressAction: pill.activated()
+
+        Prisma {
+            visible: pill.chosen && Theme.prismOn
+            anchors.fill: parent
+            anchors.margins: -2
+            radius: pill.radius + 2
+            lineWidth: 1.5
+            opacity: 0.78
+        }
+
+        Item {
+            id: idxSlot
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            width: 24
+            height: 20
+
+            Text {
+                anchors.centerIn: parent
+                visible: !(pill.playing && Theme.prismOn)
+                text: pill.playing ? "▸" : pill.number
+                color: pill.playing ? Theme.accent : pill.chosen ? Theme.text : Theme.textFaint
+                font.pixelSize: Theme.fontSmall
+                font.weight: pill.playing || pill.chosen ? Font.Bold : Font.DemiBold
+                font.features: ({ "tnum": 1 })
+            }
+
+            Row {
+                anchors.centerIn: parent
+                visible: pill.playing && Theme.prismOn
+                spacing: 2
+                Repeater {
+                    model: [0.55, 1, 0.75]
+                    Rectangle {
+                        required property real modelData
+                        required property int index
+                        anchors.bottom: parent.bottom
+                        width: 2.5
+                        height: 12 * modelData
+                        radius: width / 2
+                        color: Theme.prismAt(index / 2)
+                    }
+                }
+            }
+        }
+
+        Text {
+            x: idxSlot.x + idxSlot.width + 6
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, durText.x - x - 8)
+            text: pill.track ? pill.track.title : ""
+            color: pill.playing ? Theme.accent : Theme.text
+            font.pixelSize: Theme.fontSmall
+            font.weight: pill.playing || pill.chosen ? Font.DemiBold : Font.Normal
+            elide: Text.ElideRight
+        }
+
+        Text {
+            id: durText
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: pill.track && pill.track.duration > 0 ? Theme.mmss(pill.track.duration) : ""
+            color: Theme.textFaint
+            font.pixelSize: Theme.fontMini
+            font.features: ({ "tnum": 1 })
+        }
+
+        HoverHandler {
+            id: pillHover
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: eventPoint => {
+                if (pill.track)
+                    pill.Window.window.openMenu(pill.track, eventPoint.scenePosition)
+            }
+        }
+
+        TapHandler {
+            id: pillTap
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: {
+                pill.selected()
+                if (Theme.singleClick && tapCount === 1)
+                    pill.activated()
+            }
+            onDoubleTapped: if (!Theme.singleClick) pill.activated()
+        }
     }
 
     // Tarjeta de una zona: carátula y título; clic para abrirla, clic derecho para su menú.
