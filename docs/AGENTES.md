@@ -235,10 +235,11 @@ añadas más casos, y actualiza la lista.
   plugins y precarga van aparte) ([resolucion](areas/resolucion.md)).
 - **Ventana de vidrio con la navegación superior**; el panel de letra y cola, oculto al arrancar,
   a la derecha por defecto y movible ([ventana](areas/ventana.md)).
-- **Vistas fijas por sección**: Inicio, Explorar, Me gusta, Historial y Búsqueda en Muro; Playlists y
-  Álbumes en Mesa de luz (centrada en vertical, con claro central para que la elegida nunca tape a
-  sus vecinas, esquinas de `Theme.coverRadius` y regleta de colores con caché persistente en
-  `<caché>/musicplayer/tintes.json`), sin selector para cambiarlas en la interfaz ni en Opciones
+- **Vistas por sección**: Inicio, Explorar, Me gusta, Historial y Búsqueda fijas en Muro (sin
+  selector superior ni tecla `V`); Playlists y Álbumes eligen en Opciones › Vistas
+  (`vistaColecciones`) entre **Baldas** (pared de hasta tres baldas de lomos con atril lateral para
+  no tapar nunca ningún otro disco, por defecto), **Lomos** y **Mesa de luz**, compartiendo la
+  caché persistente de tintes en `<caché>/musicplayer/tintes.json`
   ([vistas](areas/vistas.md), [personalizacion](areas/personalizacion.md)).
 - **Diseño con alternativas**: mockups y decisiones visuales con 2–4 opciones a elegir, no una sola
   propuesta (§6).

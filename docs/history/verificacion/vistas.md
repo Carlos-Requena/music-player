@@ -5,6 +5,41 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Nueva vista «Pared de baldas» (`BaldasView.qml`) y selector en Opciones (`vistaColecciones`)
+
+- **Cambio:** nueva vista `qml/BaldasView.qml` registrada en `build.rs`, `qml/SectionView.qml`,
+  `qml/Catalog.qml`, `src/settings.rs` y `qml/SettingsSheet.qml` (`vistaColecciones`: `Lomos |
+  Baldas | Mesa de luz`, con `Baldas` por defecto). Separa el atril protagonista a la izquierda
+  (carátula de hasta 340 px con halo ambiental, título, subtítulo, «Abrir» e «Inspeccionar») de la
+  pared de hasta tres baldas iluminadas de lomos 3D a la derecha, para que al elegir cualquier
+  disco jamás se tape ni bloquee ningún otro lomo; los colores de los lomos y de la regleta
+  comparten la caché persistente `<caché>/musicplayer/tintes.json` (`AppSettings.tintes`).
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (92/92 en verde),
+  `python3 scripts/docs.py index && python3 scripts/docs.py check` y capturas `--shot` aisladas
+  (`HOME` temporal, `MUSICPLAYER_SILENT=1`) de Álbumes en `Baldas` (`--index 0` y `--index 27` con
+  caché compartida) y Opciones › Vistas (`Lomos | Baldas | Mesa de luz`).
+- **Resultado:** los 60 álbumes se ven de golpe en tres baldas con volumen 3D, reflejo en cada
+  balda y luz difusa bajo el lomo elegido; al elegir un disco su lomo se eleva y separa 5 px a sus
+  contiguos mientras la portada luce en grande a la izquierda sin tapar nada; la regleta inferior se
+  colorea al instante desde `tintes.json`.
+- **No verificado:** navegación con `↑`/`↓`/`←`/`→` y desplazamiento horizontal con colecciones de
+  más de 90 álbumes, Playlists con sesión y pocas listas (1–2 baldas), ventanas estrechas
+  (`1120×720`), skin Grafito, Linux, Windows y app empaquetada.
+
+## 2026-12-04 · «Vista de Álbumes y Playlists» en Opciones (`Lomos` por defecto / `Mesa de luz`)
+
+- **Cambio:** nueva opción `vistaColecciones` en `qml/SettingsSheet.qml` (Opciones › Vistas) y
+  `src/settings.rs` (`FIXED_VIEWS` vuelve a poner `lomos` en Playlists y Álbumes por defecto;
+  `vista()` lee `vistaColecciones` para alternar entre `lomos` y `mesa`). Inicio, Explorar, Me
+  gusta, Historial y Búsqueda siguen fijas en Muro sin selector superior ni tecla `V`.
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (92/92 en verde),
+  `python3 scripts/docs.py index && python3 scripts/docs.py check` y capturas `--shot` aisladas
+  (`HOME` temporal, `MUSICPLAYER_SILENT=1`) de Álbumes (arrancando en `Lomos`) y Opciones › Vistas.
+- **Resultado:** Álbumes arranca en `Lomos` sin selector en la esquina superior derecha; Opciones ›
+  Vistas muestra la fila «Vista de Álbumes y Playlists» (`Lomos` | `Mesa de luz`).
+- **No verificado:** conmutación en caliente con clic real entre Lomos y Mesa de luz desde Opciones,
+  Playlists con sesión, Linux y Windows.
+
 ## 2026-12-04 · «Mesa de luz» aireada, sin tapar a las vecinas, y regleta con caché de tintes
 
 - **Cambio:** en `qml/MesaView.qml`, la elegida ya no tapa a sus vecinas ni las cartas se montan

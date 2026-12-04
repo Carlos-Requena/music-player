@@ -96,6 +96,7 @@ FocusScope {
         transform: Translate { id: loaderSlide; x: 0 }
         // Explorar en Muro: una tarjeta por categoría en vez de todas sus carátulas.
         sourceComponent: root.view === "lomos" ? lomos
+                       : root.view === "baldas" ? baldas
                        : root.view === "mesa" ? mesa
                        : root.view === "cubeta" ? cubeta
                        : root.section === "explorar" ? categorias : muro
@@ -124,6 +125,17 @@ FocusScope {
     Component {
         id: lomos
         LomosView {
+            zonas: root.zonas
+            seccion: Catalog.label(root.section)
+            focus: true
+            onActivated: item => root.activated(item)
+            onHinted: (item, on) => root.hinted(item, on)
+        }
+    }
+
+    Component {
+        id: baldas
+        BaldasView {
             zonas: root.zonas
             seccion: Catalog.label(root.section)
             focus: true
