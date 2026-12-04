@@ -379,6 +379,18 @@ añadas más casos, y actualiza la lista.
   textura `128×3 px`, morfismo real, crestas elásticas y flujo continuo configurable en Opciones
   (`rioFlujo`), aislado del desenfoque de `PlayerBar` ([detalle](areas/detalle.md),
   [historia](areas/historia.md), [ventana](areas/ventana.md)).
+- **Alcance de `v1.0.0`**: cubre los tres sistemas de escritorio (macOS, Windows y Linux/CachyOS),
+  mantiene ejecutables sin firma de pago ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md)),
+  incluye `ffmpeg` en el instalador y el `.zip` portátil de Windows para la carátula animada, y deja
+  la versión de TV (webOS) como hito independiente posterior a 1.0 ([ROADMAP](ROADMAP.md)).
+- **Opciones, Mesa de luz por defecto y estilo focal de canciones (para 1.0)**: simplificar la hoja
+  de Opciones (hoy sobrecargada), pasar **Mesa de luz** a vista por defecto de Álbumes y Playlists
+  (`vistaColecciones`), y permitir el estilo visual de píldoras de canción del modo focal
+  (`FocalTrackPill`) en detalle sin activar el carrusel móvil de `AlbumFocalHero`
+  ([ROADMAP](ROADMAP.md)).
+- **Idiomas y traducción de la letra (para 1.0)**: interfaz traducible a español, inglés y japonés;
+  la traducción y el romaji de la letra (NetEase y Kugou) aparecen solo cuando el idioma de la
+  interfaz está en español ([ROADMAP](ROADMAP.md)).
 
 ---
 
