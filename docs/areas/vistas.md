@@ -1,29 +1,31 @@
 ---
 area: vistas
 titulo: Vistas de las secciones
-resumen: Muro, Lomos y Cubeta, elegibles por sección, y el selector que las alterna al vuelo.
-archivos: [qml/SectionView.qml, qml/MuroView.qml, qml/CategoriasView.qml, qml/LomosView.qml, qml/CubetaView.qml, qml/ViewSwitcher.qml]
+resumen: Muro y Mesa de luz fijadas por sección (con Lomos y Cubeta disponibles para pruebas), sin selector de cambio en la interfaz.
+archivos: [qml/SectionView.qml, qml/MuroView.qml, qml/CategoriasView.qml, qml/LomosView.qml, qml/MesaView.qml, qml/CubetaView.qml, qml/ViewSwitcher.qml]
 opciones: [caratulas, brillo]
 adr: [ADR-14, ADR-22, ADR-23, ADR-26]
 ---
 
 # Vistas de las secciones
 
-Cómo se recorre cada sección. Opciones › Vistas, el selector de arriba a la derecha o la tecla `V`.
+Cómo se recorre cada sección. El reparto es fijo por sección (definido en `FIXED_VIEWS` de
+`src/settings.rs`, sin selector rápido, sin tecla `V` ni filas de cambio en Opciones).
 
 ## Qué hace
 
-| Vista | Qué es | Por defecto en |
+| Vista | Qué es | Sección |
 |---|---|---|
 | **Muro** | Cuadrícula de carátulas por zonas, la enfocada ampliada; en Explorar, una tarjeta por categoría | Inicio, Explorar, Me gusta, Historial, Búsqueda |
-| **Lomos** | Estantería 3D: la elegida de frente y más grande, sus vecinas giradas hacia ella, el resto como lomos; reflejo en el suelo y halo de color | Playlists, Álbumes |
-| **Cubeta** | Discos de uno en uno, como en una caja de tienda | — |
+| **Mesa de luz** | Carátulas esparcidas en dos filas sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color, acompañada de la regleta de colores | Playlists, Álbumes |
+| **Lomos** | Estantería 3D: la elegida de frente y más grande, sus vecinas giradas hacia ella, el resto como lomos; reflejo en el suelo y halo de color | Solo `--set-vista lomos` |
+| **Cubeta** | Discos de uno en uno, como en una caja de tienda | Solo `--set-vista cubeta` |
 
 Tamaño de las carátulas del Muro: opción `caratulas`. Sus esquinas, la opción `esquinas`
 ([personalizacion](personalizacion.md)); los artistas (en la búsqueda), siempre en círculo.
 
 **Sin cabecera de sección** ([ADR-23](../decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md)):
-la píldora blanca de la navegación ya dice dónde estás. Muro, Lomos y Cubeta muestran el nombre y
+la píldora blanca de la navegación ya dice dónde estás. Muro, Mesa de luz, Lomos y Cubeta muestran el nombre y
 el subtítulo de lo enfocado con la misma pieza (`FocusedCaption`, 40 px) y las etiquetas de zona
 con `SectionLabel`. Todas usan el margen común (`Theme.margin`).
 
@@ -46,6 +48,7 @@ entre tarjetas; 5, 4 o 3 columnas según `caratulas`). Al pasar el ratón la tar
 brilla: halo, borde y reflejo del color de su carátula; la del teclado crece y lleva el aro. Un
 clic (o Intro) la abre como detalle ([detalle](detalle.md)).
 
+En Mesa de luz, bajo el título de la elegida, una **regleta de colores** (`posición` — rayita del color de cada carátula — `total`) recorre la colección pulsándola, arrastrándola o con las flechas.
 En Lomos, bajo el título de la elegida, una barra (`posición —●— total`) recorre la estantería:
 arrastrarla salta a cualquier elemento y, con el foco en ella, las flechas avanzan de uno en uno.
 Cubeta muestra la posición («3 de 40») en el frontal de la caja, que toma el color de fondo de la
@@ -60,8 +63,10 @@ skin.
   el puntero (atenuada en Grafito, omitida en reducido); `LomosView` respeta `Theme.reducedMotion`,
   usa `Theme.animMove`/`Theme.easeOutCurve` y cifras tabulares `tnum`; y `CubetaView` anima `scale`
   en GPU con `tnum` en su contador.
-- **Vistas por sección**, preferencia del propietario ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario));
-  los valores por defecto están en `DEFAULT_VIEWS` de `src/settings.rs`.
+- **Vistas fijas por sección**, preferencia del propietario ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario)):
+  `FIXED_VIEWS` en `src/settings.rs` fija Muro en Inicio, Explorar, Me gusta, Historial y Búsqueda,
+  y Mesa de luz en Playlists y Álbumes, sin selector para cambiarlas en la interfaz (`set_vista`
+  solo actúa en memoria para pruebas con `--set-vista`).
 - **Contrato de una vista:** propiedad `zonas`, `currentItem` y `signal activated(var item)`; si
   sigue el puntero, `signal hinted(var item, bool on)` (al entrar y salir de un elemento) para que
   la ventana lo precargue.
@@ -81,8 +86,12 @@ skin.
   defecto) un clic elige y el doble abre o hace sonar; con «Un clic», un clic ya lo hace, y el nombre
   de abajo (`FocusedCaption`) sigue a la carátula bajo el ratón (`hoverItem`) en vez de a la elegida:
   sin elegir, no habría forma de leerlo. Lo pidió el propietario.
-- **La etiqueta de cada zona del Muro deja sitio** a la carátula elegida, que crece ×1,12 con su
-  aro: el hueco bajo ella es `tile · 0,06 + cursorWidth + 8`.
+- **La elegida del Muro nunca pisa a nadie** (petición del propietario, que quiere conservar lo
+  mucho que destaca): crece `Theme.chosenScale` (×1,12) con su aro blanco y el prisma, y lo que
+  sobresale por cada lado (`reach`, `Theme.selectReach` sobre una carátula algo mayor que la real)
+  fija el hueco entre columnas y entre filas (`gap` = `reach` + lo que crece una vecina bajo el
+  ratón + aire), el espacio bajo cada etiqueta (`reach + 8`), los márgenes de la lista y el borde
+  lateral (`pad`, al menos `Theme.margin`). Vale para 4, 6 y 8 columnas.
 - **El Muro solo crea las filas cercanas** (una `ListView` con `cacheBuffer`) y solo descarga las
   carátulas de las filas visibles o cercanas. Una lista vertical pone cada fila en x = 0: el margen
   va en `leftMargin`.
@@ -109,10 +118,22 @@ skin.
 - Anillo: la caja `k` muestra el elemento `at = k + ring · round((pos − k) / ring)`; al avanzar
   uno solo cambia de elemento la caja que sale por un extremo, ya fuera de la vista.
 
+### Mesa de luz
+
+- Cada carta es un plano proyectado con su matriz 4×4 (`cardMatrix`: giro fijo sobre la mesa,
+  inclinación de la mesa en X y perspectiva) y un anillo fijo de cartas (`ring`), no una por
+  elemento. Solo la elegida y sus vecinas cargan carátula a 544 px; el resto usa 226 px.
+- El conjunto (mesa + título + regleta) se centra en vertical dentro de la vista (`topY`,
+  `chosenSide` proporcional al espacio útil) y ajusta `eyeY` y el reparto de las dos filas para que
+  no sobre espacio vacío debajo ni las fotos de la mesa pisen el título.
+- La regleta de colores (`regleta`) se pinta en un único `Canvas`; una sola sonda (`prober`)
+  recorre las miniaturas a 60 px una a una (primero las cercanas al índice actual), guarda el tinte
+  en caché y descarga la imagen enseguida, sin disparar memoria ni CPU.
+
 ### Precarga
 
 `SectionView` resuelve de antemano las cuatro primeras canciones sueltas de la sección
-([resolucion](resolucion.md)); Muro y Lomos avisan (`hinted`) del elemento bajo el ratón y la
+([resolucion](resolucion.md)); Muro, Mesa de luz y Lomos avisan (`hinted`) del elemento bajo el ratón y la
 ventana lo precarga si el puntero se queda 250 ms.
 
 ## Medidas
@@ -131,6 +152,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 | `qml/MuroView.qml` | Cuadrícula por zonas |
 | `qml/CategoriasView.qml` | Explorar en Muro: una tarjeta por categoría, con brillo al pasar el ratón |
 | `qml/LomosView.qml` | Estantería 3D |
+| `qml/MesaView.qml` | Mesa de luz en perspectiva con regleta de colores |
 | `qml/CubetaView.qml` | Discos de uno en uno |
 | `qml/ViewSwitcher.qml` | Selector rápido de vista |
 | `shaders/reflejo.frag` (+ `.qsb`) | Reflejo de las cajas de Lomos; se compila con `scripts/shaders.sh` |
@@ -140,6 +162,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 | Concepto | Símbolo |
 |---|---|
 | Matriz de cada cara | [`faceMatrix`](../../qml/LomosView.qml) |
+| Matriz de cada carta y regleta de colores | [`cardMatrix`](../../qml/MesaView.qml), [`regleta`](../../qml/MesaView.qml) |
 | Ángulo continuo | [`signedAngle`](../../qml/LomosView.qml) |
 | Barra para recorrer la estantería | [`captions`](../../qml/LomosView.qml) (la barra va justo debajo) |
 | Sitio de cada caja | [`slotAt`](../../qml/LomosView.qml) |
@@ -165,7 +188,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, deslizamiento direccional en `SectionView`, fundido del aro/halo en `MuroView`, micro-inclinación 2.5D en `CategoriasView` y `reducedMotion` en `LomosView` ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-04, vistas fijadas por sección (`FIXED_VIEWS`: Muro + Mesa de luz en Álbumes y Playlists, sin `ViewSwitcher`, sin `V` ni filas en Opciones) y «Mesa de luz» centrada en vertical con proporción holgada (`topY`, `chosenSide`, `eyeY`); también hueco del Muro a la medida de la elegida (`reach`, `gap`, `pad`) en 4, 6 y 8 columnas con el prisma ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de

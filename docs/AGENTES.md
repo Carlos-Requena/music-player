@@ -235,14 +235,22 @@ añadas más casos, y actualiza la lista.
   plugins y precarga van aparte) ([resolucion](areas/resolucion.md)).
 - **Ventana de vidrio con la navegación superior**; el panel de letra y cola, oculto al arrancar,
   a la derecha por defecto y movible ([ventana](areas/ventana.md)).
-- **Vistas por sección**: Inicio, Explorar, Me gusta, Historial y Búsqueda en Muro; Playlists y Álbumes en
-  Lomos; cualquier sección puede usar cualquier vista ([vistas](areas/vistas.md)).
+- **Vistas fijas por sección**: Inicio, Explorar, Me gusta, Historial y Búsqueda en Muro; Playlists y
+  Álbumes en Mesa de luz (centrada en vertical, con proporción holgada y regleta de colores), sin
+  selector para cambiarlas en la interfaz ni en Opciones ([vistas](areas/vistas.md)).
 - **Diseño con alternativas**: mockups y decisiones visuales con 2–4 opciones a elegir, no una sola
   propuesta (§6).
 - **Mascota que participa**: pincharla con música da «Me gusta» (si su `mascota.json` lo pide),
   reacciona a pasar canción y a guardar en playlists, y en Opciones se pasa a la esquina inferior
   izquierda; para no tapar datos se agacha tras la barra al acercar el ratón y solo asoma la
   cabeza (opción, con Asomada y De pie) ([mascotas](areas/mascotas.md)).
+- **Modo Zen solo con la carátula**: quita todo menos la carátula (centrada, sin barra, mascota ni
+  decorado) y la deja respirar mientras suena, acorde a la música pero leve y ambiental por defecto
+  (configurable: Suave/Marcada/No y Con la música/Pausado); se sale con Esc, un clic fuera o «Salir
+  de Zen», que solo asoma al mover el ratón ([ventana](areas/ventana.md)).
+- **La elegida destaca sin pisar a nadie**: en el Muro y en las fichas del detalle, la carátula
+  elegida conserva su escala, aro y prisma, y los huecos se calculan para que no tape vecinas,
+  etiquetas ni su título ([vistas](areas/vistas.md), [detalle](areas/detalle.md)).
 - **Pulsar la barra de reproducción** en cualquier sitio que no sea un control abre «Sonando»
   ([reproduccion](areas/reproduccion.md)).
 - **«Sonando» en dos disposiciones a elegir**: Grande (por defecto: carátula sola, sin título,
@@ -289,6 +297,10 @@ añadas más casos, y actualiza la lista.
 - **Vista de artista «Órbita»**: la foto en el centro con un anillo del color de la foto y sus tres
   canciones más escuchadas flotando alrededor; al bajar, canciones y discografía
   ([detalle](areas/detalle.md)).
+- **Detalle de álbum con «Escenario focal» opcional**: el propietario puede alternar en Opciones ›
+  Vistas (`detalleAlbum`, sin selector rápido en el álbum) entre la disposición Clásica (por defecto)
+  y Escenario focal (pista elegida en el centro sobre el anillo polar, tarjetas vecinas
+  Anterior/Siguiente y rejilla compacta debajo) ([detalle](areas/detalle.md)).
 - **Explorar por categorías**: en Muro, una tarjeta por categoría («Portada con rótulo»), más
   separadas y que brillan con el color de su carátula al pasar el ratón; al pulsarla se abre como
   detalle. La primera es **Recomendados**, la fila de canciones del Inicio de YouTube Music (lo que
@@ -312,8 +324,10 @@ añadas más casos, y actualiza la lista.
   ([detalle](areas/detalle.md)).
 - **Canciones del detalle en cuadrícula**: fichas pequeñas con el título debajo, como el Muro; en
   un artista bajo su cabecera «Órbita», y en álbumes y playlists con la carátula y su información a
-  la izquierda. En álbumes y playlists, número sobre color o carátula con número, cada uno con
-  su opción: álbumes con número y playlists con carátula por defecto ([detalle](areas/detalle.md)).
+  la izquierda. En álbumes, número sobre color por defecto (`fichasAlbum`); en playlists, modo
+  **Automático** por defecto (`fichasPlaylist`: en rachas con la misma carátula, solo la primera
+  enseña la imagen y el resto usa fichas numéricas teñidas del color de ese volumen, con Carátula y
+  Número también elegibles) ([detalle](areas/detalle.md)).
 - **Rueda del ratón de PC**: baja lo mismo que en el Mac (120 px por muesca)
   ([interfaz-comun](areas/interfaz-comun.md)).
 - **Opciones compactas**: un segmento «Normal / Compacta» junto a la × quita las descripciones de

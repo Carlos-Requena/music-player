@@ -5,6 +5,77 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Fichas tipográficas inteligentes en playlists (`fichasPlaylist = auto`)
+
+- **Cambio:** nuevo modo «Automático» (por defecto) en `fichasPlaylist` (`qml/SettingsSheet.qml` y
+  `qml/DetailView.qml`): cuando varias canciones seguidas comparten la misma carátula (`coverKey`),
+  solo la primera enseña su portada real y las siguientes pasan a ficha numérica teñida del color
+  de ese volumen, muestreado por una única sonda secuencial `runTintProber` (8×8 px, miniaturas de
+  60 px descargadas al instante, con armonización en Grafito); en `qml/SongTile.qml`, transición
+  suave de `tint`, borde fino `Theme.glassBorder` y cifras tabulares `tnum` en el número grande.
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (88/88 en verde),
+  `python3 scripts/docs.py check` y capturas `--shot` aisladas (`HOME` temporal,
+  `MUSICPLAYER_SILENT=1`) de Opciones › Vistas (`opciones-vistas-auto.png`), una playlist variada
+  (`playlist-auto-inicio.png`) y una playlist pública con volúmenes repetidos
+  (`playlist-deltarune-auto.png`).
+- **Resultado:** Opciones muestra `Automático | Carátula | Número`; en la playlist variada todas
+  conservan su carátula; en la playlist con volúmenes repetidos solo la primera pista de cada
+  bloque muestra portada y las siguientes llevan su número grande teñido con el color de ese
+  volumen.
+- **No verificado:** cambio en caliente entre `Automático`, `Carátula` y `Número` con ratón real,
+  armonización en skin Grafito, playlists privadas con sesión, Linux y Windows.
+
+## 2026-12-04 · «Clásica / Escenario focal» solo desde Opciones › Vistas
+
+- **Cambio:** retirado el selector rápido «Clásica / Focal» de la esquina superior derecha de
+  `qml/DetailView.qml`; la disposición del álbum (`detalleAlbum`) se elige únicamente en Opciones ›
+  Vistas.
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (88/88 en verde),
+  `python3 scripts/docs.py check` y capturas `--shot` aisladas (`HOME` temporal,
+  `MUSICPLAYER_SILENT=1`) de `--section albumes --index 3 --autoplay --open`
+  (`album-clasica-limpia.png`) y `--settings-cat vistas` (`opciones-vistas-fijas.png`).
+- **Resultado:** el detalle de álbum en Clásica queda limpio arriba a la derecha (sin selector) y
+  la fila «Detalle de un álbum» (`Clásica` / `Escenario focal`) sigue accesible en Opciones › Vistas.
+- **No verificado:** alternancia interactiva desde Opciones con un álbum abierto detrás, Linux y
+  Windows.
+
+## 2026-12-04 · Opción «Escenario focal» en el detalle de álbumes
+
+- **Cambio:** nueva cabecera `qml/AlbumFocalHero.qml` (anillo polar GPU `shaders/orbita.frag.qsb`,
+  carátula protagonista con botón de reproducir/pausar y «latido», tarjetas satélite 2.5D de pista
+  anterior y siguiente y paralaje en `scrollY`); opción `detalleAlbum` (`clasica` por defecto /
+  `focal`) en `qml/SettingsSheet.qml` y selector rápido «Clásica / Focal» arriba a la derecha en
+  `qml/DetailView.qml` (solo en álbumes), junto con la rejilla compacta de píldoras
+  `FocalTrackPill` en 3–4 columnas bajo el anillo.
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (88 pruebas en verde),
+  `python3 scripts/docs.py check` y capturas `--shot` aisladas (`HOME` temporal,
+  `MUSICPLAYER_SILENT=1`) de un single (`--index 0`), un álbum de 12 canciones (`--index 2`) en
+  `Escenario focal`, un álbum de 23 canciones en `Clásica` con el selector rápido y Opciones ›
+  Vistas desplazada a la fila «Detalle de un álbum».
+- **Resultado:** en el álbum de 12 canciones se ven sin solapes el anillo polar, la carátula con
+  botón de reproducción, las dos tarjetas satélite 2.5D (Anterior #12 / Siguiente #2), las acciones
+  (Reproducir, Aleatorio, Inspeccionar) y las 12 pistas en 4 columnas con la elegida marcada; en
+  `Clásica` la vista original y el selector superior conviven sin cortes; la fila nueva se lee bien
+  en Opciones › Vistas.
+- **No verificado:** cambio en caliente con el ratón entre Clásica y Focal, reproducción y latido
+  en vivo, abanico del anillo bajo el puntero, navegación con flechas en la rejilla compacta,
+  ventanas estrechas, Linux, Windows y la app empaquetada.
+
+## 2026-12-04 · El aro de la ficha elegida ya no tapa el título
+
+- **Cambio:** `qml/SongTile.qml` pone el título en `side + reach + 4` (`reach` =
+  `Theme.selectReach(side, Theme.chosenTileScale)`: escala, aro blanco y prisma); `qml/DetailView.qml`
+  calcula `tileGap` (entre fichas y, ahora también, entre filas) con ese alcance y el de una vecina
+  bajo el ratón, y baja la primera fila de un artista `tileReach`.
+- **Cómo:** capturas `--shot` en release (`HOME` temporal, `MUSICPLAYER_SILENT=1`, `prisma:
+  siempre`) de una playlist de Inicio con `--autoplay --open`: la primera ficha elegida y la
+  ficha 11 elegida con un clic simulado.
+- **Resultado:** el título («Hallelujah», «All I Want for Chri…») queda entero bajo el prisma, sin
+  solapes con las fichas vecinas ni con la fila de arriba o de abajo, y sin cortes arriba ni a los
+  lados.
+- **No verificado:** un álbum con el número en grande, la cuadrícula de un artista bajo «Órbita»,
+  una ventana estrecha, Linux y Windows.
+
 ## 2026-12-04 · Cabecera «Órbita» («Escenario Vivo» con `shaders/orbita.frag.qsb`) y `DetailView`
 
 - **Cambio:** sustitución de la `Shape`/`CurveRenderer` de `ArtistHero.qml` por el sombreador polar

@@ -3,7 +3,8 @@
 Toda pantalla tocada se captura y se revisa a ojo antes de dar la tarea por terminada
 ([AGENTES §8](../AGENTES.md#8-norma-verificar-antes-de-dar-algo-por-terminado)). `Main.qml` acepta
 argumentos de depuración; con `--shot` guarda una captura, escribe una línea `estado: …` con el
-estado del reproductor y sale.
+estado del reproductor (con `nivel`, el del audio mientras Zen respira, y `zen`: `no`, `respira` o
+`quieto`) y sale.
 
 ## Aislar las pruebas
 
@@ -57,6 +58,7 @@ HOME="$PRUEBA" MUSICPLAYER_SILENT=1 ./target/release/musicplayer \
 | `--set clave valor` | Cambia esa opción al segundo de arrancar, como en Opciones; la línea `opciones:` de la salida dice si se aplicó sin reiniciar |
 | `--set-vista vista` | Lo mismo con la vista de la sección (`muro`, `lomos`, `cubeta`) |
 | `--now` | Arranca con la pantalla «Sonando» abierta |
+| `--zen` | Arranca con «Sonando» abierta en modo Zen |
 | `--tab id` | Abre esa pestaña del panel (`letra`, `cola`, `temporal`) |
 | `--temporal` | (con `--autoplay`) añade el elemento enfocado a la lista temporal y abre el menú sobre él |
 | `--panel` | Arranca con el panel de letra y cola abierto (sin él, arranca oculto) |

@@ -5,6 +5,60 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Vistas fijas por sección y «Mesa de luz» centrada en vertical
+
+- **Cambio:** vistas fijadas en `FIXED_VIEWS` de `src/settings.rs` (Muro en Inicio/Explorar/
+  Me gusta/Historial/Búsqueda; Mesa de luz en Playlists/Álbumes; `set_vista` queda solo en memoria
+  para pruebas `--set-vista` sin pisar `settings.json`); retirados `ViewSwitcher`, el atajo `V` en
+  `qml/Main.qml` y el bloque «Vista de cada sección» en `qml/SettingsSheet.qml`; en
+  `qml/MesaView.qml`, el bloque completo (mesa + título + regleta) se centra en vertical (`topY`,
+  `chosenSide` hasta 420 px proporcional al alto útil, `eyeY` relativo a `centerY` y filas
+  ajustadas para no tocar el título).
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (88/88 en verde),
+  `python3 scripts/docs.py check` y capturas `--shot` aisladas (`HOME` temporal,
+  `MUSICPLAYER_SILENT=1`) de `--section albumes --index 3` (`mesa-centrada.png`) y
+  `--settings-cat vistas` (`opciones-vistas-fijas.png`).
+- **Resultado:** en Mesa de luz el conjunto queda centrado con aire equilibrado arriba y abajo, la
+  carátula elegida más protagonista, ninguna foto de la mesa toca el título y arriba a la derecha
+  solo queda el botón de cuenta; Opciones › Vistas muestra directamente «Disposición» sin filas de
+  cambio de vista.
+- **No verificado:** Playlists con `CategoryBar` y sesión real, ventanas estrechas (1120×720),
+  Linux, Windows y la app empaquetada.
+
+## 2026-12-04 · Vista «Mesa de luz» con regleta de colores
+
+- **Cambio:** nueva vista `qml/MesaView.qml` (proyección 3D por carta con `cardMatrix`, anillo fijo
+  de cartas `ring`, halo cromático, filo prismático opcional, decorado S7 en `estanterias`, arrastre
+  táctil/ratón y regleta de colores `regleta` alimentada por una sonda secuencial `prober` a 60 px);
+  registrada en `build.rs`, `qml/SectionView.qml`, `qml/ViewSwitcher.qml` (`Theme.iconMesa`),
+  `qml/Catalog.qml`, `qml/Main.qml` (`cycleView`) y `src/settings.rs` (`DEFAULT_VIEWS`: por defecto
+  en Playlists y Álbumes); ancho del selector en `qml/SettingsSheet.qml` ajustado a las 4 vistas.
+- **Cómo:** `cargo build --release` (0 avisos), `TMPDIR=/tmp cargo test` (88 pruebas en verde),
+  `python3 scripts/docs.py check` y capturas `--shot` aisladas (`HOME` temporal,
+  `MUSICPLAYER_SILENT=1`) de `--section albumes --index 3` y `--settings-cat vistas`.
+- **Resultado:** la vista «Mesa de luz» arranca por defecto en Álbumes con las fotos esparcidas en
+  dos filas en perspectiva, la elegida levantada al frente con halo, la regleta pintando los colores
+  muestreados y el cuarto icono activo en `ViewSwitcher`; las cuatro vistas caben sin recortes en
+  Opciones › Vistas.
+- **No verificado:** interacción real arrastrando con ratón/trackpad o teclado sobre la mesa y la
+  regleta, Playlists con sesión real y categorías, ventanas estrechas, Linux, Windows y la app
+  empaquetada.
+
+## 2026-12-04 · La elegida del Muro ya no pisa a sus vecinas
+
+- **Cambio:** en `qml/MuroView.qml`, el hueco entre carátulas y entre filas (`gap`), el espacio
+  bajo la etiqueta de zona, `topMargin`/`bottomMargin` y el borde lateral (`pad`) salen de lo que
+  sobresale la elegida (`Theme.selectReach(roughTile, Theme.chosenScale)`) más lo que crece una
+  vecina bajo el ratón (`Theme.litReach`). La escala (×1,12), el aro blanco, el prisma y la
+  atenuación del resto no cambian. El aro y el prisma usan `Theme.ringGap`.
+- **Cómo:** capturas `--shot` en release (`HOME` temporal, `MUSICPLAYER_SILENT=1`, `prisma:
+  siempre`) de Inicio con la elegida en una carátula interior (clic simulado) en 6, 4 (`grandes`) y
+  8 (`pequenas`) columnas, y con la primera columna elegida.
+- **Resultado:** el aro exterior (prisma) queda con aire limpio respecto a las vecinas, la fila de
+  arriba/abajo y la etiqueta de zona en los tres tamaños; la primera columna no se corta.
+- **No verificado:** una categoría de Explorar abierta (medio margen), Linux, Windows, una ventana
+  estrecha, el brillo de una vecina con el ratón de verdad junto a la elegida.
+
 ## 2026-12-04 · Deslizamiento direccional, fundido de foco/halo, 2.5D en Explorar y `reducedMotion` en Lomos
 
 - **Cambio:** deslizamiento direccional (`±Theme.shiftS` en `Theme.animFast`) en `SectionView`;

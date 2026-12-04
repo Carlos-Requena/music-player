@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Sin decorado en el modo Zen
+
+- **Cambio:** la zona «sonando» (`Theme.decorZones`) ya no incluye el modo Zen: en Zen no salen el
+  margen libre, la escucha tranquila ni el revelado al arrastrar (ver [ventana](ventana.md)).
+- **Cómo:** captura `--zen` en release con `HOME` temporal (el decorado de prueba es «Ninguno»).
+- **No verificado:** Zen con un decorado de carpeta puesto.
+
 ## 2026-12-04 · Tokens `animColor`/`shiftS`/`rioContinuousFlow`, armonización por skin y fila `rioFlujo`
 
 - **Cambio:** nuevos tokens en `Theme.qml` (`animColor`, `shiftS`, `rioContinuousFlow`,

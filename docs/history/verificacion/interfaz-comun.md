@@ -5,6 +5,15 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/i
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · Medidas de la elegida en las rejillas
+
+- **Cambio:** `qml/Theme.qml` gana `ringGap`, `chosenScale`, `chosenTileScale`, `litScale`,
+  `selectReach(side, scale)` y `litReach(side)`; `qml/SongTile.qml` y `qml/MuroView.qml` los usan
+  para el aro, el prisma, la escala y los huecos.
+- **Cómo:** las capturas del Muro (4, 6 y 8 columnas) y de una playlist anotadas en
+  [vistas](vistas.md) y [detalle](detalle.md).
+- **No verificado:** Linux y Windows.
+
 ## 2026-12-04 · Micro-transición en `FocusedCaption`, fundido de aro/halo en `SongTile` y `WheelScroll`
 
 - **Cambio:** micro-transición vertical de `6 px` + opacidad (`Theme.animPress`) al cambiar el
