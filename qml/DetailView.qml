@@ -75,11 +75,13 @@ FocusScope {
     readonly property real tileGap: Math.max(16, tileReach + Theme.litReach(tileTarget * 1.25) + 4)
     readonly property int columns: Math.max(1, Math.floor((list.width - 2 * inset + tileGap) / (tileTarget + tileGap)))
     readonly property real tileSide: Math.floor((list.width - 2 * inset - (columns - 1) * tileGap) / columns)
-    // En «Escenario focal», rejilla compacta de 3–4 columnas bajo el anillo para saltar a cualquier pista.
+    // En «Escenario focal» o estilo «Píldoras», rejilla compacta de píldoras de pista.
     readonly property real focalGap: 10
-    readonly property int focalColumns: Math.max(2, Math.min(4, Math.floor((list.width - 2 * inset + focalGap) / (260 + focalGap))))
+    readonly property int focalColumns: fullWidth
+        ? Math.max(2, Math.min(4, Math.floor((list.width - 2 * inset + focalGap) / (260 + focalGap))))
+        : Math.max(1, Math.min(3, Math.floor((list.width - 2 * inset + focalGap) / (250 + focalGap))))
     readonly property real focalPillWidth: Math.floor((list.width - 2 * inset - (focalColumns - 1) * focalGap) / focalColumns)
-    readonly property int activeColumns: focalAlbum ? focalColumns : columns
+    readonly property int activeColumns: pillTracks ? focalColumns : columns
     // Filas de `activeColumns` canciones, con el índice de la primera de cada una.
     readonly property var tileRows: {
         const out = []
@@ -87,20 +89,22 @@ FocusScope {
             out.push({ first: i, items: tracks.slice(i, i + activeColumns) })
         return out
     }
-    // Álbum o playlist: número de pista en la ficha, en grande sobre su color o en la esquina de
-    // la carátula. Un álbum usa «Número» por defecto (`fichasAlbum`); una playlist usa «Automático»
-    // (`fichasPlaylist`: si varias pistas seguidas comparten carátula, solo la primera muestra su
-    // imagen y las demás pasan a ficha numérica teñida del color de ese volumen). Un artista,
-    // «Relacionado» o una categoría no llevan número.
+    // Álbum o playlist: número de pista en la ficha, en grande sobre su color, en la esquina de la
+    // carátula o en píldoras compactas (estilo visual del modo focal sin el carrusel móvil). Un
+    // álbum usa «Número» por defecto (`fichasAlbum`); una playlist usa «Automático»
+    // (`fichasPlaylist`). Un artista, «Relacionado» o una categoría no llevan número.
     readonly property bool numbered: detail !== null && !artist && !related && !zona
     readonly property string fichasMode: {
         if (!numbered)
             return "caratula"
-        if (detail.kind === "album")
-            return AppSettings.opcion("fichasAlbum", AppSettings.revision) === "caratula" ? "caratula" : "numero"
+        if (detail.kind === "album") {
+            const opt = AppSettings.opcion("fichasAlbum", AppSettings.revision)
+            return opt === "caratula" || opt === "pildoras" ? opt : "numero"
+        }
         const opt = AppSettings.opcion("fichasPlaylist", AppSettings.revision)
-        return opt === "caratula" || opt === "numero" ? opt : "auto"
+        return opt === "caratula" || opt === "numero" || opt === "pildoras" ? opt : "auto"
     }
+    readonly property bool pillTracks: focalAlbum || fichasMode === "pildoras"
     readonly property bool numberOnly: fichasMode === "numero"
     readonly property bool autoTiles: fichasMode === "auto"
 
@@ -447,7 +451,7 @@ FocusScope {
         // Una fila de fichas por elemento: solo existen las filas a la vista y unas pocas más.
         model: root.tileRows
         currentIndex: Math.floor(root.current / root.activeColumns)
-        spacing: root.focalAlbum ? root.focalGap : root.tileGap
+        spacing: root.pillTracks ? root.focalGap : root.tileGap
         cacheBuffer: Math.max(0, Math.round(root.tileSide * 3))
 
         WheelScroll { view: list }
@@ -514,11 +518,11 @@ FocusScope {
             required property int index
 
             width: list.width
-            height: root.focalAlbum ? (focalTiles.y + focalTiles.height) : (tiles.y + tiles.height)
+            height: root.pillTracks ? (focalTiles.y + focalTiles.height) : (tiles.y + tiles.height)
 
             Row {
                 id: tiles
-                visible: !root.focalAlbum
+                visible: !root.pillTracks
                 x: root.inset
                 // Hueco arriba en la primera fila: en un álbum (sin cabecera encima), el halo y el
                 // aro; en un artista, el aro de la elegida bajo la etiqueta «Canciones».
@@ -526,7 +530,7 @@ FocusScope {
                 spacing: root.tileGap
 
                 Repeater {
-                    model: root.focalAlbum ? [] : tileRow.modelData.items
+                    model: root.pillTracks ? [] : tileRow.modelData.items
 
                     SongTile {
                         id: tile
@@ -570,16 +574,16 @@ FocusScope {
                 }
             }
 
-            // Rejilla compacta de píldoras de pista en «Escenario focal».
+            // Rejilla compacta de píldoras de pista («Escenario focal» o estilo «Píldoras»).
             Row {
                 id: focalTiles
-                visible: root.focalAlbum
+                visible: root.pillTracks
                 x: root.inset
-                y: tileRow.index === 0 ? 4 : 0
+                y: tileRow.index === 0 ? (root.focalAlbum ? 4 : root.glowRoom) : 0
                 spacing: root.focalGap
 
                 Repeater {
-                    model: root.focalAlbum ? tileRow.modelData.items : []
+                    model: root.pillTracks ? tileRow.modelData.items : []
 
                     FocalTrackPill {
                         required property var modelData
@@ -589,6 +593,7 @@ FocusScope {
                         width: root.focalPillWidth
                         track: modelData
                         number: trackIndex + 1
+                        showArtist: !root.album
                         chosen: trackIndex === root.current
                         playing: Player.queue !== "" && Player.title === modelData.title && Player.artist === modelData.artist
                         onSelected: {
@@ -745,18 +750,21 @@ FocusScope {
         wanted: root.zona && root.visible
     }
 
-    // Píldora compacta de pista para la rejilla inferior de «Escenario focal».
+    // Píldora compacta de pista para la rejilla inferior de «Escenario focal» y el estilo
+    // «Píldoras» en álbumes y playlists.
     component FocalTrackPill: Rectangle {
         id: pill
         property var track: null
         property int number: 0
+        property bool showArtist: false
         property bool chosen: false
         property bool playing: false
 
         signal selected()
         signal activated()
 
-        height: Theme.hit + 4
+        readonly property bool hasSub: showArtist && track !== null && (track.artist || "") !== ""
+        height: hasSub ? Theme.hit + 12 : Theme.hit + 4
         radius: Theme.radiusS
         color: playing ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)
              : chosen ? Theme.controlActive
@@ -828,15 +836,29 @@ FocusScope {
             }
         }
 
-        Text {
+        Column {
             x: idxSlot.x + idxSlot.width + 6
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, durText.x - x - 8)
-            text: pill.track ? pill.track.title : ""
-            color: pill.playing ? Theme.accent : Theme.text
-            font.pixelSize: Theme.fontSmall
-            font.weight: pill.playing || pill.chosen ? Font.DemiBold : Font.Normal
-            elide: Text.ElideRight
+            spacing: 1
+
+            Text {
+                width: parent.width
+                text: pill.track ? pill.track.title : ""
+                color: pill.playing ? Theme.accent : Theme.text
+                font.pixelSize: Theme.fontSmall
+                font.weight: pill.playing || pill.chosen ? Font.DemiBold : Font.Normal
+                elide: Text.ElideRight
+            }
+
+            Text {
+                width: parent.width
+                visible: pill.hasSub
+                text: pill.track ? (pill.track.artist || "") : ""
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontMini
+                elide: Text.ElideRight
+            }
         }
 
         Text {

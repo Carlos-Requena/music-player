@@ -17,21 +17,13 @@ Lo marcado **(decidir)** necesita una decisión del propietario antes de empezar
    purgar ramas/worktrees antiguos ya unidos y registrar en las fichas de área las verificaciones ya
    hechas por el propietario en Windows y Linux.
 
-## Hito 1 · Arreglos clave y paridad diaria (`v0.2.0`) · hecho en `feature/hito-1-paridad-diaria`
+## Hito 1 · Arreglos clave y paridad diaria (`v0.2.0`) · unido en `master`
 
-- Carátula animada en Windows (`animada::file_url`, borrado previo a `fs::rename`, `ffmpeg.exe`/`ffprobe.exe` y `plugins\multimedia` en el instalador/portable de Windows), cierre limpio de Historia al salir + `album` en `plugins::Track`, guardar álbumes y «Me gusta» en menú contextual, Explorar sin cuenta ListenBrainz y resiliencia de sesión/`yt-dlp`/`mpv`: implementados y verificados en macOS (pendiente prueba en Windows real y con sesión real).
+- Carátula animada en Windows (`animada::file_url`, borrado previo a `fs::rename`, `ffmpeg.exe`/`ffprobe.exe` y `plugins\multimedia` en el instalador/portable de Windows), cierre limpio de Historia al salir + `album` en `plugins::Track`, guardar álbumes y «Me gusta» en menú contextual, Explorar sin cuenta ListenBrainz y resiliencia de sesión/`yt-dlp`/`mpv` (pendiente prueba en Windows real y con sesión real).
 
-## Hito 2 · Opciones simplificadas y vistas de colecciones (`v0.3.0`)
+## Hito 2 · Opciones simplificadas y vistas de colecciones (`v0.3.0`) · hecho en `feature/hito-2-opciones-y-vistas`
 
-7. **Rediseñar y simplificar Opciones** **(decidir)**: la hoja `SettingsSheet.qml` está muy cargada;
-   proponer 2–4 alternativas visuales (esenciales arriba y avanzado plegable, presets o agrupación
-   más limpia) para reducir ruido sin perder personalización
-   ([personalizacion](areas/personalizacion.md)).
-8. **Mesa de luz por defecto** para Álbumes y Playlists: cambiar el valor por defecto de
-   `vistaColecciones` a `mesa` ([vistas](areas/vistas.md)).
-9. **Estilo visual focal para canciones en detalle**: permitir en el detalle de álbumes y playlists
-   mostrar las canciones con el estilo visual de píldoras compactas (`FocalTrackPill`) sin activar
-   el carrusel móvil de `AlbumFocalHero` ([detalle](areas/detalle.md)).
+- Rediseño de Opciones (`SettingsSheet.qml`, Propuesta A: Esencial + Avanzado + categoría `Letra` + buscador instantáneo), **Mesa de luz** como vista por defecto de Álbumes y Playlists (`vistaColecciones = mesa`), y estilo visual **Píldoras** (`FocalTrackPill`) para canciones en detalle de álbumes y playlists sin carrusel móvil.
 
 ## Hito 3 · Empaquetado completo, CI y pruebas sin red (`v0.5.0`)
 

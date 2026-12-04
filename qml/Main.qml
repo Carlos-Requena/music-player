@@ -324,7 +324,7 @@ Window {
     Shortcut { sequence: "I"; enabled: !win.settingsOpen && !win.detailOpen && !searchField.editing && win.section !== "historial" && !win.tuAnoOpen; onActivated: win.inspect(sectionView.currentItem) }
     Shortcut { sequences: [StandardKey.Find]; enabled: !win.settingsOpen && !win.tuAnoOpen; onActivated: searchField.edit() }
     Shortcut { sequences: [StandardKey.Preferences]; onActivated: win.settingsOpen = true }
-    Shortcut { sequence: "Escape"; enabled: win.settingsOpen; onActivated: win.closeSettings() }
+    Shortcut { sequence: "Escape"; enabled: win.settingsOpen; onActivated: settingsSheet.handleEscape() }
     Shortcut { sequence: "Escape"; enabled: win.tuAnoOpen && !win.settingsOpen; onActivated: win.tuAnoOpen = false }
     // En Zen, Esc sale primero de Zen; la siguiente pulsación cierra «Sonando».
     Shortcut {
