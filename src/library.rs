@@ -243,16 +243,9 @@ fn albums_zones() -> ytm::Result<Vec<Zone>> {
     Ok(zones)
 }
 
-/// Sin cuenta de ListenBrainz pero con sesión de YouTube Music, siembra una zona de Explorar
-/// a partir de hasta tres canciones variadas de «Me gusta» pidiendo sus relacionadas.
-fn seeded_from_likes() -> Option<Zone> {
-    if !signed_in() {
-        return None;
-    }
-    let liked: Vec<Zone> = cache::read("megusta", true)
-        .and_then(|json| serde_json::from_str(&json).ok())
-        .filter(|zones: &Vec<Zone>| zones.iter().any(|z| !z.items.is_empty()))
-        .or_else(|| ytm::liked_songs().ok())?;
+/// Selecciona hasta tres canciones de artistas distintos de «Me gusta» como semillas y devuelve
+/// también el conjunto de todos los `video_id` ya marcados para no repetirlos en Explorar.
+fn pick_like_seeds(liked: Vec<Zone>) -> (Vec<String>, std::collections::HashSet<String>) {
     let mut liked_ids = std::collections::HashSet::new();
     let mut seeds = Vec::new();
     let mut seen_artists = std::collections::HashSet::new();
@@ -268,11 +261,24 @@ fn seeded_from_likes() -> Option<Zone> {
             }
         }
     }
+    (seeds, liked_ids)
+}
+
+/// Sin cuenta de ListenBrainz pero con sesión de YouTube Music, siembra una zona de Explorar
+/// a partir de hasta tres canciones variadas de «Me gusta» pidiendo sus relacionadas.
+fn seeded_from_likes() -> Option<Zone> {
+    if !signed_in() {
+        return None;
+    }
+    let liked: Vec<Zone> = cache::read("megusta", true)
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .filter(|zones: &Vec<Zone>| zones.iter().any(|z| !z.items.is_empty()))
+        .or_else(|| ytm::liked_songs().ok())?;
+    let (seeds, mut seen) = pick_like_seeds(liked);
     if seeds.is_empty() {
         return None;
     }
     let mut items = Vec::new();
-    let mut seen = liked_ids;
     for video_id in seeds {
         let Ok(detail) = ytm::related(&video_id) else { continue };
         for track in detail.tracks {
@@ -842,5 +848,47 @@ impl qobject::Library {
                 library.set_searching(false);
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn song(id: &str, artist: &str) -> ytm::Item {
+        ytm::Item { title: id.into(), subtitle: format!("{artist} • 3:00"), kind: "song".into(), video_id: id.into(), ..ytm::Item::default() }
+    }
+
+    #[test]
+    fn recomendados_delante_y_respaldos() {
+        let rec = Zone { titulo: "Recomendados".into(), items: vec![song("r1", "A")] };
+        let other = Zone { titulo: "Más".into(), items: vec![song("o1", "B")] };
+        let both = with_recomendados(Ok(rec.clone()), Ok(vec![other.clone()])).unwrap();
+        assert_eq!(both.len(), 2);
+        assert_eq!(both[0].titulo, "Recomendados");
+
+        let only_rec = with_recomendados(Ok(rec), Err("fallo".into())).unwrap();
+        assert_eq!(only_rec.len(), 1);
+        assert_eq!(only_rec[0].titulo, "Recomendados");
+
+        let only_rest = with_recomendados(Err("sin rec".into()), Ok(vec![other])).unwrap();
+        assert_eq!(only_rest.len(), 1);
+        assert_eq!(only_rest[0].titulo, "Más");
+    }
+
+    #[test]
+    fn recorta_zonas_al_limite_y_semillas_variadas() {
+        let many: Vec<ytm::Item> = (0..80).map(|i| song(&format!("v{i}"), "Artista")).collect();
+        let json = to_json(&[Zone { titulo: "Grande".into(), items: many }]);
+        let parsed: Vec<Zone> = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed[0].items.len(), ZONE_LIMIT);
+
+        let liked = vec![Zone {
+            titulo: "Me gusta".into(),
+            items: vec![song("v1", "YOASOBI"), song("v2", "YOASOBI"), song("v3", "Ado"), song("v4", "LiSA"), song("v5", "Eve")],
+        }];
+        let (seeds, ids) = pick_like_seeds(liked);
+        assert_eq!(seeds, vec!["v1", "v3", "v4"]);
+        assert_eq!(ids.len(), 5);
     }
 }

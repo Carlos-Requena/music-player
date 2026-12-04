@@ -10,7 +10,7 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
-## Hoja de ruta hacia `v1.0.0` · rama `feature/hito-2-opciones-y-vistas`
+## Hoja de ruta hacia `v1.0.0` · rama `feature/hito-3-ci-y-empaquetado`
 
 - **Objetivo:** llevar la aplicación a `v1.0.0` en macOS, Windows y Linux/CachyOS según el plan de
   [ROADMAP.md](ROADMAP.md), avanzando hito por hito.
@@ -24,16 +24,17 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
   - Traducir la interfaz a inglés y japonés; traducción/romaji de la letra solo cuando la interfaz
     esté en español.
 - **Hecho:**
-  - Hoja de ruta 1.0 y **Hito 1** unidos en `master`.
-  - **Hito 2** completo en `feature/hito-2-opciones-y-vistas`: `SettingsSheet.qml` rediseñado con
-    Propuesta A (`Letra` separada, buscador instantáneo, acordeones «Avanzado» y «Ajustes del
-    decorado», Sonando/Zen en `Vistas`), `vistaColecciones` por defecto en `mesa` (`src/settings.rs`
-    y `SettingsSheet.qml`), y `pildoras` elegible en `fichasAlbum` y `fichasPlaylist`
-    (`DetailView.qml`). Verificado en release sin avisos, tests en verde y 5 capturas revisadas.
-- **Falta:** visto bueno del propietario para commit y merge de `feature/hito-2-opciones-y-vistas`
-  a `master`; después pasar al **Hito 3** (`PKGBUILD` de CachyOS, `.github/workflows/ci.yml`,
-  arreglar carrera `TMPDIR` de Discord y pruebas sin red con fixtures de InnerTube).
-- **Cómo retomarla:** `git switch feature/hito-2-opciones-y-vistas` y revisar
+  - Hoja de ruta 1.0, **Hito 1** y **Hito 2** unidos en `master`.
+  - **Hito 3** completo en `feature/hito-3-ci-y-empaquetado`: `scripts/arch/PKGBUILD` +
+    `musicplayer.desktop` y guía actualizada en [COMPILAR.md](../COMPILAR.md),
+    `.github/workflows/ci.yml` (`docs.py check`, `bash -n`, BOM PowerShell, `-D warnings`,
+    `cargo test` y smoke test QML offscreen en Linux y macOS), prueba de Discord aislada sin mutar
+    `TMPDIR`, y pruebas sin red con fixtures sanitizados para `ytm.rs`, `library.rs`, `resolver.rs`
+    y `player.rs`. Verificado en local con la batería completa del CI en verde.
+- **Falta:** visto bueno del propietario para commit y merge de `feature/hito-3-ci-y-empaquetado`
+  a `master`; después pasar al **Hito 4** (ADR de i18n, traducción de la interfaz a inglés y
+  japonés, y traducción/romaji de la letra solo cuando la app esté en español).
+- **Cómo retomarla:** `git switch feature/hito-3-ci-y-empaquetado` y revisar
   [ROADMAP.md](ROADMAP.md).
 
 ## Publicar `v0.1.0` · rama `feature/publicar-versiones` ya unida en `master`

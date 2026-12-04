@@ -220,7 +220,8 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 ## Estado actual
 
 - **Última verificación:** 2026-12-04, recuperación automática de `mpv` tras cierre inesperado (`audio::Event::Exited`, `Mpv::alive`, `mpv_generation` y reintento en `start_stream`), `PlayerRust::drop` para guardar la escucha al salir, `album` en `publish_media` y `announce`, y URL `file:///` vía `animada::file_url`; `--autoplay` con `MUSICPLAYER_SILENT=1` (`arranque de pista: 471 ms`, `sonando true`, sin `error`) y captura revisada ([historial](../history/verificacion/reproduccion.md)).
-- **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros); nada en `player.rs`; se prueban con `--autoplay` y
+- **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
+  (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.
 - **Sin verificar:** en Windows, la reproducción con la ventana (`--autoplay`), el «job», los

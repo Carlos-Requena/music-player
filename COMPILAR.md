@@ -133,6 +133,18 @@ sudo pacman -S --needed base-devel rust qt6-base qt6-declarative qt6-multimedia 
 
 ### 2. Compilar e instalar
 
+**Opción A · Paquete nativo de CachyOS / Arch (`PKGBUILD`, recomendado):**
+
+```bash
+cd scripts/arch && makepkg -si
+```
+
+Compila en modo release, pasa `cargo test` e instala el paquete gestionado por `pacman`
+(`/usr/bin/musicplayer`, `/usr/bin/musicplayer-login` si está `qt6-webengine`, icono y entrada
+del menú). Para desinstalar: `sudo pacman -R musicplayer`.
+
+**Opción B · Instalación local para tu usuario (`~/.local`, sin `sudo`):**
+
 ```bash
 scripts/instalar-linux.sh
 ```
@@ -155,11 +167,11 @@ Búscalo en el menú de aplicaciones como «Reproductor de música», o ejecuta 
 git pull
 ```
 
-```bash
-scripts/instalar-linux.sh
-```
+Con `PKGBUILD`: `cd scripts/arch && makepkg -si`. Con instalación local: `scripts/instalar-linux.sh`.
 
 ### Desinstalar
+
+Con `PKGBUILD`: `sudo pacman -R musicplayer`. Con instalación local:
 
 ```bash
 scripts/instalar-linux.sh --desinstalar
@@ -168,16 +180,13 @@ scripts/instalar-linux.sh --desinstalar
 Las preferencias y la sesión están en `~/.config/musicplayer` y la caché en
 `~/.cache/musicplayer`.
 
-> Linux todavía no se ha probado en una máquina real: si algo falla, el mensaje de error de
-> `cargo build` o de la terminal al ejecutar `musicplayer` es lo que hay que mirar.
-
 ---
 
 ## Windows
 
 Se compila **en un PC con Windows** 10 (1809 o posterior) u 11, de 64 bits: desde el Mac no se
 puede (el puente con Qt necesita el Qt de Windows). El resultado es un instalador `.exe` que lleva
-dentro todo lo que hace falta para usarla: Qt, mpv, yt-dlp y deno.
+dentro todo lo que hace falta para usarla: Qt, mpv, yt-dlp, deno, ffmpeg y Python embebido.
 
 ### 1. Herramientas para compilar
 

@@ -1172,4 +1172,146 @@ mod tests {
         });
         assert_eq!(filas[1].group, "Ayer");
     }
+
+    #[test]
+    fn zonas_de_inicio_carrusel_y_estanterias() {
+        let page = json!({
+            "contents": { "sectionListRenderer": { "contents": [
+                { "musicCarouselShelfRenderer": {
+                    "header": { "musicCarouselShelfBasicHeaderRenderer": { "title": { "runs": [{ "text": "Novedades" }] } } },
+                    "contents": [
+                        { "musicTwoRowItemRenderer": {
+                            "title": { "runs": [{ "text": "THE BOOK 3" }] },
+                            "subtitle": { "runs": [{ "text": "Álbum • YOASOBI" }] },
+                            "thumbnailRenderer": { "musicThumbnailRenderer": { "thumbnail": { "thumbnails": [
+                                { "url": "https://lh3.googleusercontent.com/abc=w226-h226-l90-rj" }
+                            ] } } },
+                            "navigationEndpoint": { "browseEndpoint": {
+                                "browseId": "MPREb_123",
+                                "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": { "pageType": "MUSIC_PAGE_TYPE_ALBUM" } }
+                            } },
+                            "thumbnailOverlay": { "musicItemThumbnailOverlayRenderer": { "content": { "musicPlayButtonRenderer": {
+                                "playNavigationEndpoint": { "watchPlaylistEndpoint": { "playlistId": "OLAK5uy_abc" } }
+                            } } } }
+                        } },
+                        { "musicTwoRowItemRenderer": {
+                            "title": { "runs": [{ "text": "YOASOBI" }] },
+                            "subtitle": { "runs": [{ "text": "Artista" }] },
+                            "navigationEndpoint": { "browseEndpoint": {
+                                "browseId": "UCartist1",
+                                "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": { "pageType": "MUSIC_PAGE_TYPE_ARTIST" } }
+                            } }
+                        } },
+                        { "musicTwoRowItemRenderer": {
+                            "title": { "runs": [{ "text": "Podcast ignorado" }] },
+                            "navigationEndpoint": { "browseEndpoint": {
+                                "browseId": "MPSPP_x",
+                                "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": { "pageType": "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE" } }
+                            } }
+                        } }
+                    ]
+                } },
+                { "itemSectionRenderer": { "contents": [
+                    { "gridRenderer": {
+                        "header": { "gridHeaderRenderer": { "title": { "runs": [{ "text": "Tus playlists" }] } } },
+                        "items": [
+                            { "musicTwoRowItemRenderer": {
+                                "title": { "runs": [{ "text": "Anime OST" }] },
+                                "subtitle": { "runs": [{ "text": "Playlist • Carlos" }] },
+                                "navigationEndpoint": { "browseEndpoint": {
+                                    "browseId": "VLPLxyz",
+                                    "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": { "pageType": "MUSIC_PAGE_TYPE_PLAYLIST" } }
+                                } }
+                            } }
+                        ]
+                    } }
+                ] } }
+            ] } }
+        });
+        let found = zones(&page);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].titulo, "Novedades");
+        assert_eq!(found[0].items.len(), 2);
+        assert_eq!(found[0].items[0].kind, "album");
+        assert_eq!(found[0].items[0].playlist_id, "OLAK5uy_abc");
+        assert!(found[0].items[0].thumb.ends_with("=w544-h544-l90-rj"));
+        assert_eq!(found[0].items[1].kind, "artist");
+        assert_eq!(found[1].titulo, "Tus playlists");
+        assert_eq!(found[1].items[0].playlist_id, "PLxyz");
+    }
+
+    #[test]
+    fn pistas_de_album_y_playlist_en_filas() {
+        // Fila de álbum: columna 1 son reproducciones, columna 2 vacía → hereda cabecera.
+        let album_row = json!({
+            "playlistItemData": { "videoId": "v1" },
+            "flexColumns": [
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Yoru ni Kakeru" }] } } },
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "450 M reproducciones" }] } } }
+            ],
+            "fixedColumns": [{ "musicResponsiveListItemFixedColumnRenderer": { "text": { "runs": [{ "text": "4:21" }] } } }]
+        });
+        let t = track_row(&album_row, "YOASOBI", "https://t/a.jpg", "THE BOOK").unwrap();
+        assert_eq!((t.title.as_str(), t.artist.as_str(), t.album.as_str(), t.thumb.as_str(), t.duration),
+                   ("Yoru ni Kakeru", "YOASOBI", "THE BOOK", "https://t/a.jpg", 261.0));
+
+        // Fila de playlist: artista propio en col 1 y álbum en col 2.
+        let pl_row = json!({
+            "playlistItemData": { "videoId": "v2" },
+            "flexColumns": [
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Kick Back" }] } } },
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Kenshi Yonezu" }] } } },
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "LOST CORNER" }] } } }
+            ],
+            "fixedColumns": [{ "musicResponsiveListItemFixedColumnRenderer": { "text": { "runs": [{ "text": "3:13" }] } } }]
+        });
+        let t2 = track_row(&pl_row, "", "", "").unwrap();
+        assert_eq!((t2.artist.as_str(), t2.album.as_str(), t2.duration), ("Kenshi Yonezu", "LOST CORNER", 193.0));
+    }
+
+    #[test]
+    fn cola_con_envoltorio_continuacion_y_enlaces() {
+        let panel = json!({
+            "contents": [
+                { "playlistPanelVideoWrapperRenderer": {
+                    "primaryRenderer": { "playlistPanelVideoRenderer": {
+                        "videoId": "vid1",
+                        "title": { "runs": [{ "text": "Gurenge" }] },
+                        "longBylineText": { "runs": [
+                            { "text": "LiSA", "navigationEndpoint": { "browseEndpoint": {
+                                "browseId": "UC_lisa",
+                                "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": { "pageType": "MUSIC_PAGE_TYPE_ARTIST" } }
+                            } } },
+                            { "text": " • " },
+                            { "text": "LEO-NiNE", "navigationEndpoint": { "browseEndpoint": {
+                                "browseId": "MPREb_leo",
+                                "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": { "pageType": "MUSIC_PAGE_TYPE_ALBUM" } }
+                            } } }
+                        ] },
+                        "lengthText": { "runs": [{ "text": "3:57" }] }
+                    } },
+                    "counterpart": [{ "counterpartRenderer": { "playlistPanelVideoRenderer": { "videoId": "vid1_mv" } } }]
+                } }
+            ],
+            "continuations": [{ "nextRadioContinuationData": { "continuation": "CONT_RADIO_1" } }]
+        });
+        let (tracks, more) = panel_tracks(&panel);
+        assert_eq!(tracks.len(), 1);
+        assert_eq!((tracks[0].video_id.as_str(), tracks[0].artist.as_str(), tracks[0].album.as_str()), ("vid1", "LiSA", "LEO-NiNE"));
+        assert_eq!(more.as_deref(), Some("CONT_RADIO_1"));
+
+        let mut links = Links::default();
+        collect_links(panel.pointer("/contents/0/playlistPanelVideoWrapperRenderer/primaryRenderer/playlistPanelVideoRenderer/longBylineText/runs"), &mut links);
+        assert_eq!(links.artist.as_ref().map(|a| a.browse_id.as_str()), Some("UC_lisa"));
+        assert_eq!(links.album.as_ref().map(|a| a.browse_id.as_str()), Some("MPREb_leo"));
+    }
+
+    #[test]
+    fn cabecera_elige_caratula_no_foto_artista() {
+        let header = json!({
+            "straplineThumbnail": { "musicThumbnailRenderer": { "thumbnail": { "thumbnails": [{ "url": "https://img/artista.jpg" }] } } },
+            "thumbnail": { "musicThumbnailRenderer": { "thumbnail": { "thumbnails": [{ "url": "https://img/disco.jpg" }] } } }
+        });
+        assert_eq!(header_thumb(&header), "https://img/disco.jpg");
+    }
 }

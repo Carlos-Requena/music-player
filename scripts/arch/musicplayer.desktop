@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Reproductor de música
+GenericName=Reproductor de YouTube Music
+Comment=Cliente ligero de YouTube Music
+Exec=musicplayer
+Icon=musicplayer
+Terminal=false
+Categories=AudioVideo;Audio;Music;Player;
+Keywords=música;youtube;reproductor;letras;
+StartupWMClass=musicplayer

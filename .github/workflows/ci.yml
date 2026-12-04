@@ -1,0 +1,123 @@
+# Comprobación continua en cada PR y envío a master:
+# - Documentación y scripts (docs.py check, sintaxis bash, BOM UTF-8 en PowerShell).
+# - Compilación release sin avisos (-D warnings), cargo test y prueba de carga QML sin ventana
+#   en Linux y macOS.
+name: Comprobación continua
+
+on:
+  push:
+    branches: ["master"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: "6.12.1"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  docs:
+    name: Documentación y scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Comprobar documentación
+        run: python3 scripts/docs.py check
+      - name: Comprobar sintaxis de scripts de shell y PKGBUILD
+        run: bash -n scripts/crear-app-macos.sh scripts/instalar-linux.sh scripts/shaders.sh scripts/arch/PKGBUILD
+      - name: Comprobar BOM UTF-8 en PowerShell (TRAMPAS)
+        run: |
+          bom=$(head -c 3 scripts/crear-instalador-windows.ps1 | od -An -tx1 | tr -d ' \n')
+          if [ "$bom" != "efbbbf" ]; then
+            echo "::error::scripts/crear-instalador-windows.ps1 debe conservar BOM UTF-8 (efbbbf), encontrado: $bom"
+            exit 1
+          fi
+
+  macos:
+    name: macOS (release, tests y carga QML)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Qt de Homebrew
+        run: brew install qtbase qtdeclarative qtmultimedia qtshadertools qtsvg
+      - name: Compilar en release sin avisos
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo build --release
+      - name: Pruebas de Rust
+        run: cargo test
+      - name: Comprobar carga de QML (sin ventana)
+        run: |
+          PRUEBA="$(mktemp -d)"
+          HOME="$PRUEBA" MUSICPLAYER_SILENT=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+            ./target/release/musicplayer --shot "$PRUEBA/smoke.png" --delay 2500 --settings-cat vistas \
+            >"$PRUEBA/out.log" 2>"$PRUEBA/err.log"
+          cat "$PRUEBA/out.log"
+          cat "$PRUEBA/err.log" >&2
+          test -s "$PRUEBA/smoke.png"
+          if grep -Eq "failed to load component|Type .* unavailable|Cannot assign to non-existent property|Cannot override FINAL" "$PRUEBA/err.log"; then
+            echo "::error::Error al cargar QML en la prueba sin ventana."
+            exit 1
+          fi
+
+  linux:
+    name: Linux (release, tests y carga QML)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Bibliotecas de sistema para Qt y souvlaki
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgl1-mesa-dev libegl1-mesa-dev libdbus-1-dev libxkbcommon-dev \
+            libfontconfig1-dev libglib2.0-dev libxcb-cursor0 libxcb-xinerama0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0
+      - name: Qt (caché)
+        id: cache-qt
+        uses: actions/cache@v4
+        with:
+          path: ~/Qt
+          key: qt-linux-${{ env.QT_VERSION }}-linux_gcc_64
+      - name: Instalar Qt
+        if: steps.cache-qt.outputs.cache-hit != 'true'
+        run: |
+          pip install --break-system-packages "aqtinstall @ git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -m qtmultimedia qtshadertools -O "$HOME/Qt"
+      - name: Compilar en release sin avisos
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: |
+          export QMAKE="$HOME/Qt/$QT_VERSION/gcc_64/bin/qmake6"
+          export LD_LIBRARY_PATH="$HOME/Qt/$QT_VERSION/gcc_64/lib:${LD_LIBRARY_PATH:-}"
+          cargo build --release
+      - name: Pruebas de Rust
+        run: |
+          export QMAKE="$HOME/Qt/$QT_VERSION/gcc_64/bin/qmake6"
+          export LD_LIBRARY_PATH="$HOME/Qt/$QT_VERSION/gcc_64/lib:${LD_LIBRARY_PATH:-}"
+          cargo test
+      - name: Comprobar carga de QML (sin ventana)
+        run: |
+          export LD_LIBRARY_PATH="$HOME/Qt/$QT_VERSION/gcc_64/lib:${LD_LIBRARY_PATH:-}"
+          export QT_PLUGIN_PATH="$HOME/Qt/$QT_VERSION/gcc_64/plugins"
+          export QML2_IMPORT_PATH="$HOME/Qt/$QT_VERSION/gcc_64/qml"
+          PRUEBA="$(mktemp -d)"
+          HOME="$PRUEBA" MUSICPLAYER_SILENT=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+            ./target/release/musicplayer --shot "$PRUEBA/smoke.png" --delay 2500 --settings-cat vistas \
+            >"$PRUEBA/out.log" 2>"$PRUEBA/err.log"
+          cat "$PRUEBA/out.log"
+          cat "$PRUEBA/err.log" >&2
+          test -s "$PRUEBA/smoke.png"
+          if grep -Eq "failed to load component|Type .* unavailable|Cannot assign to non-existent property|Cannot override FINAL" "$PRUEBA/err.log"; then
+            echo "::error::Error al cargar QML en la prueba sin ventana."
+            exit 1
+          fi

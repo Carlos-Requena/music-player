@@ -1551,7 +1551,7 @@ impl Drop for PlayerRust {
 
 #[cfg(test)]
 mod tests {
-    use super::{artist_from_subtitle, track_from};
+    use super::{artist_from_subtitle, shuffle_tracks, track_from, Track};
 
     #[test]
     fn el_artista_sale_limpio_del_subtitulo() {
@@ -1562,14 +1562,28 @@ mod tests {
 
     #[test]
     fn convierte_tarjetas_y_pistas_en_pistas() {
-        let song = serde_json::json!({ "kind": "song", "title": "Canción", "subtitle": "Canción • Artista • 3 M", "videoId": "abc", "thumb": "t" });
+        let song = serde_json::json!({ "kind": "song", "title": "Canción", "subtitle": "Canción • Artista • Mi Álbum • 3:27", "videoId": "abc", "thumb": "t" });
         let track = track_from(&song).expect("una canción es una pista");
-        assert_eq!((track.title.as_str(), track.artist.as_str(), track.video_id.as_str()), ("Canción", "Artista", "abc"));
+        assert_eq!((track.title.as_str(), track.artist.as_str(), track.album.as_str(), track.video_id.as_str()), ("Canción", "Artista", "Mi Álbum", "abc"));
 
-        let queued = serde_json::json!({ "title": "T", "artist": "A", "videoId": "xyz", "thumb": "", "duration": 200.0 });
-        assert_eq!(track_from(&queued).map(|track| track.duration), Some(200.0));
+        let queued = serde_json::json!({ "title": "T", "artist": "A", "album": "Disco", "videoId": "xyz", "thumb": "", "duration": 200.0 });
+        let parsed = track_from(&queued).unwrap();
+        assert_eq!((parsed.duration, parsed.album.as_str()), (200.0, "Disco"));
 
         let album = serde_json::json!({ "kind": "album", "title": "Álbum", "playlistId": "OLAK" });
         assert!(track_from(&album).is_none());
+    }
+
+    #[test]
+    fn baraja_sin_perder_ninguna_pista() {
+        let mut tracks: Vec<Track> = (0..12)
+            .map(|i| Track { video_id: format!("id{i}"), title: format!("T{i}"), ..Default::default() })
+            .collect();
+        shuffle_tracks(&mut tracks);
+        let mut ids: Vec<String> = tracks.into_iter().map(|t| t.video_id).collect();
+        ids.sort();
+        let mut expected: Vec<String> = (0..12).map(|i| format!("id{i}")).collect();
+        expected.sort();
+        assert_eq!(ids, expected);
     }
 }

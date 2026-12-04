@@ -21,24 +21,18 @@ Lo marcado **(decidir)** necesita una decisión del propietario antes de empezar
 
 - Carátula animada en Windows (`animada::file_url`, borrado previo a `fs::rename`, `ffmpeg.exe`/`ffprobe.exe` y `plugins\multimedia` en el instalador/portable de Windows), cierre limpio de Historia al salir + `album` en `plugins::Track`, guardar álbumes y «Me gusta» en menú contextual, Explorar sin cuenta ListenBrainz y resiliencia de sesión/`yt-dlp`/`mpv` (pendiente prueba en Windows real y con sesión real).
 
-## Hito 2 · Opciones simplificadas y vistas de colecciones (`v0.3.0`) · hecho en `feature/hito-2-opciones-y-vistas`
+## Hito 2 · Opciones simplificadas y vistas de colecciones (`v0.3.0`) · unido en `master`
 
 - Rediseño de Opciones (`SettingsSheet.qml`, Propuesta A: Esencial + Avanzado + categoría `Letra` + buscador instantáneo), **Mesa de luz** como vista por defecto de Álbumes y Playlists (`vistaColecciones = mesa`), y estilo visual **Píldoras** (`FocalTrackPill`) para canciones en detalle de álbumes y playlists sin carrusel móvil.
 
-## Hito 3 · Empaquetado completo, CI y pruebas sin red (`v0.5.0`)
+## Hito 3 · Empaquetado completo, CI y pruebas sin red (`v0.5.0`) · hecho en `feature/hito-3-ci-y-empaquetado`
 
-10. **Empaquetado de Linux / CachyOS**: crear `PKGBUILD` (y valorar si incluir artefacto Linux en
-    `.github/workflows/publicar.yml`) y medir el coste de la letra y los sombreadores con el
-    controlador de CachyOS.
-11. **CI en GitHub Actions** (`.github/workflows/ci.yml`): ejecutar en cada PR y push a `master`
-    `cargo build --release` sin avisos, `cargo test` (arreglando la carrera de `TMPDIR` en la prueba
-    de Discord), `python3 scripts/docs.py check` y una comprobación automática de carga QML.
-12. **Pruebas sin red con fixtures sanitizados**: respuestas reales anonimizadas de InnerTube para
-    probar `src/ytm.rs`, `src/library.rs`, `src/resolver.rs` y `src/player.rs` sin depender de la
-    red.
-13. **Barrido de teclado, ventana estrecha y verificaciones**: comprobar `FocusRing` con teclado
-    real, `Esc` en Zen, ventana estrecha (~1120 px) en detalle y vistas, y actualizar las fichas de
-    área pendientes de registro.
+- `scripts/arch/PKGBUILD` + `musicplayer.desktop` documentados en [COMPILAR.md](../COMPILAR.md),
+  `.github/workflows/ci.yml` (`docs.py check`, `bash -n`, BOM PowerShell, `RUSTFLAGS="-D warnings"`,
+  `cargo test` y smoke test QML sin ventana en Linux y macOS), prueba de Discord aislada sin mutar
+  `TMPDIR`, y pruebas sin red con fixtures sanitizados para `src/ytm.rs`, `src/library.rs`,
+  `src/resolver.rs` y `src/player.rs` (pendiente ejecutar `makepkg -si` en CachyOS y comprobar
+  el primer pase del CI en GitHub).
 
 ## Hito 4 · Idiomas (`es`, `en`, `ja`) y traducción de letra (`v0.7.0`)
 
@@ -93,11 +87,9 @@ Hitos separados para no bloquear la salida de `v1.0.0`:
 Lo que falta para poder confiar en un cambio sin probarlo todo a mano. Si tu tarea toca uno de
 estos puntos, no lo empeores ([AGENTES §10](AGENTES.md#10-deuda-conocida-no-la-empeores)).
 
-- **Sin CI:** `cargo build --release`, `cargo test` y `python3 scripts/docs.py check` se pasan a
-  mano (cubierto en Hito 3).
-- **Carrera de `TMPDIR` en `cargo test`:** la prueba de Discord altera `TMPDIR` para todo el
-  proceso ([TRAMPAS.md](TRAMPAS.md#compilación-y-cxx-qt)).
-- **Sin pruebas de lo que habla con la red** (`ytm.rs`, `library.rs`, `resolver.rs`, `player.rs`):
-  dependen de `--probe` y de capturas (cubierto en Hito 3).
-- **Verificaciones sin registrar:** varias fichas aún marcan «sin registrar» o no recogen las
-  pruebas recientes en Windows y Linux; se actualizan al tocar cada área.
+- **Verificaciones reales pendientes en Windows/Linux y con sesión**: varias fichas aún tienen
+  puntos marcados en «Sin verificar» (carátula animada en Windows tras el arreglo, acciones con
+  sesión real, `makepkg -si` y medidas de CPU de la letra en CachyOS); se cierran al probar en cada
+  equipo y en el RC del Hito 6.
+- **Barrido de teclado y ventana estrecha (~1120 px)**: `FocusRing` con teclado real, `Esc` en Zen
+  y diseño en 1120 px en detalle y vistas.

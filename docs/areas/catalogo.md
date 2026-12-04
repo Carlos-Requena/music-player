@@ -194,7 +194,10 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 - **Pruebas:** `--probe home|recomendados|explore|explore-youtube|history|albums|playlists|search|album|queue|links|radio|related`
   (`--probe explore <usuario>` para otro usuario de ListenBrainz; `history` necesita sesión). `mod tests` de `src/listenbrainz.rs`: nombres comparables,
   primer artista del crédito, elección del resultado, deduplicación de álbumes, MBID y fecha. `mod tests` de `src/ytm.rs`:
-  `item_track` (artista, álbum y duración del subtítulo), `panel_tracks` (álbum desde `longBylineText`), `filas_del_historial` y `all_songs`.
+  fixtures de InnerTube (`zonas_de_inicio_carrusel_y_estanterias`, `pistas_de_album_y_playlist_en_filas`,
+  `cola_con_envoltorio_continuacion_y_enlaces`, `cabecera_elige_caratula_no_foto_artista`,
+  `item_track`, `filas_del_historial` y `all_songs`). `mod tests` de `src/library.rs`:
+  `recomendados_delante_y_respaldos` y `recorta_zonas_al_limite_y_semillas_variadas`.
 - **Sin verificar:** Recomendados con una sesión real (que la fila personalizada tenga la forma que
   se busca) y con la cuenta en japonés; la sección Historial con una sesión real (que `FEmusic_history` dé sus
   zonas por día con este recorrido); el cambio de fuente de Explorar pulsado en Opciones (sí al

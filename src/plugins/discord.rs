@@ -136,10 +136,14 @@ impl Discord {
     }
 
     fn connect(&mut self) -> Result<(), String> {
+        let stream = candidates().into_iter().find_map(open).ok_or("Discord no está abierto.")?;
+        self.handshake(stream)
+    }
+
+    fn handshake(&mut self, mut stream: UnixStream) -> Result<(), String> {
         if self.client_id.trim().is_empty() {
             return Err("Falta el Application ID de Discord.".to_owned());
         }
-        let mut stream = candidates().into_iter().find_map(open).ok_or("Discord no está abierto.")?;
         stream
             .write_all(&frame(HANDSHAKE, &json!({ "v": 1, "client_id": self.client_id.trim() })))
             .map_err(|error| format!("Discord: {error}"))?;
@@ -188,14 +192,11 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn habla_con_un_discord_simulado() {
-        use std::{env, os::unix::net::UnixListener};
-        let dir = env::temp_dir().join(format!("discord-prueba-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let socket = dir.join("discord-ipc-0");
+        use std::os::unix::net::UnixListener;
+        // Ruta corta bajo `/tmp` (SUN_LEN ~104 bytes en macOS) y sin tocar `TMPDIR` global.
+        let socket = PathBuf::from(format!("/tmp/mp-discord-test-{}.sock", std::process::id()));
         let _ = std::fs::remove_file(&socket);
         let listener = UnixListener::bind(&socket).unwrap();
-        // El cliente busca el socket en TMPDIR, entre otros.
-        unsafe { env::set_var("TMPDIR", &dir) };
 
         let server = std::thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
@@ -207,13 +208,15 @@ mod tests {
         });
 
         let mut client = Discord::new("1234");
+        let stream = open(socket.clone()).expect("conecta con el socket de prueba");
+        client.handshake(stream).unwrap();
         let track = Track { title: "Canción".into(), artist: "Grupo".into(), duration: 100.0, ..Default::default() };
         client.set_activity(Some(activity(&track, 0.0))).unwrap();
         let (handshake, request) = server.join().unwrap();
         assert_eq!(handshake["client_id"], "1234");
         assert_eq!(request["cmd"], "SET_ACTIVITY");
         assert_eq!(request["args"]["activity"]["details"], "Canción");
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_file(&socket);
     }
 
     #[test]
