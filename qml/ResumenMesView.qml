@@ -696,10 +696,16 @@ Item {
                                 Text {
                                     id: yoyLbl
                                     anchors.centerIn: parent
-                                    text: root.resumen.haceUnAno
-                                          ? ("Hace un año: " + root.formatHoras(root.resumen.haceUnAno.segundos)
-                                             + (root.resumen.haceUnAno.top ? (" · " + root.resumen.haceUnAno.top) : ""))
-                                          : ""
+                                    text: {
+                                        const yoy = root.resumen.haceUnAno
+                                        if (!yoy)
+                                            return ""
+                                        const top = yoy.top
+                                        const topText = typeof top === "string"
+                                            ? top
+                                            : (top && top.title ? (top.artist ? (top.title + " — " + top.artist) : top.title) : "")
+                                        return "Hace un año: " + root.formatHoras(yoy.segundos) + (topText !== "" ? (" · " + topText) : "")
+                                    }
                                     color: Theme.textMuted
                                     font.pixelSize: Theme.fontSmall
                                     font.features: ({ "tnum": 1 })
