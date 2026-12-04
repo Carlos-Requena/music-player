@@ -4,7 +4,7 @@ titulo: Resolución del audio y arranque instantáneo
 resumen: Obtiene la URL de audio de cada pista (vía rápida, yt-dlp residente o yt-dlp) con caché y precarga, para que suene en décimas de segundo.
 archivos: [src/stream.rs, src/resolver.rs, src/daemon.rs, src/ytdlp_daemon.py]
 opciones: [calidad, ytdlp]
-adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25]
+adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25, ADR-30]
 ---
 
 # Resolución del audio y arranque instantáneo
@@ -80,6 +80,10 @@ instalado; si yt-dlp es un binario autónomo, `daemon::resolve` devuelve `None` 
 por petición. Se cierra solo tras un minuto sin uso. En Windows, el `yt-dlp.exe` es autónomo y el
 residente usa el Python embebido del instalador: el primer `python\python.exe` con `yt-dlp.zip` al
 lado en las carpetas de `search_path` ([ADR-25](../decisions/ADR-25-yt-dlp-residente-en-windows.md)).
+En la app de macOS para distribuir, el residente usa su propio Python
+(`audio::bundled_python`: `Contents/Resources/python/bin/python3`, con yt-dlp instalado dentro y
+lanzado con `-B` para no escribir `.pyc` en la app firmada), y `Contents/Helpers/bin/yt-dlp` es un
+guion que lanza ese mismo Python ([ADR-30](../decisions/ADR-30-publicar-en-github-con-actions.md)).
 
 ## Medidas
 
@@ -94,6 +98,7 @@ lado en las carpetas de `search_path` ([ADR-25](../decisions/ADR-25-yt-dlp-resid
 | Windows: vía rápida | ~0,1 s (la primera, 0,3–0,7 s) | 2026-11-22, PC del propietario, Windows 11, release |
 | Windows: residente / `yt-dlp.exe` en un proceso (sin sesión) | 2,4–2,5 s (la primera, 4,8 s) / 7,2–7,8 s | 2026-11-22, PC del propietario, Windows 11, release |
 | Windows: memoria del residente | ~77 MB en uso, 60 MB privados | 2026-11-22, PC del propietario |
+| App de macOS para distribuir: primera pista por el residente (con su arranque) | 3,8–4,7 s | 2026-12-04, M4 Pro, release |
 
 La vía rápida sirve unas 9 de cada 10 pistas.
 
@@ -133,11 +138,12 @@ La vía rápida sirve unas 9 de cada 10 pistas.
 
 ## Estado actual
 
-- **Última verificación:** 2026-11-24, otra edición para las pistas de otra región, con la sesión del propietario (macOS); 2026-11-22, residente en Windows 11 con Python embebido, `--probe resolve` sin sesión ([historial](../history/verificacion/resolucion.md)).
+- **Última verificación:** 2026-12-04, residente con el Python de la app de macOS para distribuir (`--probe resolve`, sin sesión); 2026-11-24, otra edición para las pistas de otra región, con la sesión del propietario (macOS); 2026-11-22, residente en Windows 11 con Python embebido, `--probe resolve` sin sesión ([historial](../history/verificacion/resolucion.md)).
 - **Pruebas:** `mod tests` de `src/stream.rs` (elección del mejor audio) y de `src/resolver.rs`
   (misma canción en otra edición, artista principal, «no disponible»). El resto, con
   `--probe fast`, `--probe resolve` (solo el residente) y `--probe playable` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)).
 - **Sin verificar:** Premium 256 kbps con una cuenta Premium real en Linux; en Windows, el
   residente con sesión (`web_music` y cookies), desde la app instalada y con la ventana abierta, y
-  las ediciones de otra región y la pausa de Premium.
+  las ediciones de otra región y la pausa de Premium; el residente de la app de macOS para
+  distribuir con sesión y Premium.
 - **Historial:** [docs/history/verificacion/resolucion.md](../history/verificacion/resolucion.md).

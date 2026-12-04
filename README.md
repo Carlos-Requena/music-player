@@ -283,6 +283,20 @@ Solo se copian las cookies de youtube.com, a `cookies.txt` en la carpeta de conf
 legible únicamente por tu usuario. **Cerrar sesión** lo borra. Si la sesión caduca, la app lo
 detecta al arrancar y te avisa.
 
+## Descargar
+
+Ejecutables listos para usar, con todo dentro (Qt, mpv, yt-dlp y deno), en
+**[Releases](https://github.com/Carlos-Requena/music-player/releases)**:
+
+| Sistema | Archivo |
+|---|---|
+| Windows 10 (1809 o posterior) u 11, 64 bits | `Reproductor-<versión>-instalador.exe`, o el `.zip` portátil para usarla sin instalar |
+| macOS 15 o posterior, Apple Silicon | `Reproductor-<versión>-macos-arm64.dmg` |
+
+No llevan una firma de pago, así que la primera vez el sistema avisa. En Windows: «Más
+información» › «Ejecutar de todas formas». En macOS: Ajustes del Sistema › Privacidad y seguridad ›
+«Abrir igualmente». Cómo se publican: [runbooks/publicar-version](docs/runbooks/publicar-version.md).
+
 ## Requisitos
 
 - Rust 1.80 o superior (`cargo`)
@@ -305,7 +319,7 @@ sudo pacman -S rust qt6-base qt6-declarative qt6-multimedia qt6-shadertools mpv 
 ### Windows
 
 Un instalador `.exe` que lleva dentro Qt, mpv, yt-dlp y deno: se crea con
-`scripts\crear-instalador-windows.ps1` (lo que necesita, en [COMPILAR.md](COMPILAR.md#windows)).
+`scripts\crear-instalador-windows.ps1` (lo que necesita, en [COMPILAR.md](COMPILAR.md#windows)), o se descarga de [Releases](#descargar).
 
 > La compilación y las pruebas se han hecho en macOS. Linux y Windows no se han probado todavía.
 

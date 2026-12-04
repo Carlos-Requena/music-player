@@ -5,6 +5,25 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-04 · App de macOS para distribuir: mpv de la app y cuarentena
+
+- **Cambio:** `audio::search_path` pone delante `Contents/Helpers/bin` y el mpv oficial de
+  `Contents/Helpers/mpv.app` en la app de `crear-app-macos.sh --distribuible`, y
+  `audio::release_quarantine` quita la cuarentena de los auxiliares la primera vez
+  ([ADR-30](../../decisions/ADR-30-publicar-en-github-con-actions.md)).
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (92 pruebas); `scripts/crear-app-macos.sh
+  --distribuible` en el M4 Pro (macOS 27.2). Una copia de la app con `com.apple.quarantine` en
+  todos los archivos de `Helpers` y del Python (4385), lanzada con `env -i` (sin Homebrew en el
+  `PATH`), `HOME` temporal y `MUSICPLAYER_SILENT=1`: `--shot … --section albumes --index 5
+  --autoplay --autoplay-delay 6000 --then-next 15000`.
+- **Resultado:** «auxiliares: cuarentena quitada de 4644 archivos de la app»; el único hijo es el
+  mpv de la app; `vmmap` no muestra ninguna biblioteca de `/opt/homebrew`; `estado: … | sonando
+  true | error  |`, arranque de pista 198–433 ms; la captura muestra la interfaz completa. Sin la
+  limpieza, el mismo `deno` en cuarentena muere con `SIGKILL` (salida 137).
+- **No verificado:** descargar el `.dmg` de verdad y abrirlo con «Abrir igualmente» (la
+  aprobación de Gatekeeper, en el Mac del propietario); la app compilada en GitHub Actions
+  (macOS 15); Windows desde el workflow; Linux.
+
 ## 2026-12-04 · Orden de `clear_animada()` en `Player::load`
 
 - **Cambio:** en `src/player.rs`, `clear_animada()` se ejecuta antes de emitir `set_index`,

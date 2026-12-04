@@ -65,6 +65,7 @@ Opciones:
 | `--independiente` | Copia Qt dentro de la app (~130 MB en vez de ~7 MB). Úsala si no quieres que una actualización de Qt en Homebrew afecte a la app. Puede mostrar avisos `Cannot resolve rpath … QtSvg`: son inofensivos. |
 | `--sin-instalar` | Deja la app en `target/Reproductor.app` sin copiarla. |
 | `--destino ~/Applications` | Instala en otra carpeta. |
+| `--distribuible` | Crea una app autónoma para otros Mac y su `target/Reproductor-<versión>-macos-arm64.dmg`: Qt, el mpv oficial, deno y un Python con yt-dlp (para el yt-dlp residente) van dentro, en `Contents/Helpers`. Funciona desde la versión de macOS con la que se compila (la de las publicaciones, macOS 15). No instala nada. |
 
 Sin `--independiente`, la app usa el Qt de Homebrew: tras un `brew upgrade` grande de Qt,
 vuelve a ejecutar el script.
@@ -229,6 +230,7 @@ El script:
 | Opción | Efecto |
 |---|---|
 | `-Instalar` | Abre el instalador al terminar. |
+| `-Portable` | Además, `target\windows\Reproductor-<versión>-windows-portable.zip`: la misma carpeta, para usarla sin instalar. |
 | `-ConFfmpeg` | Añade ffmpeg (~200 MB más). Solo lo usa la carátula animada de Apple Music, desactivada por defecto. |
 | `-SinDescargas -Dependencias C:\ruta` | No descarga nada: copia `mpv.exe`, `yt-dlp.exe` y `deno.exe` (y `ffmpeg.exe`, `ffprobe.exe` con `-ConFfmpeg`) de esa carpeta; si además trae `python-*-embed-amd64.zip` y `yt-dlp` (en script), prepara el yt-dlp residente. |
 
@@ -253,6 +255,12 @@ quieres empezar de cero.
 > versión deja ver los mensajes de error en la terminal (la de release no abre consola).
 
 ---
+
+## Publicar en GitHub
+
+Los ejecutables de Windows y macOS de [Releases](https://github.com/Carlos-Requena/music-player/releases)
+los compila GitHub Actions al subir una etiqueta `v<versión>`, y quedan en un borrador hasta
+publicarlo: [docs/runbooks/publicar-version.md](docs/runbooks/publicar-version.md).
 
 ## Discord
 

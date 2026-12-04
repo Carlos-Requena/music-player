@@ -151,6 +151,13 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
 - **Minimizar no libera memoria gráfica en macOS;** ocultar la ventana sí (`window.cpp`).
 - **Apps gráficas en macOS no heredan el `PATH`** de la terminal: `audio::search_path` añade
   `/opt/homebrew/bin` y `/usr/local/bin`.
+- **Auxiliares en cuarentena en una app descargada:** macOS mata (`SIGKILL`, salida 137) un
+  binario sin firma de Apple que tenga `com.apple.quarantine`, aunque lo lance una app ya abierta
+  con «Abrir igualmente». La app distribuible se la quita a sus auxiliares la primera vez
+  (`audio::release_quarantine`).
+- **`codesign --deep` y carpetas con punto en el nombre:** toma `lib/python3.14` o `itcl4.3.8` por
+  un paquete y falla con «bundle format unrecognized». El Python de la app distribuible va en
+  `Contents/Resources` y la app se firma de dentro afuera, sin `--deep` (`crear-app-macos.sh`).
 - **Proxy del sistema:** Qt ignora el proxy de macOS (`window.cpp`); con WPAD roto cada descarga
   fallaba con «NSURLErrorDomain -1003». Se respeta `HTTPS_PROXY`/`HTTP_PROXY`.
 - **Inicio de sesión en WebKit:** la prevención de rastreo pierde las cookies en las redirecciones

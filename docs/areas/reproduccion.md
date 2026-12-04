@@ -4,7 +4,7 @@ titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
 archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml]
 opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30]
 ---
 
 # Reproducción y cola
@@ -52,7 +52,13 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
 - **mpv solo avisa de la pausa cuando cambia**: al empezar una pista se aplica la última conocida
   (`mpv_paused`) ([TRAMPAS](../TRAMPAS.md#youtube-yt-dlp-y-mpv)).
 - **Apps gráficas en macOS no heredan el `PATH`**: `search_path` añade `/opt/homebrew/bin` y
-  `/usr/local/bin`. En Windows pone delante la carpeta del ejecutable (el instalador deja allí
+  `/usr/local/bin`. En la app de macOS para distribuir pone delante sus `Contents/Helpers/bin` y
+  `Contents/Helpers/mpv.app/Contents/MacOS` (`bundled_helpers`; el mpv oficial, con sus bibliotecas
+  dentro) y, la primera vez tras descargarla, les quita la cuarentena a esos auxiliares y a su
+  Python: macOS mata cualquier auxiliar sin firma de Apple que siga en cuarentena, aunque la app
+  ya se haya abierto con «Abrir igualmente» ([ADR-30](../decisions/ADR-30-publicar-en-github-con-actions.md),
+  [TRAMPAS](../TRAMPAS.md#macos-y-linux)).
+  En Windows pone delante la carpeta del ejecutable (el instalador deja allí
   mpv, yt-dlp y deno), añade detrás la app instalada (`%LOCALAPPDATA%\Programs\Reproductor`, para
   que `target\debug\musicplayer.exe` encuentre su mpv) y las carpetas de winget, Scoop y
   Chocolatey, y `which` añade `.exe`.
@@ -212,14 +218,15 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, tinte dinámico, micro-transición de título/artista y detalles prismáticos en `PlayerBar.qml`, con prueba `--play` + `MUSICPLAYER_DEBUG_AUDIO` (`sonando true`, sin error) ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-04, app de macOS para distribuir: mpv de la app, sin Homebrew y con los auxiliares en cuarentena (`--autoplay`, `sonando true`); 2026-12-04, tinte dinámico, micro-transición de título/artista y detalles prismáticos en `PlayerBar.qml`, con prueba `--play` + `MUSICPLAYER_DEBUG_AUDIO` (`sonando true`, sin error) ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros); nada en `player.rs`; se prueban con `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.
 - **Sin verificar:** en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
   controles multimedia con el HWND y que no se abran consolas; el sonido real del ecualizador y el amplificador (las pruebas van con
   `--ao=null`) y el corte al cambiarlos mientras suena; MPRIS en GNOME y KDE con Wayland; dar y quitar «Me gusta» y «Aleatorio» de
-  la barra con sesión y música sonando.
+  la barra con sesión y música sonando; la app de macOS para distribuir descargada de verdad y
+  aprobada con «Abrir igualmente», y la que compila GitHub Actions (macOS 15).
 - **Historial:** [docs/history/verificacion/reproduccion.md](../history/verificacion/reproduccion.md).
 
 ## Pendiente

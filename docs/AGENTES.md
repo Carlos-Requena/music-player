@@ -346,6 +346,11 @@ añadas más casos, y actualiza la lista.
   `equipo.json` siempre en local ([historia](areas/historia.md),
   [ADR-27](decisions/ADR-27-historia-local-con-diario-y-sqlite.md),
   [ADR-28](decisions/ADR-28-fusion-de-fuentes-de-escucha.md)).
+- **Ejecutables en las publicaciones de GitHub**, compilados por GitHub Actions y **sin firma de
+  pago**: instalador `.exe` y `.zip` portátil de Windows, y `.dmg` de macOS para Apple Silicon con
+  todo dentro; quedan en borrador hasta que el propietario los publica
+  ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md),
+  [publicar-version](runbooks/publicar-version.md)).
 - **Windows con instalador `.exe`** (Inno Setup, por usuario, con mpv, yt-dlp y deno dentro), del
   mismo código que macOS y Linux ([ADR-24](decisions/ADR-24-version-de-windows.md),
   [COMPILAR](../COMPILAR.md#windows)), y con **yt-dlp residente** gracias a un Python embebido, para
