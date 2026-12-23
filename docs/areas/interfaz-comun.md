@@ -2,9 +2,9 @@
 area: interfaz-comun
 titulo: Piezas comunes de la interfaz
 resumen: Vidrio, carátula, icono, botones, deslizador, pestañas y campo de texto que usan todas las pantallas.
-archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml, qml/ToastStack.qml]
+archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml, qml/ToastStack.qml, qml/CartaViva.qml, qml/Camara.qml, qml/Onda.qml, qml/Rebote.qml, qml/Resalte.qml, qml/TextoVivo.qml, qml/Cifras.qml, qml/CaratulaGiro.qml, qml/Vinilo.qml]
 opciones: []
-adr: [ADR-23, ADR-26]
+adr: [ADR-23, ADR-26, ADR-33]
 ---
 
 # Piezas comunes de la interfaz
@@ -17,26 +17,38 @@ esta ficha), no se copia con otro nombre.
 | Pieza | Para qué |
 |---|---|
 | `Glass` | Panel de vidrio; con `backdrop` desenfoca en tiempo real lo de detrás, sin él solo tiñe (más barato) |
-| `Cover` | Carátula desde su miniatura, con fondo neutro mientras carga (`placeholder: false` lo quita para que se vea lo de debajo); `load` permite no descargar lo que no se ve; `radius` la redondea (o la hace círculo); `ready`, cargada y ya a la vista |
+| `Cover` | Carátula desde su miniatura, con fondo neutro mientras carga (`placeholder: false` lo quita para que se vea lo de debajo); `load` permite no descargar lo que no se ve; `radius` la redondea (o la hace círculo); `ready`, cargada y ya a la vista; `corners` y `zoom`, para un mosaico (qué esquinas se redondean y cuánto se acerca la imagen). Mientras carga, el hueco es del color de la carátula si ya se conoce (`Tintes`) |
 | `Icon` | Icono vectorial de un trazo SVG en caja 24×24 |
 | `IconButton` | Botón de icono: 44 px, foco por teclado, nombre accesible, agarre exclusivo y respuesta táctil en `pressed` (`Theme.pressScale`) |
 | `PillButton` | Botón de texto en píldora; `primary` lo rellena, con transición de color y compresión táctil en `pressed` |
 | `Slider` | Deslizador de 0 a 1 en píxeles enteros (`drawn`); `stepSize` es lo que mueve cada flecha y el tirador crece al pasar el ratón o arrastrar |
 | `TextField` | Campo de una línea con etiqueta accesible; `committed` al pulsar Intro o salir |
-| `Tabs` | Pestañas o segmentos (`tabs: [{ id, label, icon? }]`, `current`, `picked(id)`) con indicador deslizante único: navegación superior, Letra/Cola/Temporal del panel y de «Sonando», segmentos y categorías de Opciones. `navigate` (regla de dos), `fill` (anchos iguales), `well` (pozo oscuro), `vertical` |
+| `Tabs` | Pestañas o segmentos (`tabs: [{ id, label, icon? }]`, `current`, `picked(id)`) con indicador deslizante único y elástico (el borde que va por delante llega antes): navegación superior, Letra/Cola/Temporal del panel y de «Sonando», segmentos y categorías de Opciones. `navigate` (regla de dos), `fill` (anchos iguales), `well` (pozo oscuro), `vertical` |
 | `TabButton` | Una pestaña o un segmento con respuesta táctil en `pressed`; la agrupa `Tabs` (`externalIndicator`) y `CategoryBar` la usa suelta (con renombrar y clic derecho) |
+| `CartaViva` | Carátula viva del Muro: se inclina hacia el ratón con un reflejo, lleva el nombre dentro, se hunde con la onda del clic y al llegar a un borde de la lista (`hundida`); `cara` es lo que sale volando |
+| `Camara` | Singleton: hacia dónde mira la vista doblada (el ratón, de -0,5 a 0,5, suavizado) |
+| `Onda` y `Rebote` | La onda del clic: `Onda.lanzar(item)` la empieza y cada `Rebote` da a su padre un `valor` de -1 a 1 según su distancia |
+| `Resalte` | Un solo fondo que va de una fila a otra siguiendo al ratón (`entra`, `sale`): menú, cola, detalle y paleta |
+| `TextoVivo` | Una línea de texto que, al cambiar, se va por un lado y entra por el otro |
+| `Cifras` | Tiempo cuyas cifras ruedan; solo se mueve el dígito que cambia |
+| `CaratulaGiro` | Carátula que se da la vuelta al cambiar (`sentido`; `quieta` la cambia sin girar) |
+| `Vinilo` | Disco que asoma tras una carátula; gira solo con el ratón encima (`gira`) |
 | `FocusRing` | Aro de foco del teclado: 2 px del color del texto, separado 3 px del control |
 | `TrackRow` | Fila de canción (número o miniatura, título, artista, duración con cifras tabulares `tnum`, «suena», elegida, arrastrándose): detalle, cola y temporal. Solo dibuja; los gestos los pone quien la usa |
 | `SongTile` | Ficha de canción de la cuadrícula del detalle: carátula pequeña (o el número en grande sobre `tint`, `numberOnly`) con el título debajo, número en la esquina, «suena», elegida (aro con fundido de opacidad), compresión `pressed` y brillo con fundido suave al entrar y salir |
 | `WheelScroll` | Rueda del ratón con muescas para una vista vertical (`view`): 120 px por muesca, animado con `Theme.easeOutCurve` y acumulando las seguidas; el trackpad y la rueda fina de macOS (`pixelDelta`) siguen con la vista. `behaviorAnimates` si la vista ya anima `contentY` |
 | `SectionLabel` | Etiqueta de sección en mayúsculas espaciadas |
-| `FocusedCaption` | Nombre y subtítulo del elemento enfocado (Muro, Lomos, Cubeta) con micro-transición vertical al cambiar de título (omitida en `Theme.reducedMotion`) |
+| `FocusedCaption` | Nombre y subtítulo del elemento enfocado (Mesa de luz, Lomos, Cubeta) con micro-transición vertical al cambiar de título (omitida en `Theme.reducedMotion`) |
 | `EmptyState` | Aviso de algo vacío: icono, frase y botón opcional (secciones sin sesión, búsqueda, temporal) |
 | `ToastStack` | Pila compacta de hasta 3 avisos breves estilo Sonner en vidrio denso (`Theme.glassStrong`, sin `backdrop`), actualización en su sitio por `id`, pausa en hover, arrastre hacia abajo para cerrar y 0 temporizadores en vacío |
 - **`Slider` con prisma**: `prism: true` rellena lo recorrido con `Theme.prismGradient` en vez
   de `fill` (lo usa la posición de `PlayerBar`).
 
 ## Reglas y decisiones
+
+- **Vista doblada** ([ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): todo lo que se inclina usa `Theme.plane` y `Theme.bend` (opción
+  `inclinacion`, 0 con movimiento reducido). Un muelle usa `Theme.springStiff` y
+  `Theme.springDamp`, lleva `epsilon` y se desactiva con `Theme.reducedMotion`.
 
 - **Una pieza por papel** ([ADR-23](../decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md)):
   pestañas, filas de canción, etiquetas, título de lo enfocado y avisos vacíos salen de aquí. Las
@@ -102,15 +114,24 @@ esta ficha), no se copia con otro nombre.
 | `qml/EmptyState.qml` | Aviso de vacío |
 | `qml/ToastStack.qml` | Pila de avisos breves |
 | `shaders/caratula.frag` (+ `.qsb`) | Esquinas redondeadas de `Cover`; se compila con `scripts/shaders.sh` |
+| `qml/CartaViva.qml` | Carátula viva del Muro |
+| `qml/Camara.qml` | Ratón suavizado para la vista doblada |
+| `qml/Onda.qml` | Onda del clic (singleton) |
+| `qml/Rebote.qml` | Sigue la onda en un elemento |
+| `qml/Resalte.qml` | Fondo que acompaña al ratón entre filas |
+| `qml/TextoVivo.qml` | Texto que se desliza al cambiar |
+| `qml/Cifras.qml` | Cifras que ruedan |
+| `qml/CaratulaGiro.qml` | Volteo al cambiar de canción |
+| `qml/Vinilo.qml` | Disco tras una carátula |
 
 ## Dependencias
 
+- **[descargas](descargas.md)** (`Descarga`): el efecto y la marca en `CartaViva`.
 - **[personalizacion](personalizacion.md)** (`Theme`): colores, medidas y la opción `brillo` (`Theme.hoverGlow`, en `SongTile`).
 - **La usan:** todas las que tienen interfaz.
-
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, medidas de la elegida en rejillas en `Theme` (`ringGap`, `chosenScale`, `chosenTileScale`, `litScale`, `selectReach`, `litReach`) y título de `SongTile` bajo su aro; también micro-transición en `FocusedCaption`, fundido del aro y halo en `SongTile`, `Theme.easeOutCurve` en `WheelScroll` y propiedad `prism` de `Slider` / `Prisma.qml` ([historial](../history/verificacion/interfaz-comun.md)).
+- **Última verificación:** 2026-12-23, piezas de «Vuelo» (`CartaViva`, `Onda`, `Resalte`, `TextoVivo`, `Cifras`, `CaratulaGiro`, `Vinilo`), esquinas por separado en `caratula.frag` y pestañas elásticas; capturas ([historial](../history/verificacion/interfaz-comun.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el sombreador de `Cover` en Linux (OpenGL y Vulkan) y en una pantalla sin
   Retina; el foco de teclado (`FocusRing`) en las pestañas con el teclado de verdad (las capturas no

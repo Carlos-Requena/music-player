@@ -78,8 +78,7 @@ FocusScope {
     readonly property bool breathing: zen && open && visible && windowShown && Player.playing && !Theme.reducedMotion
                                       && breathStyle !== "no"
     readonly property bool measuring: breathing && breathFollowsMusic
-    onMeasuringChanged: Player.medirNivel(measuring)
-    Component.onDestruction: Player.medirNivel(false)
+    // (Lo pide la ventana, que lo comparte con la línea de «Horizonte»: `Main.midiendo`.)
     readonly property real breathDepth: breathMarked ? 0.03 : 0.012
     property real breathPhase: 0
     // Nivel suavizado (0–1): sube rápido y baja despacio, como una envolvente.
@@ -167,6 +166,7 @@ FocusScope {
     }
 
     function finishDrag(velocityY) {
+        soltada = true
         dragging = false
         const dismissed = 1 - shown
         if (dismissed > 0.25 || velocityY > 0.55) {
@@ -259,10 +259,10 @@ FocusScope {
         ? Math.max(1200, Math.min(2400, Math.ceil(Math.max(baseArt, zenArt) * dpr / 400) * 400))
         : 1200
     readonly property string bigThumb: {
-        const video = Player.thumb.match(/^https:\/\/i\.ytimg\.com\/vi\/([^\/]+)\//)
+        const video = thumbVista.match(/^https:\/\/i\.ytimg\.com\/vi\/([^\/]+)\//)
         if (video)
             return "https://i.ytimg.com/vi/" + video[1] + "/hq720.jpg"
-        return Player.thumb.replace("w544-h544", "w" + bigPixels + "-h" + bigPixels)
+        return thumbVista.replace("w544-h544", "w" + bigPixels + "-h" + bigPixels)
     }
 
     // Carátula animada de Apple Music (opción `caratulaAnimada`, desactivada por defecto): con la
@@ -285,6 +285,39 @@ FocusScope {
     }
 
     // Arriba del todo, tapa la ventana entera: lo de debajo no hace falta pintarlo.
+    // Con la cápsula (ADR-33) no sube desde abajo: aparece donde está y la carátula llega volando
+    // (`Viaje`, en `Main`). Arrastrada, sí baja con el ratón.
+    readonly property bool enSitio: Theme.capsule && !dragging && !soltada
+    property bool soltada: false
+    onShownChanged: if (shown <= 0 || shown >= 1) soltada = false
+    readonly property real caida: enSitio ? (1 - shown) * 26 : (1 - shown) * height
+    readonly property real velo: enSitio ? Math.min(1, shown * 1.25) : 1
+    readonly property Item arte: art
+    property bool esperaArte: false
+    // Al cambiar de canción la carátula se da la vuelta y enseña la nueva por detrás.
+    property int sentido: 1
+    property string thumbVista: Player.thumb
+    Connections {
+        target: Player
+        function onThumbChanged() {
+            if (!Theme.capsule || Theme.reducedMotion || !root.visible || root.esperaArte || root.thumbVista === "" || Player.thumb === "")
+                root.asienta()
+            else
+                giro.restart()
+        }
+    }
+    function asienta() {
+        giro.stop()
+        vuelta.angle = 0
+        thumbVista = Player.thumb
+    }
+    SequentialAnimation {
+        id: giro
+        NumberAnimation { target: vuelta; property: "angle"; to: 90 * root.sentido; duration: Theme.animNormal; easing.type: Easing.InQuad }
+        ScriptAction { script: { root.thumbVista = Player.thumb; vuelta.angle = -90 * root.sentido } }
+        NumberAnimation { target: vuelta; property: "angle"; to: 0; duration: Theme.animSheet * 1.3; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+    }
+
     readonly property bool covering: shown >= 1
     // Lo que desenfoca el vidrio de la barra de reproducción: solo el fondo, no la letra ni la
     // carátula. Si fuera toda la pantalla, cada paso del barrido de la letra obligaba a copiar y
@@ -326,6 +359,7 @@ FocusScope {
         width: root.width
         height: root.height
         y: sheet.y
+        opacity: root.velo
 
         Ambient {
             anchors.fill: parent
@@ -474,7 +508,8 @@ FocusScope {
         id: sheet
         width: root.width
         height: root.height
-        y: (1 - root.shown) * root.height
+        y: root.caida
+        opacity: root.velo
 
         // Color dominante de la carátula (lo calcula la ventana: una sonda aquí, fuera de la
         // zona visible, no llega a pintarse y se queda en gris).
@@ -567,6 +602,18 @@ FocusScope {
 
             Item {
                 id: art
+                readonly property int pixeles: 120
+                opacity: root.esperaArte ? 0 : 1
+                // Bajo el ratón se inclina apenas hacia él.
+                readonly property real giroMax: Theme.bend > 0 && !root.zen ? 3 + 9 * Theme.bend : 0
+                property real mx: sobreArte.hovered && giroMax > 0 ? Math.max(-0.5, Math.min(0.5, sobreArte.point.position.x / width - 0.5)) : 0
+                property real my: sobreArte.hovered && giroMax > 0 ? Math.max(-0.5, Math.min(0.5, sobreArte.point.position.y / height - 0.5)) : 0
+                Behavior on mx { SmoothedAnimation { velocity: -1; duration: 300 } }
+                Behavior on my { SmoothedAnimation { velocity: -1; duration: 300 } }
+                transform: [
+                    Rotation { id: vuelta; origin.x: root.art / 2; origin.y: root.art / 2; axis { x: 0; y: 1; z: 0 } },
+                    Matrix4x4 { matrix: Theme.plane(root.art, root.art, -art.my * art.giroMax, art.mx * art.giroMax, 0, 1800) }
+                ]
                 x: (parent.width - width) / 2
                 width: root.art
                 height: root.art
@@ -577,7 +624,7 @@ FocusScope {
                 // tamaño, así que ya está en memoria. Se suelta en cuanto la grande está lista.
                 Cover {
                     anchors.fill: parent
-                    thumb: Player.thumb
+                    thumb: root.thumbVista
                     pixels: 120
                     load: root.visible && !cover.ready
                     visible: !cover.ready
@@ -642,7 +689,7 @@ FocusScope {
                     border.color: Theme.glassBorder
                 }
 
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                HoverHandler { id: sobreArte; cursorShape: Qt.PointingHandCursor }
                 // Toque: «latido»; arrastre hacia abajo (> 8 px): cierra «Sonando» 1:1.
                 DismissDrag {
                     anchors.fill: parent
@@ -790,11 +837,17 @@ FocusScope {
             width: root.sideWidth
             height: root.sideBottom - y
             radius: Theme.radiusL
-            transform: Translate { x: Theme.reducedMotion ? 0 : -10 * root.tabProgress }
-            // Con el fondo «Fluido», la letra y la cola van sobre él, sin recuadro (como en
-            // Better Lyrics).
-            color: Theme.ambientFluid ? "transparent" : Theme.well
-            border.width: Theme.ambientFluid ? 0 : 1
+            // «Profundidad» (ADR-33): la letra, sin recuadro, se aleja un poco hacia la derecha.
+            readonly property bool honda: Theme.capsule
+            transform: [
+                Translate { x: Theme.reducedMotion ? 0 : -10 * root.tabProgress },
+                Matrix4x4 {
+                    matrix: !lyricsBox.honda || Theme.bend <= 0 ? Qt.matrix4x4()
+                          : Theme.plane(lyricsBox.width, lyricsBox.height, -Camara.y * 5 * Theme.bend, 5 + 8 * Theme.bend + Camara.x * 8 * Theme.bend, 0, 1300)
+                }
+            ]
+            color: Theme.ambientFluid || honda ? "transparent" : Theme.well
+            border.width: Theme.ambientFluid || honda ? 0 : 1
             border.color: Theme.glassBorder
 
             // El ajuste de retraso es el pie discreto de la propia letra (`LyricsTiming`). Solo
@@ -824,10 +877,8 @@ FocusScope {
             height: root.sideBottom - y
             radius: Theme.radiusL
             transform: Translate { x: Theme.reducedMotion ? 0 : 10 * (1 - root.tabProgress) }
-            // Con el fondo «Fluido», la letra y la cola van sobre él, sin recuadro (como en
-            // Better Lyrics).
-            color: Theme.ambientFluid ? "transparent" : Theme.well
-            border.width: Theme.ambientFluid ? 0 : 1
+            color: Theme.ambientFluid || Theme.capsule ? "transparent" : Theme.well
+            border.width: Theme.ambientFluid || Theme.capsule ? 0 : 1
             border.color: Theme.glassBorder
 
             // Sin nada sonando ni en cola: el decorado ocupa el recuadro vacío (Opciones ›

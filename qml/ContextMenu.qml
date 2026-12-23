@@ -49,6 +49,8 @@ Item {
     // «Ir al álbum», «Ver artista» o «Relacionado» (`que`: "album", "artist" o "related"): la
     // ventana abre el detalle.
     signal relatedRequested(var item, string que)
+    // «Descargar»: la carátula vuela a la pestaña Descargas y empieza a bajar.
+    signal descargaRequested(var item, point desde)
     // Aviso breve para la pila `ToastStack` de la ventana.
     signal notified(string text, string id, bool error)
 
@@ -73,6 +75,8 @@ Item {
                     out.push({ id: "lista:" + list.playlistId, label: list.title, icon: Theme.iconPlus, extra: list.title })
             return out
         }
+        if (page === "quitarDescarga")
+            return [back, { id: "borrarDescarga", label: Theme.t("Borrarla de este equipo"), icon: Theme.iconTrash }]
         if (page === "categorias") {
             const out = [back]
             for (const cat of Catalog.categorias) {
@@ -112,6 +116,16 @@ Item {
             const saved = Catalog.isSavedAlbum(item)
             out.push({ id: "guardarAlbum", label: saved ? Theme.t("Quitar de tu biblioteca") : Theme.t("Guardar álbum en biblioteca"),
                        icon: saved ? Theme.iconCheck : Theme.iconPlus, checked: saved })
+        }
+        if (isSong && item.videoId) {
+            if (Catalog.descargadas[item.videoId])
+                out.push({ id: "page:quitarDescarga", label: Theme.t("Quitar la descarga"), icon: Theme.iconDownload, checked: true, more: true })
+            else if (Catalog.pendientes[item.videoId])
+                out.push({ id: "borrarDescarga", label: Theme.t("Dejar de descargar"), icon: Theme.iconClose })
+            else
+                out.push({ id: "descargar", label: Theme.t("Descargar"), icon: Theme.iconDownload })
+        } else if (item.playlistId) {
+            out.push({ id: "descargar", label: Theme.t("Descargar todo"), icon: Theme.iconDownload })
         }
         out.push({ id: "temporal", label: isSong ? Theme.t("Añadir a la lista temporal") : Theme.t("Añadir todo a la lista temporal"), icon: Theme.iconTemporal })
         if (canSave)
@@ -210,6 +224,10 @@ Item {
             Library.like(target.videoId, target.title, !Catalog.isLiked(target.videoId))
         } else if (action === "guardarAlbum") {
             Library.saveAlbum(target.playlistId, target.title, !Catalog.isSavedAlbum(target))
+        } else if (action === "descargar") {
+            root.descargaRequested(target, anchorPoint)
+        } else if (action === "borrarDescarga") {
+            Descargas.quitar(target.videoId)
         } else if (action === "temporal") {
             Player.addToTemporal(JSON.stringify(target))
             notify(isSongItem(target) ? Theme.tf("«{0}» añadida a la lista temporal", target.title)
@@ -321,6 +339,11 @@ Item {
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
 
+            Resalte {
+                id: resalte
+                radius: Theme.radiusS
+            }
+
             Column {
                 id: list
                 width: scroller.width
@@ -333,6 +356,7 @@ Item {
                     bottomPadding: 6
                     text: !root.item ? ""
                         : root.page === "listas" ? Theme.tf("Guardar «{0}» en…", root.item.title)
+                        : root.page === "quitarDescarga" ? Theme.tf("¿Borrar «{0}» de este equipo?", root.item.title)
                         : root.page === "categorias" ? Theme.tf("Categorías de «{0}»", root.item.title)
                         : root.item.title
                     color: Theme.textMuted
@@ -360,7 +384,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.radiusS
-                            color: entryHover.hovered || entry.activeFocus ? Theme.control : "transparent"
+                            color: entry.activeFocus ? Theme.control : "transparent"
 
                             Behavior on color { ColorAnimation { duration: Theme.animFast } }
                         }
@@ -398,6 +422,7 @@ Item {
                         HoverHandler {
                             id: entryHover
                             cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: hovered ? resalte.entra(entry) : resalte.sale(entry)
                         }
 
                         // Agarre exclusivo al pulsar: el clic no llega a la carátula de debajo.

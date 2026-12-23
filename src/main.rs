@@ -5,6 +5,7 @@ mod account;
 mod animada;
 mod audio;
 mod daemon;
+mod descargas;
 mod historia;
 mod history;
 mod i18n;
@@ -234,6 +235,11 @@ fn probe(args: &[String]) -> bool {
             // `--probe historia [archivo]`: el motor de la historia en una carpeta temporal (con
             // datos de demostración o importando el archivo), con tiempos. No toca la historia real.
             historia::sonda(argument);
+            return true;
+        }
+        "descarga" => {
+            // `--probe descarga <videoId>`: baja el audio a una carpeta temporal y lo borra.
+            descargas::sonda(argument);
             return true;
         }
         "animada" => {

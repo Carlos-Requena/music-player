@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import app.musicplayer
 
 // Vista "Muro": cuadrícula de carátulas agrupada por zonas, con la enfocada ampliada.
@@ -29,12 +28,24 @@ FocusScope {
     readonly property real pad: Math.max(margin, reach + 6)
     readonly property real tile: Math.max(0, (width - 2 * pad - (cols - 1) * gap) / cols)
 
+    // Alto que tapa la cápsula por abajo: la lista llega hasta el borde y lo deja como margen.
+    property real bottomInset: 0
+    // «Protagonista» (Inicio): la primera de la primera zona ocupa 2 × 2 y las demás la rodean.
+    property bool protagonista: false
+    readonly property int heroCount: 1 + 2 * (cols - 2)
+
     // Cada zona se parte en filas de `cols`; solo la primera fila lleva el título.
     readonly property var rows: {
         const out = []
-        for (const zona of zonas)
-            for (let i = 0; i < zona.items.length; i += cols)
-                out.push({ titulo: i === 0 ? zona.titulo : "", items: zona.items.slice(i, i + cols) })
+        for (const zona of zonas) {
+            let i = 0
+            if (protagonista && out.length === 0 && cols >= 4 && zona.items.length >= cols) {
+                out.push({ titulo: zona.titulo, items: zona.items.slice(0, heroCount), hero: true })
+                i = heroCount
+            }
+            for (; i < zona.items.length; i += cols)
+                out.push({ titulo: i === 0 ? zona.titulo : "", items: zona.items.slice(i, i + cols), hero: false })
+        }
         return out
     }
 
@@ -45,17 +56,11 @@ FocusScope {
         return items[Math.min(col, items.length - 1)]
     }
 
-    // Bajo el ratón: con la opción `clic` en «uno» su nombre sale abajo, como el de la elegida
-    // (un clic ya la abre, así que no hay que elegirla para leerlo).
-    property var hoverItem: null
-    readonly property var shownItem: Theme.singleClick && hoverItem ? hoverItem : currentItem
-
     signal activated(var item)
     // El puntero entra (`on`) o sale de un elemento: la ventana lo precarga si se queda en él.
     signal hinted(var item, bool on)
 
     onZonasChanged: {
-        hoverItem = null
         row = 0
         col = 0
     }
@@ -64,8 +69,21 @@ FocusScope {
     function moveRow(delta) {
         if (rows.length === 0)
             return
+        // Dentro de la fila de la protagonista hay dos: se baja o se sube sin salir de ella.
+        const lado = cols - 2, aqui = rows[row]
+        if (aqui.hero && delta > 0 && col >= 1 && col <= lado && col + lado < aqui.items.length) {
+            col += lado
+            return
+        }
+        if (aqui.hero && delta < 0 && col > lado) {
+            col -= lado
+            return
+        }
+        // Columna en la que se ve la elegida, para caer debajo.
+        const columna = !aqui.hero ? col : col === 0 ? 0 : 2 + (col - 1) % lado
         row = Math.max(0, Math.min(rows.length - 1, row + delta))
-        col = Math.min(col, rows[row].items.length - 1)
+        const destino = rows[row]
+        col = Math.min(!destino.hero ? columna : columna < 2 ? 0 : columna - 1 + (delta < 0 ? lado : 0), destino.items.length - 1)
     }
 
     function moveCol(delta) {
@@ -86,29 +104,37 @@ FocusScope {
         const bottom = target.y + target.height + root.reach + 8
         if (top < flick.contentY)
             flick.contentY = Math.max(flick.originY - flick.topMargin, top)
-        else if (bottom > flick.contentY + flick.height)
-            flick.contentY = bottom - flick.height
+        else if (bottom > flick.contentY + flick.height - bottomInset)
+            flick.contentY = Math.min(top, bottom - flick.height + bottomInset)
     }
 
     Keys.onLeftPressed: moveCol(-1)
     Keys.onRightPressed: moveCol(1)
     Keys.onUpPressed: moveRow(-1)
     Keys.onDownPressed: moveRow(1)
-    Keys.onReturnPressed: if (currentItem) activated(currentItem)
-    Keys.onEnterPressed: if (currentItem) activated(currentItem)
+    Keys.onReturnPressed: abre()
+    Keys.onEnterPressed: abre()
+
+    // La carátula elegida, para que salga volando también con el teclado.
+    property Item elegidaCara: null
+    function abre() {
+        if (!currentItem)
+            return
+        Window.window.despega(elegidaCara)
+        activated(currentItem)
+    }
 
     // Una lista y no una columna con todas las filas: solo existen las filas a la vista y unas
     // pocas más (`cacheBuffer`), no las de toda la sección.
     ListView {
         id: flick
         anchors.fill: parent
-        anchors.bottomMargin: info.height
         // Una lista vertical pone cada fila en x = 0: el margen va en la lista.
         leftMargin: root.pad
         // Sin etiqueta encima de la primera fila (una categoría de Explorar abierta), la carátula
         // elegida crece hacia arriba: se reserva el hueco para que su aro no se corte.
         topMargin: root.rows.length && root.rows[0].titulo === "" ? root.reach + 8 : 12
-        bottomMargin: Math.max(48, root.reach + 8)
+        bottomMargin: Math.max(48, root.reach + 8) + root.bottomInset
         // Entre filas, el mismo hueco que entre columnas: el aro de la elegida no llega a la fila
         // de arriba ni a la de abajo.
         spacing: root.gap
@@ -127,6 +153,11 @@ FocusScope {
         }
 
         WheelScroll { view: flick; behaviorAnimates: true }
+
+        // La pared entera se dobla apenas hacia el ratón.
+        transform: Matrix4x4 {
+            matrix: Theme.plane(flick.width, flick.height, -Camara.y * 6 * Theme.bend, Camara.x * 7 * Theme.bend, 0, 1700)
+        }
 
         // S23: fin de la sección. La figura entera del decorado (zona «muro»), fundida con el
         // fondo, junto al recuento y «Volver arriba». La figura solo se carga con el pie a la
@@ -204,190 +235,70 @@ FocusScope {
                 verticalAlignment: Text.AlignVCenter
             }
 
-            Row {
-                spacing: root.gap
+            Item {
+                id: huecos
+                readonly property bool hero: rowItem.modelData.hero
+                width: flick.width - 2 * root.pad
+                height: hero ? 2 * root.tile + root.gap : root.tile
 
                 Repeater {
                     model: rowItem.modelData.items
 
-                    Item {
+                    CartaViva {
                         id: cell
                         required property var modelData
                         required property int index
-                        readonly property bool current: rowItem.index === root.row && index === root.col
-                        // Bajo el ratón, con la opción `brillo`: crece un poco y brilla con el color
-                        // de su carátula, como las tarjetas de Explorar.
-                        readonly property bool lit: hover.hovered && Theme.hoverGlow
+                        readonly property bool grande: huecos.hero && index === 0
+                        // Sitio en la rejilla: con protagonista, las demás en dos filas a su derecha.
+                        readonly property int columna: !huecos.hero ? index : grande ? 0 : 2 + (index - 1) % (root.cols - 2)
+                        readonly property int filaDentro: huecos.hero && !grande ? Math.floor((index - 1) / (root.cols - 2)) : 0
+                        // Lo que asoma por arriba o por abajo de la lista, de 0 a 1.
+                        readonly property real arriba: rowItem.y + huecos.y + y - flick.contentY
+                        readonly property real suelo: flick.height - root.bottomInset
+
+                        x: columna * (root.tile + root.gap)
+                        y: filaDentro * (root.tile + root.gap)
+                        width: grande ? 2 * root.tile + root.gap : root.tile
+                        height: width
+                        thumb: modelData.thumb
+                        titulo: modelData.title
+                        subtitulo: modelData.subtitle || ""
+                        videoId: modelData.kind === "song" ? modelData.videoId || "" : ""
                         // Opción `esquinas`; los artistas, siempre en círculo.
-                        readonly property real corner: modelData.kind === "artist" ? width / 2 : Theme.coverRadius(width)
+                        corner: modelData.kind === "artist" ? width / 2 : Theme.coverRadius(root.tile)
+                        pixels: grande ? 544 : 320
+                        protagonista: grande
+                        crece: 1 + (Theme.chosenScale - 1) * root.tile / Math.max(1, width)
+                        elegida: rowItem.index === root.row && index === root.col
+                        onElegidaChanged: if (elegida) root.elegidaCara = cara
+                        Component.onCompleted: if (elegida) root.elegidaCara = cara
+                        hundida: Theme.reducedMotion || root.bottomInset === 0 ? 0
+                               : Math.max(0, Math.min(1, Math.max((arriba + height * 0.45 - suelo) / (height * 0.75),
+                                                                  (-arriba - height * 0.12) / (height * 0.8))))
+                        // Solo descargan y ocupan memoria las filas a la vista o cerca.
+                        cargar: rowItem.y + rowItem.height > flick.contentY - root.tile * 2
+                                && rowItem.y < flick.contentY + flick.height + root.tile * 2
 
-                        width: root.tile
-                        height: root.tile
-                        z: current ? 3 : lit ? 2 : 1
-                        scale: (!Theme.reducedMotion && tap.pressed ? Theme.pressScale : 1) * (current ? Theme.chosenScale : lit ? Theme.litScale : 1)
-
-                        Accessible.role: Accessible.Button
-                        Accessible.name: modelData.title + ", " + modelData.subtitle
-
-                        Behavior on scale {
-                            enabled: !Theme.reducedMotion
-                            NumberAnimation {
-                                duration: tap.pressed ? Theme.animPress : Theme.animFast
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.easeOutCurve
-                            }
+                        function abre() {
+                            cell.Window.window.despega(cara)
+                            root.activated(modelData)
                         }
-
-                        // Halo y sonda de color: solo existen en la carátula bajo el ratón (una sonda
-                        // por carátula serían decenas de lienzos). La sonda queda tapada por la carátula.
-                        Loader {
-                            id: glowBack
-                            anchors.fill: parent
-                            property real glowOpacity: cell.lit ? 0.7 : 0
-                            Behavior on glowOpacity {
-                                enabled: !Theme.reducedMotion
-                                NumberAnimation {
-                                    duration: Theme.animFast
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: Theme.easeOutCurve
-                                }
-                            }
-                            active: cell.lit || glowOpacity > 0.001
-                            readonly property color glow: item ? Theme.glow(item.tint) : Theme.text
-                            sourceComponent: Item {
-                                property alias tint: probe.tint
-
-                                RectangularShadow {
-                                    anchors.fill: parent
-                                    radius: cell.corner
-                                    blur: 36
-                                    spread: 3
-                                    color: glowBack.glow
-                                    opacity: glowBack.glowOpacity
-                                }
-
-                                TintProbe {
-                                    id: probe
-                                    anchors.centerIn: parent
-                                    thumb: cell.modelData.thumb
-                                }
-                            }
-                        }
-
-                        Cover {
-                            anchors.fill: parent
-                            radius: cell.corner
-                            thumb: cell.modelData.thumb
-                            // Solo descargan y ocupan memoria las filas a la vista o cerca.
-                            load: rowItem.y + rowItem.height > flick.contentY - root.tile * 2
-                                  && rowItem.y < flick.contentY + flick.height + root.tile * 2
-                        }
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: cell.corner
-                            color: "black"
-                            opacity: cell.current || cell.lit ? 0 : 0.24
-                            Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-                        }
-
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: -Theme.ringGap
-                            radius: cell.corner + Theme.ringGap
-                            color: "transparent"
-                            border.width: Theme.cursorWidth
-                            border.color: Theme.text
-                            opacity: cell.current ? 1 : 0
-                            visible: opacity > 0.001
-
-                            Behavior on opacity {
-                                enabled: !Theme.reducedMotion
-                                NumberAnimation {
-                                    duration: Theme.animFast
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: Theme.easeOutCurve
-                                }
-                            }
-
-                            // M3: por fuera del aro blanco de la elegida, un halo prismático.
-                            Prisma {
-                                visible: Theme.prismOn
-                                anchors.fill: parent
-                                anchors.margins: -Theme.ringGap
-                                radius: parent.radius + Theme.ringGap
-                                lineWidth: 2
-                                opacity: 0.9
-                            }
-                        }
-
-                        // Brillo: reflejo de luz arriba y borde del color de la carátula.
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: cell.corner
-                            opacity: cell.lit && !cell.current ? 1 : 0
-                            visible: opacity > 0
-                            gradient: Gradient {
-                                GradientStop { position: 0.0; color: Qt.rgba(glowBack.glow.r, glowBack.glow.g, glowBack.glow.b, 0.2) }
-                                GradientStop { position: 0.45; color: Qt.rgba(glowBack.glow.r, glowBack.glow.g, glowBack.glow.b, 0) }
-                            }
-                            border.width: 1.5
-                            border.color: Qt.rgba(glowBack.glow.r, glowBack.glow.g, glowBack.glow.b, 0.85)
-                            Behavior on opacity {
-                                enabled: !Theme.reducedMotion
-                                NumberAnimation {
-                                    duration: Theme.animFast
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: Theme.easeOutCurve
-                                }
-                            }
-                        }
-
-                        HoverHandler {
-                            id: hover
-                            cursorShape: Qt.PointingHandCursor
-                            onHoveredChanged: {
-                                root.hinted(cell.modelData, hovered)
-                                if (hovered)
-                                    root.hoverItem = cell.modelData
-                                else if (root.hoverItem === cell.modelData)
-                                    root.hoverItem = null
-                            }
-                        }
-
+                        onHinted: on => root.hinted(modelData, on)
                         // Clic derecho: menú con «Añadir a la lista temporal».
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: eventPoint => cell.Window.window.openMenu(cell.modelData, eventPoint.scenePosition)
+                        onMenuRequested: donde => cell.Window.window.openMenu(modelData, donde)
+                        // Opción `clic`: «doble» (un clic elige, el doble abre o hace sonar) o «uno»
+                        // (un clic ya lo abre o lo hace sonar).
+                        onTapped: cuenta => {
+                            root.row = rowItem.index
+                            root.col = index
+                            root.forceActiveFocus()
+                            if (Theme.singleClick && cuenta === 1)
+                                abre()
                         }
-
-                        TapHandler {
-                            id: tap
-                            // Opción `clic`: «doble» (un clic elige, el doble abre o hace sonar)
-                            // o «uno» (un clic ya lo abre o lo hace sonar).
-                            onTapped: {
-                                root.row = rowItem.index
-                                root.col = cell.index
-                                root.forceActiveFocus()
-                                if (Theme.singleClick && tapCount === 1)
-                                    root.activated(cell.modelData)
-                            }
-                            onDoubleTapped: if (!Theme.singleClick) root.activated(cell.modelData)
-                        }
+                        onDoubleTapped: if (!Theme.singleClick) abre()
                     }
                 }
             }
         }
-    }
-
-    FocusedCaption {
-        id: info
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: parent.width - 2 * root.margin
-        height: 100
-        // Separado de la última fila de carátulas.
-        topPadding: 16
-        item: root.shownItem
     }
 }

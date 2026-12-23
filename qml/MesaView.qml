@@ -11,6 +11,9 @@ import app.musicplayer
 // Cada carta se proyecta con una matriz 4×4 propia (giro en Z sobre la mesa, mesa inclinada en X
 // y perspectiva), como las cajas de Lomos. Todo (sitio, claro, elevación, giro, escala y velo) es
 // función continua de la distancia a la posición `pos`, así que al moverse nada salta.
+//
+// Responde al ratón (ADR-33): la mesa entera se dobla apenas hacia él, la foto que señala se levanta
+// con su nombre dentro y las de al lado se apartan. Quieto el ratón, quieta la mesa.
 FocusScope {
     id: root
 
@@ -42,7 +45,8 @@ FocusScope {
     readonly property real rulerGap: Math.round(Math.max(14, Math.min(24, height * 0.032)))
     readonly property real captionH: captions.implicitHeight > 0 ? captions.implicitHeight : 68
     readonly property real rulerH: items.length > 1 ? Theme.hit : 0
-    readonly property real belowH: captionGap + captionH + (rulerH > 0 ? rulerGap + rulerH : 0)
+    readonly property real botonesH: Theme.hit + 12
+    readonly property real belowH: captionGap + captionH + botonesH + (rulerH > 0 ? rulerGap + rulerH : 0)
     // La elegida, levantada y de frente; las de la mesa, algo más de la mitad.
     readonly property real chosenSide: Math.max(170, Math.min((height - belowH) * 0.76, width * 0.30, 420))
     readonly property real totalH: chosenSide + belowH
@@ -114,6 +118,41 @@ FocusScope {
         return u <= 1 ? 1 : 1 - smooth(Math.min(1, (u - 1) / 2))
     }
 
+    // ---- Bajo el ratón ----
+    // Foto señalada (-1: ninguna, o la mesa en movimiento). `empuje` y `empujePos` la siguen con
+    // retraso: cuánto y de dónde se apartan las vecinas.
+    property int senalada: -1
+    readonly property bool quieta: Math.abs(index - pos) < 0.02
+    readonly property int encima: quieta && Theme.bend > 0 ? senalada : -1
+    property int ultima: 0
+    onEncimaChanged: if (encima >= 0) ultima = encima
+    property real empuje: encima >= 0 ? 1 : 0
+    Behavior on empuje { SmoothedAnimation { velocity: -1; duration: 260 } }
+    property real empujePos: ultima
+    Behavior on empujePos { enabled: root.empuje > 0.05; SmoothedAnimation { velocity: -1; duration: 220 } }
+    // El disco asoma por detrás de la elegida cuando la mesa se para.
+    property bool asoma: false
+    onQuietaChanged: {
+        if (!quieta)
+            asoma = false
+        else
+            asomaTimer.restart()
+    }
+    Timer { id: asomaTimer; interval: 260; running: true; onTriggered: root.asoma = root.quieta }
+
+    function empujon(k) {
+        const dv = k - empujePos
+        return k === encima ? 0 : empuje * Math.sign(dv) * Math.exp(-Math.abs(dv) / 1.7)
+    }
+
+    property Item elegidaCara: null
+    function abre() {
+        if (!currentItem)
+            return
+        Window.window.despega(elegidaCara)
+        activated(currentItem)
+    }
+
     signal activated(var item)
     // El puntero entra (`on`) o sale de un elemento: la ventana lo precarga si se queda en él.
     signal hinted(var item, bool on)
@@ -150,8 +189,8 @@ FocusScope {
 
     Keys.onLeftPressed: step(-1)
     Keys.onRightPressed: step(1)
-    Keys.onReturnPressed: if (currentItem) activated(currentItem)
-    Keys.onEnterPressed: if (currentItem) activated(currentItem)
+    Keys.onReturnPressed: abre()
+    Keys.onEnterPressed: abre()
 
     WheelHandler {
         property real travelled: 0
@@ -384,6 +423,25 @@ FocusScope {
     Item {
         id: table
         anchors.fill: parent
+        transform: Matrix4x4 {
+            matrix: Theme.plane(table.width, table.height, -Camara.y * 11 * Theme.bend, Camara.x * 17 * Theme.bend, 0, 1500)
+        }
+
+        // El disco de la elegida, entre ella y las demás.
+        Vinilo {
+            readonly property var item: root.currentItem
+            readonly property bool toca: root.items.length > 0 && item && item.kind !== "artist"
+            property real sale: toca && root.asoma && !drag.active ? (root.encima === root.index ? 0.25 : 0.19) : 0
+            Behavior on sale { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.002 } }
+            z: 2999
+            visible: sale > 0.01
+            width: root.chosenSide * 0.95
+            height: width
+            x: root.centerX - width / 2 + root.chosenSide * sale
+            y: root.centerY - height / 2
+            tint: currentTint.tint
+            gira: root.encima === root.index
+        }
 
         Repeater {
             model: root.ring
@@ -409,12 +467,19 @@ FocusScope {
 
                 // Sitio horizontal (con el claro de la elegida) y en la mesa (respecto al eje de
                 // inclinación); al levantarse, la carta pasa de su sitio en la mesa al de la elegida.
-                readonly property real dx: root.slotX(d)
+                // Levantada bajo el ratón, y lo que la aparta la señalada.
+                readonly property bool senalada: root.encima === at
+                property real l: senalada ? 1 : 0
+                Behavior on l { SmoothedAnimation { velocity: -1; duration: 240 } }
+                readonly property real en: l * (1 - c)
+                readonly property real f: root.empuje > 0.001 ? root.empujon(at) * Math.min(1, u) : 0
+                readonly property real dx: root.slotX(d) + f * root.side * 0.13
                 readonly property real yp: (row ? root.rowR : -root.rowR) + jitter
                 readonly property real tiltRad: root.tilt * Math.PI / 180
                 readonly property real px: root.centerX + dx
                 readonly property real py: root.pivotY + yp * Math.cos(tiltRad) + (root.chosenY - root.pivotY - yp * Math.cos(tiltRad)) * c
                 readonly property real pz: -yp * Math.sin(tiltRad) + (-root.lift + yp * Math.sin(tiltRad)) * c
+                                           - en * root.side * 0.7 + Math.abs(f) * root.side * 0.16 - rebote.valor * root.side * 0.5
                 readonly property real s: 1 + (root.chosenScale - 1) * c
 
                 readonly property bool shown: Math.abs(dx) < root.width / 2 + root.side
@@ -426,95 +491,150 @@ FocusScope {
                 opacity: Math.max(edgeFade, c)
                 // La elegida (y la que sube o baja) encima; en la mesa, la fila de delante y, en
                 // cada fila, las más cercanas al centro.
-                z: c > 0.01 ? 3000 + Math.round(c * 100) : 1000 + row * 500 - Math.round(u * 4)
+                z: en > 0.02 ? 2900 : c > 0.01 ? 3000 + Math.round(c * 100) : 1000 + row * 500 - Math.round(u * 4)
                 width: root.side
                 height: root.side
                 transform: Matrix4x4 {
                     // Las vecinas se inclinan un poco hacia ti: anticipan la elevación.
                     matrix: root.cardMatrix(card.px, card.py, card.pz,
-                                            root.tilt * (1 - card.c) * (1 - 0.18 * card.n),
-                                            card.rz * (1 - card.c), card.s)
+                                            root.tilt * (1 - card.c) * (1 - 0.18 * card.n) * (1 - 0.55 * card.en),
+                                            card.rz * (1 - card.c) * (1 - 0.85 * card.en) + card.f * 2, card.s)
                 }
+                Rebote { id: rebote }
 
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.title + ", " + modelData.subtitle
 
+                readonly property bool elegida: exists && at === root.index
+                onElegidaChanged: if (elegida) root.elegidaCara = cuerpo
+                Component.onCompleted: if (elegida) root.elegidaCara = cuerpo
+
                 function select() {
+                    Onda.lanzar(card)
                     if (at === root.index)
-                        root.activated(modelData)
+                        root.abre()
                     else
                         root.index = at
                     root.forceActiveFocus()
                 }
 
-                // Sombra sobre la mesa: corta y pegada en reposo; ancha, suave y más abajo al
-                // levantarse, como una foto que se despega de la mesa.
-                RectangularShadow {
-                    anchors.fill: parent
-                    anchors.topMargin: 3 + 16 * card.c
-                    anchors.leftMargin: 3 + 4 * card.c
-                    anchors.rightMargin: 3 + 4 * card.c
-                    anchors.bottomMargin: -(5 + 16 * card.c)
-                    radius: root.cardRadius
-                    blur: 7 + 26 * card.c
-                    spread: 0
-                    color: Qt.rgba(0, 0, 0, 0.42 + 0.16 * card.c)
-                }
+                // Hacia el ratón dentro de la foto (la elegida y la señalada).
+                property real mx: senalada ? Math.max(-0.5, Math.min(0.5, sobre.point.position.x / Math.max(1, width) - 0.5)) : 0
+                property real my: senalada ? Math.max(-0.5, Math.min(0.5, sobre.point.position.y / Math.max(1, height) - 0.5)) : 0
+                Behavior on mx { SmoothedAnimation { velocity: -1; duration: 240 } }
+                Behavior on my { SmoothedAnimation { velocity: -1; duration: 240 } }
+                readonly property real giro: 8 + 14 * Theme.bend
 
-                // La carátula a 226 px en todas y, encima, a 544 px solo en la elegida y sus
-                // vecinas. Mientras llega la grande, se ve la pequeña.
-                Cover {
+                Item {
+                    id: cuerpo
+                    readonly property int pixeles: 544
                     anchors.fill: parent
-                    thumb: card.modelData.thumb
-                    pixels: 226
-                    radius: root.cardRadius
-                    load: card.near
-                }
-                Cover {
-                    anchors.fill: parent
-                    thumb: card.modelData.thumb
-                    pixels: 544
-                    radius: root.cardRadius
-                    load: card.near && card.u < 1.5
-                    visible: load
-                    placeholder: false
-                }
+                    transform: Matrix4x4 {
+                        matrix: Theme.plane(root.side, root.side, -card.my * card.giro, card.mx * card.giro, 0, root.side * 4)
+                    }
 
-                // Brillo de foto: un reflejo diagonal arriba a la izquierda, algo más vivo al
-                // levantarse (le da la luz).
-                Rectangle {
-                    anchors.fill: parent
-                    radius: root.cardRadius
-                    opacity: 0.7 + 0.3 * card.c
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.12) }
-                        GradientStop { position: 0.32; color: "transparent" }
+                    // Sombra sobre la mesa: corta y pegada en reposo; ancha, suave y más abajo al
+                    // levantarse, como una foto que se despega de la mesa.
+                    RectangularShadow {
+                        anchors.fill: parent
+                        anchors.topMargin: 3 + 16 * card.c
+                        anchors.leftMargin: 3 + 4 * card.c
+                        anchors.rightMargin: 3 + 4 * card.c
+                        anchors.bottomMargin: -(5 + 16 * card.c)
+                        radius: root.cardRadius
+                        blur: 7 + 26 * card.c
+                        spread: 0
+                        color: Qt.rgba(0, 0, 0, 0.42 + 0.16 * card.c)
+                    }
+
+                    // La carátula a 226 px en todas y, encima, a 544 px solo en la elegida y sus
+                    // vecinas. Mientras llega la grande, se ve la pequeña.
+                    Cover {
+                        anchors.fill: parent
+                        thumb: card.modelData.thumb
+                        pixels: 226
+                        radius: root.cardRadius
+                        load: card.near
+                    }
+                    Cover {
+                        anchors.fill: parent
+                        thumb: card.modelData.thumb
+                        pixels: 544
+                        radius: root.cardRadius
+                        load: card.near && card.u < 1.5
+                        visible: load
+                        placeholder: false
+                    }
+
+                    // Brillo de foto: un reflejo diagonal arriba a la izquierda, algo más vivo al
+                    // levantarse (le da la luz).
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: root.cardRadius
+                        opacity: 0.7 + 0.3 * card.c
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.12) }
+                            GradientStop { position: 0.32; color: "transparent" }
+                        }
+                    }
+
+                    // Velo de profundidad: las vecinas apenas; cuanto más lejos, más se hunden en la
+                    // mesa. La elegida, sin velo.
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: root.cardRadius
+                        color: "black"
+                        opacity: (1 - card.c) * (0.42 - 0.26 * card.n) * (1 - card.en)
+                    }
+
+                    // Canto de luz fino, que no recuadra: tenue en la mesa, algo más al levantarse.
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: root.cardRadius
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, 0.07 + 0.11 * card.c)
+                        antialiasing: true
+                    }
+
+                    // Su nombre, dentro de la foto (el de la elegida va debajo, en grande).
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 8
+                        height: nombre.implicitHeight + 12
+                        radius: Theme.radiusS
+                        color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.86)
+                        opacity: card.en
+                        visible: opacity > 0.01
+                        Text {
+                            id: nombre
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: 9
+                            width: parent.width - 18
+                            text: card.modelData.title
+                            color: Theme.text
+                            font.pixelSize: Theme.fontSmall
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
                     }
                 }
 
-                // Velo de profundidad: las vecinas apenas; cuanto más lejos, más se hunden en la
-                // mesa. La elegida, sin velo.
-                Rectangle {
-                    anchors.fill: parent
-                    radius: root.cardRadius
-                    color: "black"
-                    opacity: (1 - card.c) * (0.42 - 0.26 * card.n)
-                }
-
-                // Canto de luz fino, que no recuadra: tenue en la mesa, algo más al levantarse.
-                Rectangle {
-                    anchors.fill: parent
-                    radius: root.cardRadius
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.07 + 0.11 * card.c)
-                    antialiasing: true
-                }
-
                 HoverHandler {
+                    id: sobre
                     cursorShape: Qt.PointingHandCursor
-                    onHoveredChanged: root.hinted(card.modelData, hovered)
+                    onHoveredChanged: {
+                        root.hinted(card.modelData, hovered)
+                        if (hovered)
+                            root.senalada = card.at
+                        else if (root.senalada === card.at)
+                            root.senalada = -1
+                    }
                 }
 
                 TapHandler {
@@ -534,8 +654,31 @@ FocusScope {
         id: captions
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.centerY + root.chosenSide / 2 + root.captionGap
-        width: parent.width - 2 * Theme.margin
+        // No llega a los lados: allí se levantan las fotos señaladas.
+        width: Math.min(parent.width - 2 * Theme.margin, root.chosenSide * 2.3)
         item: root.currentItem
+    }
+
+    Row {
+        id: botones
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: captions.y + captions.height + 12
+        spacing: 10
+        visible: root.currentItem !== null
+        PillButton {
+            visible: root.currentItem !== null && root.currentItem.kind !== "artist"
+            primary: true
+            icon: Theme.iconPlay
+            text: Theme.t("Reproducir")
+            onClicked: {
+                Onda.lanzar(root.elegidaCara, 1.2)
+                Player.playItem(JSON.stringify(root.currentItem))
+            }
+        }
+        PillButton {
+            text: Theme.t("Abrir")
+            onClicked: root.abre()
+        }
     }
 
     // Regleta: una rayita del color de cada carátula; la elegida, más alta y con el filo blanco.
@@ -543,7 +686,7 @@ FocusScope {
     Row {
         visible: root.items.length > 1
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.min(captions.y + captions.height + root.rulerGap, root.height - height - 12)
+        y: Math.min(botones.y + botones.height + root.rulerGap, root.height - height - 4)
         height: Theme.hit
         spacing: 16
 
@@ -571,6 +714,20 @@ FocusScope {
             Keys.onRightPressed: root.step(1)
 
             readonly property int current: root.index
+            // Lupa: bajo el ratón las rayitas se ensanchan y crecen, para acertar entre muchas.
+            property real lupa: lupaZona.containsMouse && !Theme.reducedMotion ? 1 : 0
+            property real foco: 0
+            Behavior on lupa { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
+            onLupaChanged: requestPaint()
+            onFocoChanged: requestPaint()
+            // Dónde se ve el punto `x` de la regleta (los bordes no se mueven).
+            function lente(x) {
+                const r = 92, d = x - foco
+                if (lupa <= 0 || Math.abs(d) >= r)
+                    return x
+                const u = Math.abs(d) / r
+                return x + lupa * Math.sign(d) * r * 0.62 * u * (1 - u) * (1 - u) * 2.4
+            }
             readonly property color strokeColor: Theme.text
             readonly property bool grafito: Theme.isGrafito
             onCurrentChanged: requestPaint()
@@ -589,17 +746,18 @@ FocusScope {
                 const n = root.items.length
                 if (n === 0)
                     return
-                const gap = width / n >= 4 ? 1 : 0
-                const bw = (width - gap * (n - 1)) / n
+                const paso = width / n, gap = paso >= 4 ? 1 : 0
                 for (let i = 0; i < n; ++i) {
                     const dist = Math.abs(i - current)
-                    const h = i === current ? height - 2 : dist < 4 ? 18 : 13
-                    ctx.globalAlpha = i === current ? 1 : dist < 4 ? 0.9 : 0.55
+                    const x0 = lente(i * paso), bw = lente((i + 1) * paso) - x0 - gap
+                    const cerca = lupa * Math.exp(-Math.pow((x0 + bw / 2 - foco) / 46, 2))
+                    const h = Math.min(height - 2, (i === current ? height - 2 : dist < 4 ? 18 : 13) + 12 * cerca)
+                    ctx.globalAlpha = i === current ? 1 : Math.min(1, (dist < 4 ? 0.9 : 0.55) + 0.45 * cerca)
                     ctx.fillStyle = root.tintOf(root.items[i]).toString()
-                    ctx.fillRect(i * (bw + gap), height - h, Math.max(1, bw), h)
+                    ctx.fillRect(x0, height - h, Math.max(1, bw), h)
                 }
                 // La elegida, con el filo blanco alrededor.
-                const x = current * (bw + gap)
+                const x = lente(current * paso), bw = lente((current + 1) * paso) - x - gap
                 ctx.globalAlpha = 1
                 ctx.strokeStyle = Theme.text.toString()
                 ctx.lineWidth = 1.5
@@ -607,21 +765,62 @@ FocusScope {
             }
 
             MouseArea {
+                id: lupaZona
+                hoverEnabled: true
+                // La rayita señalada, con su nombre encima.
+                readonly property int bajo: {
+                    if (!containsMouse || !root.items.length)
+                        return -1
+                    return indiceEn(mouseX)
+                }
+                function indiceEn(x) {
+                    const n = root.items.length
+                    let mejor = 0, cerca = 1e9
+                    for (let i = 0; i < n; ++i) {
+                        const d = Math.abs((regleta.lente(i * regleta.width / n) + regleta.lente((i + 1) * regleta.width / n)) / 2 - x)
+                        if (d < cerca) { cerca = d; mejor = i }
+                    }
+                    return mejor
+                }
                 anchors.fill: parent
                 anchors.topMargin: -8
                 anchors.bottomMargin: -8
                 preventStealing: true
                 cursorShape: Qt.PointingHandCursor
                 function pick(x) {
-                    const n = root.items.length
-                    if (n)
-                        root.index = Math.max(0, Math.min(n - 1, Math.floor(x / regleta.width * n)))
+                    if (root.items.length)
+                        root.index = indiceEn(x)
                 }
                 onPressed: mouse => {
                     pick(mouse.x)
                     root.forceActiveFocus()
                 }
-                onPositionChanged: mouse => { if (pressed) pick(mouse.x) }
+                onEntered: regleta.foco = mouseX
+                onPositionChanged: mouse => {
+                    regleta.foco = mouse.x
+                    if (pressed)
+                        pick(mouse.x)
+                }
+            }
+            Rectangle {
+                readonly property int de: lupaZona.bajo
+                visible: de >= 0 && de < root.items.length
+                x: Math.max(0, Math.min(regleta.width - width, regleta.foco - width / 2))
+                y: parent.height + 5
+                width: Math.min(300, cual.implicitWidth + 22)
+                height: cual.implicitHeight + 10
+                radius: height / 2
+                color: Theme.text
+                Text {
+                    id: cual
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, 278)
+                    text: parent.visible ? root.items[parent.de].title : ""
+                    color: Theme.ground
+                    font.pixelSize: Theme.fontLabel
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
             }
         }
 

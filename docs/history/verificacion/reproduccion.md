@@ -5,6 +5,17 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-23 · Cápsula «Vuelo»: Horizonte y Líquida (ADR-33)
+
+- **Cambio:** `Capsula`, `Horizonte`, `BotonPlay`, `VolumenElastico`, `BurbujaTiempo` y `MeGusta`; opción
+  `reproductor`; señal `Player.barajada`. Medido en release frente a la versión anterior (338 MB y
+  0,25 s de CPU en 20 s sonando en Inicio).
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (109/109), `python3 scripts/docs.py check`
+  y capturas `--shot` revisadas a ojo, con `HOME` aislado, `MUSICPLAYER_SILENT=1`, sin sesión y el
+  ratón simulado (`MUSICPLAYER_DEBUG_CLICK`).
+- **Sin verificar:** «Me gusta» con sesión; el volumen, la cola y el arrastre con un ratón de verdad; la silueta
+  con sonido real (se probó con `--ao=null`); Linux y Windows.
+
 ## 2026-12-04 · Hito 1: recuperación de mpv, cierre limpio y álbum en controles multimedia
 
 - **Cambio:** `audio::Event::Exited`, `Mpv::alive`, `mpv_generation` y reinicio automático una vez en `start_stream` / `Event::Exited` si `mpv` termina inesperadamente; `PlayerRust::drop` cierra la escucha local al salir; `publish_media` y `announce` propagan `album`.

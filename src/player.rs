@@ -99,6 +99,10 @@ pub mod qobject {
         #[qsignal]
         fn saltada(self: Pin<&mut Player>);
 
+        /// Se ha barajado lo que queda de la cola (la lista lo enseña: «aleatorio que se ve»).
+        #[qsignal]
+        fn barajada(self: Pin<&mut Player>);
+
         /// Vuelve al inicio de la pista o a la anterior si acaba de empezar.
         #[qinvokable]
         fn previous(self: Pin<&mut Player>);
@@ -278,7 +282,7 @@ struct Listen {
 
 /// Pista a partir del JSON de una tarjeta del catálogo (`Item`) o de una pista (`Track`).
 /// `None` si no es una canción (álbum, playlist…).
-fn track_from(value: &serde_json::Value) -> Option<Track> {
+pub fn track_from(value: &serde_json::Value) -> Option<Track> {
     if value.get("artist").is_some() {
         return Track::deserialize(value).ok().filter(|track| !track.video_id.is_empty());
     }
@@ -349,7 +353,7 @@ pub fn forget_queue(playlist_id: &str) {
 
 /// Cola de un álbum o playlist, desde la caché o la red. Si ya se está descargando (una
 /// precarga), espera a esa descarga en vez de empezar otra.
-fn album_queue(playlist_id: &str) -> ytm::Result<Vec<Track>> {
+pub fn album_queue(playlist_id: &str) -> ytm::Result<Vec<Track>> {
     let (lock, signal) = &*QUEUES;
     {
         let mut queues = lock.lock().map_err(|_| "colas envenenadas".to_owned())?;
@@ -753,7 +757,7 @@ impl qobject::Player {
             plugins::emit(plugins::Event::Track(plugins::Track {
                 title: self.title().to_string(),
                 artist: self.artist().to_string(),
-                thumb: self.thumb().to_string(),
+                thumb: crate::descargas::miniatura_publica(&video_id, &self.thumb().to_string()),
                 video_id,
                 duration: *self.duration(),
                 album,
@@ -993,6 +997,7 @@ impl qobject::Player {
         let mut tracks = std::mem::take(&mut self.as_mut().rust_mut().tracks);
         shuffle_tracks(&mut tracks[start..]);
         self.as_mut().set_tracks(tracks);
+        self.as_mut().barajada();
         self.prefetch_next();
     }
 
@@ -1400,6 +1405,11 @@ impl qobject::Player {
     /// mejor a peor (la primera aparece en cuanto responde la fuente más rápida).
     fn fetch_lyrics(mut self: Pin<&mut Self>, track: Track) {
         let token = self.as_mut().clear_lyrics();
+        // De una canción descargada, la que se guardó con ella: también sin conexión.
+        if let Some(json) = crate::descargas::letra(&track.video_id) {
+            self.set_lyrics(QString::from(&json));
+            return;
+        }
         let query = std::sync::Arc::new(lyrics::Query::new(&track.title, &track.artist, track.duration));
         for source in lyrics::SOURCES {
             let qt = self.qt_thread();

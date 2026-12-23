@@ -4,12 +4,15 @@ import app.musicplayer
 
 // Línea temporal de Historia musical — «Río Cromático» (Alternativa B «Orgánica y Fluida» con
 // flujo continuo configurable mediante `rioFlujo`).
-// Un `Canvas` oculto de 128×3 px (~1,5 KB) empaqueta la serie Catmull-Rom actual y anterior para
+// Un `Canvas` oculto de 256×3 px (~3 KB) empaqueta la serie Catmull-Rom actual y anterior para
 // el sombreador GPU `shaders/rio.frag.qsb` (morfismo real de forma y color, crestas elásticas,
 // profundidad sedosa, rayado móvil y adaptación a las 4 skins + modo Plano). Si `rioFlujo` es
 // «no», con `Theme.reducedMotion` o fuera de Historia, el reloj se detiene a 0 % CPU en reposo.
 Item {
     id: root
+
+    // Alto que tapa la cápsula por abajo.
+    property real bottomInset: 0
 
     property string escala: "mes"
     property string pendingFocusDate: ""
@@ -61,15 +64,16 @@ Item {
         }
     }
 
-    function fallbackColor(text, explicitColor) {
-        if (explicitColor && explicitColor !== "")
-            return Theme.harmonizeRiverColor(explicitColor, 0.65)
+    // Sin carátula: un tono apagado que solo depende del nombre.
+    function fallbackColor(text, thumb) {
+        const propio = colorDeCaratula(thumb || "", Tintes.revision)
+        if (propio)
+            return propio
         let hash = 0
         const str = text || "historia"
         for (let i = 0; i < str.length; ++i)
             hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0
-        const hue = (Math.abs(hash) % 360) / 360
-        return Theme.harmonizeRiverColor(Qt.hsla(hue, 0.52, 0.48, 1), 0.6)
+        return fiel(Qt.hsla((Math.abs(hash) % 360) / 360, 0.34, 0.46, 1))
     }
 
     function monogram(text) {
@@ -93,7 +97,56 @@ Item {
 
     readonly property var linea: parseObj(Historia.lineaJson)
     readonly property var dia: parseObj(Historia.diaJson)
-    readonly property var puntos: linea.puntos || []
+    // La demostración (`--demo-historia`) no trae carátulas: toma prestadas las de Álbumes.
+    readonly property var prestadas: Qt.application.arguments.indexOf("--demo-historia") >= 0 ? Catalog.allItems(Catalog.albumes) : []
+    readonly property var puntos: {
+        const lista = linea.puntos || [], c = prestadas
+        if (!c.length)
+            return lista
+        return lista.map((p, i) => {
+            const o = (p.obras || []).map((x, k) => Object.assign({}, x, { thumb: c[(i * 7 + k * 3) % c.length].thumb }))
+            return Object.assign({}, p, { obras: o, thumb: o.length ? o[0].thumb : "" })
+        })
+    }
+
+    // ── Color del río: el de la carátula de cada día (paleta «Carátula», ADR-33) ─────────────
+    // Los colores que faltan los mide `Tintes` de uno en uno; al llegar, el río se repinta.
+    onPuntosChanged: {
+        for (const p of puntos)
+            Tintes.pide(p.thumb || "")
+    }
+    onDiasAnioChanged: {
+        for (const d of diasAnio)
+            Tintes.pide(d.thumb || "")
+    }
+    Connections {
+        target: Tintes
+        function onRevisionChanged() { repinta.start() }
+    }
+    Timer {
+        id: repinta
+        interval: 700
+        onTriggered: {
+            if (!root.visible)
+                return
+            root.updateRiverTexture(true)
+            if (yearHeatmap.visible)
+                yearHeatmap.requestPaint()
+        }
+    }
+
+    // El color de la imagen, sin exagerarlo: una carátula gris da un tramo gris.
+    function fiel(color) {
+        const c = Qt.color(color), h = c.hslHue < 0 ? 0.6 : c.hslHue
+        const tope = Theme.isGrafito ? 0.16 : Theme.isNeon ? 0.85 : 0.62
+        return Qt.hsla(h, Math.min(tope, c.hslSaturation * (Theme.isNeon ? 1.15 : 0.9)), Math.max(0.42, Math.min(0.62, c.hslLightness)), 1)
+    }
+    // Color de la carátula, o null si no se sabe (`revision`: `Tintes.revision`, para que se rehaga).
+    function colorDeCaratula(thumb, revision) {
+        const t = Tintes.de(thumb)
+        return t !== "" ? fiel(t) : null
+    }
+
     readonly property var picos: linea.picos || []
     readonly property var hitos: linea.hitos || []
     readonly property var huecos: linea.huecos || []
@@ -210,93 +263,65 @@ Item {
         return chosen
     }
 
-    // ── Muestreo Catmull-Rom para la textura GPU de 128×3 px ────────────────────────────────
-    readonly property int sampleCount: 128
+    // ── Muestreo para la textura GPU de 256×3 px ────────────────────────────────
+    readonly property int sampleCount: 256
     property var prevSamples: null
     property var curSamples: null
     property real morph: 1.0
 
-    function catmullRom(p0, p1, p2, p3, t) {
-        const t2 = t * t
-        const t3 = t2 * t
-        return 0.5 * ((2 * p1)
-            + (-p0 + p2) * t
-            + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
-            + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+    // Pendientes de una curva que pasa por todos los valores sin pasarse (cúbica monótona): las
+    // crestas quedan redondas y los días vacíos, planos, sin picos ni cortes entre unos y otros.
+    function pendientes(v) {
+        const n = v.length, d = [], m = []
+        for (let i = 0; i < n - 1; ++i)
+            d.push(v[i + 1] - v[i])
+        for (let i = 0; i < n; ++i)
+            m.push(i === 0 ? d[0] || 0 : i === n - 1 ? d[n - 2] || 0
+                 : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]))
+        return m
     }
 
     function buildSamples(series) {
-        const count = sampleCount
-        const out = []
-        if (!series || series.length === 0) {
-            const fallback = Theme.harmonizeRiverColor(Theme.accent, 0.3)
-            const rr = Math.round(fallback.r * 255)
-            const gg = Math.round(fallback.g * 255)
-            const bb = Math.round(fallback.b * 255)
-            for (let i = 0; i < count; ++i)
-                out.push({ amp: 0, movil: 0, r: rr, g: gg, b: bb })
-            return out
-        }
-        const n = series.length
-        const cols = []
-        const amps = []
-        const movs = []
+        const count = sampleCount, n = series ? series.length : 0, out = []
+        const alto = [], cols = [], lin = c => c * c, raiz = c => Math.round(255 * Math.sqrt(Math.max(0, Math.min(1, c))))
         for (let i = 0; i < n; ++i) {
             const p = series[i]
-            const inten = (p.segundos || 0) > 0 ? Math.max(0, Math.min(1, Number(p.intensidad) || 0)) : 0
-            amps.push(inten)
-            movs.push(p.movil ? 1 : 0)
-            const rawHex = p.color && p.color !== "" ? p.color : Theme.accent
-            const hc = Theme.harmonizeRiverColor(rawHex, inten)
-            cols.push([hc.r * 255, hc.g * 255, hc.b * 255])
+            const v = (p.segundos || 0) > 0 ? Math.max(0, Math.min(1, Number(p.intensidad) || 0)) : 0
+            alto.push(Math.pow(v, 0.72))
+            const c = v > 0 ? colorDeCaratula(p.thumb || "", 0) : null
+            cols.push(c ? [lin(c.r), lin(c.g), lin(c.b)] : null)
         }
-        // Rellena los colores de días vacíos con el día activo más cercano para que el gradiente
-        // longitudinal no caiga a un color extraño en los huecos.
-        for (let i = 0; i < n; ++i) {
-            if (amps[i] > 0)
-                continue
-            let best = -1
-            let bestDist = 1e9
-            for (let j = 0; j < n; ++j) {
-                if (amps[j] > 0 && Math.abs(j - i) < bestDist) {
-                    bestDist = Math.abs(j - i)
-                    best = j
-                }
-            }
-            if (best >= 0)
-                cols[i] = cols[best]
-        }
-
+        const base = fiel(Theme.neutralTint), m = pendientes(alto)
+        const suelto = [lin(base.r), lin(base.g), lin(base.b)]
         for (let s = 0; s < count; ++s) {
-            const u = s / (count - 1)
-            if (n === 1) {
-                out.push({
-                    amp: amps[0],
-                    movil: movs[0],
-                    r: Math.round(cols[0][0]),
-                    g: Math.round(cols[0][1]),
-                    b: Math.round(cols[0][2])
-                })
-                continue
+            const pos = n > 1 ? s / (count - 1) * (n - 1) : 0
+            const i = Math.max(0, Math.min(n - 2, Math.floor(pos))), t = n > 1 ? pos - i : 0
+            let amp = n === 0 ? 0 : alto[0]
+            if (n > 1) {
+                const t2 = t * t, t3 = t2 * t
+                amp = (2 * t3 - 3 * t2 + 1) * alto[i] + (t3 - 2 * t2 + t) * m[i]
+                    + (3 * t2 - 2 * t3) * alto[i + 1] + (t3 - t2) * m[i + 1]
             }
-            const pos = u * (n - 1)
-            const i1 = Math.min(n - 2, Math.floor(pos))
-            const t = pos - i1
-            const i0 = Math.max(0, i1 - 1)
-            const i2 = Math.min(n - 1, i1 + 1)
-            const i3 = Math.min(n - 1, i1 + 2)
-
-            const a = Math.max(0, Math.min(1, catmullRom(amps[i0], amps[i1], amps[i2], amps[i3], t)))
-            // Máscara móvil limpia por celda más cercana con transición suave corta.
-            const nearest = Math.round(pos)
-            const mv = movs[Math.max(0, Math.min(n - 1, nearest))]
-            const r = Math.max(0, Math.min(255, Math.round(cols[i1][0] + (cols[i2][0] - cols[i1][0]) * t)))
-            const g = Math.max(0, Math.min(255, Math.round(cols[i1][1] + (cols[i2][1] - cols[i1][1]) * t)))
-            const b = Math.max(0, Math.min(255, Math.round(cols[i1][2] + (cols[i2][2] - cols[i1][2]) * t)))
-            out.push({ amp: a, movil: mv, r: r, g: g, b: b })
+            // Color fundido: la media de los días cercanos, cada uno con el peso de lo que sonó. En un
+            // hueco largo mandan los lejanos y el hilo pasa poco a poco de un color al otro.
+            let r = 0, g = 0, b = 0, w = 0
+            for (let k = 0; k < n; ++k) {
+                if (!cols[k])
+                    continue
+                const d = (k - pos) / fusion
+                const q = (0.15 + alto[k]) * (Math.exp(-d * d) + 0.012 / (1 + d * d))
+                r += cols[k][0] * q
+                g += cols[k][1] * q
+                b += cols[k][2] * q
+                w += q
+            }
+            const c = w > 0 ? [r / w, g / w, b / w] : suelto
+            out.push({ amp: Math.max(0, Math.min(1, amp)), r: raiz(c[0]), g: raiz(c[1]), b: raiz(c[2]) })
         }
         return out
     }
+    // Días que se mezclan a cada lado.
+    readonly property real fusion: 1.15
 
     function updateRiverTexture(animateMorph) {
         const next = buildSamples(riverSeries)
@@ -372,31 +397,30 @@ Item {
         }
     }
 
-    // ── Destello expansivo puntual al cruzar picos o hitos ──────────────────────────────────
-    property real pulseU: 0.5
-    property real pulseAge: 0
-    property bool pulseRunning: false
-    property int lastPulseIndex: -1
-
-    function triggerPeakPulse(u) {
+    // ── Estela del puntero: cuatro ondas que nacen al moverlo y se apagan solas ───────────────
+    property vector4d estelaU: Qt.vector4d(0, 0, 0, 0)
+    property vector4d estelaT: Qt.vector4d(9, 9, 9, 9)
+    property int estelaTurno: 0
+    property real estelaDesde: -1
+    function deja(u) {
         if (Theme.reducedMotion)
             return
-        pulseU = Math.max(0, Math.min(1, u))
-        pulseAnim.restart()
+        if (estelaDesde >= 0 && Math.abs(u - estelaDesde) < 0.035)
+            return
+        estelaDesde = u
+        const eje = ["x", "y", "z", "w"][estelaTurno]
+        const us = estelaU, ts = estelaT
+        us[eje] = u
+        ts[eje] = 0
+        estelaU = us
+        estelaT = ts
+        estelaTurno = (estelaTurno + 1) % 4
     }
-
-    NumberAnimation {
-        id: pulseAnim
-        target: root
-        property: "pulseAge"
-        from: 0
-        to: 1
-        duration: 340
-        easing.type: Easing.OutCubic
-        onStarted: root.pulseRunning = true
-        onStopped: {
-            root.pulseRunning = false
-            root.pulseAge = 0
+    FrameAnimation {
+        running: root.riverVisible && Math.min(root.estelaT.x, root.estelaT.y, root.estelaT.z, root.estelaT.w) < 2
+        onTriggered: {
+            const t = root.estelaT, dt = Math.min(0.05, frameTime)
+            root.estelaT = Qt.vector4d(t.x + dt, t.y + dt, t.z + dt, t.w + dt)
         }
     }
 
@@ -413,15 +437,6 @@ Item {
             selectedDate = clave
             currentAnchorDate = clave
             Historia.loadDia(clave)
-            // Si el punto elegido es pico o hito, dispara un destello puntual.
-            const idx = selectedIndex
-            if (idx >= 0 && riverSeries.length > 0) {
-                const pt = riverSeries[idx]
-                if (pt.pico || hitosSet[pt.clave]) {
-                    const u = riverSeries.length > 1 ? idx / (riverSeries.length - 1) : 0.5
-                    triggerPeakPulse(u)
-                }
-            }
         }
     }
 
@@ -532,11 +547,7 @@ Item {
     // ── Tinte cromático del día activo (sonda única compartida + fallback armonizado) ────────
     readonly property color rawDayTint: {
         const pt = riverCard.inspectedPoint
-        if (pt && pt.thumb && pt.thumb !== "" && dayProbe.thumb === pt.thumb && dayProbe.tint !== Theme.neutralTint)
-            return Theme.harmonizeRiverColor(dayProbe.tint, 0.72)
-        if (pt && pt.color && pt.color !== "")
-            return Theme.harmonizeRiverColor(pt.color, pt.intensidad || 0.65)
-        return Theme.accent
+        return pt && pt.obra ? fallbackColor(pt.artista + pt.obra, pt.thumb) : fiel(Theme.neutralTint)
     }
     property color dayTint: rawDayTint
     Behavior on dayTint {
@@ -547,6 +558,7 @@ Item {
     // ── Contenido desplazable principal ─────────────────────────────────────────────────────
     Flickable {
         id: flick
+        bottomMargin: root.bottomInset
         anchors.fill: parent
         contentWidth: width
         contentHeight: mainCol.implicitHeight + 28
@@ -640,7 +652,7 @@ Item {
                         required property int index
 
                         readonly property bool selected: modelData.clave === root.selectedDate
-                        readonly property color cardTint: root.fallbackColor(modelData.artista + modelData.obra, modelData.color)
+                        readonly property color cardTint: root.fallbackColor(modelData.artista + modelData.obra, modelData.thumb)
 
                         width: (peaksRow.width - peaksRow.spacing * (root.keyCards.length - 1)) / root.keyCards.length
                         height: 68
@@ -871,7 +883,7 @@ Item {
                                     return root.shortDate(p.clave) + " · " + Theme.t("sin escuchas")
                                 const when = (root.linea.escala === "mes" || root.linea.escala === "semana") ? root.shortDate(p.clave) : p.etiqueta
                                 const what = p.obra ? (" · " + p.obra + (p.artista ? " — " + p.artista : "")) : ""
-                                return when + " · " + root.formatHoras(p.segundos) + what
+                                return when + " · " + root.formatHoras(p.segundos) + what + (p.movil ? " · " + Theme.t("Móvil") : "")
                             }
                             color: Theme.textMuted
                             font.pixelSize: Theme.fontSmall
@@ -880,42 +892,10 @@ Item {
                         }
                     }
 
-                    // Leyenda discreta de precisión y móvil
                     Row {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 14
-
-                        Row {
-                            spacing: 6
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 8
-                                height: 8
-                                radius: width / 2
-                                color: Theme.accent
-                            }
-                            Text {
-                                text: Theme.t("Esta app")
-                                color: Theme.textFaint
-                                font.pixelSize: Theme.fontMini
-                            }
-                        }
-
-                        Row {
-                            spacing: 6
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                path: Theme.iconPhone
-                                size: 12
-                                color: Theme.textFaint
-                            }
-                            Text {
-                                text: Theme.t("Rayado = móvil")
-                                color: Theme.textFaint
-                                font.pixelSize: Theme.fontMini
-                            }
-                        }
 
                         Row {
                             spacing: 6
@@ -934,26 +914,46 @@ Item {
                     }
                 }
 
-                // ── Zona interactiva del Río Cromático (128×3 px Canvas → ShaderEffect GPU) ─
+                // ── Zona interactiva del Río Cromático (256×3 px Canvas → ShaderEffect GPU) ─
                 Item {
                     id: riverPlot
                     x: 16
                     y: riverHeader.y + riverHeader.height + 8
                     width: parent.width - 32
-                    height: 186
+                    height: 186 + cielo
+                    // Aire sobre las crestas para sus carátulas y el abanico del día.
+                    readonly property real cielo: 60
+                    // Un poco doblado, y se vence apenas hacia el ratón (`Theme.bend`).
+                    transform: Matrix4x4 {
+                        matrix: Theme.plane(riverPlot.width, riverPlot.height, (18 - Camara.y * 14) * Theme.bend, Camara.x * 10 * Theme.bend, 0, 1100)
+                    }
 
                     readonly property real padX: 24
                     readonly property real axisH: 24
                     readonly property real plotW: Math.max(10, width - 2 * padX)
-                    readonly property real plotH: Math.max(50, height - axisH - 12)
-                    readonly property real cy: 8 + plotH / 2
+                    readonly property real plotH: Math.max(50, height - cielo - axisH - 12)
+                    readonly property real cy: 8 + cielo + plotH / 2
                     readonly property real maxAmp: plotH * 0.42
+                    // Medio grueso del río en un día sin música: nunca se corta.
+                    readonly property real hilo: 4
 
                     // Seguimiento dual: suave (~85 ms) en hover, 1:1 instantáneo al arrastrar.
                     readonly property bool interacting: riverMouse.containsMouse || riverMouse.pressed
                     readonly property real targetHoverU: interacting ? riverCard.pointerU : root.selectedU
                     property real hoverU: targetHoverU
                     property real hoverStrength: interacting && !Theme.reducedMotion ? 1.0 : 0.0
+
+                    property real hoverY: interacting ? riverMouse.mouseY : cy
+                    Behavior on hoverY { enabled: !Theme.reducedMotion; SmoothedAnimation { velocity: -1; duration: 160 } }
+                    // Borde de arriba del río: la misma cuenta que `evalAmp` y `evalEje` en rio.frag.
+                    function borde(u, intensidad) {
+                        const campana = Math.exp(-Math.pow(u - hoverU, 2) / 0.0044) * hoverStrength
+                        const d = (u - hoverU) * plotW
+                        const alto = hilo + maxAmp * Math.pow(Math.max(0, intensidad), 0.72)
+                        const boost = 1 + campana * (riverMouse.pressed ? 0.36 : 0.3)
+                        return cy + Math.max(-60, Math.min(60, hoverY - cy)) * 0.26 * hoverStrength * Math.exp(-d * d / 11025)
+                             - Math.min(plotH * 0.56, alto * boost + 5 * campana)
+                    }
 
                     Behavior on hoverU {
                         enabled: !riverMouse.pressed && !Theme.reducedMotion
@@ -968,7 +968,7 @@ Item {
                         }
                     }
 
-                    // Canvas diminuto de 128×3 px (~1,5 KB): solo se repinta al cambiar periodo,
+                    // Canvas diminuto de 256×3 px (~3 KB): solo se repinta al cambiar periodo,
                     // escala o skin; nunca al mover el puntero.
                     Canvas {
                         id: dataCanvas
@@ -988,11 +988,10 @@ Item {
                             for (let i = 0; i < width; ++i) {
                                 const c = cur[i]
                                 const p = prev[i] || c
-                                // Fila 0: R = ampActual, G = ampAnterior, B = movil (A siempre 1).
+                                // Fila 0: R = alto actual, G = alto anterior (A siempre 1).
                                 const aCur = Math.max(0, Math.min(255, Math.round(c.amp * 255)))
                                 const aPrev = Math.max(0, Math.min(255, Math.round(p.amp * 255)))
-                                const mv = Math.max(0, Math.min(255, Math.round(c.movil * 255)))
-                                ctx.fillStyle = "rgb(" + aCur + "," + aPrev + "," + mv + ")"
+                                ctx.fillStyle = "rgb(" + aCur + "," + aPrev + ",0)"
                                 ctx.fillRect(i, 0, 1, 1)
                                 // Fila 1: color actual armonizado (A siempre 1).
                                 ctx.fillStyle = "rgb(" + c.r + "," + c.g + "," + c.b + ")"
@@ -1026,6 +1025,7 @@ Item {
                         property real viewH: height
                         property real padX: riverPlot.padX
                         property real plotH: riverPlot.plotH
+                        property real hilo: riverPlot.hilo
                         property real cy: riverPlot.cy
                         property real morph: root.morph
                         property real hoverU: riverPlot.hoverU
@@ -1033,14 +1033,14 @@ Item {
                         property real dragging: riverMouse.pressed ? 1.0 : 0.0
                         property real flowPhase: root.flowPhase
                         property real flowActive: root.flowActive
-                        property real pulseU: root.pulseU
-                        property real pulseAge: root.pulseAge
-                        property real pulseActive: root.pulseRunning ? 1.0 : 0.0
+                        property real hoverY: riverPlot.hoverY
+                        property vector4d estelaU: root.estelaU
+                        property vector4d estelaT: root.estelaT
                         property real flatMode: Theme.ambientFlat ? 1.0 : 0.0
                         property real isGrafito: Theme.isGrafito ? 1.0 : 0.0
                         property real isNeon: Theme.isNeon ? 1.0 : 0.0
                         property real isMedianoche: Theme.isMedianoche ? 1.0 : 0.0
-                        property real glowGain: Theme.isGrafito ? 0.0 : Theme.isNeon ? 1.45 : Theme.isMedianoche ? 1.1 : 1.0
+                        property real glowGain: Theme.isGrafito ? 0.0 : Theme.isNeon ? 1.1 : 0.45
                         property real rimAlpha: Theme.isNeon ? 0.72 : 0.34
                         property real hasData: root.riverSeries.length > 0 ? 1.0 : 0.0
                         property real singlePoint: root.riverSeries.length === 1 ? 1.0 : 0.0
@@ -1053,96 +1053,45 @@ Item {
                         fragmentShader: "qrc:/qt/qml/app/musicplayer/shaders/rio.frag.qsb"
                     }
 
-                    // Nodos discretos de picos e hitos (solo los pocos puntos destacados).
-                    readonly property var markerPoints: {
-                        const series = root.riverSeries
-                        const out = []
-                        const n = series.length
-                        for (let i = 0; i < n; ++i) {
-                            const p = series[i]
-                            if (p.pico || root.hitosSet[p.clave]) {
-                                out.push({
-                                    u: n > 1 ? i / (n - 1) : 0.5,
-                                    intensidad: Number(p.intensidad) || 0,
-                                    pico: !!p.pico,
-                                    color: p.color || ""
-                                })
-                            }
-                        }
-                        return out
-                    }
-
+                    // Hitos: un punto bajo el río (los picos llevan su carátula con el filo de acento).
                     Repeater {
-                        model: riverPlot.markerPoints
-
-                        Item {
+                        model: root.riverSeries.map((p, i) => ({ i: i, clave: p.clave, v: Number(p.intensidad) || 0 })).filter(p => root.hitosSet[p.clave])
+                        Rectangle {
                             required property var modelData
-                            readonly property real dist: Math.abs(modelData.u - riverPlot.hoverU)
-                            readonly property real near: riverPlot.hoverStrength > 0.02
-                                ? Math.exp(-(dist * dist) / 0.0044) * riverPlot.hoverStrength : 0
-                            readonly property real ampBase: modelData.intensidad > 0
-                                ? (6 + riverPlot.maxAmp * Math.pow(modelData.intensidad, 0.72)) : 2
-                            readonly property real lift: Theme.reducedMotion ? 1 : (1 + near * (riverMouse.pressed ? 0.34 : 0.24))
-                            readonly property real dotR: (modelData.pico ? 3.8 : 3.0) + near * 2.0
-
-                            x: riverPlot.padX + modelData.u * riverPlot.plotW
-                            y: riverPlot.cy - Math.min(riverPlot.plotH * 0.48, ampBase * lift) - 7
-
-                            Rectangle {
-                                visible: !Theme.ambientFlat && !Theme.isGrafito && (modelData.pico || near > 0.2)
-                                anchors.centerIn: parent
-                                width: (dotR + 4.5) * 2
-                                height: width
-                                radius: width / 2
-                                color: modelData.pico ? Theme.accent : root.dayTint
-                                opacity: 0.24 + near * 0.24
-                            }
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: dotR * 2
-                                height: width
-                                radius: width / 2
-                                color: modelData.pico ? Theme.accent : Theme.text
-                            }
+                            x: riverPlot.padX + (root.riverSeries.length > 1 ? modelData.i / (root.riverSeries.length - 1) : 0.5) * riverPlot.plotW - width / 2
+                            y: riverPlot.cy + riverPlot.hilo + riverPlot.maxAmp * Math.pow(modelData.v, 0.72) + 7
+                            width: 6
+                            height: 6
+                            radius: width / 2
+                            color: Theme.text
                         }
                     }
 
-                    // Guía vertical deslizante + orbe cromático teñido por `dayTint`.
-                    Item {
-                        visible: root.riverSeries.length > 0
-                        readonly property real cxLine: riverPlot.padX + Math.max(0, Math.min(1, riverPlot.hoverU)) * riverPlot.plotW
+                    RioCaratulas {
+                        id: rioCaratulas
+                        anchors.fill: parent
+                        serie: root.riverSeries
+                        senalado: riverMouse.containsMouse && !riverMouse.pressed ? riverCard.hoverIndex : -1
+                        elegido: root.selectedIndex
+                        padX: riverPlot.padX
+                        plotW: riverPlot.plotW
+                        borde: (u, i) => riverPlot.borde(u, i)
+                        marea: riverPlot.hoverU + riverPlot.hoverStrength + riverPlot.hoverY
+                        colorDe: obra => root.fallbackColor(obra.artista + obra.titulo, obra.thumb)
+                        siglasDe: texto => root.monogram(texto)
+                    }
 
-                        Rectangle {
-                            x: parent.cxLine - width / 2
-                            y: 6
-                            width: riverMouse.pressed ? 2 : 1.5
-                            height: riverPlot.plotH + 4
-                            color: Theme.text
-                            opacity: riverMouse.pressed ? 0.88 : (riverPlot.interacting ? 0.68 : 0.56)
-                        }
-
-                        Rectangle {
-                            visible: !Theme.ambientFlat
-                            x: parent.cxLine - width / 2
-                            y: riverPlot.cy - height / 2
-                            width: riverMouse.pressed ? 28 : 22
-                            height: width
-                            radius: width / 2
-                            color: root.dayTint
-                            opacity: 0.36
-                        }
-
-                        Rectangle {
-                            x: parent.cxLine - width / 2
-                            y: riverPlot.cy - height / 2
-                            width: riverMouse.pressed ? 11 : 9
-                            height: width
-                            radius: width / 2
-                            color: Theme.text
-                            border.width: 1.5
-                            border.color: root.dayTint
-                        }
+                    // El día elegido, subrayado en el eje.
+                    Rectangle {
+                        visible: root.selectedIndex >= 0 && root.riverSeries.length > 0
+                        width: 18
+                        height: 2.5
+                        radius: height / 2
+                        x: riverPlot.padX + root.selectedU * riverPlot.plotW - width / 2
+                        y: riverPlot.height - 2
+                        color: Theme.text
+                        gradient: Theme.prismOn ? Theme.prismGradient : null
+                        Behavior on x { enabled: !Theme.reducedMotion; SmoothedAnimation { velocity: -1; duration: 240 } }
                     }
 
                     // Etiquetas del eje inferior (espaciadas limpiamente, sin Canvas).
@@ -1178,8 +1127,8 @@ Item {
                             y: riverPlot.height - implicitHeight - 2
                             text: modelData.text
                             color: modelData.active ? Theme.text : Theme.textFaint
-                            font.pixelSize: Theme.fontMini
-                            font.weight: modelData.active ? Font.DemiBold : Font.Normal
+                            font.pixelSize: modelData.active ? Theme.fontBase : Theme.fontMini
+                            font.weight: modelData.active ? Font.Bold : Font.Normal
                             font.features: ({ "tnum": 1 })
                         }
                     }
@@ -1205,17 +1154,6 @@ Item {
                             return Math.round(u * (series.length - 1))
                         }
 
-                        function maybePulse(idx, u) {
-                            const series = root.riverSeries
-                            if (idx < 0 || idx >= series.length)
-                                return
-                            const pt = series[idx]
-                            if ((pt.pico || root.hitosSet[pt.clave]) && root.lastPulseIndex !== idx) {
-                                root.lastPulseIndex = idx
-                                root.triggerPeakPulse(u)
-                            }
-                        }
-
                         function scrubTo(mx, immediate) {
                             const u = uAtX(mx)
                             const idx = indexForU(u)
@@ -1223,7 +1161,6 @@ Item {
                                 return
                             riverCard.pointerU = u
                             riverCard.hoverIndex = idx
-                            maybePulse(idx, u)
                             const pt = root.riverSeries[idx]
                             if (!pt)
                                 return
@@ -1245,24 +1182,41 @@ Item {
                             }
                         }
 
+                        // Pulsar una carátula del abanico la hace sonar; en el río, elige el día que
+                        // está señalado (aunque el abanico tape a otro). Arrastrar recorre los días.
+                        property var tocada: null
+                        property real desdeX: 0
+                        property bool arrastra: false
                         onPressed: mouse => {
-                            const u = uAtX(mouse.x)
-                            riverCard.pointerU = u
-                            riverPlot.hoverU = u
-                            scrubTo(mouse.x, true)
+                            desdeX = mouse.x
+                            arrastra = false
+                            tocada = rioCaratulas.sobre ? rioCaratulas.sobre.obra : null
+                            if (tocada)
+                                return
+                            const pt = root.riverSeries[riverCard.hoverIndex]
+                            if (pt)
+                                root.selectPoint(pt.clave)
                         }
                         onPositionChanged: mouse => {
                             const u = uAtX(mouse.x)
-                            const idx = indexForU(u)
-                            riverCard.pointerU = u
                             if (pressed) {
+                                if (tocada || !arrastra && Math.abs(mouse.x - desdeX) < 6)
+                                    return
+                                arrastra = true
                                 scrubTo(mouse.x, false)
-                            } else if (idx !== riverCard.hoverIndex) {
-                                riverCard.hoverIndex = idx
-                                maybePulse(idx, u)
+                                return
                             }
+                            // Mientras apuntas al abanico, su día no cambia.
+                            if (rioCaratulas.enPunto(mouse.x, mouse.y))
+                                return
+                            riverCard.pointerU = u
+                            root.deja(u)
+                            riverCard.hoverIndex = indexForU(u)
                         }
-                        onReleased: {
+                        onReleased: mouse => {
+                            if (tocada && Math.abs(mouse.x - desdeX) < 6 && tocada.videoId)
+                                Player.playItem(JSON.stringify({ kind: "song", videoId: tocada.videoId, title: tocada.titulo, subtitle: tocada.artista, thumb: tocada.thumb }))
+                            tocada = null
                             if (!Theme.reducedMotion)
                                 root.settleRemaining = Math.max(root.settleRemaining, 0.30)
                         }
@@ -1270,7 +1224,8 @@ Item {
                             if (pressed)
                                 return
                             riverCard.hoverIndex = -1
-                            root.lastPulseIndex = -1
+                            rioCaratulas.sobre = null
+                            root.estelaDesde = -1
                         }
                     }
                 }
@@ -1339,7 +1294,7 @@ Item {
                                 const y = row * (cell + gap)
                                 const entry = byDate[iso]
                                 if (entry) {
-                                    const c = Theme.harmonizeRiverColor(entry.color || Theme.accent, entry.intensidad || 0.5)
+                                    const c = root.colorDeCaratula(entry.thumb || "", 0) || Theme.accent
                                     const a = 0.25 + 0.72 * Math.max(0, Math.min(1, entry.intensidad || 0))
                                     ctx.fillStyle = "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + a + ")"
                                 } else {
@@ -1529,15 +1484,6 @@ Item {
                                 font.pixelSize: Theme.fontSmall
                                 font.features: ({ "tnum": 1 })
                             }
-                        }
-
-                        // Sonda `TintProbe` única para la carátula del día activo, oculta tras el
-                        // botón opaco «Reproducir día» (permanece dentro de la zona visible).
-                        TintProbe {
-                            id: dayProbe
-                            anchors.centerIn: playDayBtn
-                            z: -1
-                            thumb: riverCard.inspectedPoint ? (riverCard.inspectedPoint.thumb || "") : ""
                         }
 
                         PillButton {
@@ -1851,7 +1797,7 @@ Item {
                                                 Item {
                                                     id: pistaRow
                                                     required property var modelData
-                                                    readonly property color tileTint: root.fallbackColor(modelData.artist + modelData.title, "")
+                                                    readonly property color tileTint: root.fallbackColor(modelData.artist + modelData.title, modelData.thumb)
 
                                                     width: tracksCol.width
                                                     height: 48

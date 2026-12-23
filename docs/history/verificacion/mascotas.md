@@ -5,6 +5,14 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/m
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-23 · Junto a la cápsula y siguiendo al ratón (ADR-33)
+
+- **Cambio:** `factor`, `mira` y `salta` en `Mascot`; sitio nuevo en `mascotLoader`.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (109/109), `python3 scripts/docs.py check`
+  y capturas `--shot` revisadas a ojo, con `HOME` aislado, `MUSICPLAYER_SILENT=1`, sin sesión y el
+  ratón simulado (`MUSICPLAYER_DEBUG_CLICK`).
+- **Sin verificar:** otra mascota que no sea Ralsei; agacharse con la cápsula y un ratón de verdad.
+
 ## 2026-12-04 · La mascota se agacha para no tapar el contenido
 
 - **Cambio:** pedido por el propietario («Ralsei puede ponerse en medio a la hora de ver datos»).

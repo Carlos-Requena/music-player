@@ -600,7 +600,8 @@ pub fn linea(conn: &Connection, escala: &str, fecha_iso: &str, filtro_json: &str
     let media = if con_musica.is_empty() { 0 } else { con_musica.iter().sum::<i64>() / con_musica.len() as i64 };
     let mut picos = Vec::new();
     for (clave, escuchas, segundos, movil) in &filas {
-        // La obra más escuchada de cada punto (carátula y color).
+        // Lo más escuchado de cada punto: la primera obra le da carátula y color; las demás salen
+        // en el abanico del Río.
         let (columna, valor): (&str, Sql) = match escala {
             "dia" => ("hora", Sql::Integer(clave.parse().unwrap_or(0))),
             "ano" => ("mes", texto(clave.clone())),
@@ -609,14 +610,27 @@ pub fn linea(conn: &Connection, escala: &str, fecha_iso: &str, filtro_json: &str
         let mut valores_top = vec![valor];
         let condicion_top = filtro.sql(2, &mut valores_top);
         let extra = if escala == "dia" { format!(" AND fecha = '{}'", rango.desde.iso()) } else { String::new() };
-        let top: Option<(String, String, String, i64)> = conn
+        let top: Vec<(String, String, String, i64, String)> = conn
             .prepare_cached(&format!(
-                "SELECT MAX(titulo), MAX(artista), MAX(thumb), obra_id FROM escuchas WHERE {columna} = ?1{extra}{condicion_top} \
-                 GROUP BY obra_id ORDER BY COUNT(*) DESC, SUM(segundos_ef) DESC LIMIT 1"
+                "SELECT MAX(titulo), MAX(artista), MAX(thumb), obra_id, MAX(video_id) FROM escuchas \
+                 WHERE {columna} = ?1{extra}{condicion_top} \
+                 GROUP BY obra_id ORDER BY COUNT(*) DESC, SUM(segundos_ef) DESC LIMIT 5"
             ))
-            .and_then(|mut c| c.query_row(params_from_iter(valores_top), |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?))).optional())
+            .and_then(|mut c| {
+                c.query_map(params_from_iter(valores_top), |f| {
+                    Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?, f.get::<_, Option<String>>(4)?.unwrap_or_default()))
+                })?
+                .collect()
+            })
             .map_err(sql)?;
-        let (obra, artista, thumb, obra_id) = top.unwrap_or_default();
+        let obras: Vec<Value> = top
+            .iter()
+            .map(|(titulo, artista, thumb, id, video)| {
+                json!({ "titulo": titulo, "artista": artista, "thumb": thumb, "videoId": video,
+                        "color": color_de(&format!("{id}:{titulo}")) })
+            })
+            .collect();
+        let (obra, artista, thumb, obra_id, _) = top.into_iter().next().unwrap_or_default();
         let etiqueta = match escala {
             "dia" => format!("{clave} h"),
             "ano" => clave.get(5..7).and_then(|m| m.parse::<usize>().ok()).map_or(String::new(), |m| MESES_CORTOS[m - 1].to_owned()),
@@ -646,6 +660,7 @@ pub fn linea(conn: &Connection, escala: &str, fecha_iso: &str, filtro_json: &str
             "color": color_de(&format!("{obra_id}:{obra}")),
             "movil": movil,
             "pico": pico,
+            "obras": obras,
         }));
     }
 
@@ -673,17 +688,22 @@ pub fn linea(conn: &Connection, escala: &str, fecha_iso: &str, filtro_json: &str
         "ano" => {
             // Calendario de calor del año (T-C): un valor por día con música.
             let mut consulta = conn
-                .prepare_cached("SELECT fecha, segundos, color_top FROM dias WHERE fecha BETWEEN ?1 AND ?2 ORDER BY fecha")
+                .prepare_cached("SELECT fecha, segundos, color_top, thumb_top FROM dias WHERE fecha BETWEEN ?1 AND ?2 ORDER BY fecha")
                 .map_err(sql)?;
-            let dias: Vec<(String, i64, String)> = consulta
-                .query_map(params_from_iter(rango.valores()), |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)))
+            let dias: Vec<(String, i64, String, String)> = consulta
+                .query_map(params_from_iter(rango.valores()), |f| {
+                    Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get::<_, Option<String>>(3)?.unwrap_or_default()))
+                })
                 .map_err(sql)?
                 .collect::<rusqlite::Result<_>>()
                 .map_err(sql)?;
             let maximo = dias.iter().map(|d| d.1).max().unwrap_or(1).max(1);
             out["dias"] = Value::Array(
                 dias.into_iter()
-                    .map(|(fecha, segundos, color)| json!({ "fecha": fecha, "segundos": segundos, "intensidad": segundos as f64 / maximo as f64, "color": color }))
+                    .map(|(fecha, segundos, color, thumb)| {
+                        json!({ "fecha": fecha, "segundos": segundos, "intensidad": segundos as f64 / maximo as f64,
+                                "color": color, "thumb": thumb })
+                    })
                     .collect(),
             );
         }

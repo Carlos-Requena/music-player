@@ -13,6 +13,10 @@ Item {
     // Permite no descargar las carátulas que aún no se ven.
     property bool load: true
     property real radius: 0
+    // Qué esquinas se redondean (arriba izquierda, arriba derecha, abajo derecha, abajo izquierda):
+    // las de un mosaico, solo por fuera. Y cuánto se acerca la imagen dentro de su recuadro.
+    property vector4d corners: Qt.vector4d(1, 1, 1, 1)
+    property real zoom: 1
     // Fondo neutro mientras carga. Sin él, se ve lo que haya debajo (otra carátula más pequeña
     // que ya está en memoria, como en «Sonando»).
     property bool placeholder: true
@@ -26,8 +30,12 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: root.placeholder
-        radius: root.radius
-        color: Theme.placeholder
+        topLeftRadius: root.radius * root.corners.x
+        topRightRadius: root.radius * root.corners.y
+        bottomRightRadius: root.radius * root.corners.z
+        bottomLeftRadius: root.radius * root.corners.w
+        // Del color de la carátula, si ya se conoce («color antes que imagen», ADR-33).
+        color: root.placeholder && Tintes.de(root.thumb) || Theme.placeholder
     }
 
     Image {
@@ -57,8 +65,9 @@ Item {
         property variant source: image
         property size size: Qt.size(width, height)
         property real radius: Math.min(root.radius, width / 2, height / 2)
-        property size crop: imageAspect > boxAspect ? Qt.size(boxAspect / imageAspect, 1)
-                                                    : Qt.size(1, imageAspect / boxAspect)
+        property size crop: imageAspect > boxAspect ? Qt.size(boxAspect / imageAspect / root.zoom, 1 / root.zoom)
+                                                    : Qt.size(1 / root.zoom, imageAspect / boxAspect / root.zoom)
+        property vector4d corners: root.corners
         fragmentShader: "qrc:/qt/qml/app/musicplayer/shaders/caratula.frag.qsb"
     }
 }

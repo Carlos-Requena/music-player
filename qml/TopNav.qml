@@ -9,9 +9,24 @@ Glass {
     property string current: "inicio"
     signal selected(string section)
 
+    function boton(id) { return tabs.boton(id) }
+
     implicitWidth: navRow.implicitWidth + 8
     implicitHeight: Theme.hit + 8
     radius: height / 2
+
+    // Lo que baja, como un hilo bajo la pestaña Descargas.
+    Rectangle {
+        readonly property Item pestana: Descargas.activa !== "" ? root.boton("descargas") : null
+        visible: pestana !== null
+        x: pestana ? pestana.mapToItem(root, 14, 0).x : 0
+        y: parent.height - 7
+        width: pestana ? (pestana.width - 28) * Descargas.progreso : 0
+        height: 2
+        radius: height / 2
+        color: Theme.accent
+        z: 2
+    }
 
     Row {
         id: navRow

@@ -4,6 +4,7 @@
 // el controlador de macOS reserva ~100 MB para una ventana que se redibuja y, sin esto, los
 // mantiene aunque nadie la vea. Al volver a mostrarse, Qt los recrea (unos milisegundos).
 
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
 #include <QtCore/QUrl>
@@ -52,11 +53,20 @@ extern "C" void musicplayer_configure_network()
     QNetworkProxy::setApplicationProxy(QNetworkProxy::NoProxy);
 }
 
+// La función de Qt que usa QTest: el evento entra por donde los de verdad y lleva bien el punto de
+// pulsación. Con `sendEvent` este quedaba en (0, 0) y un `DragHandler` se quedaba el clic.
+Q_GUI_EXPORT void qt_handleMouseEvent(QWindow *window, const QPointF &local, const QPointF &global,
+                                      Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type,
+                                      Qt::KeyboardModifiers mods, int timestamp);
+
 static void sendMouse(QQuickWindow *window, QEvent::Type type, QPointF at, Qt::MouseButton button,
                       Qt::MouseButtons buttons)
 {
-    QMouseEvent event(type, at, window->mapToGlobal(at), button, buttons, Qt::NoModifier);
-    QGuiApplication::sendEvent(window, &event);
+    static QElapsedTimer reloj;
+    if (!reloj.isValid())
+        reloj.start();
+    qt_handleMouseEvent(window, at, window->mapToGlobal(at), buttons, button, type, Qt::NoModifier,
+                        int(reloj.elapsed()) + 1);
 }
 
 // Arrastre con el botón izquierdo de `from` a `to` en ~400 ms; con `hold` no suelta (para
@@ -97,8 +107,7 @@ static void scheduleDebugClicks(QQuickWindow *window)
             const int steps = parts[4].toInt();
             QTimer::singleShot(parts[3].toInt(), window, [window, at, steps]() {
                 const QPointF global = window->mapToGlobal(at);
-                QMouseEvent move(QEvent::MouseMove, at, global, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
-                QGuiApplication::sendEvent(window, &move);
+                sendMouse(window, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton);
                 for (int i = 0; i < std::abs(steps); ++i) {
                     QWheelEvent wheel(at, global, QPoint(), QPoint(0, steps > 0 ? -120 : 120), Qt::NoButton,
                                       Qt::NoModifier, Qt::NoScrollPhase, false);
@@ -118,13 +127,9 @@ static void scheduleDebugClicks(QQuickWindow *window)
         const QPointF at(parts[0].toDouble(), parts[1].toDouble());
         const Qt::MouseButton button = parts[2] == "right" ? Qt::RightButton : Qt::LeftButton;
         QTimer::singleShot(parts[3].toInt(), window, [window, at, button]() {
-            const QPointF global = window->mapToGlobal(at);
-            QMouseEvent move(QEvent::MouseMove, at, global, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
-            QGuiApplication::sendEvent(window, &move);
-            QMouseEvent press(QEvent::MouseButtonPress, at, global, button, button, Qt::NoModifier);
-            QGuiApplication::sendEvent(window, &press);
-            QMouseEvent release(QEvent::MouseButtonRelease, at, global, button, Qt::NoButton, Qt::NoModifier);
-            QGuiApplication::sendEvent(window, &release);
+            sendMouse(window, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton);
+            sendMouse(window, QEvent::MouseButtonPress, at, button, button);
+            sendMouse(window, QEvent::MouseButtonRelease, at, button, Qt::NoButton);
         });
     }
 }

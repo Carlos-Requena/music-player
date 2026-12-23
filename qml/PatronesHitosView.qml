@@ -7,6 +7,9 @@ import app.musicplayer
 Item {
     id: root
 
+    // Alto que tapa la cápsula por abajo.
+    property real bottomInset: 0
+
     property string mode: "patrones"
     property int highlightedArtist: -1
     property int selectedMemoryIdx: 0
@@ -121,6 +124,7 @@ Item {
     // ── MODO PATRONES ───────────────────────────────────────────────────────────────────────
     Flickable {
         id: patronesFlick
+        bottomMargin: root.bottomInset
         anchors.fill: parent
         visible: root.mode === "patrones"
         contentWidth: width
@@ -1118,6 +1122,7 @@ Item {
     // ── MODO HITOS Y MEMORIA ────────────────────────────────────────────────────────────────
     Flickable {
         id: hitosFlick
+        bottomMargin: root.bottomInset
         anchors.fill: parent
         visible: root.mode === "hitos"
         contentWidth: width

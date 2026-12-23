@@ -5,6 +5,17 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-23 · Muro, Explorar y Mesa de luz de «Vuelo» (ADR-33)
+
+- **Cambio:** `MuroView` con `CartaViva`, `heroCount` y bordes que se hunden; `CategoriasView` en mosaico
+  (`sitios`); `MesaView` con foto señalada, disco, Reproducir y Abrir, y lupa. Baldas, Lomos y Cubeta
+  no cambian: terminan por encima de la cápsula.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (109/109), `python3 scripts/docs.py check`
+  y capturas `--shot` revisadas a ojo, con `HOME` aislado, `MUSICPLAYER_SILENT=1`, sin sesión y el
+  ratón simulado (`MUSICPLAYER_DEBUG_CLICK`).
+- **Sin verificar:** Playlists con sesión; las flechas en la fila de la protagonista con el teclado de verdad;
+  carátulas pequeñas y grandes con protagonista; Linux y Windows.
+
 ## 2026-12-04 · Hito 2: Mesa de luz como vista por defecto de Álbumes y Playlists
 
 - **Cambio:** `FIXED_VIEWS` en `src/settings.rs` y el `fallback` de `vistaColecciones` en

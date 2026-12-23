@@ -134,6 +134,22 @@ ListView {
         }
     }
 
+    Resalte {
+        id: resalte
+        parent: root.contentItem
+        radius: Theme.radiusS
+        opacity: fila && root.dragFrom < 0 ? 1 : 0
+    }
+
+    // «Aleatorio que se ve»: al barajar, las filas que cambian caen en su sitio nuevo cada una por
+    // su lado, como cartas.
+    property real baraja: 0
+    NumberAnimation { id: barajando; target: root; property: "baraja"; from: 1; to: 0; duration: Theme.animSheet * 1.4; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+    Connections {
+        target: Player
+        function onBarajada() { if (!Theme.reducedMotion && root.visible) barajando.restart() }
+    }
+
     delegate: Item {
         id: row
         required property int index
@@ -152,7 +168,14 @@ ListView {
         height: root.rowHeight
         z: dragged ? 2 : 0
 
+        // Reparto de cartas al barajar: solo las que van detrás de la que suena.
+        readonly property real azar: Math.sin(index * 127.1 + 11.7)
+        readonly property bool cae: root.baraja !== 0 && index > Player.index
+        rotation: cae ? azar * 5 * root.baraja : 0
+        opacity: cae ? Math.min(1, 1.3 - root.baraja) : 1
+
         transform: Translate {
+            x: row.cae ? row.azar * 90 * root.baraja : 0
             y: row.shift
             Behavior on y {
                 enabled: !row.dragged && !root.dropping
@@ -173,7 +196,8 @@ ListView {
             playing: row.current
             chosen: root.chosen === row.index && !row.dragged
             lifted: row.dragged
-            hoverEnabled: root.dragFrom < 0
+            // El fondo bajo el ratón lo pone `Resalte`.
+            hoverEnabled: false
             hovered: mouse.containsMouse
         }
 
@@ -185,6 +209,7 @@ ListView {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             hoverEnabled: true
             preventStealing: true
+            onContainsMouseChanged: containsMouse ? resalte.entra(row) : resalte.sale(row)
             cursorShape: root.dragFrom >= 0 ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
             property bool moved: false

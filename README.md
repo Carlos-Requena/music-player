@@ -345,13 +345,15 @@ siguientes, unos 10 s.
 |---|---|
 | Moverse por la vista | Flechas, rueda del ratón o clic |
 | Abrir lo enfocado | `Intro`, doble clic en el Muro o clic en la carátula central. Una canción suena; un álbum, playlist o artista abre su detalle |
-| En el detalle | `↑ ↓` elegir canción, `Intro` reproducir, `S` aleatorio, `I` inspeccionar, `Esc` volver. Con el ratón, un clic elige la canción y el doble la hace sonar (en la cola, la temporal y el Muro también); Opciones › Reproducción › «Clic en una canción» › «Un clic» la hace sonar al primero, y en el Muro el nombre de lo que tienes bajo el ratón sale abajo |
+| En el detalle | `↑ ↓` elegir canción, `Intro` reproducir, `S` aleatorio, `I` inspeccionar, `Esc` volver. Con el ratón, un clic elige la canción y el doble la hace sonar (en la cola, la temporal y el Muro también); Opciones › Reproducción › «Clic en una canción» › «Un clic» la hace sonar al primero |
 | Inspeccionar una caja | `I` sobre un álbum o playlist: `← →` girar (contraportada con las canciones), `Espacio` abrir, `D` sacar el disco, `Intro` reproducir, `Esc` salir |
 | Pausa / reanudar | `Espacio` |
-| Buscar | `⌘F` / `Ctrl+F` o el campo «Buscar» |
+| Buscar | `⌘F` / `Ctrl+F` o el campo «Buscar»: encuentra lo que ya está cargado y añade lo de YouTube Music. `↑ ↓` eligen e `Intro` abre |
 | Opciones | `⌘,` / `Ctrl+,` o el botón de ajustes |
 | Mini reproductor | `M` o el botón junto al volumen; `Esc` o la flecha vuelven a la ventana completa |
-| Pantalla «Sonando» | Se abre sola al elegir una canción, o con un clic en la canción de la barra de reproducción: la carátula en grande sobre sus colores, y a la derecha la letra (si la hay) y la cola. Se cierra con la flecha o `Esc`; un clic en la carátula la hace «latir» |
+| Reproductor | Una cápsula abajo que se abre al acercar el ratón. El progreso es una línea de luz en el borde de la ventana (Horizonte) o llena la cápsula (Líquida); pulsa o arrastra para saltar. Opciones › Apariencia › «Reproductor», donde también está la barra fija |
+| Descargas | Clic derecho › «Descargar» en una canción, un álbum o una playlist: audio, carátula y letra quedan en tu equipo y suenan sin conexión. Están en la sección «Descargas»; se quitan con el clic derecho |
+| Pantalla «Sonando» | Se abre con un clic en la cápsula: la carátula en grande sobre sus colores, y a la derecha la letra (si la hay) y la cola. Se cierra con la flecha o `Esc`; un clic en la carátula la hace «latir» |
 | Letra | Al estilo de Better Lyrics: la línea que suena, grande y brillante a un tercio de la altura, con sus palabras rellenándose al cantarse; las demás, atenuadas, y en las pausas instrumentales tres puntos. Clic en una línea salta a ese momento. Si en «Sonando» no quieres letra ni cola, el botón del panel de la barra las quita y centra la carátula. Opciones › Apariencia › «Calidad de la letra»: Calidad (todo a 60 Hz, ~32 % de CPU), Equilibrado (~20 %, por defecto) o Bajo (~14 %, lo mismo que con la cola a la vista) |
 | Letra desincronizada | Bajo la letra: `−` la adelanta y `+` la atrasa medio segundo; se guarda para esa canción. Clic en el texto la deja en hora. Si no encaja, prueba otra fuente: pulsa su nombre («· NetEase ↻») y pasa a la siguiente (también se recuerda). Origen preferido, tamaño, tipo de letra y grosor en Opciones › Apariencia |
 | Lista temporal | Clic derecho en una canción, álbum o playlist › «Añadir a la lista temporal». Se ve en la pestaña «Temporal» del panel: «Reproducir en bucle», quitar canciones o vaciarla. No se guarda al cerrar la app |
@@ -361,6 +363,9 @@ siguientes, unos 10 s.
 | Guardar en una playlist | Con sesión: clic derecho › «Guardar en una playlist» › elige una de tus playlists. Se guarda en tu cuenta (sin duplicar si ya estaba); un álbum o playlist añade todas sus canciones |
 | Registrar escuchas | Con sesión, lo que escuchas cuenta en YouTube Music: historial, recomendaciones y reproducciones para el artista. Opciones › Reproducción › «Registrar en YouTube Music» lo desactiva. YouTube puede pausar otro dispositivo que suene a la vez con tu cuenta |
 | Portada de una playlist | Clic derecho en una playlist tuya › «Cambiar portada…» (JPG o PNG de 360 × 360 o más). Se sube a tu cuenta y se ve también en la app del móvil |
+
+Las descargas se guardan en `~/Library/Application Support/musicplayer/descargas/` (macOS),
+`~/.local/share/musicplayer/descargas/` (Linux) o `%APPDATA%\musicplayer\descargas\` (Windows).
 
 Las opciones se guardan en `~/Library/Application Support/musicplayer/settings.json`
 (macOS) o `~/.config/musicplayer/settings.json` (Linux).

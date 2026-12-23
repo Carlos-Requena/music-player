@@ -33,6 +33,11 @@ Item {
     id: root
 
     readonly property var poses: Theme.mascot ? Theme.mascot.poses : ({})
+    // Más pequeña junto a la cápsula.
+    property real factor: 1
+    // Hacia dónde mira: 1, como está dibujada; -1, al otro lado (sigue al ratón).
+    property real mira: 1
+    Behavior on mira { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.InOutQuad } }
     readonly property real baseTall: Theme.mascot && Theme.mascot.alto ? Theme.mascot.alto : 160
 
     // Estados breves.
@@ -88,6 +93,12 @@ Item {
 
     // Duración de cada reacción breve si su pose no dice `segundos`.
     readonly property var seconds: ({ clic: 1.5, megusta: 2.5, fallo: 2.5, enfado: 3, saltada: 2.5, playlist: 3 })
+
+    // Saltito suelto (con la onda del rebote).
+    function salta() {
+        if (!Theme.reducedMotion)
+            hop.restart()
+    }
 
     // Muestra la reacción `name` y, al acabar, `then` (si la hay).
     function react(name, then) {
@@ -159,7 +170,7 @@ Item {
 
     readonly property var current: pose(mood)
     readonly property string source: Theme.mascotImage(current.imagen)
-    readonly property real tall: current.alto || baseTall
+    readonly property real tall: Math.round((current.alto || baseTall) * factor)
     onSourceChanged: if (!Theme.reducedMotion) hop.restart()
 
     implicitWidth: image.status === Image.Ready ? tall * image.implicitWidth / image.implicitHeight : tall
@@ -232,7 +243,7 @@ Item {
             Scale {
                 origin.x: image.width / 2
                 origin.y: image.height
-                xScale: Theme.mascot && Theme.mascot.espejo ? -1 : 1
+                xScale: (Theme.mascot && Theme.mascot.espejo ? -1 : 1) * root.mira
                 yScale: !Theme.reducedMotion && mascotTap.pressed ? 0.94 : 1
 
                 Behavior on yScale {

@@ -25,6 +25,11 @@ sistema de medidas y piezas comunes de
    Con `movimiento: "reducido"`, los cambios pasan a ser instantáneos o a un fundido mínimo sin
    desplazamiento ni escala.
 
+6. **«Vida» es responder, no moverse** ([ADR-33](decisions/ADR-33-interfaz-vuelo.md)): lo señalado se
+   levanta y aparta a sus vecinas, y la vista se dobla apenas hacia el ratón (`Theme.bend`). Con el
+   ratón quieto no se mueve nada, y nada va al compás de la música. Las listas de canciones no se
+   doblan.
+
 ---
 
 ## 2. Compuerta de decisión por frecuencia
@@ -120,6 +125,12 @@ ritmo homogéneo y centralizar el soporte de `Theme.reducedMotion`.
 - En `SettingsSheet`, la animación se aplica a la envoltura con `Translate` y `opacity`, **sin
   escalar el `Glass` con `backdrop` activo** para no deformar ni recomponer la captura de fondo.
 
+### Muelles, onda y vuelos
+- Lo que cambia de sitio o de tamaño se asienta con `SpringAnimation` (`Theme.springStiff`,
+  `Theme.springDamp`), siempre con `epsilon` y `enabled: !Theme.reducedMotion`.
+- El rebote de las vecinas es **una** animación (`Onda`) que leen todas, no una por carátula.
+- Una carátula que viaja (`Viaje`) mide su destino en cada fotograma: puede estar moviéndose.
+
 ### Avisos apilables (`ToastStack`)
 - Todos los avisos breves pasan por [ToastStack.qml](../qml/ToastStack.qml) (en `Main.qml`),
   con un máximo de **3 avisos simultáneos** apilados en vidrio denso (`Theme.glassStrong`, sin
@@ -143,7 +154,7 @@ ritmo homogéneo y centralizar el soporte de `Theme.reducedMotion`.
 
 - **Solo propiedades aceleradas en GPU**: animar `opacity`, `scale`, `Translate`, `Rotation` y
   `color` de `Rectangle`.
-- **Prohibido `Behavior on width` o `Behavior on height` en delegados** (como `CubetaView`):
+- **Prohibido `Behavior on width` o `Behavior on height` en delegados** (la cápsula, que es una sola, sí cambia de tamaño) (como `CubetaView`):
   provocan recálculo de geometría y texturas por fotograma; usar `scale` con tamaño fijo.
 - **`Glass` con `backdrop`**: nunca escalarlo durante transiciones ni apilar múltiples vidrios con
   `backdrop` en avisos efímeros (`ToastStack` usa `Theme.glassStrong` sin `backdrop`).

@@ -2,9 +2,9 @@
 area: ventana
 titulo: Ventana y navegación
 resumen: Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho.
-archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml]
+archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml, qml/Viaje.qml, qml/Paleta.qml]
 opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada, zenRespiracion, zenRitmo]
-adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29]
+adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33]
 ---
 
 # Ventana y navegación
@@ -17,6 +17,15 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **Navegación superior** en píldoras (`TopNav`, con `Tabs`: la sección elegida en blanco) y
   **búsqueda** (`SearchField`). Los botones sueltos de arriba (Opciones y cuenta) y el contenido de
   cada sección empiezan en el mismo margen (`Theme.margin`).
+- **La carátula viaja** (`Viaje`, [ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): de donde se pulsa a la cápsula, de la cápsula a «Sonando», de
+  una vista al detalle, y vuelve. Persigue a su destino en cada fotograma. Quien la suelta llama
+  antes a `Main.despega`; sin eso, el cambio es un fundido. Con la cápsula, elegir una canción **no**
+  abre «Sonando».
+- **Búsqueda en paleta** (`Paleta`, con ⌘F o el campo de arriba): encuentra al instante lo que ya está
+  cargado y, 0,55 s después de parar de escribir, pide lo de YouTube Music. La última fila lleva a
+  la pantalla de resultados. Con `reproductor` en «Barra», el campo de siempre.
+- **El contenido pasa por debajo de la cápsula**: el Muro, Explorar, el detalle e Historia llegan al
+  borde de la ventana y dejan ese alto como margen (`bottomInset`).
 - **Resultados de búsqueda con cabecera** («Resultados de «…»», `searchHeading`): es la única
   sección que la lleva, porque ninguna pestaña de la navegación está elegida
   ([ADR-23](../decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md)).
@@ -44,8 +53,11 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   barra. Sin etiqueta de número de escucha («Primera escucha» / «N.ª escucha») bajo la carátula ni
   bajo el título, por petición del propietario.
 
-  Con el fondo «Fluido» ([personalizacion](personalizacion.md)), la letra y la cola van sin
-  recuadro, directamente sobre él.
+  Con la cápsula ([ADR-33](../decisions/ADR-33-interfaz-vuelo.md)) o el fondo «Fluido» ([personalizacion](personalizacion.md)), la letra y la cola
+  van sin recuadro. Con la cápsula, además, «Sonando» aparece en su sitio (no sube desde abajo) con la
+  carátula volando hasta ella; la carátula se da la vuelta al cambiar de canción (`thumbVista`) y se
+  inclina bajo el ratón, y la letra se aleja un poco hacia la derecha («Profundidad»). Arrastrar hacia
+  abajo la sigue cerrando.
 
   **Pulsar la carátula la hace «latir»** (elegido por el propietario entre Latido, Vibración y
   Onda): se encoge, rebota y vuelve (`beatScale`, ~450 ms) y el fondo da un pulso de luz del color
@@ -149,6 +161,9 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Reglas y decisiones
 
+- **El nivel del audio lo pide solo `Main`** (`midiendo`): lo usan Zen y la silueta de Horizonte, y
+  mpv lo manda mientras lo quiera alguno.
+
 - **Ventana de vidrio con la navegación superior**, preferencia del propietario
   ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario)).
 - **Ocultar libera la memoria gráfica; minimizar no** (en macOS Qt conserva los búferes):
@@ -206,6 +221,8 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 | Situación | Medida | Fecha y máquina |
 |---|---|---|
+| Inicio, Álbumes y Explorar quietos, con la cápsula | 222 / 220 / 210 MB y 0,06–0,07 s de CPU en 20 s (versión anterior, misma prueba: 222 / 220 / 200 MB) | 2026-12-23, M4 Pro, release |
+| «Sonando» con letra, con la cápsula | 426 MB; 4,0 s de CPU en 20 s (versión anterior: 424 MB; 3,2 s) | 2026-12-23, M4 Pro, release |
 | Ventana lista | ~0,75 s | 2026-11-13, M4 Pro, release |
 | Ocultar para el mini reproductor | 213 → 148 MB | 2026-11-13, M4 Pro, release |
 | «Sonando» abierta, Grande con cola (1440×900, Retina) | 252–264 MB, igual que la Clásica con dos capas (254–273 MB; ruido ±10 MB) | 2026-11-16, M4 Pro, release |
@@ -227,6 +244,8 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 | `src/animada.rs` | Busca la carátula animada en Apple Music y la guarda en caché |
 | `qml/MiniPlayer.qml` | Mini reproductor |
 | `qml/ContextMenu.qml` | Menú de clic derecho |
+| `qml/Viaje.qml` | La carátula que vuela de un sitio a otro |
+| `qml/Paleta.qml` | Buscador en paleta |
 
 ### Dónde está cada cosa
 
@@ -247,9 +266,14 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 | «Latido» de la carátula | [`beat`](../../qml/NowPlayingView.qml), [`beatScale`](../../qml/NowPlayingView.qml) |
 | Menú de la canción que suena | [`openPlayingMenu`](../../qml/Main.qml) |
 | Carátula animada: cuándo se pide y se muestra | [`wantsAnimated`](../../qml/NowPlayingView.qml), [`textureSide`](../../qml/MotionCover.qml) |
+| Vuelo de la carátula | [`volar`](../../qml/Viaje.qml), [`despega`](../../qml/Main.qml), [`vuelaAlDetalle`](../../qml/Main.qml) |
+| Aviso en la cápsula o en la pila | [`avisa`](../../qml/Main.qml) |
+| Paleta: lo cargado y lo de la red | [`locales`](../../qml/Paleta.qml), [`remotos`](../../qml/Paleta.qml) |
+| «Sonando» en su sitio y volteo | [`enSitio`](../../qml/NowPlayingView.qml), [`thumbVista`](../../qml/NowPlayingView.qml) |
 
 ## Dependencias
 
+- **[descargas](descargas.md)** (`Descargas`, `DescargasBar`): la sección, el menú y el vuelo a su pestaña.
 - **[vistas](vistas.md)** (`SectionView`): las secciones.
 - **[detalle](detalle.md)** (`DetailView`, `InspectView`): lo que se abre encima.
 - **[reproduccion](reproduccion.md)** (`Player`, `PlayerBar`, `QueueList`): la barra, la cola y lo
@@ -268,10 +292,9 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **[plugins](plugins.md)** (`Plugins`): arranque de los plugins.
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, botones, `Tabs`): la rueda del panel de la temporal y los controles de la ventana.
 - **La usan:** ninguna (es la raíz).
-
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, arreglo de la carátula animada en Windows (`animada::file_url` con URL `file:///` válida y codificada, borrado previo a `fs::rename` en `src/animada.rs`, `ffmpeg.exe`/`ffprobe.exe` y `plugins\multimedia` incluidos por defecto en `scripts/crear-instalador-windows.ps1`), más entradas de «Me gusta» y «Guardar álbum en biblioteca» en `ContextMenu.qml`; `cargo build --release` sin avisos, `TMPDIR=/tmp cargo test` en verde y captura `--shot` del menú contextual ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-23, cápsula, vuelos de la carátula, paleta de búsqueda y «Sonando» en su sitio con la letra en profundidad; capturas a mitad de cada vuelo y medidas ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** `mod tests` de `src/animada.rs` (incluye `url_local_valida_en_unix_y_windows`); capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px

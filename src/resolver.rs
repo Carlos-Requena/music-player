@@ -119,8 +119,11 @@ fn valid_until(url: &str) -> u64 {
         .map_or(now() + 3600, |expire| expire.saturating_sub(EXPIRY_MARGIN))
 }
 
-/// URL ya resuelta y vigente, sin esperar.
+/// URL ya resuelta y vigente, sin esperar; de una canción descargada, la ruta de su archivo.
 pub fn cached(video_id: &str) -> Option<String> {
+    if let Some(path) = crate::descargas::archivo(video_id) {
+        return Some(path);
+    }
     let state = STATE.0.lock().ok()?;
     match state.entries.get(video_id) {
         Some(Entry::Ready { url, until }) if *until > now() => Some(url.clone()),
@@ -199,7 +202,7 @@ fn resolve_with(video_id: &str, urgent: bool) -> Result<String, String> {
 
 /// YouTube dice que el vídeo no existe aquí (bloqueado en esta región o retirado): repetir no
 /// cambia nada.
-fn unavailable(error: &str) -> bool {
+pub fn unavailable(error: &str) -> bool {
     // «Requested format is not available» no cuenta: es yt-dlp sin formatos, no la pista.
     ["no está disponible", "Video unavailable", "video is not available"].iter().any(|text| error.contains(text))
 }

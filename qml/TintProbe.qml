@@ -9,6 +9,9 @@ Canvas {
     property string thumb: ""
     property color tint: Theme.neutralTint
 
+    // Medido (aunque el color sea el mismo que el anterior).
+    signal medido()
+
     readonly property string url: thumb.replace("w544-h544", "w60-h60")
 
     width: 8
@@ -65,5 +68,7 @@ Canvas {
                        Math.min(1, mean.hslSaturation * 1.25),
                        Math.max(0.22, Math.min(0.5, mean.hslLightness)),
                        1)
+        Tintes.guarda(thumb, tint)
+        medido()
     }
 }

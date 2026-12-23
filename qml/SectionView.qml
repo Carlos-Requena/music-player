@@ -9,6 +9,9 @@ FocusScope {
     property string view: "muro"
     // Dirección del cambio de pestaña en `TopNav` (+1 derecha, -1 izquierda, 0 neutro).
     property int slideDir: 0
+    // Alto que tapa la cápsula por abajo: las vistas que se desplazan llegan al borde y lo dejan como
+    // margen; las demás terminan antes.
+    property real bottomInset: 0
 
     readonly property var zonas: Catalog.zonas(section)
     // Las primeras canciones sueltas de la sección quedan resueltas de antemano.
@@ -61,14 +64,25 @@ FocusScope {
         if (Theme.reducedMotion) {
             fadeAnim.stop()
             loader.opacity = 1
+            loader.scale = 1
             loaderSlide.x = 0
             return
         }
         fadeAnim.restart()
     }
 
+    // «Calma» (ADR-33): la sección llega desde su lado, un poco más lejos, y se asienta.
     ParallelAnimation {
         id: fadeAnim
+        NumberAnimation {
+            target: loader
+            property: "scale"
+            from: 0.97
+            to: 1
+            duration: Theme.animSheet
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeOutCurve
+        }
         NumberAnimation {
             target: loader
             property: "opacity"
@@ -81,9 +95,9 @@ FocusScope {
         NumberAnimation {
             target: loaderSlide
             property: "x"
-            from: root.slideDir * Theme.shiftS
+            from: root.slideDir * 46
             to: 0
-            duration: Theme.animFast
+            duration: Theme.animSheet
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Theme.easeOutCurve
         }
@@ -92,6 +106,8 @@ FocusScope {
     Loader {
         id: loader
         anchors.fill: parent
+        // El Muro y Explorar pasan por debajo de la cápsula; las demás vistas terminan antes.
+        anchors.bottomMargin: root.view === "muro" ? 0 : root.bottomInset
         focus: true
         transform: Translate { id: loaderSlide; x: 0 }
         // Explorar en Muro: una tarjeta por categoría en vez de todas sus carátulas.
@@ -107,6 +123,7 @@ FocusScope {
         id: categorias
         CategoriasView {
             zonas: root.zonas
+            bottomInset: root.bottomInset
             focus: true
             onActivated: item => root.activated(item)
         }
@@ -116,6 +133,8 @@ FocusScope {
         id: muro
         MuroView {
             zonas: root.zonas
+            bottomInset: root.bottomInset
+            protagonista: root.section === "inicio" && AppSettings.opcion("inicioProtagonista", AppSettings.revision) !== "no"
             focus: true
             onActivated: item => root.activated(item)
             onHinted: (item, on) => root.hinted(item, on)

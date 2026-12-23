@@ -13,6 +13,7 @@ QtObject {
         { id: "playlists", label: "Playlists", cuenta: true },
         { id: "albumes", label: "Álbumes" },
         { id: "megusta", label: "Me gusta", cuenta: true },
+        { id: "descargas", label: "Descargas" },
         { id: "historial", label: "Historia" }
     ]
 
@@ -31,6 +32,39 @@ QtObject {
     readonly property var busqueda: parse(Library.busqueda)
     readonly property var megusta: parse(Library.megusta)
     readonly property var historial: parse(Library.historial)
+
+    // Canciones guardadas en el equipo (la más nueva primero) y las que faltan por bajar, con su
+    // `videoId` como clave en `descargadas` y `pendientes`.
+    readonly property var descargas: parse(Descargas.lista)
+    readonly property var colaDescargas: parse(Descargas.pendientes)
+    readonly property var descargadas: porId(descargas)
+    readonly property var pendientes: porId(colaDescargas)
+    // La última en llegar y cuándo.
+    property string recien: ""
+    property double recienHora: 0
+    onDescargasChanged: {
+        const primera = descargas.length ? descargas[0].videoId : ""
+        // Al arrancar llega la lista entera: ninguna es nueva.
+        if (primera !== recien && Descargas.activa === primera) {
+            recien = primera
+            recienHora = Date.now()
+        }
+    }
+    function porId(lista) {
+        const out = {}
+        for (const x of lista)
+            out[x.videoId] = true
+        return out
+    }
+    readonly property var zonasDescargas: {
+        const tarjeta = d => ({ kind: "song", title: d.title, subtitle: d.artist, thumb: d.thumb, videoId: d.videoId, browseId: "", playlistId: "" })
+        const out = []
+        if (colaDescargas.length)
+            out.push({ titulo: Theme.t("Bajando"), items: colaDescargas.map(tarjeta) })
+        if (descargas.length)
+            out.push({ titulo: Theme.t("En este equipo"), items: descargas.map(tarjeta) })
+        return out
+    }
 
     // Detalle abierto (álbum, playlist o artista) o `null`.
     readonly property var detalle: Library.detalle === "" ? null : parse(Library.detalle)
@@ -284,6 +318,7 @@ QtObject {
         case "albumes": return albumes
         case "buscar": return busqueda
         case "megusta": return megusta
+        case "descargas": return zonasDescargas
         case "historial": return historial
         default: return inicio
         }

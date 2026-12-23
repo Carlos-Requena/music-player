@@ -2,9 +2,9 @@
 area: historia
 titulo: Historia musical
 resumen: Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año».
-archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs, qml/HistoriaView.qml, qml/RioCromatico.qml, qml/ResumenMesView.qml, qml/PatronesHitosView.qml, qml/TuAnoView.qml]
+archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs, qml/HistoriaView.qml, qml/RioCromatico.qml, qml/ResumenMesView.qml, qml/PatronesHitosView.qml, qml/TuAnoView.qml, qml/RioCaratulas.qml]
 opciones: [historia, historiaCarpeta, rioFlujo]
-adr: [ADR-27, ADR-28]
+adr: [ADR-27, ADR-28, ADR-33]
 ---
 
 # Historia musical
@@ -32,12 +32,23 @@ a pantalla completa.
 - **Calcula** la línea temporal por año, mes, semana y día con sesiones, la recopilación de cada
   mes, los patrones (reloj de 24 h, mapa de calor, rachas, saltos, idiomas, dispositivos…), los
   hitos y «Tal día como hoy», y «Tu año». Exporta a JSON y CSV.
+- **El río responde al ratón** ([ADR-33](../decisions/ADR-33-interfaz-vuelo.md); «sin latido», por petición del propietario): visto en
+  perspectiva, un poco doblado hacia el ratón. En reposo solo corren unas vetas de luz muy despacio;
+  bajo el puntero se abomba y se acerca a él, y al moverlo deja una estela que se apaga
+  (`estelaT`). Sobre las crestas van las carátulas de lo más escuchado (`RioCaratulas`) y el día
+  señalado las despliega en abanico: pulsar una la hace sonar; pulsar el río elige el día señalado.
+  Un pico lleva el filo del color de acento y un hito, un punto bajo el río.
+- **Cada día, del color de su carátula, y todo fundido** (elegido por el propietario entre cuatro
+  paletas): el color real de lo más escuchado (`colorDeCaratula`), sin exagerarlo, mezclado con el de
+  los días cercanos según lo que sonó (`fusion`). Un día sin música no corta el río: queda un hilo
+  (`hilo`) que pasa de un color al otro. Los colores que faltan los mide `Tintes` de uno en uno y el río
+  se repinta al llegar. El mapa del año usa los mismos. Que un día lleva escuchas del móvil lo dice el
+  texto de arriba al señalarlo.
 - **Río Cromático GPU («Orgánica y Fluida») y opción `rioFlujo`**: `RioCromatico.qml` empaqueta el
-  perfil Catmull-Rom actual y anterior en un `Canvas` oculto de `128×3 px` (`~1,5 KB`) y lo pinta en
+  perfil actual y anterior en un `Canvas` oculto de `256×3 px` (`~3 KB`) y lo pinta en
   GPU con `shaders/rio.frag` (morfismo real de forma y color al cambiar escala o periodo,
-  antialiasing con corrección de pendiente, profundidad vertical sedosa, núcleo luminoso, rayado
-  móvil limpio, crestas elásticas bajo el puntero con seguimiento 1:1 al arrastrar, destello puntual
-  en picos/hitos y adaptación a las cuatro skins + modo `Plano`). Una `TintProbe` compartida del día
+  antialiasing con corrección de pendiente, profundidad vertical sedosa, núcleo luminoso
+  y adaptación a las cuatro skins + modo `Plano`). Una `TintProbe` compartida del día
   activo tiñe el halo y el cajón del día, con despliegue fluido de sesiones. La opción `rioFlujo`
   (Opciones › Apariencia: **Continuo** por defecto o **Solo al interactuar** `"no"`) controla la
   corriente suave (~18 Hz, aislada del vidrio de `PlayerBar` mediante `stageBackdrop`); apagada, con
@@ -181,12 +192,13 @@ futuro), `hoy`, `totales`, `puntos`, `picos`, `hitos` ([Hito] del rango), `hueco
 - `puntos[]` (horas en `dia`, días en `semana` y `mes`, meses en `ano`; solo los que tienen
   música): `clave` (`HH`, `AAAA-MM-DD` o `AAAA-MM`), `etiqueta` («21 h», «3», «nov»), `escuchas`,
   `segundos`, `intensidad` (0…1), `obra`, `artista`, `thumb`, `color` (`#rrggbb`), `movil`,
-  `pico`.
+  `pico` y `obras` (hasta cinco, de más a menos escuchada: `titulo`, `artista`, `thumb`, `videoId`,
+  `color`; la primera es `obra`).
 - `picos[]`: `clave`, `segundos`, `texto` («El martes más intenso: 6 h 12 min»).
 - `huecos[]` (3 días o más sin música, hasta hoy): `desde`, `hasta`, `dias`, `antesDeTodo`
   (anterior a la primera escucha), `motivo` (texto que invita a importar, o «Sin escuchas
   registradas…»).
-- `dias[]`: `fecha`, `segundos`, `intensidad`, `color`.
+- `dias[]`: `fecha`, `segundos`, `intensidad`, `color`, `thumb`.
 
 ### `diaJson`
 
@@ -310,6 +322,7 @@ puede abrir: {`error`, `activa`, `incognito`}.
 | 87 844 escuchas en disco | `historia.sqlite` 27 MB; diario 28,5 MB (108 120 crudas) | Igual |
 | Historia abierta (`--demo-historia`, 1440×900 Retina) con `rioFlujo: "no"` (reposo) | 0,05–0,06 s de CPU en 25 s (~0,2 %); 253 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
 | Historia abierta (`--demo-historia`, 1440×900 Retina) con `rioFlujo: "continuo"` (~18 Hz, `stageBackdrop` aislado) | 1,18–1,33 s de CPU en 25 s (~4,7–5,3 %); 383–387 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
+| Historia abierta con las carátulas y las vetas (`rioFlujo: "continuo"`), frente a la versión anterior en la misma prueba | 1,31 s de CPU en 20 s y 344 MB; antes de ADR-33, 1,30 s y 351 MB | 2026-12-23, M4 Pro, release |
 | Inicio en reposo con `rioFlujo: "continuo"` | 0,05 s de CPU en 25 s (~0,2 %); 241 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
 
 ## Archivos
@@ -329,11 +342,12 @@ puede abrir: {`error`, `activa`, `incognito`}.
 | `src/historia/fuentes/listenbrainz_sync.rs` | ListenBrainz incremental y «year in music» (F5) |
 | `src/historia/fuentes/zip.rs` | Lector de ZIP con `flate2` |
 | `qml/HistoriaView.qml` | Contenedor de la sección Historia, franja `HistoriaBar`, carga diferida, deslizamiento direccional y diálogos de importar/exportar |
-| `qml/RioCromatico.qml` | Línea temporal «Río Cromático» GPU (`shaders/rio.frag`, textura `128×3 px` Catmull-Rom, flujo configurable `rioFlujo`), picos, huecos y cajón del día fluido |
-| `shaders/rio.frag` (+ `.qsb`) | Sombreador fluido del Río Cromático (4 skins + `Plano`, morfismo, crestas elásticas, rayado móvil y destello); se compila con `scripts/shaders.sh` |
+| `qml/RioCromatico.qml` | Línea temporal «Río Cromático» GPU (`shaders/rio.frag`, textura `256×3 px`, curva monótona, flujo configurable `rioFlujo`), picos, huecos y cajón del día fluido |
+| `shaders/rio.frag` (+ `.qsb`) | Sombreador fluido del Río Cromático (4 skins + `Plano`, morfismo, crestas y eje elásticos, estela, y vetas); se compila con `scripts/shaders.sh` |
 | `qml/ResumenMesView.qml` | Recopilación mensual: cuadrícula anual de 12 meses, ficha abierta del mes, nota personal y tarjeta PNG |
 | `qml/PatronesHitosView.qml` | Patrones (estratos, reloj 24 h, mapa 7×24, rachas, saltos, diversidad, idiomas, dispositivos) e Hitos y Memoria |
 | `qml/TuAnoView.qml` | Resumen anual «Tu año» a pantalla completa con drag-to-dismiss 1:1 y diapositivas |
+| `qml/RioCaratulas.qml` | Carátulas en las crestas y abanico del día señalado |
 
 ### Dónde está cada cosa
 
@@ -360,6 +374,8 @@ puede abrir: {`error`, `activa`, `incognito`}.
 | Ancla e intervalos de YouTube Music | [`ancla`](../../src/historia/fuentes/ytm_sync.rs), [`estrechar`](../../src/historia/fuentes/ytm_sync.rs), [`intervalo_de_grupo`](../../src/historia/fuentes/ytm_sync.rs) |
 | Takeout | [`desde_takeout`](../../src/historia/fuentes/takeout.rs) |
 | Desfase local | [`desfase_local`](../../src/historia/tiempo.rs) |
+| Color y grosor del río | [`buildSamples`](../../qml/RioCromatico.qml), [`fiel`](../../qml/RioCromatico.qml), [`fusion`](../../qml/RioCromatico.qml) |
+| Carátulas del río: crestas, abanico y qué hay en un punto | [`crestas`](../../qml/RioCaratulas.qml), [`abanicos`](../../qml/RioCaratulas.qml), [`enPunto`](../../qml/RioCaratulas.qml) |
 
 ## Dependencias
 
@@ -380,10 +396,7 @@ puede abrir: {`error`, `activa`, `incognito`}.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, cierre limpio de la escucha en curso al salir de la app
-  (`historia::cerrar_y_volcar`, `historia::volcar` y `PlayerRust::drop`) y propagación del álbum
-  real en `plugins::Track.album`; release sin avisos, `TMPDIR=/tmp cargo test` en verde y prueba
-  `--autoplay` con cierre limpio ([historial](../history/verificacion/historia.md)).
+- **Última verificación:** 2026-12-23, río en perspectiva con carátulas en las crestas, abanico del día y estela, sin destello; `obras` en `lineaJson`; capturas con `--demo-historia` y medidas ([historial](../history/verificacion/historia.md)).
 - **Pruebas:** `mod tests` de `src/historia.rs`, `almacen.rs` (incluye sincronización Mac/Windows,
   fusión con `Y` de ambos equipos, notas y borrados, línea incompleta sin `\n`, carpeta offline y
   `reconstruir()`), `analitica.rs`, `demo.rs`, `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`,

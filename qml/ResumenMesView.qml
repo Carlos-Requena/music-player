@@ -9,6 +9,9 @@ import app.musicplayer
 Item {
     id: root
 
+    // Alto que tapa la cápsula por abajo.
+    property real bottomInset: 0
+
     property string initialMes: ""
     property string openMes: initialMes
     property string topTab: "canciones"
@@ -121,6 +124,7 @@ Item {
     // ── Nivel 1: Selector de meses del año (R24) ────────────────────────────────────────────
     Flickable {
         id: gridFlick
+        bottomMargin: root.bottomInset
         anchors.fill: parent
         visible: root.openMes === ""
         contentWidth: width
@@ -473,6 +477,7 @@ Item {
     // ── Nivel 2: Ficha editorial del mes abierto ────────────────────────────────────────────
     Flickable {
         id: detailFlick
+        bottomMargin: root.bottomInset
         anchors.fill: parent
         visible: root.openMes !== ""
         contentWidth: width
