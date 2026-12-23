@@ -57,6 +57,48 @@ Window {
     readonly property real stageX: showPanel && panelLeft ? panelWidth + 2 * Theme.gap : 0
     readonly property real stageWidth: showPanel ? width - panelWidth - 2 * Theme.gap : width
     readonly property real barHeight: Theme.barHeight
+    // Alto reservado abajo: la barra y su margen, o la cápsula (ADR-33). Con ella el contenido llega
+    // al borde de la ventana y pasa por debajo.
+    readonly property real bottomReserve: Theme.bottomReserve
+    readonly property Capsula capsula: capsulaLoader.item
+    // El nivel del audio lo piden Zen (respiración) y «Horizonte» (silueta): mpv solo lo manda
+    // mientras lo quiera alguno.
+    readonly property bool midiendo: nowPlayingView.measuring || (capsula !== null && capsula.midiendo)
+    onMidiendoChanged: Player.medirNivel(midiendo)
+
+    // Avisos breves: dentro de la cápsula si caben; los errores y los largos, en la pila de siempre.
+    function avisa(text, id, error) {
+        if (capsula !== null && !error && text && text.length <= 64 && zenChrome > 0.5)
+            capsula.avisar(text)
+        else
+            toastStack.show(text, id, error)
+    }
+
+    // Abrir o cerrar «Sonando»: la carátula va de la cápsula a la grande y vuelve.
+    onNowOpenChanged: {
+        if (!capsula || Player.thumb === "" || !capsula.cuerpo || nowPlayingView.zen)
+            return
+        const arriba = nowPlayingView.arte, abajo = capsula.caratula
+        viaje.corta()
+        nowPlayingView.asienta()
+        if (nowOpen) {
+            nowPlayingView.esperaArte = true
+            viaje.volar(Player.thumb, abajo, arriba, abajo.height / 2, nowPlayingView.artRadius, () => { nowPlayingView.esperaArte = false })
+        } else {
+            nowPlayingView.esperaArte = true
+            capsula.esperaCaratula = true
+            viaje.volar(Player.thumb, arriba, abajo, nowPlayingView.artRadius, abajo.height / 2,
+                        () => { capsula.esperaCaratula = false; nowPlayingView.esperaArte = false })
+        }
+    }
+
+    // Carátula pulsada, de la que sale el viaje a la cápsula o al detalle (`Viaje`).
+    property Item despegue: null
+    function despega(item) {
+        despegue = item
+        soltarDespegue.restart()
+    }
+    Timer { id: soltarDespegue; interval: 400; onTriggered: win.despegue = null }
     readonly property string view: {
         return AppSettings.vista(section, AppSettings.revision)
     }
@@ -96,13 +138,64 @@ Window {
             Library.openZona(JSON.stringify(item.zona))
             return
         }
+        // Desde Descargas suena toda la lista, a partir de la elegida: nada de lo que sigue pide red.
+        if (item.kind === "song" && section === "descargas" && !detailOpen && Catalog.descargadas[item.videoId]) {
+            const at = Catalog.descargas.findIndex(d => d.videoId === item.videoId)
+            if (capsula !== null && despegue) {
+                viaje.corta()
+                capsula.esperaCaratula = true
+                viaje.volar(item.thumb, despegue, capsula.caratula, Theme.coverRadius(despegue.width), capsula.caratula.height / 2,
+                            () => { capsula.esperaCaratula = false })
+            }
+            Player.playTracks(JSON.stringify(Catalog.descargas), at, false)
+            return
+        }
         // Una canción suena y abre la pantalla «Sonando» con su letra y su cola.
         if (item.kind === "song") {
+            // Con la cápsula, la carátula viaja hasta ella y la pantalla no cambia.
+            if (capsula !== null && !nowOpen) {
+                if (despegue) {
+                    viaje.corta()
+                    capsula.esperaCaratula = true
+                    viaje.volar(item.thumb, despegue, capsula.caratula, Theme.coverRadius(despegue.width), capsula.caratula.height / 2,
+                                () => { capsula.esperaCaratula = false })
+                }
+                Player.playItem(JSON.stringify(item))
+                return
+            }
             Player.playItem(JSON.stringify(item))
             nowOpen = true
         }
-        else
+        else {
+            const sale = despegue
             Library.openDetail(JSON.stringify(item))
+            vuelaAlDetalle(item, sale)
+        }
+    }
+
+    // La carátula pulsada viaja hasta la grande del detalle y, al cerrarlo, vuelve a su sitio.
+    property Item origenDetalle: null
+    function vuelaAlDetalle(item, sale) {
+        origenDetalle = null
+        const hasta = detailView.portada
+        if (!Theme.capsule || !sale || !hasta || !detailOpen || Catalog.detalle.thumb !== item.thumb)
+            return
+        origenDetalle = sale
+        viaje.corta()
+        detailView.esperaPortada = true
+        viaje.volar(item.thumb, sale, hasta, Theme.coverRadius(sale.width), Theme.coverRadius(hasta.width),
+                    () => { detailView.esperaPortada = false })
+    }
+    function vuelveDelDetalle() {
+        const hasta = origenDetalle, sale = detailView.portada
+        origenDetalle = null
+        if (!hasta || !sale || !Catalog.detalle || nowOpen)
+            return
+        viaje.corta()
+        detailView.esperaPortada = true
+        hasta.opacity = 0
+        viaje.volar(Catalog.detalle.thumb, sale, hasta, Theme.coverRadius(sale.width), Theme.coverRadius(hasta.width),
+                    () => { hasta.opacity = 1; detailView.esperaPortada = false })
     }
 
     // Clic derecho en una canción, álbum o playlist (`point` en coordenadas de la ventana).
@@ -144,6 +237,7 @@ Window {
 
     function closeDetail() {
         inspecting = false
+        vuelveDelDetalle()
         Library.closeDetail()
         sectionView.forceActiveFocus()
     }
@@ -215,6 +309,7 @@ Window {
 
     Component.onCompleted: {
         Library.load()
+        Descargas.cargar()
         Plugins.start()
         Player.warmUp()
         Account.verify()
@@ -233,9 +328,9 @@ Window {
         }
         if (arg("--search") !== "")
             search(arg("--search"))
-        // Depuración: `--play ID [--play-title texto]` reproduce esa canción al arrancar.
+        // Depuración: `--play ID [--play-title texto] [--play-thumb url]` reproduce esa canción al arrancar.
         if (arg("--play") !== "")
-            Player.playItem(JSON.stringify({ kind: "song", videoId: arg("--play"), title: arg("--play-title"), subtitle: "" }))
+            Player.playItem(JSON.stringify({ kind: "song", videoId: arg("--play"), title: arg("--play-title"), subtitle: "", thumb: arg("--play-thumb") }))
         // Depuración: `--related ID [--related-title texto] [--detail-at y]` abre «Relacionado» de
         // esa canción (como el clic derecho) y, con `--detail-at`, lo baja a los 5 s.
         if (arg("--related") !== "") {
@@ -321,12 +416,15 @@ Window {
         }
     }
 
-    Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !searchField.editing && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
-    Shortcut { sequence: "M"; enabled: !win.settingsOpen && !searchField.editing && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
-    Shortcut { sequence: "I"; enabled: !win.settingsOpen && !win.detailOpen && !searchField.editing && win.section !== "historial" && !win.tuAnoOpen; onActivated: win.inspect(sectionView.currentItem) }
+    // Escribiendo en el buscador: los atajos de una letra no cuentan.
+    readonly property bool escribiendo: searchField.editing || paletaLoader.active
+    Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
+    Shortcut { sequence: "M"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
+    Shortcut { sequence: "I"; enabled: !win.settingsOpen && !win.detailOpen && !win.escribiendo && win.section !== "historial" && !win.tuAnoOpen; onActivated: win.inspect(sectionView.currentItem) }
     Shortcut { sequences: [StandardKey.Find]; enabled: !win.settingsOpen && !win.tuAnoOpen; onActivated: searchField.edit() }
     Shortcut { sequences: [StandardKey.Preferences]; onActivated: win.settingsOpen = true }
     Shortcut { sequence: "Escape"; enabled: win.settingsOpen; onActivated: settingsSheet.handleEscape() }
+    Shortcut { sequence: "Escape"; enabled: win.capsula !== null && win.capsula.cola && !win.settingsOpen && !win.nowOpen; onActivated: win.capsula.cola = false }
     Shortcut { sequence: "Escape"; enabled: win.tuAnoOpen && !win.settingsOpen; onActivated: win.tuAnoOpen = false }
     // En Zen, Esc sale primero de Zen; la siguiente pulsación cierra «Sonando».
     Shortcut {
@@ -413,7 +511,7 @@ Window {
         Item {
             id: stageContent
             anchors.fill: parent
-            scale: Theme.reducedMotion ? 1 : 1 - 0.015 * detailView.shown
+            scale: Theme.reducedMotion ? 1 : 1 - 0.035 * detailView.shown
             opacity: Theme.reducedMotion ? (win.detailOpen ? 0 : 1) : 1 - 0.35 * detailView.shown
 
         // Decorado (Opciones › Apariencia). Cuando la sección no tiene nada que enseñar (vacía,
@@ -426,7 +524,7 @@ Window {
             readonly property bool idle: sectionView.zonas.length === 0 && !win.detailOpen && win.section !== "historial"
             readonly property string idleZone: win.section === "buscar" ? "busqueda" : "arranque"
             readonly property bool offline: Library.error !== "" && !Library.loading
-            readonly property real barTop: win.height - win.barHeight - 2 * Theme.gap
+            readonly property real barTop: win.height - win.bottomReserve
             readonly property string side: idle ? Theme.decorSide : (Theme.decorSide === "centro" ? "derecha" : Theme.decorSide)
             readonly property bool showing: shown > 0.001 && idle
             x: side === "derecha" ? win.stageX + win.stageWidth * 0.56 : win.stageX + Theme.margin
@@ -450,9 +548,10 @@ Window {
         SectionView {
             id: sectionView
             x: win.stageX
-            y: categoryBar.visible ? 84 + categoryBar.height + 8 : searchHeading.visible ? 84 + searchHeading.height + 8 : 84
+            y: descargasBar.visible ? 84 + descargasBar.height + 12 : categoryBar.visible ? 84 + categoryBar.height + 8 : searchHeading.visible ? 84 + searchHeading.height + 8 : 84
             width: win.stageWidth
-            height: win.height - y - win.barHeight - 2 * Theme.gap
+            height: win.height - y - (Theme.capsule ? 0 : win.bottomReserve)
+            bottomInset: Theme.capsule ? win.bottomReserve : 0
             section: win.section
             view: win.view
             slideDir: win.sectionDir
@@ -593,13 +692,14 @@ Window {
             x: win.stageX
             y: 84
             width: win.stageWidth
-            height: win.height - y - win.barHeight - 2 * Theme.gap
+            height: win.height - y - (Theme.capsule ? 0 : win.bottomReserve)
             focus: visible
             transform: Translate { id: historiaSlide; x: 0 }
 
             Behavior on width { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
 
             sourceComponent: HistoriaView {
+                bottomInset: Theme.capsule ? win.bottomReserve : 0
                 initialTab: {
                     const t = win.arg("--historia-tab")
                     if (win.arg("--historia-mes") !== "")
@@ -616,7 +716,7 @@ Window {
                     win.tuAnoOpen = true
                     Historia.loadTuAno(anio)
                 }
-                onNotified: (text, id, error) => toastStack.show(text, id, error)
+                onNotified: (text, id, error) => win.avisa(text, id, error)
                 onOpenRelatedRequested: (item, que) => win.openRelated(item, que)
             }
         }
@@ -653,13 +753,14 @@ Window {
             }
             y: win.height * 0.36
             width: Math.min(480, win.stageWidth - 2 * Theme.margin)
-            icon: needsLogin ? Theme.iconAccount : win.section === "buscar" && !Library.searching ? Theme.iconSearch : ""
+            icon: needsLogin ? Theme.iconAccount : win.section === "descargas" ? Theme.iconDownload : win.section === "buscar" && !Library.searching ? Theme.iconSearch : ""
             text: needsLogin
                 ? Theme.tf("Inicia sesión para ver {0}.", Catalog.ownLabel(win.section))
                 : win.section === "playlists" && Catalog.categoria !== "" && Catalog.playlists.length > 0
                 ? Theme.tf("«{0}» está vacía. En «Todas», haz clic derecho en una playlist y elige «Añadir a {0}».", Catalog.categoria)
-                : Library.loading || Library.searching ? Theme.t("Cargando…")
-                : Library.error !== "" ? Library.error
+                : win.section !== "descargas" && (Library.loading || Library.searching) ? Theme.t("Cargando…")
+                : win.section !== "descargas" && Library.error !== "" ? Library.error
+                : win.section === "descargas" ? Theme.t("Aún no has descargado nada. Haz clic derecho en una canción, un álbum o una playlist y elige «Descargar».")
                 : Theme.t("No hay nada que mostrar aquí.")
             action: needsLogin ? Theme.t("Iniciar sesión") : ""
             actionIcon: Theme.iconAccount
@@ -703,6 +804,8 @@ Window {
         x: win.stageX + Theme.margin + Theme.hit + 8
         y: 20
         width: Math.max(120, Math.min(240, nav.x - x - 16))
+        boton: Theme.capsule
+        onRequested: paletaLoader.active = true
         onSubmitted: query => win.search(query)
         onDismissed: sectionView.forceActiveFocus()
     }
@@ -733,6 +836,25 @@ Window {
         onDone: sectionView.forceActiveFocus()
 
         Behavior on x { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
+    }
+
+    DescargasBar {
+        id: descargasBar
+        x: win.stageX + (win.stageWidth - width) / 2
+        y: nav.y + nav.height + 8
+        visible: win.section === "descargas" && !win.detailOpen && !win.nowOpen && (Catalog.descargas.length > 0 || Catalog.colaDescargas.length > 0)
+    }
+
+    // «Descargar» del menú: la carátula vuela a su pestaña.
+    function descarga(item, desde) {
+        const pestana = nav.boton("descargas")
+        if (Theme.capsule && pestana && item.thumb && nav.visible && !nowOpen)
+            viaje.volar(item.thumb, Qt.rect(desde.x - 60, desde.y - 60, 120, 120), pestana, Theme.radiusM, pestana.height / 2)
+        Descargas.descargar(JSON.stringify(item))
+    }
+    Connections {
+        target: Descargas
+        function onAviso(mensaje, error) { win.avisa(mensaje, "descargas", error) }
     }
 
     // Cambiar la portada de una playlist: se elige una imagen, se comprueba su tamaño (YouTube
@@ -772,11 +894,11 @@ Window {
             if (!target)
                 return
             if (status === Image.Error)
-                toastStack.show(Theme.t("No se pudo abrir la imagen."), "portada", true)
+                win.avisa(Theme.t("No se pudo abrir la imagen."), "portada", true)
             else if (small)
-                toastStack.show(Theme.t("La imagen es pequeña: YouTube pide al menos 360 × 360 píxeles."), "portada", true)
+                win.avisa(Theme.t("La imagen es pequeña: YouTube pide al menos 360 × 360 píxeles."), "portada", true)
             else {
-                toastStack.show(Theme.tf("Subiendo la portada de «{0}»…", target.title), "portada", false)
+                win.avisa(Theme.tf("Subiendo la portada de «{0}»…", target.title), "portada", false)
                 win.coverFiles[target.playlistId] = file.toString()
                 Library.setPlaylistCover(target.playlistId, file.toString())
             }
@@ -789,9 +911,9 @@ Window {
         function onPortadaLista(playlistId, error) {
             if (error === "") {
                 Catalog.setPortada(playlistId, win.coverFiles[playlistId])
-                toastStack.show(Theme.t("Portada cambiada en tu cuenta de YouTube Music"), "portada", false)
+                win.avisa(Theme.t("Portada cambiada en tu cuenta de YouTube Music"), "portada", false)
             } else {
-                toastStack.show(error, "portada", true)
+                win.avisa(error, "portada", true)
             }
         }
     }
@@ -830,10 +952,10 @@ Window {
         target: Historia
         function onTracksReady(titulo, tracksJson) {
             Player.playTracks(tracksJson, 0, false)
-            toastStack.show(titulo !== "" ? Theme.tf("Reproduciendo «{0}»", titulo) : Theme.t("Reproduciendo selección de Historia"), "historia", false)
+            win.avisa(titulo !== "" ? Theme.tf("Reproduciendo «{0}»", titulo) : Theme.t("Reproduciendo selección de Historia"), "historia", false)
         }
         function onAviso(mensaje, esError) {
-            toastStack.show(mensaje, "historia", esError)
+            win.avisa(mensaje, "historia", esError)
         }
     }
 
@@ -844,7 +966,7 @@ Window {
         x: win.panelX
         y: Theme.gap
         width: win.panelWidth
-        height: win.height - win.barHeight - 3 * Theme.gap
+        height: win.height - win.bottomReserve - Theme.gap
         opacity: win.showPanel ? 1 : 0
         // Tapado por «Sonando» tampoco se pinta (con su letra en marcha costaba tanto como la de
         // «Sonando»).
@@ -860,7 +982,8 @@ Window {
         open: win.nowOpen
         tint: playingProbe.tint
         side: win.lyricsOn
-        bottomInset: win.barHeight + 2 * Theme.gap
+        sentido: win.capsula ? win.capsula.sentido : 1
+        bottomInset: win.bottomReserve
         onCloseRequested: win.nowOpen = false
         // Depuración: `--zen` arranca con «Sonando» abierta en modo Zen.
         Component.onCompleted: {
@@ -883,7 +1006,7 @@ Window {
         id: mascotLayer
         z: win.settingsOpen ? 11 : 6
         width: win.width
-        height: win.settingsOpen ? win.height : playerBar.y
+        height: win.settingsOpen || Theme.capsule ? win.height : playerBar.y
         clip: !win.settingsOpen
         opacity: win.zenChrome
         visible: opacity > 0.01
@@ -891,12 +1014,97 @@ Window {
         Loader {
             id: mascotLoader
             active: Theme.mascotOn
-            x: win.settingsOpen ? settingsSheet.panel.x + 28 : playerBar.x + 18
-            y: win.settingsOpen ? settingsSheet.panel.y + settingsSheet.panel.height - height : playerBar.y - height
+            x: win.settingsOpen ? settingsSheet.panel.x + 28 : win.capsula ? win.capsula.cuerpo.x - width - 6 : playerBar.x + 18
+            y: win.settingsOpen ? settingsSheet.panel.y + settingsSheet.panel.height - height : Theme.capsule ? win.height - height - 6 : playerBar.y - height
             sourceComponent: Mascot {
+                id: mascota
                 alwaysUp: win.settingsOpen
+                factor: Theme.capsule && !win.settingsOpen ? 0.62 : 1
+                // Con la cápsula mira hacia el ratón (solo cambia al cruzar de lado).
+                mira: Theme.capsule && !win.settingsOpen && win.ratonIzquierda ? -1 : 1
+                Connections {
+                    target: Onda
+                    enabled: Theme.capsule
+                    function onVueltaChanged() { mascota.salta() }
+                }
             }
         }
+    }
+
+    // Mide, de una en una, el color de las carátulas que aún no lo tienen guardado.
+    TintProbe {
+        x: -width
+        thumb: Tintes.pendiente
+        onMedido: Tintes.sigue()
+    }
+
+    property bool ratonIzquierda: false
+    HoverHandler {
+        onHoveredChanged: if (!hovered) Camara.mira(0, 0)
+        onPointChanged: {
+            if (!hovered)
+                return
+            Camara.mira(point.position.x / win.width - 0.5, point.position.y / win.height - 0.5)
+            if (!Theme.capsule || !Theme.mascotOn)
+                return
+            const lado = point.position.x < mascotLoader.x + mascotLoader.width / 2 - (win.ratonIzquierda ? -30 : 30)
+            if (lado !== win.ratonIzquierda)
+                win.ratonIzquierda = lado
+        }
+    }
+
+    // Lo que pasa bajo la cápsula se apaga hacia el borde de la ventana, sin un corte.
+    Rectangle {
+        z: 4
+        visible: Theme.capsule && !nowPlayingView.covering
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 200
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0) }
+            GradientStop { position: 0.55; color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.66) }
+            GradientStop { position: 1; color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.92) }
+        }
+    }
+
+    Loader {
+        id: capsulaLoader
+        z: 6
+        anchors.fill: parent
+        active: Theme.capsule
+        opacity: win.zenChrome
+        visible: opacity > 0.01
+        sourceComponent: Capsula {
+            tint: playingProbe.tint
+            lyricsOn: win.lyricsOn
+            sonando: win.nowOpen
+            // Depuración: `--cola` arranca con la cola abierta.
+            Component.onCompleted: cola = win.args.indexOf("--cola") >= 0
+            onExpandRequested: win.nowOpen = !win.nowOpen
+            colaVista: win.lyricsOn && nowPlayingView.shownTab === "cola"
+            onColaRequested: {
+                const quitar = colaVista
+                nowPlayingView.tab = "cola"
+                win.lyricsOn = !quitar
+            }
+            onLyricsToggled: {
+                // En «Sonando», de la cola se pasa a la letra; si ya está la letra, se quita.
+                if (win.nowOpen && colaVista && nowPlayingView.hasLyrics) {
+                    nowPlayingView.tab = "letra"
+                    return
+                }
+                win.lyricsOn = !win.lyricsOn
+            }
+            onMiniRequested: win.showMini()
+        }
+    }
+
+    // Las carátulas que viajan, por encima de todo salvo avisos y opciones.
+    Viaje {
+        id: viaje
+        z: 8
+        anchors.fill: parent
     }
 
     PlayerBar {
@@ -908,7 +1116,7 @@ Window {
         x: (win.width - width) / 2
         y: win.height - height - Theme.gap
         opacity: win.zenChrome
-        visible: opacity > 0.01
+        visible: opacity > 0.01 && !Theme.capsule
         // Captura solo el fondo aislado (`stageBackdrop`) para que el flujo continuo del Río
         // Cromático no obligue a recalcular el desenfoque de vidrio de la barra.
         backdrop: win.nowOpen ? nowPlayingView.backdrop : stageBackdrop
@@ -924,7 +1132,8 @@ Window {
         x: win.stageX
         y: 84
         width: win.stageWidth
-        height: win.height - y - win.barHeight - 2 * Theme.gap
+        height: win.height - y - (Theme.capsule ? 0 : win.bottomReserve)
+        bottomInset: Theme.capsule ? win.bottomReserve : 0
         open: win.detailOpen && !win.inspecting
         suppressed: nowPlayingView.covering
         focus: open && !suppressed
@@ -962,6 +1171,37 @@ Window {
         onRestore: win.restoreFromMini()
     }
 
+    Loader {
+        id: paletaLoader
+        z: 9
+        anchors.fill: parent
+        active: false
+        // Depuración: `--paleta texto` la abre con ese texto.
+        Component.onCompleted: if (win.args.indexOf("--paleta") >= 0) active = true
+        function cierra() {
+            active = false
+            if (win.detailOpen)
+                detailView.forceActiveFocus()
+            else if (!win.nowOpen)
+                sectionView.forceActiveFocus()
+        }
+        sourceComponent: Paleta {
+            focus: true
+            textoInicial: win.arg("--paleta")
+            onDismissed: paletaLoader.cierra()
+            onChosen: item => {
+                win.nowOpen = false
+                win.choose(item)
+                paletaLoader.cierra()
+            }
+            onSubmitted: query => {
+                win.nowOpen = false
+                paletaLoader.cierra()
+                win.search(query)
+            }
+        }
+    }
+
     ContextMenu {
         id: contextMenu
         anchors.fill: parent
@@ -973,8 +1213,9 @@ Window {
         }
         onRenameCategoryRequested: name => categoryBar.rename(name)
         onCoverRequested: item => win.changeCover(item)
+        onDescargaRequested: (item, desde) => win.descarga(item, desde)
         onRelatedRequested: (item, que) => win.openRelated(item, que)
-        onNotified: (text, id, error) => toastStack.show(text, id, error)
+        onNotified: (text, id, error) => win.avisa(text, id, error)
     }
 
     // Pila compacta de avisos breves sobre la barra de reproducción (hasta 3 a la vista).
@@ -984,7 +1225,7 @@ Window {
         anchors.right: parent.right
         anchors.rightMargin: Theme.margin
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: win.barHeight + 2 * Theme.gap + 12
+        anchors.bottomMargin: win.bottomReserve + 12
         width: Math.min(440, win.width - 2 * Theme.margin)
     }
 

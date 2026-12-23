@@ -2,9 +2,9 @@
 area: detalle
 titulo: Detalle e inspeccionar
 resumen: Detalle de un álbum, playlist o artista con Reproducir y Aleatorio, y el modo inspeccionar que gira la caja, la abre y saca el disco.
-archivos: [qml/DetailView.qml, qml/ArtistHero.qml, qml/AlbumFocalHero.qml, qml/InspectView.qml]
-opciones: [detalleAlbum, fichasAlbum, fichasPlaylist]
-adr: [ADR-23, ADR-26]
+archivos: [qml/DetailView.qml, qml/ArtistHero.qml, qml/AlbumFocalHero.qml, qml/InspectView.qml, qml/PistaFila.qml]
+opciones: [detalleAlbum, fichasAlbum, fichasPlaylist, cancionesDetalle]
+adr: [ADR-23, ADR-26, ADR-33]
 ---
 
 # Detalle e inspeccionar
@@ -38,7 +38,13 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   artista, bajo la cabecera «Órbita», a todo el ancho; en un álbum, playlist, «Relacionado» o
   categoría, a la derecha de la carátula. La elegida lleva el aro blanco y crece un poco; bajo el
   ratón, el brillo del Muro (opción `brillo`). Flechas en las cuatro direcciones.
-- **Fichas de álbumes y playlists**, cada uno con su opción, a elegir por el propietario:
+- **Canciones en lista** (opción `cancionesDetalle`: **Lista**, por defecto, o **Fichas**; [ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): en un
+  álbum, una playlist, «Relacionado» o una categoría, filas (`PistaFila`) en dos columnas, o en una si
+  no caben; con el número en un álbum y con su carátula en lo demás. La lista está quieta: solo la
+  fila bajo el ratón sale un poco hacia ti y las de su columna se apartan (`apartada`), con un único
+  fondo que va de una a otra (`Resalte`). En una playlist, la carátula grande pasa a ser la de la
+  canción señalada (`portadaThumb`). En un álbum, el disco asoma por detrás de la carátula.
+- **Fichas de álbumes y playlists** (con «Fichas»), cada uno con su opción, a elegir por el propietario:
   - En álbumes (`fichasAlbum`): **Número** (por defecto: número de pista en grande sobre el color
     del álbum, pues todas sus carátulas son la misma) o **Carátula** (con el número en una esquina).
   - En playlists (`fichasPlaylist`): **Automático** (por defecto, «Fichas tipográficas
@@ -119,6 +125,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 | `qml/AlbumFocalHero.qml` | Cabecera «Escenario focal» de un álbum: carátula central sobre anillo polar GPU y satélites Anterior/Siguiente 2.5D |
 | `qml/InspectView.qml` | Caja 3D: girar, abrir, sacar el disco |
 | `shaders/orbita.frag` (+ `.qsb`) | Sombreador polar de 168 rayas, abanico, halo y onda de latido; se compila con `scripts/shaders.sh` |
+| `qml/PistaFila.qml` | Fila de canción de la disposición «Lista» |
 
 ### Dónde está cada cosa
 
@@ -136,9 +143,11 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 | Girar la caja | [`turn`](../../qml/InspectView.qml) |
 | Abrir la tapa | [`toggleOpen`](../../qml/InspectView.qml) |
 | Sacar el disco | [`toggleDisc`](../../qml/InspectView.qml) |
+| Lista de canciones, filas que se apartan y carátula grande | [`listTracks`](../../qml/DetailView.qml), [`apartada`](../../qml/DetailView.qml), [`portadaThumb`](../../qml/DetailView.qml) |
 
 ## Dependencias
 
+- **[descargas](descargas.md)** (`Descarga`, `Descargas.descargarPistas`): descargar un álbum o una lista y su efecto.
 - **[catalogo](catalogo.md)** (`Catalog.detalle`, `Library.openDetail`, `Library.openZona`): el
   detalle abierto.
 - **[reproduccion](reproduccion.md)** (`Player.playTracks`, `Player.prefetchTracks`): reproducir y
@@ -148,10 +157,9 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 - **[personalizacion](personalizacion.md)** (`AppSettings.opcion`): las opciones `detalleAlbum`, `fichasAlbum` y `fichasPlaylist`.
 - **[interfaz-comun](interfaz-comun.md)** (`SongTile`, `WheelScroll`, `Cover`, botones): las fichas de canción, la rueda y las piezas de la cabecera.
 - **La usan:** [ventana](ventana.md).
-
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, estilo visual **Píldoras** (`FocalTrackPill`, `pillTracks`) elegible en `fichasAlbum` y `fichasPlaylist` sin activar el carrusel móvil de `AlbumFocalHero` (con artista en segunda línea en playlists y `spacing: focalGap`); captura `--open --set fichasAlbum pildoras` revisada ([historial](../history/verificacion/detalle.md)).
+- **Última verificación:** 2026-12-23, canciones en lista de dos columnas, disco tras la carátula y vuelo de la carátula al abrir y cerrar; capturas `--open`, `--related` y con el ratón simulado ([historial](../history/verificacion/detalle.md)).
 - **Pruebas:** capturas con `--autoplay --open`, `--related ID`, `--shuffle`, `--detail-at y` e `--inspect flip|open|disc`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** la cuadrícula de canciones con el teclado de verdad y en una ventana

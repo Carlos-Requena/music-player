@@ -5,6 +5,16 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/i
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-23 · Piezas comunes de «Vuelo» (ADR-33)
+
+- **Cambio:** `CartaViva`, `Camara`, `Onda`/`Rebote`, `Resalte`, `TextoVivo`, `Cifras`, `CaratulaGiro` y `Vinilo`;
+  `Cover` con `corners`, `zoom` y el hueco del color de la carátula; indicador elástico en `Tabs`.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (109/109), `python3 scripts/docs.py check`
+  y capturas `--shot` revisadas a ojo, con `HOME` aislado, `MUSICPLAYER_SILENT=1`, sin sesión y el
+  ratón simulado (`MUSICPLAYER_DEBUG_CLICK`).
+- **Sin verificar:** la fluidez con un ratón de verdad (las capturas son fotogramas sueltos); Linux y Windows;
+  una pantalla sin Retina.
+
 ## 2026-12-04 · Medidas de la elegida en las rejillas
 
 - **Cambio:** `qml/Theme.qml` gana `ringGap`, `chosenScale`, `chosenTileScale`, `litScale`,

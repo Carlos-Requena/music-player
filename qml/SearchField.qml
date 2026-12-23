@@ -9,8 +9,15 @@ Glass {
 
     signal submitted(string query)
     signal dismissed()
+    // Con la cápsula es un botón: abre la paleta (`Paleta`).
+    property bool boton: false
+    signal requested()
 
     function edit() {
+        if (boton) {
+            requested()
+            return
+        }
         input.forceActiveFocus()
         input.selectAll()
     }
@@ -28,6 +35,7 @@ Glass {
 
     TextInput {
         id: input
+        enabled: !root.boton
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: 42
@@ -72,7 +80,10 @@ Glass {
         opacity: input.text === "" ? 0.75 : 1
     }
 
-    HoverHandler { cursorShape: Qt.IBeamCursor }
+    HoverHandler { cursorShape: root.boton ? Qt.PointingHandCursor : Qt.IBeamCursor }
+    Accessible.role: Accessible.Button
+    Accessible.name: Theme.t("Buscar")
+    Accessible.onPressAction: root.edit()
 
     TapHandler {
         onTapped: root.edit()

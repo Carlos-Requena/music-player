@@ -1,17 +1,17 @@
 ---
 area: vistas
 titulo: Vistas de las secciones
-resumen: Muro fijo en la mayoría de secciones; Playlists y Álbumes eligen en Opciones › Vistas entre Baldas (por defecto), Lomos y Mesa de luz.
+resumen: Muro fijo en la mayoría de secciones; Playlists y Álbumes eligen en Opciones › Vistas entre Mesa de luz (por defecto), Baldas y Lomos.
 archivos: [qml/SectionView.qml, qml/MuroView.qml, qml/CategoriasView.qml, qml/LomosView.qml, qml/BaldasView.qml, qml/MesaView.qml, qml/CubetaView.qml, qml/ViewSwitcher.qml]
-opciones: [vistaColecciones, caratulas, brillo]
-adr: [ADR-14, ADR-22, ADR-23, ADR-26]
+opciones: [vistaColecciones, caratulas, brillo, inicioProtagonista]
+adr: [ADR-14, ADR-22, ADR-23, ADR-26, ADR-33]
 ---
 
 # Vistas de las secciones
 
 Cómo se recorre cada sección. Inicio, Explorar, Me gusta, Historial y Búsqueda usan **Muro** fijo
-(sin selector superior ni tecla `V`); Playlists y Álbumes eligen entre **Baldas** (por defecto),
-**Lomos** y **Mesa de luz** en Opciones › Vistas (`vistaColecciones`, `FIXED_VIEWS` en
+(sin selector superior ni tecla `V`); Playlists y Álbumes eligen entre **Mesa de luz** (por
+defecto), **Baldas** y **Lomos** en Opciones › Vistas (`vistaColecciones`, `FIXED_VIEWS` en
 `src/settings.rs`).
 
 ## Qué hace
@@ -19,18 +19,26 @@ Cómo se recorre cada sección. Inicio, Explorar, Me gusta, Historial y Búsqued
 | Vista | Qué es | Sección |
 |---|---|---|
 | **Muro** | Cuadrícula de carátulas por zonas, la enfocada ampliada; en Explorar, una tarjeta por categoría | Inicio, Explorar, Me gusta, Historial, Búsqueda |
-| **Baldas** | Pared de hasta tres baldas iluminadas de lomos 3D a la derecha con atril protagonista a la izquierda (sin tapar jamás ningún otro lomo) y regleta de colores con caché debajo | Playlists, Álbumes (por defecto, `vistaColecciones`) |
+| **Baldas** | Pared de hasta tres baldas iluminadas de lomos 3D a la derecha con atril protagonista a la izquierda (sin tapar jamás ningún otro lomo) y regleta de colores con caché debajo | Playlists, Álbumes (opción en Opciones › Vistas) |
 | **Lomos** | Estantería 3D: la elegida de frente y más grande, sus vecinas giradas hacia ella, el resto como lomos; reflejo en el suelo y halo de color | Playlists, Álbumes (opción en Opciones › Vistas) |
-| **Mesa de luz** | Carátulas esparcidas en dos filas al tresbolillo sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color y las demás le abren un claro, de modo que la anterior y la siguiente se ven enteras; debajo, la regleta de colores | Playlists, Álbumes (opción en Opciones › Vistas) |
+| **Mesa de luz** | Carátulas esparcidas en dos filas al tresbolillo sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color y las demás le abren un claro, de modo que la anterior y la siguiente se ven enteras; debajo, su nombre, Reproducir y Abrir, y la regleta de colores | Playlists, Álbumes (por defecto, `vistaColecciones`) |
 | **Cubeta** | Discos de uno en uno, como en una caja de tienda | Solo `--set-vista cubeta` |
 
 Tamaño de las carátulas del Muro: opción `caratulas`. Sus esquinas, la opción `esquinas`
 ([personalizacion](personalizacion.md)); los artistas (en la búsqueda), siempre en círculo.
 
 **Sin cabecera de sección** ([ADR-23](../decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md)):
-la píldora blanca de la navegación ya dice dónde estás. Muro, Mesa de luz, Lomos y Cubeta muestran el nombre y
-el subtítulo de lo enfocado con la misma pieza (`FocusedCaption`, 40 px) y las etiquetas de zona
-con `SectionLabel`. Todas usan el margen común (`Theme.margin`).
+la píldora blanca de la navegación ya dice dónde estás. Mesa de luz, Lomos y Cubeta muestran el nombre y
+el subtítulo de lo enfocado con la misma pieza (`FocusedCaption`, 40 px); el Muro, dentro de la
+carátula elegida y de la señalada (`CartaViva`), para que inclinarla no lo tape. Las etiquetas de
+zona, con `SectionLabel`. Todas usan el margen común (`Theme.margin`).
+
+**Responden al ratón** ([ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): la pared del Muro y la Mesa se doblan apenas hacia él
+(`Theme.bend`), lo señalado se inclina y se levanta, y al pulsar una carátula sus vecinas se hunden y
+vuelven (`Onda`). En el Muro, las filas que llegan a un borde se alejan (`hundida`).
+
+**Protagonista** (opción `inicioProtagonista`, Inicio): la primera recomendación ocupa 2 × 2 y las
+demás la rodean. Hace falta una zona con tantos elementos como columnas.
 
 **Brillo al pasar el ratón** (opción `brillo`, Opciones › Vistas; vacío = activado, `no`): en el
 Muro de cualquier sección, la carátula bajo el ratón crece un 4,5 %, pierde el velo oscuro y brilla
@@ -45,13 +53,13 @@ el hueco que crece la elegida, para que su aro no se corte (`topMargin` de `Muro
 
 **Explorar en Muro va por categorías** (`CategoriasView`,
 [ADR-22](../decisions/ADR-22-explorar-por-categorias-con-recomendados.md)): una tarjeta por zona
-(«Recomendados» la primera), con su primera carátula a sangre y el nombre en mayúsculas sobre un
-degradado del fondo de la skin, y debajo cuántos elementos tiene. Más separadas que el Muro (40 px
-entre tarjetas; 5, 4 o 3 columnas según `caratulas`). Al pasar el ratón la tarjeta crece un 4,5 % y
-brilla: halo, borde y reflejo del color de su carátula; la del teclado crece y lleva el aro. Un
+(«Recomendados» la primera), con un mosaico de sus carátulas y el nombre sobre un degradado del fondo
+de la skin, y debajo cuántos elementos tiene. Todas juntas llenan la ventana sin dejar huecos
+(`sitios`): la primera, el doble de ancha y de alta (5, 4 o 3 columnas según `caratulas`). Al pasar
+el ratón la tarjeta crece un poco, se inclina y brilla: halo, borde y reflejo del color de su carátula; la del teclado crece y lleva el aro. Un
 clic (o Intro) la abre como detalle ([detalle](detalle.md)).
 
-En Mesa de luz, bajo el título de la elegida, una **regleta de colores** (`posición` — rayita del color de cada carátula — `total`) recorre la colección pulsándola, arrastrándola o con las flechas.
+En Mesa de luz, bajo el título de la elegida, una **regleta de colores** (`posición` — rayita del color de cada carátula — `total`) recorre la colección pulsándola, arrastrándola o con las flechas; bajo el ratón las rayitas se agrandan (`lente`) y sale el nombre de la señalada.
 En Lomos, bajo el título de la elegida, una barra (`posición —●— total`) recorre la estantería:
 arrastrarla salta a cualquier elemento y, con el foco en ella, las flechas avanzan de uno en uno.
 Cubeta muestra la posición («3 de 40») en el frontal de la caja, que toma el color de fondo de la
@@ -60,10 +68,8 @@ skin.
 ## Reglas y decisiones
 
 - **Coreografía fluida y micro-reactividad** ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)):
-  `SectionView` desliza direccionalmente (`±Theme.shiftS`) y funde en `Theme.animFast` (omitido en
-  `Theme.reducedMotion`); `MuroView` suaviza el aro de selección (`opacity`) y el halo
-  `RectangularShadow` al entrar y salir; `CategoriasView` añade micro-inclinación 2.5D en GPU bajo
-  el puntero (atenuada en Grafito, omitida en reducido); `LomosView` respeta `Theme.reducedMotion`,
+  `SectionView` llega desde su lado, un poco más lejos, y se asienta en `Theme.animSheet` (omitido en
+  `Theme.reducedMotion`); `LomosView` respeta `Theme.reducedMotion`,
   usa `Theme.animMove`/`Theme.easeOutCurve` y cifras tabulares `tnum`; y `CubetaView` anima `scale`
   en GPU con `tnum` en su contador.
 - **Vistas por sección**, preferencia del propietario ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario)):
@@ -80,16 +86,15 @@ skin.
   repaso por fotograma de [TRAMPAS](../TRAMPAS.md#qt-quick-y-qml). Su color sale de una
   `TintProbe` por tarjeta, centrada bajo la carátula (en una esquina asomaba por el redondeo).
   Solo brilla la del ratón; la del teclado lleva el aro.
-- **En el Muro, el brillo solo existe en la carátula bajo el ratón**: un `Loader` crea su halo y su
-  `TintProbe` al entrar y los quita al salir; con una sonda por carátula serían decenas de lienzos.
+- **En el Muro, el brillo solo existe en la carátula bajo el ratón**: un `Loader` de `CartaViva` crea su
+  halo y su `TintProbe` al entrar y los quita al salir; con una sonda por carátula serían decenas de lienzos.
   No añade gestores: usa el `HoverHandler` que ya tenía cada carátula. El color, `Theme.glow`.
 - **Lomos con matrices propias** y funciones continuas del desplazamiento
   ([ADR-14](../decisions/ADR-14-lomos-con-matrices-propias.md)): una caja que cruza el centro no
   salta.
 - **Clic en el Muro** (opción `clic`, [reproduccion](reproduccion.md)): con «Doble clic» (por
-  defecto) un clic elige y el doble abre o hace sonar; con «Un clic», un clic ya lo hace, y el nombre
-  de abajo (`FocusedCaption`) sigue a la carátula bajo el ratón (`hoverItem`) en vez de a la elegida:
-  sin elegir, no habría forma de leerlo. Lo pidió el propietario.
+  defecto) un clic elige y el doble abre o hace sonar; con «Un clic», un clic ya lo hace. El nombre
+  sale dentro de la elegida y de la que está bajo el ratón, así que se lee sin elegirla.
 - **La elegida del Muro nunca pisa a nadie** (petición del propietario, que quiere conservar lo
   mucho que destaca): crece `Theme.chosenScale` (×1,12) con su aro blanco y el prisma, y lo que
   sobresale por cada lado (`reach`, `Theme.selectReach` sobre una carátula algo mayor que la real)
@@ -152,6 +157,9 @@ skin.
 - El conjunto (mesa + título + regleta) se centra en vertical dentro de la vista (`topY`,
   `chosenSide` proporcional al espacio útil) y ajusta `eyeY` y el reparto de las dos filas para que
   no sobre espacio vacío debajo ni las fotos de la mesa pisen el título.
+- **Bajo el ratón** (`senalada`): la foto se levanta con su nombre dentro y las vecinas se apartan
+  (`empujon`), solo con la mesa parada (`quieta`): al pasar de una a otra, las fotos cruzan bajo el
+  ratón. El disco (`Vinilo`) asoma tras la elegida cuando la mesa se para.
 - La regleta de colores (`regleta`) se pinta en un único `Canvas`. Los tintes ya medidos vienen de
   Rust (`AppSettings.tintes`, [personalizacion](personalizacion.md)): duran toda la sesión y se
   guardan en `<caché>/musicplayer/tintes.json`, así que al entrar en la sección o al reabrir la app
@@ -202,7 +210,10 @@ ventana lo precarga si el puntero se queda 250 ms.
 | Anillo de cajas | [`ring`](../../qml/LomosView.qml) |
 | Reflejo | [`reflejo.frag`](../../shaders/reflejo.frag) |
 | Filas del Muro | [`moveRow`](../../qml/MuroView.qml) |
-| Brillo de la carátula bajo el ratón en el Muro | [`lit`](../../qml/MuroView.qml), [`glowBack`](../../qml/MuroView.qml) |
+| Brillo e inclinación de la carátula bajo el ratón en el Muro | [`lit`](../../qml/CartaViva.qml), [`giro`](../../qml/CartaViva.qml) |
+| Fila de la protagonista | [`heroCount`](../../qml/MuroView.qml) |
+| Mosaico de Explorar | [`sitios`](../../qml/CategoriasView.qml) |
+| Foto señalada en la Mesa y lo que aparta | [`senalada`](../../qml/MesaView.qml), [`empujon`](../../qml/MesaView.qml) |
 | Opción y color del brillo | [`hoverGlow`](../../qml/Theme.qml), [`glow`](../../qml/Theme.qml) |
 | Tarjetas de Explorar y cuál brilla | [`cards`](../../qml/CategoriasView.qml), [`lit`](../../qml/CategoriasView.qml), [`glow`](../../qml/CategoriasView.qml) |
 | Qué vista monta cada sección | [`loader`](../../qml/SectionView.qml) |
@@ -221,7 +232,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, **Mesa de luz** como vista por defecto de Álbumes y Playlists (`vistaColecciones = mesa` en `src/settings.rs` y `qml/SettingsSheet.qml`), con Baldas y Lomos elegibles en Opciones › Vistas; verificado con captura `--section albumes --index 3` (`vista mesa`) ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-23, Muro con protagonista y nombre dentro, Explorar en mosaico y Mesa de luz viva (inclinación, disco, botones y lupa en la regleta); capturas con el ratón simulado ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de

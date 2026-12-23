@@ -55,10 +55,29 @@ const QML_FILES: &[&str] = &[
     "qml/TuAnoView.qml",
     "qml/Decorado.qml",
     "qml/Prisma.qml",
+    "qml/Capsula.qml",
+    "qml/CartaViva.qml",
+    "qml/Vinilo.qml",
+    "qml/PistaFila.qml",
+    "qml/Resalte.qml",
+    "qml/Paleta.qml",
+    "qml/RioCaratulas.qml",
+    "qml/Descarga.qml",
+    "qml/DescargasBar.qml",
+    "qml/Horizonte.qml",
+    "qml/Viaje.qml",
+    "qml/MeGusta.qml",
+    "qml/Rebote.qml",
+    "qml/TextoVivo.qml",
+    "qml/Cifras.qml",
+    "qml/BotonPlay.qml",
+    "qml/VolumenElastico.qml",
+    "qml/CaratulaGiro.qml",
+    "qml/BurbujaTiempo.qml",
 ];
 
 /// Singletons QML (tema y datos de ejemplo).
-const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml"];
+const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml", "qml/Onda.qml", "qml/Camara.qml", "qml/Tintes.qml"];
 
 /// Sombreadores ya compilados con `scripts/shaders.sh` (qsb). Van en el repositorio para que
 /// compilar no necesite qsb; en QML: `qrc:/qt/qml/app/musicplayer/shaders/<nombre>.qsb`.
@@ -70,6 +89,7 @@ const SHADERS: &[&str] = &[
     "shaders/orbita.frag",
     "shaders/rio.frag",
     "shaders/arte.frag",
+    "shaders/liquida.frag", "shaders/descarga.frag",
 ];
 
 fn main() {
@@ -100,7 +120,7 @@ fn main() {
         .qrc_resources(SHADERS.iter().map(|source| format!("{source}.qsb")).collect::<Vec<_>>())
         .cpp_file("src/window.cpp")
         .cpp_file("src/signals.cpp")
-        .files(["src/account.rs", "src/historia.rs", "src/library.rs", "src/player.rs", "src/plugins.rs", "src/settings.rs"])
+        .files(["src/account.rs", "src/descargas.rs", "src/historia.rs", "src/library.rs", "src/player.rs", "src/plugins.rs", "src/settings.rs"])
         .build();
 
     // Ventana de inicio de sesión (WebKit del sistema). Solo macOS: en Linux el navegador no

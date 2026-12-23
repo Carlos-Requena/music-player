@@ -1,0 +1,483 @@
+import QtQuick
+import QtQuick.Effects
+import app.musicplayer
+
+// Cápsula de «Vuelo» (ADR-33): el reproductor en una píldora centrada abajo que cambia de forma según
+// lo que haga falta. En reposo, carátula, título y reproducir; al acercar el ratón saca el resto de
+// botones; la cola crece desde ella y los avisos breves salen dentro. El progreso va en la línea de
+// luz del borde de la ventana (`Horizonte`) o llenándola («Líquida», opción `reproductor`).
+//
+// Sin vidrio con desenfoque a propósito: lo que se mueve detrás obligaba a rehacerlo en cada
+// fotograma. Ocupa toda la ventana, pero solo la píldora y lo que cuelga de ella reciben clics.
+Item {
+    id: root
+
+    property bool lyricsOn: false
+    // «Sonando» abierta: la carátula vive allí y aquí se pliega.
+    property bool sonando: false
+    property color tint: Theme.neutralTint
+    // Carátula en vuelo hacia aquí (la pinta `Viaje`).
+    property bool esperaCaratula: false
+    property bool cola: false
+
+    signal expandRequested()
+    signal lyricsToggled()
+    // Con «Sonando» abierta la cola es su pestaña, no un panel encima.
+    property bool colaVista: false
+    signal colaRequested()
+    signal miniRequested()
+
+    readonly property alias caratula: disco
+    readonly property alias cuerpo: cuerpo
+    readonly property bool midiendo: horizonte.item !== null && horizonte.item.midiendo
+
+    // Tras abrir «Sonando» con un clic el ratón sigue encima: con «Líquida» no se abre hasta que
+    // salga y vuelva a entrar.
+    property bool espera: false
+    readonly property bool cerca: encima.hovered && !espera
+    readonly property bool abierta: cerca || cola || volumen.pressed || (sonando && !Theme.liquid)
+    readonly property bool avisando: aviso !== ""
+    property string aviso: ""
+
+    onSonandoChanged: {
+        espera = sonando && Theme.liquid && encima.hovered
+        if (sonando)
+            cola = false
+    }
+
+    // Aviso breve dentro de la cápsula.
+    function avisar(texto) {
+        aviso = texto
+        quitaAviso.restart()
+    }
+    Timer { id: quitaAviso; interval: 2200; onTriggered: root.aviso = "" }
+
+    // Hacia dónde cambió la canción (para el volteo y el texto).
+    property int sentido: 1
+    property int anterior: -1
+    Connections {
+        target: Player
+        function onIndexChanged() {
+            root.sentido = root.anterior >= 0 && Player.index < root.anterior ? -1 : 1
+            root.anterior = Player.index
+        }
+    }
+
+    MeGusta { id: gustar }
+
+    // Canción siguiente, para «la siguiente asoma».
+    readonly property var siguiente: Player.index >= 0 && Player.index + 1 < Catalog.queue.length ? Catalog.queue[Player.index + 1] : null
+    readonly property bool asoma: siguiente !== null && !cola && !avisando
+        && (botonSiguiente.hovered || (Player.playing && Player.duration > 30 && Player.duration - Player.position < 12))
+
+    // El artista deja sitio al verso que suena cuando nadie toca la cápsula.
+    readonly property bool susurra: !abierta && !sonando && Player.playing && Catalog.lyrics.length > 0 && Player.position > 5
+    readonly property string verso: {
+        if (!susurra)
+            return ""
+        const at = Catalog.lineAt(Catalog.lyricsTime + 0.1)
+        return at >= 0 ? Catalog.lyrics[at].text : ""
+    }
+
+    Loader {
+        id: horizonte
+        active: !Theme.liquid
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        sourceComponent: Horizonte {
+            tint: root.tint
+            evitaDesde: cuerpo.x
+            evitaHasta: cuerpo.x + cuerpo.width
+            evitaAlto: cuerpo.height + Theme.capsuleBottom
+        }
+    }
+
+    // ---- La siguiente, asomando por detrás ----
+    Rectangle {
+        id: proxima
+        x: cuerpo.x + cuerpo.width - width - 40
+        y: cuerpo.y + 8 - (root.asoma ? height + 4 : 0)
+        width: 268
+        height: 62
+        radius: Theme.radiusM
+        color: Qt.tint(Theme.ground, Theme.controlActive)
+        border.width: 1
+        border.color: Theme.glassBorder
+        opacity: root.asoma ? 1 : 0
+        visible: opacity > 0.01
+        Behavior on y { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.3 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+
+        Cover {
+            id: miniProxima
+            x: 7
+            anchors.verticalCenter: parent.verticalCenter
+            width: 48
+            height: 48
+            pixels: 120
+            radius: Theme.radiusS
+            load: proxima.visible
+            thumb: root.siguiente ? root.siguiente.thumb : ""
+        }
+        Column {
+            anchors.left: miniProxima.right
+            anchors.leftMargin: 10
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            Text {
+                text: Theme.t("A continuación")
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontLabel
+            }
+            Text {
+                width: parent.width
+                text: root.siguiente ? root.siguiente.title : ""
+                color: Theme.text
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+        }
+    }
+
+    RectangularShadow {
+        anchors.fill: cuerpo
+        offset.y: 14
+        radius: cuerpo.radius
+        blur: 44
+        color: Theme.shadow
+    }
+
+    // ---- La píldora ----
+    Rectangle {
+        id: cuerpo
+        readonly property real quiereAncho: root.avisando ? Math.max(260, Math.min(620, textoAviso.implicitWidth + 74))
+            : Math.min(root.width - 48, root.cola ? 720 : root.abierta ? (Theme.liquid ? 720 : 800) : 440)
+        readonly property real quiereAlto: root.avisando ? 60 : root.cola ? Math.min(540, root.height - 140) : root.abierta && Theme.liquid ? 110 : Theme.capsuleHeight
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height - Theme.capsuleBottom - height
+        width: quiereAncho
+        height: quiereAlto
+        radius: Math.min(Theme.capsuleHeight / 2, height / 2)
+        color: Qt.tint(Theme.isLight ? Qt.rgba(1, 1, 1, 0.94) : Qt.tint(Theme.ground, Qt.rgba(1, 1, 1, 0.045)),
+                       Qt.rgba(root.tint.r, root.tint.g, root.tint.b, Theme.isGrafito ? 0.03 : 0.12))
+        border.width: 1
+        border.color: Theme.glassBorder
+        clip: true
+
+        Behavior on width { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.4 } }
+        Behavior on height { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.4 } }
+
+        HoverHandler {
+            id: encima
+            onHoveredChanged: if (!hovered) root.espera = false
+        }
+        // Pulsar fuera de los botones abre «Sonando» (o la cierra), y el clic no llega a lo de debajo.
+        TapHandler {
+            acceptedButtons: Qt.LeftButton
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: if (Player.title !== "" && !root.cola) root.expandRequested()
+        }
+        // Clic derecho: el menú de lo que suena.
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: punto => { if (!root.cola) cuerpo.Window.window.openPlayingMenu(punto.scenePosition) }
+        }
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.NoButton
+            onWheel: wheel => wheel.accepted = true
+        }
+
+        // «Líquida»: el relleno. El frente se mece mientras suena; en pausa, quieto.
+        Loader {
+            anchors.fill: parent
+            anchors.margins: 1
+            active: Theme.liquid
+            sourceComponent: ShaderEffect {
+                id: agua
+                property real ancho: width
+                property real alto: height
+                property real radio: Math.max(0, cuerpo.radius - 1)
+                property real avance: Player.duration > 0 ? Math.min(1, Player.position / Player.duration) : 0
+                property real tiempo: 0
+                property real oleaje: Player.playing && !Theme.reducedMotion ? 1 : 0
+                property color color1: Theme.isGrafito ? Theme.controlActive : Theme.glow(root.tint)
+                property color color2: Qt.darker(color1, 1.5)
+                Behavior on oleaje { NumberAnimation { duration: Theme.animSheet * 2 } }
+                fragmentShader: "qrc:/qt/qml/app/musicplayer/shaders/liquida.frag.qsb"
+                Timer {
+                    // 12 Hz: el oleaje es lento y cada paso repinta la ventana.
+                    interval: 80
+                    repeat: true
+                    running: root.visible && agua.oleaje > 0.01
+                    onTriggered: agua.tiempo += 0.08
+                }
+            }
+        }
+
+        // ---- Cola, creciendo hacia arriba ----
+        Loader {
+            id: colaLoader
+            x: 14
+            y: 14
+            width: parent.width - 28
+            height: Math.max(0, cuerpo.height - Theme.capsuleHeight - (Theme.liquid ? 42 : 0) - 14)
+            active: root.cola || opacity > 0.01
+            opacity: root.cola ? 1 : 0
+            visible: height > 40
+            Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+            sourceComponent: QueueList { followTop: false }
+        }
+
+        // ---- Buscar un punto en «Líquida» (abierta) ----
+        Item {
+            id: busca
+            x: 26
+            width: parent.width - 52
+            height: 34
+            y: cuerpo.height - Theme.capsuleHeight - height
+            opacity: Theme.liquid && root.abierta && !root.avisando ? 1 : 0
+            visible: opacity > 0.01
+            Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+            Cifras { anchors.verticalCenter: parent.verticalCenter; text: Theme.mmss(Player.position); color: Theme.text }
+            Cifras { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: Theme.mmss(Player.duration); color: Theme.text }
+            MouseArea {
+                id: zonaBusca
+                x: -busca.x
+                width: cuerpo.width
+                height: parent.height
+                enabled: Player.duration > 0 && Theme.liquid && root.abierta
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: Qt.PointingHandCursor
+                readonly property real u: Math.max(0, Math.min(0.999, mouseX / Math.max(1, width)))
+                onPressed: Player.seek(u * Player.duration)
+                onPositionChanged: if (pressed) Player.seek(u * Player.duration)
+            }
+        }
+
+        // ---- Fila de siempre ----
+        Item {
+            id: fila
+            x: 8
+            width: parent.width - 16
+            height: 52
+            y: cuerpo.height - height - 8
+            opacity: root.avisando ? 0 : 1
+            visible: opacity > 0.01
+            Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+
+            CaratulaGiro {
+                id: disco
+                width: 52
+                height: 52
+                radius: height / 2
+                thumb: Player.thumb
+                sentido: root.sentido
+                quieta: root.esperaCaratula
+                opacity: root.sonando || root.esperaCaratula ? 0 : 1
+                visible: Player.title !== ""
+                // El sitio de la carátula se pliega con «Sonando» abierta.
+                property real hueco: Player.title === "" || root.sonando ? 0 : 1
+                Behavior on hueco { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.004 } }
+            }
+
+            Column {
+                id: textos
+                anchors.left: parent.left
+                anchors.leftMargin: 10 + 54 * disco.hueco
+                anchors.right: botones.left
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 1
+
+                TextoVivo {
+                    width: parent.width
+                    text: Player.title !== "" ? Player.title : Theme.t("Nada sonando")
+                    weight: Font.DemiBold
+                    sentido: root.sentido
+                }
+                TextoVivo {
+                    width: parent.width
+                    text: Player.error !== "" ? Player.error : Player.loading ? Theme.t("Cargando…")
+                        : root.verso !== "" ? root.verso : Player.artist
+                    color: Player.error !== "" ? Theme.error : Theme.textMuted
+                    pixelSize: Theme.fontSmall
+                    sentido: root.sentido
+                }
+            }
+
+            HoverHandler { enabled: Player.title !== ""; cursorShape: Qt.PointingHandCursor }
+
+            Row {
+                id: botones
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+
+                // Lo que solo sale con la cápsula abierta.
+                component Plegable: Item {
+                    property real ancho: Theme.hit
+                    property bool cabe: true
+                    default property alias contenido: dentro.data
+                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    height: Theme.hit
+                    width: root.abierta && cabe ? ancho : 0
+                    opacity: root.abierta && cabe ? 1 : 0
+                    visible: width > 1
+                    clip: true
+                    Behavior on width { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.4 } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+                    Item { id: dentro; width: parent.ancho; height: parent.height }
+                }
+
+                Plegable {
+                    cabe: Catalog.currentVideoId !== ""
+                    clip: false
+                    IconButton {
+                        id: corazon
+                        property real late: 1
+                        // Destello: nueve rayas del prisma, una sola vez.
+                        property real chispa: 1
+                        icon: Theme.iconHeart
+                        filled: gustar.liked
+                        foreground: gustar.liked ? (Theme.prismOn ? Theme.prismHeart : Theme.accent) : Theme.textMuted
+                        label: gustar.liked ? Theme.t("Quitar «Me gusta»") : Theme.t("Me gusta")
+                        transform: Scale { origin.x: 22; origin.y: 22; xScale: corazon.late; yScale: corazon.late }
+                        onClicked: {
+                            const dar = !gustar.liked
+                            gustar.like()
+                            if (dar && !Theme.reducedMotion)
+                                fiesta.restart()
+                        }
+                        ParallelAnimation {
+                            id: fiesta
+                            SequentialAnimation {
+                                PropertyAction { target: corazon; property: "late"; value: 0.6 }
+                                SpringAnimation { target: corazon; property: "late"; to: 1; spring: 5; damping: 0.16; epsilon: 0.005 }
+                            }
+                            NumberAnimation { target: corazon; property: "chispa"; from: 0; to: 1; duration: 520; easing.type: Easing.OutCubic }
+                        }
+                        Repeater {
+                            model: corazon.chispa < 1 ? 9 : 0
+                            Rectangle {
+                                required property int index
+                                x: 21
+                                y: 17
+                                width: 3
+                                height: 9
+                                radius: width / 2
+                                color: Theme.prismAt(index / 8)
+                                opacity: corazon.chispa < 0.35 ? corazon.chispa / 0.35 : (1 - corazon.chispa) / 0.65
+                                transform: [Translate { y: -7 - 16 * corazon.chispa }, Rotation { origin.x: 1.5; origin.y: 4.5; angle: index * 40 }]
+                            }
+                        }
+                    }
+                }
+                Plegable {
+                    IconButton { icon: Theme.iconPrevious; filled: true; iconSize: 18; label: Theme.t("Anterior"); onClicked: Player.previous() }
+                }
+                BotonPlay {
+                    anchors.verticalCenter: parent.verticalCenter
+                    onClicked: Player.toggle()
+                }
+                IconButton {
+                    id: botonSiguiente
+                    readonly property bool hovered: sobreSiguiente.hovered
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: Theme.iconNext
+                    filled: true
+                    iconSize: 18
+                    label: Theme.t("Siguiente")
+                    onClicked: Player.next()
+                    HoverHandler { id: sobreSiguiente }
+                }
+                Plegable {
+                    ancho: 98
+                    cabe: !Theme.liquid && Player.duration > 0
+                    Cifras {
+                        anchors.centerIn: parent
+                        text: Theme.mmss(Player.position) + " / " + Theme.mmss(Player.duration)
+                    }
+                }
+                Plegable {
+                    IconButton {
+                        icon: Player.repetirUna ? Theme.iconRepeatOne : Theme.iconRepeat
+                        iconSize: 18
+                        foreground: Player.repetir || Player.repetirUna ? Theme.accent : Theme.textMuted
+                        label: Player.repetirUna ? Theme.t("Repetir esta canción (pulsa para desactivar)")
+                             : Player.repetir ? Theme.t("Repetir la cola (pulsa para repetir solo esta canción)")
+                             : Theme.t("Repetir")
+                        onClicked: Player.cycleRepeat()
+                    }
+                }
+                Plegable {
+                    IconButton {
+                        readonly property bool usable: Player.index + 2 < Catalog.queue.length
+                        icon: Theme.iconShuffle
+                        iconSize: 18
+                        opacity: usable ? 1 : 0.4
+                        foreground: Theme.textMuted
+                        label: Theme.t("Barajar lo que queda de la cola")
+                        onClicked: if (usable) Player.shuffleQueue()
+                    }
+                }
+                Plegable {
+                    IconButton { icon: Theme.iconQueue; solid: root.cola || root.sonando && root.colaVista; label: Theme.t("Cola"); onClicked: root.sonando ? root.colaRequested() : root.cola = !root.cola }
+                }
+                Plegable {
+                    IconButton { icon: Theme.iconLyrics; solid: root.lyricsOn && !(root.sonando && root.colaVista); label: Theme.t("Panel de letra y cola"); onClicked: root.lyricsToggled() }
+                }
+                Plegable {
+                    IconButton { icon: Theme.iconMini; label: Theme.t("Mini reproductor"); onClicked: root.miniRequested() }
+                }
+                Plegable {
+                    ancho: 104
+                    clip: false
+                    VolumenElastico {
+                        id: volumen
+                        x: 2
+                        onMoved: value => Player.changeVolume(value * 100)
+                    }
+                }
+            }
+        }
+
+        // ---- Aviso ----
+        Row {
+            anchors.centerIn: parent
+            spacing: 12
+            opacity: root.avisando ? 1 : 0
+            visible: opacity > 0.01
+            Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                path: Theme.iconCheck
+                color: Theme.text
+            }
+            Text {
+                id: textoAviso
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.aviso
+                color: Theme.text
+                font.pixelSize: Theme.fontBase
+                font.weight: Font.DemiBold
+                width: Math.min(implicitWidth, cuerpo.width - 74)
+                elide: Text.ElideRight
+            }
+        }
+    }
+
+    BurbujaTiempo {
+        readonly property bool volumenVisto: volumen.pressed
+        texto: volumenVisto ? Math.round(Player.volume) + " %" : ""
+        visto: volumenVisto || (Theme.liquid && root.abierta && (zonaBusca.containsMouse || zonaBusca.pressed))
+        segundos: zonaBusca.u * Player.duration
+        centro: volumenVisto ? volumen.mapToItem(root, volumen.width * volumen.value, 0).x : cuerpo.x + zonaBusca.mouseX
+        base: volumenVisto ? cuerpo.y + cuerpo.height - Theme.capsuleHeight + 4 : cuerpo.y - 6
+    }
+}

@@ -4,7 +4,7 @@ titulo: Catálogo de YouTube Music
 resumen: Secciones (Inicio, Explorar, Álbumes, Playlists, Me gusta, Historial), búsqueda, detalle abierto y categorías de playlists, pedidos a InnerTube (Explorar, a ListenBrainz si se elige) y publicados como JSON.
 archivos: [src/ytm.rs, src/library.rs, src/listenbrainz.rs, qml/Catalog.qml, qml/CategoryBar.qml]
 opciones: [categoria, categorias, explorarFuente]
-adr: [ADR-04, ADR-06, ADR-09, ADR-19, ADR-20, ADR-22]
+adr: [ADR-04, ADR-06, ADR-09, ADR-19, ADR-20, ADR-22, ADR-34]
 ---
 
 # Catálogo de YouTube Music
@@ -187,7 +187,6 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 - **La usan:** casi todas: [vistas](vistas.md), [detalle](detalle.md), [ventana](ventana.md),
   [reproduccion](reproduccion.md), [letra](letra.md), [historial](historial.md) (`ytm::tracking_urls`),
   [resolucion](resolucion.md) (`ytm::playability`).
-
 ## Estado actual
 
 - **Última verificación:** 2026-12-04, Hito 1 (`feature/hito-1-paridad-diaria`): guardar/quitar álbumes en la biblioteca (`ytm::save_album`, `ytm::remove_album`, `Library.saveAlbum`), «Me gusta» y guardado de álbum en `ContextMenu.qml` / `Catalog.qml`, `ytm::Track.album`, detección de sesión caducada en `ytm::post_client`, ruta local Windows en `set_playlist_cover`, y Explorar sin cuenta ListenBrainz con «Álbumes más escuchados» (`--probe explore`, 14 álbumes + 30 canciones) y «Según tus «Me gusta»» con sesión ([historial](../history/verificacion/catalogo.md)).

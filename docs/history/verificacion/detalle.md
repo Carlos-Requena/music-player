@@ -5,6 +5,16 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-23 · Canciones en lista (ADR-33)
+
+- **Cambio:** `PistaFila`, `listTracks`, `portadaThumb` y opción `cancionesDetalle`; `fichasAlbum` y
+  `fichasPlaylist` cuentan solo con «Fichas».
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (109/109), `python3 scripts/docs.py check`
+  y capturas `--shot` revisadas a ojo, con `HOME` aislado, `MUSICPLAYER_SILENT=1`, sin sesión y el
+  ratón simulado (`MUSICPLAYER_DEBUG_CLICK`).
+- **Sin verificar:** una playlist propia con sesión (se probó con «Relacionado», que usa la misma lista); el
+  teclado de verdad; ventana estrecha; Linux y Windows.
+
 ## 2026-12-04 · Hito 2: estilo visual «Píldoras» en detalle de álbumes y playlists
 
 - **Cambio:** `qml/DetailView.qml` separa `pillTracks` de `focalAlbum` y permite elegir `pildoras`

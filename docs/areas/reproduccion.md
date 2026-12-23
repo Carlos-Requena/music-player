@@ -2,9 +2,9 @@
 area: reproduccion
 titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
-archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml]
-opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30]
+archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml]
+opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34]
 ---
 
 # Reproducción y cola
@@ -110,7 +110,20 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 
 ## Interfaz
 
-- `PlayerBar.qml`: barra flotante en uno de **tres estilos** (opción `barra`, leída en
+- `Capsula.qml` (opción `reproductor`, `Theme.player`; [ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): una píldora centrada abajo.
+  - **En reposo**, carátula redonda, título, artista y reproducir. Mientras suena, el artista deja su
+    sitio al verso que se canta. **Al acercar el ratón** salen «Me gusta», anterior, tiempo, repetir,
+    aleatorio, cola, letra, mini y volumen. Pulsarla fuera de los botones abre o cierra «Sonando».
+  - **Horizonte** (por defecto): el progreso es una línea en el borde de la ventana. Con el ratón
+    cerca se levanta la silueta de lo ya oído (el nivel que mide mpv, `Player.nivel`; lo que falta
+    sale plano) y una burbuja con el tiempo y el verso de ese punto. Pulsar o arrastrar salta ahí.
+  - **Líquida**: el progreso llena la cápsula (`shaders/liquida.frag`), que ondea mientras suena; al
+    abrirse aparece encima una franja para buscar. En «Sonando» no se agranda sola.
+  - **La cola** crece desde ella (`cola`, Esc la cierra); dentro de «Sonando» el botón abre la pestaña
+    Cola. **La siguiente** asoma por detrás en los últimos 12 s o al señalar el botón. Los **avisos
+    breves** salen dentro (`avisar`); los errores y los largos, en `ToastStack`.
+  - Al barajar, las filas de la cola caen en su sitio nuevo (`Player.barajada`).
+- `PlayerBar.qml`: con `reproductor` en «Barra», barra flotante en uno de **tres estilos** (opción `barra`, leída en
   `Theme.barStyle`; diseños del propietario):
   - **Islas** (por defecto): tres islas de vidrio sueltas: lo que suena (carátula redonda,
     concéntrica con su píldora, la única carátula que no sigue la opción `esquinas`; título,
@@ -160,6 +173,8 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Situación | Medida | Fecha y máquina |
 |---|---|---|
 | Proceso mpv en reposo / reproduciendo | 20 MB / ~75 MB | 2026-11-13, M4 Pro |
+| Inicio sonando, con letra en japonés, 1440×900 Retina: Horizonte / Líquida / Barra | 347 / 348 / 346 MB; 0,81 / 1,60 / 0,25 s de CPU en 20 s | 2026-12-23, M4 Pro, release |
+| Lo mismo en pausa (Horizonte) | 238 MB; 0,06 s de CPU en 20 s | 2026-12-23, M4 Pro, release |
 | mpv reproduciendo (`--ao=null`), sin efectos / con 8 bandas y +6 dB | 232 / 231 MB; CPU 0,67 / 0,84 s en ~17 s sonando | 2026-11-18, M4 Pro, release, canciones distintas |
 
 ## Archivos
@@ -172,6 +187,13 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | `src/signals.cpp` | SIGTERM, SIGINT y SIGHUP cierran la app de forma ordenada (y con ella, mpv); en Windows, nada |
 | `qml/PlayerBar.qml` | Barra de reproducción en tres estilos (Islas, Clásica, Compacta) |
 | `qml/QueueList.qml` | Lista de la cola, con arrastrar para reordenar |
+| `qml/Capsula.qml` | Cápsula: reposo, abierta, cola, avisos y la siguiente |
+| `qml/Horizonte.qml` | Progreso en el borde de la ventana, con silueta |
+| `qml/BotonPlay.qml` | Reproducir que se transforma en pausa |
+| `qml/VolumenElastico.qml` | Volumen que se estira |
+| `qml/BurbujaTiempo.qml` | Tiempo y verso al buscar un punto |
+| `qml/MeGusta.qml` | Estado y petición de «Me gusta», compartidos por la barra y la cápsula |
+| `shaders/liquida.frag` | Relleno de la Líquida (+ `.qsb`); se compila con `scripts/shaders.sh` |
 
 ### Dónde está cada cosa
 
@@ -198,9 +220,13 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Cerrar mpv al salir | [`Drop for Mpv`](../../src/audio.rs) |
 | Señales de terminar → salir de Qt | [`musicplayer_handle_signals`](../../src/signals.cpp) |
 | Arrastrar en la cola | [`startDrag`](../../qml/QueueList.qml) |
+| Forma del reproductor y si es cápsula | [`player`](../../qml/Theme.qml), [`capsule`](../../qml/Theme.qml) |
+| Cápsula abierta, avisos y siguiente | [`abierta`](../../qml/Capsula.qml), [`avisar`](../../qml/Capsula.qml), [`siguiente`](../../qml/Capsula.qml) |
+| Silueta de lo oído | [`niveles`](../../qml/Horizonte.qml) |
 
 ## Dependencias
 
+- **[descargas](descargas.md)** (`descargas::letra`, `miniatura_publica`): la letra guardada y la miniatura para los plugins.
 - **[resolucion](resolucion.md)** (`resolver::*`): URL de cada pista, precarga. Léela si tocas cómo
   se carga una pista.
 - **[catalogo](catalogo.md)** (`ytm::queue`, `ytm::playlist_tracks`): colas y canciones.
@@ -216,10 +242,9 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   prismáticos de la barra (progreso, volumen, «Me gusta», saludo al cambiar de canción).
 - **La usan:** [ventana](ventana.md), [vistas](vistas.md), [detalle](detalle.md),
   [letra](letra.md), [catalogo](catalogo.md).
-
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, recuperación automática de `mpv` tras cierre inesperado (`audio::Event::Exited`, `Mpv::alive`, `mpv_generation` y reintento en `start_stream`), `PlayerRust::drop` para guardar la escucha al salir, `album` en `publish_media` y `announce`, y URL `file:///` vía `animada::file_url`; `--autoplay` con `MUSICPLAYER_SILENT=1` (`arranque de pista: 471 ms`, `sonando true`, sin `error`) y captura revisada ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-23, cápsula con Horizonte y Líquida, cola que crece, avisos dentro y barajar a la vista; `--play` con `sonando true` y sin `error`, capturas y medidas ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin

@@ -5,6 +5,16 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-23 · Vuelos, paleta y «Sonando» en su sitio (ADR-33)
+
+- **Cambio:** `Viaje`, `Paleta`, `Main.despega`/`avisa`, `NowPlayingView` con `enSitio` y `thumbVista`, y
+  los clics simulados por `qt_handleMouseEvent` (`src/window.cpp`).
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (109/109), `python3 scripts/docs.py check`
+  y capturas `--shot` revisadas a ojo, con `HOME` aislado, `MUSICPLAYER_SILENT=1`, sin sesión y el
+  ratón simulado (`MUSICPLAYER_DEBUG_CLICK`).
+- **Sin verificar:** la fluidez de los vuelos con un ratón de verdad; arrastrar «Sonando» hacia abajo con la
+  cápsula; Zen, el mini y la carátula animada con ella; ventana a 1120×720; Linux y Windows.
+
 ## 2026-12-04 · Hito 1: carátula animada en Windows y acciones del menú contextual
 
 - **Cambio:** `animada::file_url` genera URLs `file:///` válidas en Windows y codifica `%`, espacios, `#` y `?` (usada también en `src/settings.rs` para carpetas de skins/mascotas/decorados); `src/animada.rs` borra el destino previo antes de `fs::rename`; `scripts/crear-instalador-windows.ps1` incluye `ffmpeg.exe`, `ffprobe.exe` y garantiza `plugins\multimedia` por defecto. `ContextMenu.qml` añade «Me gusta» / «Quitar «Me gusta»» y «Guardar álbum en biblioteca» / «Quitar de tu biblioteca».

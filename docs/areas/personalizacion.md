@@ -2,9 +2,9 @@
 area: personalizacion
 titulo: Opciones, skins y aspecto
 resumen: Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente.
-archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json, skins/papel.json]
-opciones: [idioma, ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma]
-adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31]
+archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json, skins/papel.json, qml/Tintes.qml]
+opciones: [idioma, ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma, inclinacion]
+adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31, ADR-33]
 ---
 
 # Opciones, skins y aspecto
@@ -19,6 +19,9 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   Los diccionarios `i18n/en.json` e `i18n/ja.json` van incrustados en `src/i18n.rs` (coste cero en
   español). `AppSettings.traducciones(idioma)` entrega el JSON a `Theme.qml` (`Theme.lang`,
   `Theme.t`, `Theme.tf`) y `i18n::t`/`i18n::tf` traducen los avisos de Rust.
+- **Vista inclinada** (`inclinacion`, [ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): cuánto se dobla hacia el ratón lo que responde a él:
+  **Muy suave** (por defecto), **Suave**, **Marcada** o **No** (`Theme.bend`). Los focos del ambiente
+  también se desplazan un poco, cada uno a su distancia («Capas»).
 - **Skins (oscuras y claras)**: Vidrio, Medianoche, Grafito, Neón y **Papel** (clara editorial)
   incluidas, más las del usuario en `<config>/musicplayer/skins/` (archivo JSON o carpeta con imagen
   de fondo). `Theme.isLight` detecta automáticamente si `fondo` es claro y adapta el modo ambiente
@@ -225,6 +228,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | `shaders/fluido.frag` (+ `.qsb`) | Sombreador del fondo «Fluido»; se compila con `scripts/shaders.sh` |
 | `shaders/arte.frag` (+ `.qsb`) | Recorte por luz y fundido de bordes del decorado |
 | `skins/*.json` | Las cinco skins incluidas (cuatro oscuras y Papel clara) |
+| `qml/Tintes.qml` | Colores de carátula para QML: los guardados y la cola de los que faltan por medir |
 
 ### Dónde está cada cosa
 
@@ -253,6 +257,8 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | Imágenes por zona de un decorado | [`zone_images`](../../src/settings.rs) |
 | Pieza del decorado | [`Decorado`](../../qml/Decorado.qml), [`arte.frag`](../../shaders/arte.frag) |
 | Colores y degradado del prisma | [`prismColors`](../../qml/Theme.qml), [`prismGradient`](../../qml/Theme.qml), [`prismOn`](../../qml/Theme.qml) |
+| Vista inclinada y su matriz | [`bend`](../../qml/Theme.qml), [`plane`](../../qml/Theme.qml) |
+| Color conocido de una carátula | [`de`](../../qml/Tintes.qml), [`pide`](../../qml/Tintes.qml) |
 
 ## Dependencias
 
@@ -273,7 +279,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, skins claras (`Theme.isLight`, tokens `scrim`/`well`/`placeholder`/`shadow`, adaptación de `Ambient.qml` y skin integrada `skins/papel.json`), bloque «Acerca de» en Opciones › Cuenta (`diagnostico`, `comprobar_actualizacion`) y versión `1.0.0`; compilación release con `-D warnings`, pruebas unitarias y smoke test QML offscreen en verde, y capturas de «Papel» (`Inicio`, `Mesa de luz`, `Opciones`) y «Acerca de» revisadas a ojo ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-23, opciones `reproductor` e `inclinacion`, tintes compartidos (`Tintes`) y skin Papel con la cápsula; capturas de Opciones y de Inicio ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta`,
   `preferencias_antiguas_sin_decorado` y `compara_versiones_semver_y_skin_clara_papel` en `cargo test`;
   capturas con `--settings-cat` y `--set-skin`; `--set clave valor` cambia una opción en marcha y la

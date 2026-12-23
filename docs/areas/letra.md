@@ -4,7 +4,7 @@ titulo: Letra sincronizada
 resumen: Letra de LRCLIB, NetEase y Kugou, a elegir, palabra a palabra con los tiempos reales de cada sílaba, al estilo Better Lyrics, con tres calidades y retraso ajustable por canción.
 archivos: [src/lyrics.rs, qml/LyricsView.qml, qml/LyricsTiming.qml]
 opciones: [letraOrigen, letraTraduccion, letraSinTiempos, letraCalidad, letraTamano, letraFuente, letraPeso, letraAlineacion, letraAnimada, retraso:*, origen:*]
-adr: [ADR-13, ADR-18, ADR-26, ADR-29, ADR-31]
+adr: [ADR-13, ADR-18, ADR-26, ADR-29, ADR-31, ADR-33]
 ---
 
 # Letra sincronizada

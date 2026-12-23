@@ -136,7 +136,7 @@ Cada archivo de `src/`, `qml/`, `skins/` y `login/src/` pertenece a **una sola**
 
 - **Nunca borres ni sobrescribas** `<config>/musicplayer/` (`settings.json`, `cookies.txt`,
   `account.json`, `plugins.json`, sus skins y mascotas), `<datos>/musicplayer/historia/` (su
-  historia de escuchas) ni `<caché>/musicplayer/`. Las pruebas
+  historia de escuchas), `<datos>/musicplayer/descargas/` (sus canciones descargadas) ni `<caché>/musicplayer/`. Las pruebas
   van con `HOME=/ruta/temporal` ([runbooks/verificar-interfaz.md](runbooks/verificar-interfaz.md#aislar-las-pruebas)).
 - **Nunca importes las cookies del navegador del propietario** en una prueba. El camino con
   sesión se prueba con un `cookies.txt` falso ([runbooks/probar-sesion.md](runbooks/probar-sesion.md)).
@@ -231,6 +231,16 @@ añadas más casos, y actualiza la lista.
 
 - **Sustituir a Pear Desktop y a la pestaña de Chrome**: lo que no consuma menos que ellos no vale
   ([ARCHITECTURE, memoria](ARCHITECTURE.md#memoria-y-arranque)).
+- **Interfaz «Vuelo»** ([ADR-33](decisions/ADR-33-interfaz-vuelo.md)): cápsula con **Horizonte** (por
+  defecto) o **Líquida** (que no se agranda en «Sonando»), y la barra anterior como opción; «vida» es
+  responder al ratón, no moverse solo ni latir; vista doblada **muy suave** y listas de canciones casi
+  fijas; Inicio con protagonista, Explorar en mosaico, canciones en lista de dos columnas, búsqueda en
+  paleta y Río con carátulas en las crestas, del color real de cada carátula, fundido y sin cortes
+  en los días vacíos. Elegir una canción no abre «Sonando». **La TV conserva
+  su diseño** ([ventana](areas/ventana.md), [reproduccion](areas/reproduccion.md)).
+- **Descargas** ([ADR-34](decisions/ADR-34-descargas-en-el-equipo.md)): canciones, álbumes y playlists
+  guardados en el equipo (audio, carátula y letra) por si los retiran o no hay conexión, con un efecto
+  propio sobre la carátula: Tinta (por defecto), Surco o Revelado ([descargas](areas/descargas.md)).
 - **Clic y que suene**: el arranque de una pista no espera a nada que no sea el audio (historial,
   plugins y precarga van aparte) ([resolucion](areas/resolucion.md)).
 - **Ventana de vidrio con la navegación superior**; el panel de letra y cola, oculto al arrancar,

@@ -4,7 +4,7 @@ titulo: Resolución del audio y arranque instantáneo
 resumen: Obtiene la URL de audio de cada pista (vía rápida, yt-dlp residente o yt-dlp) con caché y precarga, para que suene en décimas de segundo.
 archivos: [src/stream.rs, src/resolver.rs, src/daemon.rs, src/ytdlp_daemon.py]
 opciones: [calidad, ytdlp]
-adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25, ADR-30]
+adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25, ADR-30, ADR-34]
 ---
 
 # Resolución del audio y arranque instantáneo
@@ -22,6 +22,8 @@ La pieza que hace que una pista suene al hacer clic. Lo que pasa después (mpv, 
 
 ## Reglas y decisiones
 
+- **Lo descargado, antes que nada** ([ADR-34](../decisions/ADR-34-descargas-en-el-equipo.md)): `cached`
+  da la ruta del archivo guardado ([descargas](descargas.md)); no se pide ni se precarga su URL.
 - **Vía rápida primero, yt-dlp de respaldo**
   ([ADR-03](../decisions/ADR-03-via-rapida-y-yt-dlp-de-respaldo.md)): `/player` con el cliente de
   visionOS, que da URLs directas sin descifrado ni tokens. **Necesita «visitor data»**; sin él,
@@ -129,13 +131,13 @@ La vía rápida sirve unas 9 de cada 10 pistas.
 
 ## Dependencias
 
+- **[descargas](descargas.md)** (`descargas::archivo`): la ruta de una canción guardada.
 - **[sesion](sesion.md)** (`account::cookies_copy`, `account::with_session`): cookies para yt-dlp
   y la vía con cuenta.
 - **[reproduccion](reproduccion.md)** (`audio::which`): encontrar `yt-dlp` en el `PATH` ampliado.
 - **[catalogo](catalogo.md)** (`ytm::http`): el cliente HTTP común para la vía rápida.
 - **La usan:** [reproduccion](reproduccion.md) (todas las cargas y precargas),
   [personalizacion](personalizacion.md) (las opciones `calidad` y `ytdlp`).
-
 ## Estado actual
 
 - **Última verificación:** 2026-12-04, avisos accionables para sesión caducada y errores de `yt-dlp` (`resolver::user_error`, con prueba unitaria); residente con el Python de la app de macOS para distribuir (`--probe resolve`, sin sesión) ([historial](../history/verificacion/resolucion.md)).

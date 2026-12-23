@@ -36,6 +36,16 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   AppSettings.opcion("clic") }` no se volvía a evaluar y las opciones solo se aplicaban al
   reiniciar. La dependencia tiene que ser un valor usado: `AppSettings.opcion("clic",
   AppSettings.revision)`. Se ve en el C++ generado (`target/release/build/musicplayer-*/out/qmlcachegen/`).
+- **Texto borroso dentro de una `Matrix4x4` propia:** si la fila de z es todo ceros el determinante es
+  0, y Qt lo usa para la nitidez de las letras. Deja un 1 en z (`Theme.plane`).
+- **Texto en japonés o chino que cambia a menudo** (el verso en la cápsula): la caché de glifos crece
+  ~70 MB. Con `renderType: Text.CurveRendering` se queda en ~14 (`TextoVivo`).
+- **Una propiedad llamada `top`, `left`, `x`… en un `Item`** choca con las suyas y el componente no
+  carga («Cannot override FINAL property»): la app se queda sin ventana y sin salir. `cargo build` no
+  avisa; se ve en la terminal al lanzarla.
+- **Clics simulados que se queda un `DragHandler`:** un `QMouseEvent` mandado con `sendEvent` no lleva
+  punto de pulsación (queda en 0, 0) y el arrastre cree que se ha movido. `src/window.cpp` usa
+  `qt_handleMouseEvent`, como QTest.
 - **La rueda del ratón apenas mueve una lista en Windows y Linux:** Qt convierte cada muesca
   (`angleDelta` 120, sin `pixelDelta`) en un empujón corto. Se baja a mano un número de píxeles
   por muesca con `WheelScroll`; el trackpad y macOS traen `pixelDelta` y se dejan a la vista.

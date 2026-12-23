@@ -394,7 +394,10 @@ def load_adrs() -> dict[str, dict]:
         fm["num"] = int(m.group(1))
         adrs[ref] = fm
     nums = sorted(a["num"] for a in adrs.values())
-    if nums != list(range(1, len(nums) + 1)):
+    # Números cogidos por una ADR de otra rama sin unir: quítalos de aquí al unirla.
+    reservados = {32}  # ADR-32, la versión de TV (`feature/webos`)
+    esperados = [n for n in range(1, max(nums, default=0) + 1) if n in nums or n not in reservados]
+    if nums != esperados:
         error(ADRS, f"la numeración de las ADR tiene huecos o repetidos: {nums}")
     return adrs
 

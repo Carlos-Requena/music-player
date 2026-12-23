@@ -20,6 +20,12 @@ Item {
 
     signal picked(string id)
 
+    // El botón de la pestaña `id`, o null.
+    function boton(id) {
+        const at = tabs.findIndex(t => t.id === id)
+        return at >= 0 ? repeater.itemAt(at) : null
+    }
+
     readonly property int pad: well ? 4 : 0
     readonly property int activeIndex: {
         for (let i = 0; i < tabs.length; ++i)
@@ -64,18 +70,26 @@ Item {
             }
         }
 
-        x: hasTarget ? row.x + root.activeItem.x : 0
+        // Elástica (ADR-33): el borde que va por delante llega antes y el otro se queda atrás; la
+        // píldora se estira al salir y se recoge al llegar.
+        readonly property real quiereIzq: hasTarget ? row.x + root.activeItem.x : 0
+        readonly property real quiereDer: hasTarget ? quiereIzq + root.activeItem.width : 0
+        property bool aDerecha: true
+        onQuiereIzqChanged: aDerecha = quiereIzq > izq
+        property real izq: quiereIzq
+        property real der: quiereDer
+        x: izq
         y: hasTarget ? row.y + root.activeItem.y : 0
-        width: hasTarget ? root.activeItem.width : 0
+        width: Math.max(0, der - izq)
         height: hasTarget ? root.activeItem.height : 0
         radius: root.navigate ? height / 2 : Math.max(0, Theme.radiusM - 4)
         color: root.navigate ? Theme.text : Theme.controlActive
         opacity: hasTarget ? 1 : 0
         visible: opacity > 0
 
-        Behavior on x { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
+        Behavior on izq { enabled: indicator.animate; NumberAnimation { duration: indicator.aDerecha ? Theme.animSheet : Theme.animNormal; easing.type: indicator.aDerecha ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.9 } }
+        Behavior on der { enabled: indicator.animate; NumberAnimation { duration: indicator.aDerecha ? Theme.animNormal : Theme.animSheet; easing.type: indicator.aDerecha ? Easing.OutCubic : Easing.OutBack; easing.overshoot: 0.9 } }
         Behavior on y { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
-        Behavior on width { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
         Behavior on height { enabled: indicator.animate; NumberAnimation { duration: Theme.animNormal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve } }
         Behavior on opacity { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.animFast } }
 

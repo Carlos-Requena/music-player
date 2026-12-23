@@ -4,7 +4,7 @@ titulo: Mascotas
 resumen: Una imagen que cambia de pose según lo que pasa en el reproductor, reacciona unos segundos a lo que haces (pincharla, pasar canción, guardar en una playlist) y puede dar «Me gusta»; carpetas del usuario con PNG por pose.
 archivos: [qml/Mascot.qml]
 opciones: [mascotaContenido]
-adr: [ADR-26]
+adr: [ADR-26, ADR-33]
 ---
 
 # Mascotas
@@ -28,6 +28,8 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
 - **En Opciones** se muda a la esquina inferior izquierda del panel, bajo las categorías, y vuelve a
   la barra al cerrarlas (`Main.qml`, `mascotLoader`). Es la misma instancia: no pierde lo que
   estaba haciendo.
+- **Con la cápsula** ([ADR-33](../decisions/ADR-33-interfaz-vuelo.md)) está de pie a su izquierda, más pequeña (`factor`); mira hacia el lado en
+  que está el ratón (`mira`) y da un saltito con cada clic en una carátula (`salta`).
 - **No tapa el contenido** (opción `mascotaContenido`, Opciones › Apariencia): con **Se aparta**
   (por defecto) se agacha tras la barra en cuanto el ratón entra en su sitio y solo asoma la
   cabeza (un tercio de su alto, 44 px como mínimo), que se sigue pudiendo pinchar; se levanta
@@ -85,6 +87,7 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
 | Aviso al navegar | [`browsed`](../../qml/Mascot.qml) |
 | Ruta de cada imagen | [`mascotImage`](../../qml/Theme.qml) |
 | Sitio en la barra y en Opciones, y recorte | [`mascotLoader`](../../qml/Main.qml), [`mascotLayer`](../../qml/Main.qml) |
+| Mirada y saltito con la cápsula | [`mira`](../../qml/Mascot.qml), [`salta`](../../qml/Mascot.qml) |
 
 ## Dependencias
 
@@ -97,7 +100,7 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, la mascota se agacha tras la barra para no tapar el contenido (`mascotaContenido`) ([historial](../history/verificacion/mascotas.md)).
+- **Última verificación:** 2026-12-23, a la izquierda de la cápsula, mirando hacia el ratón; capturas ([historial](../history/verificacion/mascotas.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el «Me gusta» de verdad (con sesión y música sonando), la reacción a
   «Guardar en una playlist», pinchar la cabeza agachada con un ratón real, la animación de bajar y

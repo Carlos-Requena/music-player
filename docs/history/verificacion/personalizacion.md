@@ -5,6 +5,16 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-23 · Opciones de «Vuelo» y tintes compartidos (ADR-33)
+
+- **Cambio:** filas `reproductor`, `inclinacion`, `cancionesDetalle` e `inicioProtagonista`; `barra` y las
+  fichas pasan a «Avanzado»; `Tintes.qml`; traducciones al inglés y al japonés.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (109/109), `python3 scripts/docs.py check`
+  y capturas `--shot` revisadas a ojo, con `HOME` aislado, `MUSICPLAYER_SILENT=1`, sin sesión y el
+  ratón simulado (`MUSICPLAYER_DEBUG_CLICK`).
+- **Sin verificar:** Medianoche, Grafito y Neón con la cápsula; «Fluido» con «Capas»; el japonés, revisado por
+  alguien que lo hable.
+
 ## 2026-12-04 · Hito 5 / v1.0.0: skins claras («Papel»), «Acerca de» y cierre 1.0
 
 - **Cambio:** soporte de skins claras en `qml/Theme.qml` (`isLight`, `scrim`, `well`, `placeholder`,

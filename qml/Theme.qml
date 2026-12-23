@@ -87,7 +87,22 @@ QtObject {
         const style = AppSettings.opcion("barra", AppSettings.revision)
         return style === "clasica" || style === "compacta" ? style : "islas"
     }
-    readonly property int barHeight: barStyle === "clasica" ? 84 : 64
+
+    // Reproductor (opción `reproductor`, ADR-33): la cápsula de «Vuelo» con el progreso como una
+    // línea de luz en el borde de la ventana («horizonte», por defecto) o llenándola («liquida»),
+    // o la barra de siempre («barra», en el estilo de `barra`).
+    readonly property string player: {
+        const kind = AppSettings.opcion("reproductor", AppSettings.revision)
+        return kind === "liquida" || kind === "barra" ? kind : "horizonte"
+    }
+    readonly property bool capsule: player !== "barra"
+    readonly property bool liquid: player === "liquida"
+    readonly property int capsuleHeight: 68
+    // Distancia de la cápsula al borde de abajo: con «Horizonte» deja sitio a la línea de luz.
+    readonly property int capsuleBottom: liquid ? 20 : 30
+    readonly property int barHeight: capsule ? capsuleHeight : barStyle === "clasica" ? 84 : 64
+    // Lo que se reserva abajo para que nada importante quede detrás del reproductor.
+    readonly property int bottomReserve: capsule ? capsuleHeight + capsuleBottom + 14 : barHeight + 2 * gap
 
     // Brillo al pasar el ratón por el Muro y las tarjetas de Explorar (opción `brillo`).
     readonly property bool hoverGlow: AppSettings.opcion("brillo", AppSettings.revision) !== "no"
@@ -390,6 +405,35 @@ QtObject {
     readonly property var easeOutCurve: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
     readonly property var easeInOutCurve: [0.77, 0.0, 0.175, 1.0, 1.0, 1.0]
     readonly property var easeSheetCurve: [0.32, 0.72, 0.0, 1.0, 1.0, 1.0]
+    // Muelles (`SpringAnimation`): lo que cambia de sitio o de tamaño se asienta en vez de frenar.
+    readonly property real springStiff: 4.2
+    readonly property real springDamp: 0.36
+    // Vista doblada de «Vuelo» (opción `inclinacion`): cuánto se inclinan con el ratón la Mesa, el
+    // río de Historia y las carátulas. «Muy suave» por defecto; 0 con movimiento reducido.
+    readonly property real bend: {
+        const b = AppSettings.opcion("inclinacion", AppSettings.revision)
+        return reducedMotion || b === "no" ? 0 : b === "suave" ? 0.55 : b === "marcada" ? 1 : 0.32
+    }
+
+    // Matriz que pone un plano de `w`×`h` en perspectiva, girado `rx` y `ry` grados alrededor de su
+    // centro (positivo: se aleja el borde de arriba, se aleja el derecho), acercado `tz` px y con
+    // la cámara a `d` px. Los clics y el «hover» de Qt siguen la matriz.
+    function plane(w, h, rx, ry, tz, d) {
+        const a = rx * Math.PI / 180, b = ry * Math.PI / 180
+        const ax = Math.cos(b), ay = Math.sin(a) * Math.sin(b), az = -Math.sin(b) * Math.cos(a)
+        const by = Math.cos(a), bz = Math.sin(a)
+        const cx = w / 2, cy = h / 2
+        const wx = -az / d, wy = -bz / d, wc = 1 - tz / d + (az * cx + bz * cy) / d
+        return Qt.matrix4x4(ax + cx * wx, cx * wy, 0, -ax * cx + cx * wc,
+                            ay + cy * wx, by + cy * wy, 0, -ay * cx - by * cy + cy * wc,
+                            // Un 1 en z, no 0: con determinante 0 el texto de dentro sale borroso.
+                            0, 0, 1, 0,
+                            wx, wy, 0, wc)
+    }
+
+    // Efecto de una canción que se descarga (opción `descargaEfecto`): «tinta», «surco» o «revelado».
+    readonly property string descargaEfecto: AppSettings.opcion("descargaEfecto", AppSettings.revision) || "tinta"
+
     // Escalas táctiles y de entrada (nunca 0).
     readonly property real pressScale: 0.97
     readonly property real enterScale: 0.96
@@ -550,6 +594,7 @@ QtObject {
     readonly property string iconClock: "M20.5 12a8.5 8.5 0 1 1-17 0a8.5 8.5 0 0 1 17 0z M12 7.5v4.5l3 2"
     readonly property string iconCalendar: "M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z M8 3v4 M16 3v4 M4 10h16"
     readonly property string iconImport: "M12 4v11 M8 11l4 4 4-4 M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"
+    readonly property string iconDownload: "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M6 19.5h12"
     readonly property string iconExport: "M12 15V4 M8 8l4-4 4 4 M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"
     readonly property string iconIncognito: "M3 11h18 M6 11l1.5-5.5a1 1 0 0 1 1-.7h7a1 1 0 0 1 1 .7L18 11 M10.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M18.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M10.5 16.5h3"
     readonly property string iconSparkle: "M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z M18.5 4v3 M17 5.5h3"

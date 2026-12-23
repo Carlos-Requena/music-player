@@ -129,6 +129,7 @@ const FIXED_VIEWS: &[(&str, &str)] = &[
     ("playlists", "mesa"),
     ("albumes", "mesa"),
     ("megusta", "muro"),
+    ("descargas", "muro"),
     ("historial", "muro"),
     ("buscar", "muro"),
 ];

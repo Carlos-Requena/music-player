@@ -5,6 +5,26 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/h
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-23 · Color de carátula, fundido y sin cortes en el Río
+
+- **Cambio:** el color salía de `almacen::color_de` (un tono al azar por nombre); ahora es el de la
+  carátula (`Tintes`), mezclado con los días cercanos. Curva monótona de 256 muestras, hilo en los días
+  vacíos, puntas desvanecidas, sin rayado de móvil. `thumb` en `dias[]`.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (109/109), `docs.py check` y capturas de mes
+  y año con Vidrio y Papel (`--demo-historia`, que toma prestadas las carátulas de Álbumes). Medido: 1,29 s
+  de CPU en 20 s y 346 MB, como antes.
+- **Sin verificar:** con la historia real; Grafito, Neón y Medianoche.
+
+## 2026-12-23 · Río con carátulas y respuesta al ratón (ADR-33)
+
+- **Cambio:** `RioCaratulas`, `rio.frag` (eje que sigue al puntero, estela y vetas; fuera el destello y la
+  ondulación automática) y `obras` por punto en `analitica::linea`.
+- **Cómo:** `cargo build --release` sin avisos, `cargo test` (109/109), `python3 scripts/docs.py check`
+  y capturas `--shot` revisadas a ojo, con `HOME` aislado, `MUSICPLAYER_SILENT=1`, sin sesión y el
+  ratón simulado (`MUSICPLAYER_DEBUG_CLICK`).
+- **Sin verificar:** con carátulas de verdad (la demostración no las trae: salen las siglas); pulsar una
+  carátula del abanico; año y día con el ratón; Linux y Windows.
+
 ## 2026-12-04 · Hito 1: cierre limpio al salir y álbum en pistas
 
 - **Cambio:** `historia::cerrar_y_volcar` y `historia::volcar`, llamados desde `PlayerRust::drop` y al salir de `main.rs` tras `drop(engine)`, para no perder la pista en curso al cerrar la app; propagación de `album` desde `ytm::Track` hasta `plugins::Track.album`.

@@ -7,6 +7,9 @@ import app.musicplayer
 FocusScope {
     id: root
 
+    // Alto que tapa la cápsula por abajo: las listas llegan al borde y lo dejan como margen.
+    property real bottomInset: 0
+
     property string initialTab: "linea"
     property string initialMes: ""
     property string initialEscala: "mes"
@@ -453,7 +456,7 @@ FocusScope {
                 x: parent.width * 0.56
                 width: parent.width * 0.44 - Theme.margin
                 height: parent.height * 0.62 * Theme.decorScale
-                y: parent.height - height - 16
+                y: parent.height - root.bottomInset - height - 16
                 zona: "historia"
                 base: 0.55
                 wanted: root.isEmpty && root.visible
@@ -486,6 +489,7 @@ FocusScope {
         // 1. Línea temporal — Estilo 3: Río Cromático
         RioCromatico {
             id: rioView
+            bottomInset: root.bottomInset
             anchors.fill: parent
             visible: !root.isEmpty && root.tab === "linea"
             escala: root.escala
@@ -497,6 +501,7 @@ FocusScope {
         // 2. Recopilación Mensual
         ResumenMesView {
             id: resumenView
+            bottomInset: root.bottomInset
             anchors.fill: parent
             visible: !root.isEmpty && root.tab === "meses"
             initialMes: root.initialMes
@@ -508,6 +513,7 @@ FocusScope {
         // 3. Patrones
         PatronesHitosView {
             id: patronesView
+            bottomInset: root.bottomInset
             anchors.fill: parent
             visible: !root.isEmpty && root.tab === "patrones"
             mode: "patrones"
@@ -517,6 +523,7 @@ FocusScope {
         // 4. Hitos y Memoria
         PatronesHitosView {
             id: hitosView
+            bottomInset: root.bottomInset
             anchors.fill: parent
             visible: !root.isEmpty && root.tab === "hitos"
             mode: "hitos"

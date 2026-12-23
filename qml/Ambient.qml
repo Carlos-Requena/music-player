@@ -50,16 +50,24 @@ Item {
         property real cy
         property real reach
         property real strength: 0.8
+        // «Capas» (ADR-33): lo que se mueve con el ratón, en contra; cada foco a su distancia.
+        property real capa: 1
+        readonly property real borde: 50
 
         anchors.fill: parent
+        anchors.margins: -borde
+        transform: Translate {
+            x: -Camara.x * 170 * Theme.bend * glow.capa
+            y: -Camara.y * 110 * Theme.bend * glow.capa
+        }
 
         ShapePath {
             strokeColor: "transparent"
             fillGradient: RadialGradient {
-                centerX: glow.cx
-                centerY: glow.cy
-                focalX: glow.cx
-                focalY: glow.cy
+                centerX: glow.cx + glow.borde
+                centerY: glow.cy + glow.borde
+                focalX: glow.cx + glow.borde
+                focalY: glow.cy + glow.borde
                 centerRadius: glow.reach
                 GradientStop { position: 0; color: Qt.rgba(glow.tint.r, glow.tint.g, glow.tint.b, glow.strength) }
                 GradientStop { position: 1; color: Qt.rgba(glow.tint.r, glow.tint.g, glow.tint.b, 0) }

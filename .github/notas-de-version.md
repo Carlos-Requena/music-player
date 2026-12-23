@@ -1,12 +1,15 @@
-## Reproductor de música v1.0.0
+## Reproductor de música v1.1.0
 
-Primera versión estable para **macOS**, **Windows** y **Linux (CachyOS / Arch)**:
+Una interfaz nueva que responde al ratón y descargas para oír tu música sin conexión:
 
-- **Vistas de colecciones y detalle:** **Mesa de luz** como vista por defecto para Álbumes y Playlists (con Baldas y Lomos en Opciones), estilo compacto **Píldoras** para canciones de álbumes y playlists, y **Escenario focal** opcional en álbumes.
-- **Opciones simplificadas:** seis categorías con buscador instantáneo, bloques plegables Esencial / Avanzado y sección **Acerca de** con diagnóstico copiable y comprobación manual de actualizaciones.
-- **Skins oscuras y claras:** cinco skins integradas (**Vidrio**, **Medianoche**, **Grafito**, **Neón** y la nueva skin clara **Papel**), además de soporte completo para skins claras personalizadas.
-- **Idiomas y letra:** interfaz en **Español**, **English** y **日本語** con cambio en caliente; traducción y romaji de letra desde NetEase y Kugou (mostrados cuando la app está en español).
-- **Paridad y fiabilidad:** carátula animada de Apple Music arreglada en Windows (`ffmpeg` incluido en el instalador y portable), «Me gusta» y «Guardar álbum» desde el menú contextual, Explorar funcional también sin cuenta de ListenBrainz, recuperación automática de `mpv` y guardado limpio de Historia al salir.
+- **Reproductor en cápsula:** abajo y centrado, se abre al acercar el ratón. El progreso puede ser una línea de luz en el borde de la ventana (**Horizonte**) o llenar la cápsula (**Líquida**). La barra de siempre sigue en Opciones › Apariencia › Reproductor.
+- **Todo responde al ratón:** las carátulas se inclinan y apartan a sus vecinas, y viajan de la rejilla a la cápsula, a «Sonando» o al álbum. Cuánto se inclinan se elige en Opciones (o se quita).
+- **Descargas:** clic derecho › **Descargar** en una canción, un álbum o una playlist. Se guardan en tu equipo con su carátula y su letra, y suenan sin conexión, desde la nueva sección **Descargas**. Con tres efectos a elegir mientras bajan.
+- **Álbumes y playlists en lista** de dos columnas, Inicio con una recomendación protagonista y Explorar en mosaico.
+- **Búsqueda en paleta:** encuentra al instante lo que ya tienes cargado y añade lo de YouTube Music.
+- **Historia:** el río lleva el color y las carátulas de lo que escuchaste cada día; señala un día para ver sus canciones.
+
+**Cambia respecto a la 1.0:** con la cápsula, elegir una canción ya no abre «Sonando»; se abre pulsando la cápsula. Tus opciones guardadas no se tocan.
 
 ## Descargar
 
