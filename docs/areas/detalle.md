@@ -75,6 +75,10 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   Inicio (`MuroView` con medio margen, para que el aro de la elegida no se corte, a la derecha de su carátula, sin repetir el nombre de la
   zona): un clic elige (aro, brillo, nombre abajo) y el doble lo abre, o lo que diga la opción
   `clic`. Lo pidió el propietario.
+- **Playlist abierta:** la franja de filtrar y ordenar ([catalogo](catalogo.md)) sobre sus canciones; las
+  numeradas conservan su número. Con canciones marcadas, la franja ofrece qué hacer con ellas. En una propia
+  se ordena arrastrando o con Alt+↑/↓. En una propia, el lápiz la edita y el clic derecho en una canción la
+  quita, sin perder el sitio en la lista. «Descargar todo» y el recuento son de la lista entera.
 
 ## Reglas y decisiones
 
@@ -102,6 +106,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   `Theme.margin`. El velo que separa el detalle del escenario está en `Main.qml`.
 - **Al llegar las canciones se resuelven las seis primeras** ([resolucion](resolucion.md)): la que
   elijas suena al momento.
+- **La señalada o elegida también se resuelve** (`apunta`, `elige`): con doble clic, el primero ya la pide.
 - **La tapa se abre con un pliegue plano** (`Scale` en X), no con una `Rotation`: las rotaciones de
   más de ~70° acercan la pieza a la cámara y la agrandan ([TRAMPAS](../TRAMPAS.md#qt-quick-y-qml)).
 - **El aro de la ficha elegida nunca tapa su título** (petición del propietario): `SongTile` pone
@@ -152,6 +157,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   detalle abierto.
 - **[reproduccion](reproduccion.md)** (`Player.playTracks`, `Player.prefetchTracks`): reproducir y
   precargar.
+- **[sesion](sesion.md)** (`Account.signedIn`): «Seguir», en la página de un artista, pide sesión.
 - **[historia](historia.md)** (`Historia.lookupArtist`, `Historia.artistInfoJson`): línea discreta «La conoces desde…» en `ArtistHero.qml`.
 - **[vistas](vistas.md)** (`MuroView`): la cuadrícula de una categoría de Explorar con álbumes.
 - **[personalizacion](personalizacion.md)** (`AppSettings.opcion`): las opciones `detalleAlbum`, `fichasAlbum` y `fichasPlaylist`.
@@ -159,7 +165,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 - **La usan:** [ventana](ventana.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-23, canciones en lista de dos columnas, disco tras la carátula y vuelo de la carátula al abrir y cerrar; capturas `--open`, `--related` y con el ratón simulado ([historial](../history/verificacion/detalle.md)).
+- **Última verificación:** 2026-12-24, marcar varias, ordenar arrastrando, «Seguir», filtrar, editar y quitar; capturas con `--open --filtro` ([historial](../history/verificacion/detalle.md)).
 - **Pruebas:** capturas con `--autoplay --open`, `--related ID`, `--shuffle`, `--detail-at y` e `--inspect flip|open|disc`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** la cuadrícula de canciones con el teclado de verdad y en una ventana

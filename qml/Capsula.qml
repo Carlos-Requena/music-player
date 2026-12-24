@@ -2,9 +2,10 @@ import QtQuick
 import QtQuick.Effects
 import app.musicplayer
 
-// Cápsula de «Vuelo» (ADR-33): el reproductor en una píldora centrada abajo que cambia de forma según
-// lo que haga falta. En reposo, carátula, título y reproducir; al acercar el ratón saca el resto de
-// botones; la cola crece desde ella y los avisos breves salen dentro. El progreso va en la línea de
+// Cápsula de «Vuelo» (ADR-33, ADR-37): el reproductor en una píldora centrada abajo. **Nada de lo que se
+// ve cambia de sitio**: su ancho es fijo, los mandos están clavados en el centro de la ventana y las
+// herramientas, siempre en su lugar, solo se avivan al acercar el ratón. Solo crece hacia arriba (la cola,
+// el progreso de «Líquida»), con la fila de botones quieta. El progreso va en la línea de
 // luz del borde de la ventana (`Horizonte`) o llenándola («Líquida», opción `reproductor`).
 //
 // Sin vidrio con desenfoque a propósito: lo que se mueve detrás obligaba a rehacerlo en cada
@@ -45,7 +46,7 @@ Item {
             cola = false
     }
 
-    // Aviso breve dentro de la cápsula.
+    // Aviso breve, en una pastilla sobre la cápsula.
     function avisar(texto) {
         aviso = texto
         quitaAviso.restart()
@@ -153,12 +154,10 @@ Item {
     // ---- La píldora ----
     Rectangle {
         id: cuerpo
-        readonly property real quiereAncho: root.avisando ? Math.max(260, Math.min(620, textoAviso.implicitWidth + 74))
-            : Math.min(root.width - 48, root.cola ? 720 : root.abierta ? (Theme.liquid ? 720 : 800) : 440)
-        readonly property real quiereAlto: root.avisando ? 60 : root.cola ? Math.min(540, root.height - 140) : root.abierta && Theme.liquid ? 110 : Theme.capsuleHeight
+        readonly property real quiereAlto: root.cola ? Math.min(540, root.height - 140) : root.abierta && Theme.liquid ? 110 : Theme.capsuleHeight
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.height - Theme.capsuleBottom - height
-        width: quiereAncho
+        width: Math.min(root.width - 48, 880)
         height: quiereAlto
         radius: Math.min(Theme.capsuleHeight / 2, height / 2)
         color: Qt.tint(Theme.isLight ? Qt.rgba(1, 1, 1, 0.94) : Qt.tint(Theme.ground, Qt.rgba(1, 1, 1, 0.045)),
@@ -167,7 +166,6 @@ Item {
         border.color: Theme.glassBorder
         clip: true
 
-        Behavior on width { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.4 } }
         Behavior on height { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.4 } }
 
         HoverHandler {
@@ -222,9 +220,9 @@ Item {
         // ---- Cola, creciendo hacia arriba ----
         Loader {
             id: colaLoader
-            x: 14
+            anchors.horizontalCenter: parent.horizontalCenter
             y: 14
-            width: parent.width - 28
+            width: Math.min(720, parent.width - 28)
             height: Math.max(0, cuerpo.height - Theme.capsuleHeight - (Theme.liquid ? 42 : 0) - 14)
             active: root.cola || opacity > 0.01
             opacity: root.cola ? 1 : 0
@@ -240,7 +238,7 @@ Item {
             width: parent.width - 52
             height: 34
             y: cuerpo.height - Theme.capsuleHeight - height
-            opacity: Theme.liquid && root.abierta && !root.avisando ? 1 : 0
+            opacity: Theme.liquid && root.abierta ? 1 : 0
             visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
             Cifras { anchors.verticalCenter: parent.verticalCenter; text: Theme.mmss(Player.position); color: Theme.text }
@@ -260,17 +258,15 @@ Item {
             }
         }
 
-        // ---- Fila de siempre ----
+        // ---- La fila: la canción, los mandos y las herramientas ----
         Item {
             id: fila
             x: 8
             width: parent.width - 16
             height: 52
             y: cuerpo.height - height - 8
-            opacity: root.avisando ? 0 : 1
-            visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
 
+            // ---- La canción ----
             CaratulaGiro {
                 id: disco
                 width: 52
@@ -286,188 +282,269 @@ Item {
                 Behavior on hueco { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.004 } }
             }
 
-            Column {
+            Item {
                 id: textos
                 anchors.left: parent.left
                 anchors.leftMargin: 10 + 54 * disco.hueco
-                anchors.right: botones.left
-                anchors.rightMargin: 10
+                anchors.right: corazon.left
+                anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 1
+                height: titulo.height + segunda.height + 1
 
                 TextoVivo {
+                    id: titulo
                     width: parent.width
                     text: Player.title !== "" ? Player.title : Theme.t("Nada sonando")
                     weight: Font.DemiBold
                     sentido: root.sentido
                 }
+                // El artista (o el verso, o el error) y, con el ratón cerca, por dónde va la canción.
                 TextoVivo {
+                    id: segunda
+                    anchors.bottom: parent.bottom
                     width: parent.width
+                    opacity: tiempos.visto ? 0 : 1
                     text: Player.error !== "" ? Player.error : Player.loading ? Theme.t("Cargando…")
                         : root.verso !== "" ? root.verso : Player.artist
                     color: Player.error !== "" ? Theme.error : Theme.textMuted
                     pixelSize: Theme.fontSmall
                     sentido: root.sentido
+                    Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+                }
+                Cifras {
+                    id: tiempos
+                    readonly property bool visto: root.cerca && !Theme.liquid && Player.duration > 0 && Player.error === "" && !Player.loading
+                    anchors.bottom: parent.bottom
+                    text: Theme.mmss(Player.position) + " / " + Theme.mmss(Player.duration)
+                    opacity: visto ? 1 : 0
+                    visible: opacity > 0.01
+                    Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
                 }
             }
 
             HoverHandler { enabled: Player.title !== ""; cursorShape: Qt.PointingHandCursor }
 
-            Row {
-                id: botones
-                anchors.right: parent.right
+            IconButton {
+                id: corazon
+                anchors.right: mandos.left
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
+                visible: Catalog.currentVideoId !== ""
+                property real late: 1
+                // Destello: nueve rayas del prisma, una sola vez.
+                property real chispa: 1
+                icon: Theme.iconHeart
+                filled: gustar.liked
+                foreground: gustar.liked ? (Theme.prismOn ? Theme.prismHeart : Theme.accent) : Theme.textMuted
+                label: gustar.liked ? Theme.t("Quitar «Me gusta»") : Theme.t("Me gusta")
+                transform: Scale { origin.x: 22; origin.y: 22; xScale: corazon.late; yScale: corazon.late }
+                onClicked: {
+                    const dar = !gustar.liked
+                    gustar.like()
+                    if (dar && !Theme.reducedMotion)
+                        fiesta.restart()
+                }
+                ParallelAnimation {
+                    id: fiesta
+                    SequentialAnimation {
+                        PropertyAction { target: corazon; property: "late"; value: 0.6 }
+                        SpringAnimation { target: corazon; property: "late"; to: 1; spring: 5; damping: 0.16; epsilon: 0.005 }
+                    }
+                    NumberAnimation { target: corazon; property: "chispa"; from: 0; to: 1; duration: 520; easing.type: Easing.OutCubic }
+                }
+                Repeater {
+                    model: corazon.chispa < 1 ? 9 : 0
+                    Rectangle {
+                        required property int index
+                        x: 21
+                        y: 17
+                        width: 3
+                        height: 9
+                        radius: width / 2
+                        color: Theme.prismAt(index / 8)
+                        opacity: corazon.chispa < 0.35 ? corazon.chispa / 0.35 : (1 - corazon.chispa) / 0.65
+                        transform: [Translate { y: -7 - 16 * corazon.chispa }, Rotation { origin.x: 1.5; origin.y: 4.5; angle: index * 40 }]
+                    }
+                }
+            }
 
-                // Lo que solo sale con la cápsula abierta.
-                component Plegable: Item {
-                    property real ancho: Theme.hit
-                    property bool cabe: true
-                    default property alias contenido: dentro.data
-                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                    height: Theme.hit
-                    width: root.abierta && cabe ? ancho : 0
-                    opacity: root.abierta && cabe ? 1 : 0
-                    visible: width > 1
-                    clip: true
-                    Behavior on width { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.4 } }
-                    Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-                    Item { id: dentro; width: parent.ancho; height: parent.height }
-                }
+            // ---- Los mandos, en el centro exacto ----
+            // Lo que cae entre dos botones no abre «Sonando»: fallar por poco no hace nada.
+            Item {
+                id: mandos
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: filaMandos.width
+                height: parent.height
+                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds }
 
-                Plegable {
-                    cabe: Catalog.currentVideoId !== ""
-                    clip: false
-                    IconButton {
-                        id: corazon
-                        property real late: 1
-                        // Destello: nueve rayas del prisma, una sola vez.
-                        property real chispa: 1
-                        icon: Theme.iconHeart
-                        filled: gustar.liked
-                        foreground: gustar.liked ? (Theme.prismOn ? Theme.prismHeart : Theme.accent) : Theme.textMuted
-                        label: gustar.liked ? Theme.t("Quitar «Me gusta»") : Theme.t("Me gusta")
-                        transform: Scale { origin.x: 22; origin.y: 22; xScale: corazon.late; yScale: corazon.late }
-                        onClicked: {
-                            const dar = !gustar.liked
-                            gustar.like()
-                            if (dar && !Theme.reducedMotion)
-                                fiesta.restart()
-                        }
-                        ParallelAnimation {
-                            id: fiesta
-                            SequentialAnimation {
-                                PropertyAction { target: corazon; property: "late"; value: 0.6 }
-                                SpringAnimation { target: corazon; property: "late"; to: 1; spring: 5; damping: 0.16; epsilon: 0.005 }
-                            }
-                            NumberAnimation { target: corazon; property: "chispa"; from: 0; to: 1; duration: 520; easing.type: Easing.OutCubic }
-                        }
-                        Repeater {
-                            model: corazon.chispa < 1 ? 9 : 0
-                            Rectangle {
-                                required property int index
-                                x: 21
-                                y: 17
-                                width: 3
-                                height: 9
-                                radius: width / 2
-                                color: Theme.prismAt(index / 8)
-                                opacity: corazon.chispa < 0.35 ? corazon.chispa / 0.35 : (1 - corazon.chispa) / 0.65
-                                transform: [Translate { y: -7 - 16 * corazon.chispa }, Rotation { origin.x: 1.5; origin.y: 4.5; angle: index * 40 }]
-                            }
+                Row {
+                    id: filaMandos
+                    height: parent.height
+                    spacing: 2
+
+                    Tenue {
+                        activo: Player.index + 2 < Catalog.queue.length
+                        IconButton {
+                            icon: Theme.iconShuffle
+                            iconSize: 18
+                            foreground: Theme.textMuted
+                            label: Theme.t("Barajar lo que queda de la cola")
+                            onClicked: if (Player.index + 2 < Catalog.queue.length) Player.shuffleQueue()
                         }
                     }
-                }
-                Plegable {
-                    IconButton { icon: Theme.iconPrevious; filled: true; iconSize: 18; label: Theme.t("Anterior"); onClicked: Player.previous() }
-                }
-                BotonPlay {
-                    anchors.verticalCenter: parent.verticalCenter
-                    onClicked: Player.toggle()
-                }
-                IconButton {
-                    id: botonSiguiente
-                    readonly property bool hovered: sobreSiguiente.hovered
-                    anchors.verticalCenter: parent.verticalCenter
-                    icon: Theme.iconNext
-                    filled: true
-                    iconSize: 18
-                    label: Theme.t("Siguiente")
-                    onClicked: Player.next()
-                    HoverHandler { id: sobreSiguiente }
-                }
-                Plegable {
-                    ancho: 98
-                    cabe: !Theme.liquid && Player.duration > 0
-                    Cifras {
-                        anchors.centerIn: parent
-                        text: Theme.mmss(Player.position) + " / " + Theme.mmss(Player.duration)
+                    IconButton { anchors.verticalCenter: parent.verticalCenter; icon: Theme.iconPrevious; filled: true; iconSize: 18; label: Theme.t("Anterior"); onClicked: Player.previous() }
+                    BotonPlay {
+                        anchors.verticalCenter: parent.verticalCenter
+                        onClicked: Player.toggle()
                     }
-                }
-                Plegable {
                     IconButton {
-                        icon: Player.repetirUna ? Theme.iconRepeatOne : Theme.iconRepeat
+                        id: botonSiguiente
+                        readonly property bool hovered: sobreSiguiente.hovered
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: Theme.iconNext
+                        filled: true
                         iconSize: 18
-                        foreground: Player.repetir || Player.repetirUna ? Theme.accent : Theme.textMuted
-                        label: Player.repetirUna ? Theme.t("Repetir esta canción (pulsa para desactivar)")
-                             : Player.repetir ? Theme.t("Repetir la cola (pulsa para repetir solo esta canción)")
-                             : Theme.t("Repetir")
-                        onClicked: Player.cycleRepeat()
+                        label: Theme.t("Siguiente")
+                        onClicked: Player.next()
+                        HoverHandler { id: sobreSiguiente }
+                    }
+                    Tenue {
+                        puesto: Player.repetir || Player.repetirUna
+                        IconButton {
+                            icon: Player.repetirUna ? Theme.iconRepeatOne : Theme.iconRepeat
+                            iconSize: 18
+                            foreground: Player.repetir || Player.repetirUna ? Theme.accent : Theme.textMuted
+                            label: Player.repetirUna ? Theme.t("Repetir esta canción (pulsa para desactivar)")
+                                 : Player.repetir ? Theme.t("Repetir la cola (pulsa para repetir solo esta canción)")
+                                 : Theme.t("Repetir")
+                            onClicked: Player.cycleRepeat()
+                        }
                     }
                 }
-                Plegable {
+            }
+
+            // ---- Las herramientas ----
+            // Tenue en reposo y viva con el ratón cerca, o siempre si hay algo puesto que conviene saber.
+            component Tenue: Item {
+                property bool puesto: false
+                property bool activo: true
+                default property alias contenido: dentro.data
+                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                width: dentro.childrenRect.width
+                height: Theme.hit
+                opacity: !activo ? 0.22 : puesto || root.abierta || dentro.activeFocus ? 1 : 0.42
+                Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+                FocusScope { id: dentro; width: parent.width; height: parent.height }
+            }
+
+            Row {
+                id: herramientas
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                height: parent.height
+
+                // Con el temporizador puesto crece hacia la izquierda, donde no hay nada.
+                Tenue {
+                    puesto: Player.temporizador !== ""
                     IconButton {
-                        readonly property bool usable: Player.index + 2 < Catalog.queue.length
-                        icon: Theme.iconShuffle
-                        iconSize: 18
-                        opacity: usable ? 1 : 0.4
-                        foreground: Theme.textMuted
-                        label: Theme.t("Barajar lo que queda de la cola")
-                        onClicked: if (usable) Player.shuffleQueue()
+                        id: luna
+                        readonly property bool puesto: Player.temporizador !== ""
+                        width: Theme.hit + (resta.visible ? resta.implicitWidth + 2 : 0)
+                        icon: ""
+                        solid: puesto
+                        label: Player.temporizadorResta > 0 ? Theme.tf("Temporizador · {0} min", Player.temporizadorResta) : Theme.t("Temporizador de apagado")
+                        onClicked: cuerpo.Window.window.openTimerMenu(luna)
+                        Icon {
+                            x: 13
+                            anchors.verticalCenter: parent.verticalCenter
+                            path: Theme.iconMoon
+                            size: 18
+                            color: luna.puesto ? Theme.accent : Theme.textMuted
+                        }
+                        Text {
+                            id: resta
+                            visible: Player.temporizadorResta > 0
+                            x: 33
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Player.temporizadorResta
+                            color: Theme.text
+                            font.pixelSize: Theme.fontSmall
+                            font.weight: Font.DemiBold
+                            font.features: ({ "tnum": 1 })
+                        }
                     }
                 }
-                Plegable {
+                Tenue {
+                    puesto: root.cola || root.sonando && root.colaVista
                     IconButton { icon: Theme.iconQueue; solid: root.cola || root.sonando && root.colaVista; label: Theme.t("Cola"); onClicked: root.sonando ? root.colaRequested() : root.cola = !root.cola }
                 }
-                Plegable {
+                Tenue {
                     IconButton { icon: Theme.iconLyrics; solid: root.lyricsOn && !(root.sonando && root.colaVista); label: Theme.t("Panel de letra y cola"); onClicked: root.lyricsToggled() }
                 }
-                Plegable {
+                Tenue {
                     IconButton { icon: Theme.iconMini; label: Theme.t("Mini reproductor"); onClicked: root.miniRequested() }
                 }
-                Plegable {
-                    ancho: 104
-                    clip: false
+                Tenue {
+                    puesto: Player.mudo
+                    IconButton {
+                        icon: Player.mudo ? Theme.iconMute : Theme.iconVolume
+                        iconSize: 18
+                        foreground: Player.mudo ? Theme.accent : Theme.textMuted
+                        label: Player.mudo ? Theme.t("Devolver el sonido") : Theme.t("Silenciar")
+                        onClicked: Player.alternarMudo()
+                    }
+                }
+                Tenue {
                     VolumenElastico {
                         id: volumen
-                        x: 2
+                        width: 66
+                        opacity: Player.mudo ? 0.4 : 1
                         onMoved: value => Player.changeVolume(value * 100)
                     }
                 }
             }
         }
+    }
 
-        // ---- Aviso ----
+    // ---- Aviso, en una pastilla sobre la cápsula: nunca encima de los mandos ----
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: cuerpo.y - height - 10 + (root.avisando || Theme.reducedMotion ? 0 : 8)
+        width: contenidoAviso.width + 40
+        height: 44
+        radius: height / 2
+        color: Qt.tint(Theme.ground, Theme.controlActive)
+        border.width: 1
+        border.color: Theme.glassBorder
+        opacity: root.avisando ? 1 : 0
+        visible: opacity > 0.01
+        Behavior on y { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.3 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+
         Row {
+            id: contenidoAviso
             anchors.centerIn: parent
-            spacing: 12
-            opacity: root.avisando ? 1 : 0
-            visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+            spacing: 10
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 path: Theme.iconCheck
+                size: 18
                 color: Theme.text
             }
             Text {
                 id: textoAviso
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.aviso
+                // Se queda mientras la pastilla se desvanece.
+                property string ultimo: ""
+                text: ultimo
                 color: Theme.text
                 font.pixelSize: Theme.fontBase
                 font.weight: Font.DemiBold
-                width: Math.min(implicitWidth, cuerpo.width - 74)
+                width: Math.min(implicitWidth, root.width - 120)
                 elide: Text.ElideRight
+                Connections {
+                    target: root
+                    function onAvisoChanged() { if (root.aviso !== "") textoAviso.ultimo = root.aviso }
+                }
             }
         }
     }

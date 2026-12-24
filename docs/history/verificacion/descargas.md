@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · franja de filtro y orden, y sonoridad guardada
+
+- **Cómo:** índice falso con tres canciones en el `HOME` de pruebas y `orden:descargas = duracion`.
+- **No verificado:** una descarga nueva guardando su sonoridad de principio a fin.
+
 ## 2026-12-23 · Primera versión (ADR-34)
 
 - **Cambio:** `src/descargas.rs`, sección Descargas, entradas en el menú y en el detalle, efecto con tres

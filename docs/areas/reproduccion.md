@@ -2,9 +2,9 @@
 area: reproduccion
 titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
-archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml]
-opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34]
+archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs]
+opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39]
 ---
 
 # Reproducción y cola
@@ -40,13 +40,32 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   con ellos activos, lo escuchado de la barra de progreso (los tres estilos) se pinta con el
   degradado iridiscente de la llama y «Me gusta» toma su rosa, con un destello del degradado detrás
   del corazón al darlo (solo con el latido; a 0 en reposo y con movimiento reducido).
+- **Recordar la sesión** ([ADR-35](../decisions/ADR-35-cerrar-sin-parar-y-recordar-la-sesion.md)): al
+  reabrir están el volumen (y el silencio), la cola, la canción y su posición. Opción `reanudar`: en pausa
+  (por defecto), sonando o vacía; el volumen se recupera siempre.
+- **Igualar el volumen** (opción `normalizar`, activada): cada pista lleva su ganancia fija, sacada de la
+  sonoridad que da YouTube (`loudnessDb`). Baja hasta 20 dB y sube 6 como mucho.
+- **Sin huecos:** la siguiente se deja lista en mpv 20 s antes de acabar la que suena y empalma con ella.
+- **Fundido entre canciones** (opción `fundido`: no, por defecto, 3, 6 o 10 s): la siguiente entra en un
+  segundo mpv mientras la que suena se va, con la potencia constante. No se funden dos canciones
+  seguidas del mismo disco (van empalmadas), ni al saltar a mano.
+- **Premium suena ya** ([ADR-39](../decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md)): una canción
+  pulsada en frío empieza en calidad normal y la Premium toma el relevo sin que se corte.
+- **Temporizador de apagado:** 15, 30, 45, 60 o 90 minutos, o al acabar la canción, en la **luna** de la
+  cápsula, la barra y el menú de la bandeja (lo eligió el propietario). En minutos baja el sonido los
+  últimos 8 s y pausa; al acabar la canción deja puesta la siguiente, en pausa.
+- **Silenciar** (`Player.alternarMudo`): el altavoz de la cápsula y la barra, `Mayús+M` y la bandeja.
+  Conserva el volumen; moverlo devuelve el sonido. El icono de silencio y la luna no se
+  atenúan mientras están puestos.
 
 ## Reglas y decisiones
 
 - **mpv en un proceso aparte, por su socket IPC JSON**
   ([ADR-02](../decisions/ADR-02-mpv-en-proceso-aparte.md)), sin vídeo, sin sus scripts de interfaz
   y con caché de 16 MB.
-- **Plan B:** si la URL directa falla (rechazada o caducada), se olvida y mpv carga la página de
+- **Plan B:** si YouTube rechaza una URL recién dada, se pide otra una vez (~0,3 s más). mpv no prueba
+  yt-dlp por su cuenta con las direcciones de `googlevideo.com`: no las arregla y perdía dos segundos. Si
+  tampoco, se olvida y mpv carga la página de
   YouTube con su propio gancho de yt-dlp (~12 s, más tolerante). Si también falla, un reintento y
   después el error.
 - **mpv solo avisa de la pausa cuando cambia**: al empezar una pista se aplica la última conocida
@@ -87,6 +106,21 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   yt-dlp residente se cierra solo al ver su stdin cerrado. Con SIGKILL no hay remedio. En Windows
   no hay señales: el proceso se mete al arrancar en un «job» que el sistema cierra al terminar
   (`kill_children_on_exit`), y con él a mpv, yt-dlp y ffmpeg, aunque se cierre a la fuerza.
+- **Normalizar con una ganancia por pista y no con un filtro dinámico** (`loudnorm`, `dynaudnorm`): no
+  aplasta la música ni gasta CPU. Va en los filtros de cada archivo (`loadfile` con `af`), así que cambia
+  justo en el empalme. Si la sonoridad no se sabe al empezar, se averigua para la próxima vez: cambiar
+  `af` a mitad corta el audio un instante.
+- **La siguiente se prepara tarde** (`EMPALME`): casi ningún cambio en la cola obliga a deshacerlo. Todo lo
+  que cambie cuál es (la cola, repetir, el temporizador, los filtros) llama a `olvida_siguiente`.
+- **Un motor, una generación:** con el fundido y el relevo hay dos mpv un momento. Cada aviso lleva la
+  generación de su motor y `on_event` solo atiende al que suena; los del relevo van a `on_relevo`.
+- **El relevo compara relojes tomados al llegar el aviso**, no cuando lo atiende el hilo de Qt, y pide
+  dos medidas iguales (o la mediana de cinco): un fotograma lento no lo despista.
+- **`en_espera`:** la pista está puesta pero mpv no la tiene (la sesión recuperada, tras el temporizador
+  o si mpv se cierra). `toggle` la carga en ese segundo; mientras, mpv en reposo dice «no pausado» y no
+  cuenta.
+- **No se escribe la sesión hasta haber leído la anterior** (`recuperado`). La posición se apunta cada 10 s
+  de música, por si la app no se cierra bien.
 
 ## Cómo funciona
 
@@ -111,17 +145,20 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 ## Interfaz
 
 - `Capsula.qml` (opción `reproductor`, `Theme.player`; [ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): una píldora centrada abajo.
-  - **En reposo**, carátula redonda, título, artista y reproducir. Mientras suena, el artista deja su
-    sitio al verso que se canta. **Al acercar el ratón** salen «Me gusta», anterior, tiempo, repetir,
-    aleatorio, cola, letra, mini y volumen. Pulsarla fuera de los botones abre o cierra «Sonando».
+  - **Nada de lo que se ve cambia de sitio** ([ADR-37](../decisions/ADR-37-la-capsula-no-se-mueve.md),
+    del propietario): ancho constante y aleatorio, anterior, reproducir, siguiente y repetir en el centro
+    exacto de la ventana. A la izquierda, carátula, título, artista y «Me gusta»; a la derecha, luna,
+    cola, letra, mini y volumen. Las herramientas están tenues (`Tenue`) y se avivan al acercar el ratón.
+    Mientras suena, el artista deja su sitio al verso que se canta y, con el ratón cerca, al tiempo.
+    Pulsarla fuera de los botones abre o cierra «Sonando»; entre dos mandos no hace nada.
   - **Horizonte** (por defecto): el progreso es una línea en el borde de la ventana. Con el ratón
     cerca se levanta la silueta de lo ya oído (el nivel que mide mpv, `Player.nivel`; lo que falta
     sale plano) y una burbuja con el tiempo y el verso de ese punto. Pulsar o arrastrar salta ahí.
   - **Líquida**: el progreso llena la cápsula (`shaders/liquida.frag`), que ondea mientras suena; al
-    abrirse aparece encima una franja para buscar. En «Sonando» no se agranda sola.
+    acercar el ratón crece hacia arriba una franja para buscar. En «Sonando» no se agranda sola.
   - **La cola** crece desde ella (`cola`, Esc la cierra); dentro de «Sonando» el botón abre la pestaña
     Cola. **La siguiente** asoma por detrás en los últimos 12 s o al señalar el botón. Los **avisos
-    breves** salen dentro (`avisar`); los errores y los largos, en `ToastStack`.
+    breves** salen en una pastilla encima (`avisar`); los errores y los largos, en `ToastStack`.
   - Al barajar, las filas de la cola caen en su sitio nuevo (`Player.barajada`).
 - `PlayerBar.qml`: con `reproductor` en «Barra», barra flotante en uno de **tres estilos** (opción `barra`, leída en
   `Theme.barStyle`; diseños del propietario):
@@ -187,13 +224,14 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | `src/signals.cpp` | SIGTERM, SIGINT y SIGHUP cierran la app de forma ordenada (y con ella, mpv); en Windows, nada |
 | `qml/PlayerBar.qml` | Barra de reproducción en tres estilos (Islas, Clásica, Compacta) |
 | `qml/QueueList.qml` | Lista de la cola, con arrastrar para reordenar |
-| `qml/Capsula.qml` | Cápsula: reposo, abierta, cola, avisos y la siguiente |
+| `qml/Capsula.qml` | Cápsula: la canción, los mandos fijos, las herramientas, la cola, los avisos y la siguiente |
 | `qml/Horizonte.qml` | Progreso en el borde de la ventana, con silueta |
 | `qml/BotonPlay.qml` | Reproducir que se transforma en pausa |
 | `qml/VolumenElastico.qml` | Volumen que se estira |
 | `qml/BurbujaTiempo.qml` | Tiempo y verso al buscar un punto |
 | `qml/MeGusta.qml` | Estado y petición de «Me gusta», compartidos por la barra y la cápsula |
 | `shaders/liquida.frag` | Relleno de la Líquida (+ `.qsb`); se compila con `scripts/shaders.sh` |
+| `src/reanudar.rs` | La sesión en disco: `reproduccion.json` y `cola.json` |
 
 ### Dónde está cada cosa
 
@@ -223,6 +261,13 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Forma del reproductor y si es cápsula | [`player`](../../qml/Theme.qml), [`capsule`](../../qml/Theme.qml) |
 | Cápsula abierta, avisos y siguiente | [`abierta`](../../qml/Capsula.qml), [`avisar`](../../qml/Capsula.qml), [`siguiente`](../../qml/Capsula.qml) |
 | Silueta de lo oído | [`niveles`](../../qml/Horizonte.qml) |
+| Volver a poner la sesión | [`recupera`](../../src/player.rs), [`punto`](../../src/reanudar.rs) |
+| Pista puesta sin cargar | [`coloca`](../../src/player.rs), [`en_espera`](../../src/player.rs) |
+| Empalme sin hueco | [`prepara_siguiente`](../../src/player.rs), [`empalma`](../../src/player.rs), [`append`](../../src/audio.rs) |
+| Ganancia de normalizar | [`normal_gain`](../../src/audio.rs), [`loudness`](../../src/stream.rs) |
+| Fundido entre canciones | [`prepara_fundido`](../../src/player.rs), [`mezcla`](../../src/player.rs), [`crossfade_volumes`](../../src/audio.rs) |
+| Sonar ya y relevo a Premium | [`suena_mientras`](../../src/player.rs), [`mejora`](../../src/player.rs), [`lanza_relevo`](../../src/player.rs), [`on_relevo`](../../src/player.rs), [`cruza`](../../src/player.rs) |
+| Temporizador de apagado | [`poner_temporizador`](../../src/player.rs), [`vigila_temporizador`](../../src/player.rs) |
 
 ## Dependencias
 
@@ -244,12 +289,12 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   [letra](letra.md), [catalogo](catalogo.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-23, cápsula con Horizonte y Líquida, cola que crece, avisos dentro y barajar a la vista; `--play` con `sonando true` y sin `error`, capturas y medidas ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.
-- **Sin verificar:** en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
+- **Sin verificar:** el relevo a Premium y el fundido, de oído y fuera del Mac; el empalme oído en unos altavoces (se midió en la salida de mpv y en la app con `--ao=null`), la sonoridad con Premium y el temporizador en Windows y Linux; en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
   controles multimedia con el HWND y que no se abran consolas; el sonido real del ecualizador y el amplificador (las pruebas van con
   `--ao=null`) y el corte al cambiarlos mientras suena; MPRIS en GNOME y KDE con Wayland; dar y quitar «Me gusta» y «Aleatorio» de
   la barra con sesión y música sonando; la app de macOS para distribuir descargada de verdad y

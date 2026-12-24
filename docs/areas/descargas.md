@@ -29,6 +29,9 @@ el botón con la flecha. Lo guardado está en la sección **Descargas** de la na
 - **Quitar:** clic derecho › Quitar la descarga, con una segunda pulsación para confirmar (puede que ya
   no esté en YouTube). La franja de la sección dice cuántas hay y cuánto ocupan, deja las que faltan y
   abre la carpeta.
+- **Filtrar y ordenar** con la franja de [catalogo](catalogo.md), junto a la de lo que ocupan.
+- Cada canción guarda su sonoridad, para igualar el volumen también sin conexión
+  ([reproduccion](reproduccion.md)).
 
 ## Reglas y decisiones
 
@@ -95,9 +98,7 @@ baja una a una carpeta temporal y la borra.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-23, descarga real de seis canciones, reproducción de una con la red
-  cortada (`sonando true`, con su letra) y capturas de la sección, el menú, el detalle y los tres efectos
-  ([historial](../history/verificacion/descargas.md)).
+- **Última verificación:** 2026-12-24, franja de filtro y orden junto a la de lo que ocupan (captura con un índice falso) ([historial](../history/verificacion/descargas.md)).
 - **Pruebas:** `mod tests` de `src/descargas.rs` (nombres seguros, tipo y tamaño, índice roto).
 - **Sin verificar:** con sesión (Premium y canciones que solo da la cuenta); una playlist larga; cortar la
   red a mitad de una descarga; borrar la que está sonando, sobre todo en Windows (el archivo está en uso y

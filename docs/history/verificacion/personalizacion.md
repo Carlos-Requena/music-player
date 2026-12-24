@@ -5,6 +5,20 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · la app se actualiza sola (ADR-38)
+
+- **Cómo:** un GitHub falso local (`MUSICPLAYER_DEBUG_RELEASES`) y una app 1.1.0 instalada en una carpeta
+  temporal, con un `.dmg` 1.2.0 hecho con `crear-app-macos.sh --distribuible`.
+- **Resultado:** con una suma falsa la rechaza y sigue en la 1.1.0; con la buena pasa a la 1.2.0, se reabre
+  sola, sonando, y borra la anterior.
+- **No verificado:** en `/Applications` (macOS puede pedir permiso para que una app cambie otra), con una
+  publicación real y el instalador de Windows.
+
+## 2026-12-24 · filas de sonido, sesión, cierre y yt-dlp
+
+- **Cómo:** captura con `--settings-cat reproduccion`; `cargo test` (traducciones en inglés y japonés).
+- **No verificado:** pulsar «Actualizar» desde la ventana (se probó la misma función con `--probe`).
+
 ## 2026-12-23 · Opciones de «Vuelo» y tintes compartidos (ADR-33)
 
 - **Cambio:** filas `reproductor`, `inclinacion`, `cancionesDetalle` e `inicioProtagonista`; `barra` y las

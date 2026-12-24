@@ -49,11 +49,16 @@ pub fn set_enabled(enabled: bool) {
 static DAEMON: LazyLock<Mutex<Option<Daemon>>> = LazyLock::new(Default::default);
 static WAITERS: LazyLock<Mutex<HashMap<String, Vec<mpsc::Sender<Reply>>>>> = LazyLock::new(Default::default);
 
+/// Lo que el residente recuerda de una canción a otra (`remember`, en `ytdlp_daemon.py`), para dárselo al
+/// siguiente: se cierra tras un minuto sin uso y volver a bajarlo es 1,6 s. Lleva datos de la sesión:
+/// solo en memoria, y se olvida con ella (`shutdown`).
+static RECORDADO: LazyLock<Mutex<HashMap<String, Value>>> = LazyLock::new(Default::default);
+
 /// En Windows, el `yt-dlp.exe` lleva Python encerrado: el instalador añade un Python embebido
 /// en `python\` con el yt-dlp en script (`yt-dlp.zip`, en su `._pth`). Se busca en las carpetas
 /// de `search_path` (la del programa y la de la app instalada, que sirve a `cargo build`).
 #[cfg(windows)]
-fn interpreter(path: &str) -> Option<Vec<String>> {
+pub fn interpreter(path: &str) -> Option<Vec<String>> {
     std::env::split_paths(path)
         .map(|dir| dir.join("python"))
         .find(|dir| dir.join("python.exe").is_file() && dir.join("yt-dlp.zip").is_file())
@@ -64,7 +69,7 @@ fn interpreter(path: &str) -> Option<Vec<String>> {
 /// distribuir, su propio Python (con yt-dlp instalado dentro); `-B` para que no escriba `.pyc`
 /// dentro de la app firmada (ya los trae compilados).
 #[cfg(not(windows))]
-fn interpreter(path: &str) -> Option<Vec<String>> {
+pub fn interpreter(path: &str) -> Option<Vec<String>> {
     if let Some(python) = crate::audio::bundled_python() {
         return Some(vec![python.to_string_lossy().into_owned(), "-B".to_owned()]);
     }
@@ -89,8 +94,7 @@ fn options(path: &str) -> Value {
     let list: Vec<&str> = clients.split(',').collect();
     options["extractor_args"] = json!({ "youtube": { "player_client": list } });
     if crate::account::cookies_file().is_some() {
-        // Ver `resolver::ytdlp_options`: ~1,7 s en vez de ~3 s por pista.
-        options["extractor_args"]["youtube"]["player_skip"] = json!(["webpage", "configs"]);
+        options["extractor_args"]["youtube"]["player_skip"] = json!([crate::resolver::SESSION_SKIP]);
     }
     if which("deno", path).is_none() && which("node", path).is_some() {
         options["js_runtimes"] = json!({ "node": {} });
@@ -103,7 +107,12 @@ fn options(path: &str) -> Value {
 
 fn spawn() -> Option<Daemon> {
     let path = search_path();
-    let mut command_line = interpreter(&path)?;
+    // El yt-dlp que actualiza la app es un paquete: el guion lo pone delante del instalado.
+    let own = crate::ytdlp::residente();
+    let mut command_line = match &own {
+        Some((python, _)) => python.clone(),
+        None => interpreter(&path)?,
+    };
     let program = command_line.remove(0);
     let mut child = crate::audio::command(program)
         .args(command_line)
@@ -111,13 +120,14 @@ fn spawn() -> Option<Daemon> {
         .arg("-c")
         .arg(SCRIPT)
         .arg(options(&path).to_string())
+        .args(own.map(|(_, package)| package))
         .env("PATH", &path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .ok()?;
-    let stdin = child.stdin.take()?;
+    let mut stdin = child.stdin.take()?;
     let mut lines = BufReader::new(child.stdout.take()?).lines();
 
     // Espera a que yt-dlp esté cargado.
@@ -129,12 +139,23 @@ fn spawn() -> Option<Daemon> {
         }
     }
 
+    let recordado: Vec<Value> = RECORDADO.lock().map(|datos| datos.values().cloned().collect()).unwrap_or_default();
+    if !recordado.is_empty() {
+        let _ = stdin.write_all(format!("{}\n", json!({ "recuerda": recordado })).as_bytes());
+    }
+
     let alive = Arc::new(AtomicBool::new(true));
     let flag = alive.clone();
     thread::spawn(move || {
         for line in lines {
             let Ok(line) = line else { break };
-            let Ok(message) = serde_json::from_str::<Value>(&line) else { continue };
+            let Ok(mut message) = serde_json::from_str::<Value>(&line) else { continue };
+            if let Some(dato) = message.get_mut("recuerda").map(Value::take) {
+                if let Ok(mut datos) = RECORDADO.lock() {
+                    datos.insert(format!("{}{}", dato[0], dato[1]), dato);
+                }
+                continue;
+            }
             let Some(id) = message["id"].as_str() else { continue };
             let reply = match message["url"].as_str() {
                 Some(url) => Ok(url.to_owned()),
@@ -191,6 +212,9 @@ pub fn resolve(video_id: &str) -> Option<Reply> {
 
 /// Cierra el servidor (al cambiar de sesión sus cookies dejan de valer).
 pub fn shutdown() {
+    if let Ok(mut datos) = RECORDADO.lock() {
+        datos.clear();
+    }
     if let Ok(mut daemon) = DAEMON.lock() {
         if let Some(mut old) = daemon.take() {
             let _ = old.child.kill();
@@ -202,5 +226,5 @@ pub fn shutdown() {
 /// Ruta del intérprete detectado, para diagnósticos (`--probe daemon`).
 #[allow(dead_code)]
 pub fn interpreter_path() -> Option<PathBuf> {
-    interpreter(&search_path()).map(|parts| PathBuf::from(&parts[0]))
+    crate::ytdlp::residente().map(|(python, _)| python).or_else(|| interpreter(&search_path())).map(|parts| PathBuf::from(&parts[0]))
 }

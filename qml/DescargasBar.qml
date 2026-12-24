@@ -11,6 +11,9 @@ Glass {
     readonly property var cola: Catalog.colaDescargas
     readonly property var baja: cola.length ? cola.find(p => p.videoId === Descargas.activa) || cola[0] : null
 
+    // Lo que puede ocupar: el título de la que baja se acorta para caber.
+    property real ancho: 720
+
     implicitWidth: fila.implicitWidth + 28
     implicitHeight: Theme.hit + 8
     radius: height / 2
@@ -44,7 +47,7 @@ Glass {
         Text {
             visible: root.baja !== null
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, 340)
+            width: Math.min(implicitWidth, 340, Math.max(80, root.ancho - 270))
             text: root.baja ? Theme.tf("Bajando «{0}»", root.baja.title) + (root.cola.length > 1 ? " · " + Theme.tf("quedan {0}", root.cola.length - 1) : "") : ""
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall

@@ -29,8 +29,14 @@ HOME="$PRUEBA" MUSICPLAYER_SILENT=1 ./target/release/musicplayer \
 | `--probe play VIDEO_ID` | Mide el arranque (con `MUSICPLAYER_SILENT=1`) |
 | `--probe resolve id1,id2` | Resolución con el yt-dlp residente |
 | `--probe fast id1,id2` | Solo la vía rápida, y por qué falla cada pista |
+| `--probe premium [ID]` | Con la sesión guardada, qué da yt-dlp y si la URL se deja leer; su salida se puede compartir. La del propietario, solo con su permiso |
+| `--probe ytdlp [actualiza]` | Qué yt-dlp se usa; con `actualiza`, como el botón de Opciones |
+| `--probe salud [local]` | Si están y funcionan yt-dlp, deno, mpv y sus certificados (`local`: sin red); acaba con error si algo falla |
 | `--probe playable ID` | Qué dice YouTube Music de la pista |
 | `--probe account` | Si YouTube reconoce la sesión guardada |
+
+Con Premium, `relevo a Premium con N ms de desfase` en stderr dice que la buena ha tomado el relevo
+([ADR-39](../decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md)); necesita más de 5 s de `--delay`.
 
 `MUSICPLAYER_YTDLP_CLIENTS=web_music,…` fuerza los clientes de yt-dlp para comparar.
 

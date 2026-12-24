@@ -50,6 +50,11 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   (`angleDelta` 120, sin `pixelDelta`) en un empujón corto. Se baja a mano un número de píxeles
   por muesca con `WheelScroll`; el trackpad y macOS traen `pixelDelta` y se dejan a la vista.
 - **`font.pixelSize` es entero:** `12.5` hace fallar la carga del componente entero.
+- **Un `Row` visible si lo está un hijo no vuelve a verse:** `visible` de un hijo es falso con el padre
+  oculto, así que el enlace se queda en falso. Calcula aparte lo que quiere cada uno (`conFranja` en
+  `Main.qml`).
+- **`onClosing` que rechaza el cierre anula también ⌘Q**, «Salir» y SIGTERM: Qt cierra las ventanas antes de
+  salir. Hace falta saber que la app sale (`saliendo`, que pone `window.cpp` al llegar `QEvent::Quit`).
 - **`cargo build` no comprueba el QML:** quitar una propiedad que otro archivo escucha
   (`onTituloChanged` en Lomos) compila sin avisos y la ventana no carga («Type LomosView
   unavailable», «Cannot assign to non-existent property»). Tras tocar QML, arranca con `--shot` y
@@ -114,22 +119,44 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   caracteres. Cada sílaba lleva `join` y los renglones se parten entre caracteres CJK (`rows` de
   `LyricsView`).
 
+- **Bucle de tamaño con texto que se recorta** («Binding loop detected for property "implicitWidth"»): el ancho
+  implícito no puede salir de un `Text` cuyo ancho depende del propio elemento. Mide con `TextMetrics` o
+  con `implicitWidth` del texto (`TabButton`).
+
 ## YouTube, yt-dlp y mpv
 
 - **No castigues a YouTube:** muchas peticiones seguidas y rechaza la IP un rato («Requested format
   is not available», 403, «Sign in to confirm you're not a bot»). Espera y compruébalo con `yt-dlp`
   directamente antes de culparte.
-- **mpv y las URLs de googlevideo:** las de yt-dlp dan 403 con el cliente HTTP de mpv y se cargan
-  como `lavf://URL` (ffmpeg); las de la vía rápida se atascan con ffmpeg y se cargan tal cual.
-  `resolver::run_ytdlp` deja el prefijo puesto según el origen.
+- **mpv y las URLs de googlevideo:** las de yt-dlp se cargan como `lavf://URL` (ffmpeg), porque el
+  cliente HTTP de mpv puede recibir 403; las de la vía rápida se atascan con ffmpeg y se cargan tal
+  cual. `resolver::run_ytdlp` deja el prefijo puesto según el origen; si ffmpeg no la abre, `Player`
+  prueba la misma URL sin él.
+- **«Peer certificate failed verification» solo en Premium:** el mpv oficial que lleva la app de macOS no
+  trae certificados y su ffmpeg los exige, así que nada con `lavf://` se abre. Con el mpv de Homebrew no
+  pasa. Se le da `--tls-ca-file` (`audio::system_certificates`). Prueba Premium con los auxiliares de la
+  app, no con los tuyos.
 - **La vía rápida necesita «visitor data»** (`stream.rs`); sin él YouTube responde `LOGIN_REQUIRED`.
 - **yt-dlp sin sesión:** con los clientes por defecto YouTube pide verificación anti-bot en pistas
   de YouTube Music. Se usan `web_embedded,mweb` (`resolver::ytdlp_clients`).
 - **yt-dlp con sesión:** solo `web_music` da las pistas reservadas a cuentas y los formatos
-  Premium; con `player_skip=webpage,configs` tarda ~1,7 s en vez de ~3 s. Diagnóstico:
-  `--probe playable ID` y `--probe account`.
+  Premium. Se salta la página (`player_skip=webpage`) pero **no** `configs`: desde 2026.12.12, sin ella
+  no tiene reproductor con el que descifrar y descarta todos los audios («Some web_music client https
+  formats have been skipped as they are missing a URL»). Diagnóstico: `--probe premium`, `--probe
+  playable ID` y `--probe account`.
+- **`bestaudio/best` puede dar un vídeo:** si yt-dlp descarta los audios queda el formato 18 (360p, audio a
+  ~96 kbps) y «Premium» suena peor que la calidad normal, sin ningún error (`resolver::video_only`).
+- **Que yt-dlp dé una URL no quiere decir que suene:** YouTube puede rechazarla (403) al abrirla, y
+  pedirla otra vez da otra igual. Al fallar en mpv se cambia de vía (`resolver::rejected`).
+- **Un 403 suelto con una URL recién dada** pasa de vez en cuando y con otra va bien. mpv, por su cuenta, la
+  manda a yt-dlp, que no sabe qué hacer con ella y tarda dos segundos: se excluye `googlevideo.com`
+  (`ytdl_hook-exclude`) y la app pide otra.
+- **Dos mpv a la par:** compara `time-pos` con la hora de llegada de cada aviso y corrige **esperando**; un
+  `seek` cae donde quiere y tarda en llenar.
 - **yt-dlp reescribe el archivo de `--cookies`** al terminar: nunca le pases el `cookies.txt`
   original, usa `account::cookies_copy`.
+- **`loadfile` con opciones cambió de posición** entre versiones de mpv (0.38 metió un índice delante):
+  manda la orden con nombres (`{"name": "loadfile", "url": …, "options": {…}}`), que vale en todas.
 - **mpv solo avisa de la pausa cuando cambia:** al empezar una pista se aplica la última conocida
   (`mpv_paused`); si no, «sonando» se queda desfasado.
 - **Historial de YouTube Music:** los avisos de escucha necesitan `c=WEB_REMIX`; sin él la canción
@@ -158,6 +185,7 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   compara con SSIM codificando sin pérdida (`-qp 0`): con pérdida, el primer fotograma (clave)
   siempre se parece menos al último.
 
+- **Una ventana tapada del todo no se dibuja:** las animaciones y las capturas esperan hasta que asoma.
 - **Minimizar no libera memoria gráfica en macOS;** ocultar la ventana sí (`window.cpp`).
 - **Apps gráficas en macOS no heredan el `PATH`** de la terminal: `audio::search_path` añade
   `/opt/homebrew/bin` y `/usr/local/bin`.
@@ -210,6 +238,9 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   en silencio). Usa `animada::file_url` (`file:///C:/...` y espacios/`%`/`#`/`?` codificados).
 - **`fs::rename` falla en Windows si el destino existe:** borra antes el archivo destino con
   `let _ = fs::remove_file(destino)` al mover temporales (como en `src/animada.rs`).
+- **El instalador que lanza la app muere con ella** si hereda su «job»: hace falta
+  `JOB_OBJECT_LIMIT_BREAKAWAY_OK` en el «job» y `CREATE_BREAKAWAY_FROM_JOB` al lanzarlo
+  (`actualizar.rs`).
 - **`cargo check --target x86_64-pc-windows-msvc` desde macOS** necesita el Rust de rustup (el de
   Homebrew no trae ese destino): `PATH=$HOME/.cargo/bin:$PATH cargo check -p musicplayer-login
   --target x86_64-pc-windows-msvc`. El reproductor entero no se puede comprobar así: su `build.rs`
@@ -221,6 +252,8 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
 - **Mide la CPU con tiempo acumulado:** `ps -o time=` al principio y al final de 25 s, y comprueba
   en la línea `estado:` que sonaba la canción esperada (Inicio cambia de una ejecución a otra).
   `ps %cpu` es una foto de un instante y engaña.
+- **Compara memoria entre dos apps hechas igual:** el mismo código con el Qt de Homebrew ocupa ~35 MB más que
+  empaquetado. `target/release` contra la app instalada parece una regresión que no existe.
 - **Memoria con `footprint`**, la que muestra el Monitor de Actividad; cualquier ventana de Qt Quick
   que se redibuje reserva ~100 MB en el controlador gráfico de macOS
   ([ARCHITECTURE](ARCHITECTURE.md#memoria-y-arranque)).

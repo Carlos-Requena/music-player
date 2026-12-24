@@ -15,13 +15,20 @@ Item {
     property bool playing: false
     property real aparta: 0
     readonly property bool encima: sobre.hovered
+    // Una de varias elegidas (`Seleccion`), y si se está arrastrando para cambiarla de sitio.
+    property bool marcada: false
+    property bool levantada: false
 
+    // Clic con ⌘, Ctrl o Mayús: la selección, si la hay, se lo queda (`true`).
+    property var conTeclas: null
+    signal menuRequested(point donde)
     signal selected()
     signal activated()
     signal entered(bool on)
 
     implicitHeight: conCaratula ? 58 : 52
-    z: encima ? 2 : 1
+    z: levantada ? 3 : encima ? 2 : 1
+    opacity: levantada ? 0.35 : 1
 
     property real sale: encima ? 1 : 0
     Behavior on sale { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.004 } }
@@ -44,7 +51,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: Theme.radiusM
-            color: root.playing ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.13) : "transparent"
+            color: root.marcada ? Theme.controlActive : root.playing ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.13) : "transparent"
             border.width: root.chosen ? 1.5 : 0
             border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.5)
         }
@@ -104,6 +111,17 @@ Item {
                 visible: root.conCaratula && root.playing
                 radius: Theme.radiusS
                 color: Qt.rgba(0, 0, 0, 0.5)
+            }
+            // Elegida: la marca va sobre la carátula o el número.
+            Rectangle {
+                anchors.centerIn: parent
+                width: 26
+                height: 26
+                radius: height / 2
+                visible: root.marcada
+                z: 2
+                color: Theme.text
+                Icon { anchors.centerIn: parent; path: Theme.iconCheck; size: 16; color: Theme.ground }
             }
             Text {
                 anchors.centerIn: parent
@@ -178,13 +196,15 @@ Item {
     TapHandler {
         acceptedButtons: Qt.RightButton
         gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: punto => { if (root.track) root.Window.window.openMenu(root.track, punto.scenePosition) }
+        onTapped: punto => root.menuRequested(punto.scenePosition)
     }
     // Un clic elige o hace sonar según la opción `clic`; el doble, siempre suena.
     TapHandler {
         id: toque
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: {
+            if (root.conTeclas && root.conTeclas(toque.point.modifiers))
+                return
             Onda.lanzar(root, 0.6)
             root.selected()
             if (Theme.singleClick && tapCount === 1) {
@@ -192,7 +212,7 @@ Item {
                 root.activated()
             }
         }
-        onDoubleTapped: if (!Theme.singleClick) {
+        onDoubleTapped: if (!Theme.singleClick && toque.point.modifiers === Qt.NoModifier) {
             root.despega()
             root.activated()
         }

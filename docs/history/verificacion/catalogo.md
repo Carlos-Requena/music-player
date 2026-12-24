@@ -5,6 +5,25 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/c
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · selección múltiple, mover, seguir, novedades y «No me gusta»
+
+- **Cómo:** la API falsa local con una cuenta inventada y clics simulados con ⌘ y Mayús
+  (`MUSICPLAYER_DEBUG_CLICK`), mirando las peticiones que recibe y las capturas.
+- **Resultado:** tramos y ⌘A (160 en «Me gusta»); quitar 3 de una vez; guardarlas en una playlist nueva;
+  mover una arrastrando; seguir y dejar de seguir; la fila «De tus artistas» y su punto; «No me gusta» salta la
+  canción.
+- **No verificado:** con una cuenta real; arrastrar con un ratón de verdad.
+
+## 2026-12-24 · filtrar, ordenar, playlists propias y enlaces
+
+- **Cómo:** una API falsa en Python en `127.0.0.1` con una cuenta inventada y `MUSICPLAYER_DEBUG_API`;
+  clics y teclas simulados. Peticiones recibidas: `playlist/create` con `PRIVATE`, `browse/edit_playlist`
+  solo con `ACTION_SET_PLAYLIST_NAME` al cambiar el nombre, `ACTION_REMOVE_VIDEO` con su `setVideoId` y
+  `playlist/delete` tras la confirmación.
+- **Resultado:** «Me gusta» filtrada, 20 de 160 (dos páginas); una lista ajena no ofrece editar; una
+  playlist real sin sesión, 4 de 50. `cargo test`: enlaces, peticiones, cabecera propia y cambios.
+- **No verificado:** con una cuenta real.
+
 ## 2026-12-04 · Hito 1: guardar álbumes, álbum en pistas, sesión caducada y Explorar sin ListenBrainz
 
 - **Cambio:** `ytm::save_album` y `ytm::remove_album` + `Library.saveAlbum` / `albumGuardado` + `Catalog.isLiked` / `isSavedAlbum`; `ytm::Track.album` poblado en `item_track`, `track_row` y `panel_tracks`; aviso de sesión caducada ante 401/403 con sesión en `ytm::post_client`; `set_playlist_cover` normaliza URLs Windows vía `historia::ruta_local`; Explorar sin cuenta ListenBrainz añade «Álbumes más escuchados» (`/stats/sitewide/releases`) y «Según tus «Me gusta»» con sesión.

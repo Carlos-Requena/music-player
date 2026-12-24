@@ -305,5 +305,5 @@ compila más rápido pero la app va más lenta.
 | Falla al enlazar con `QtQuick` o `QtQml` | Falta `qtdeclarative` (macOS) o `qt6-declarative` (Arch). |
 | `error: linker cc not found` (Linux) | `sudo pacman -S base-devel`. |
 | La app arranca pero dice «No se pudo iniciar el motor de audio (mpv)» | Instala `mpv`. En Windows, `cargo build` usa el mpv de la app instalada (`%LOCALAPPDATA%\Programs\Reproductor`); si no la tienes, deja `mpv.exe` junto a `target\debug\musicplayer.exe` o en el `PATH`. |
-| Ninguna canción suena | Instala o actualiza `yt-dlp` y `deno`. YouTube cambia a menudo: `brew upgrade yt-dlp` o `sudo pacman -Syu yt-dlp`. |
+| Ninguna canción suena | YouTube cambia a menudo: Opciones › Reproducción › «Actualizar yt-dlp» (o `brew upgrade yt-dlp`, `sudo pacman -Syu yt-dlp`). Comprueba que `yt-dlp` y `deno` estén instalados. |
 | (Linux, Wayland) la ventana sale sin desenfoque o borrosa | Instala `qt6-wayland`. |

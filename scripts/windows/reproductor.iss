@@ -55,3 +55,12 @@ Name: "{autodesktop}\Reproductor de música"; Filename: "{app}\musicplayer.exe";
 
 [Run]
 Filename: "{app}\musicplayer.exe"; Description: "Abrir el reproductor"; Flags: nowait postinstall skipifsilent
+; La app se actualiza sola (src/actualizar.rs) lanzando esto con /VERYSILENT /RELANZAR=si|sonando.
+Filename: "{app}\musicplayer.exe"; Flags: nowait; Check: Relanzar('si')
+Filename: "{app}\musicplayer.exe"; Parameters: "--reanudar"; Flags: nowait; Check: Relanzar('sonando')
+
+[Code]
+function Relanzar(Como: String): Boolean;
+begin
+  Result := ExpandConstant('{param:RELANZAR|no}') = Como;
+end;

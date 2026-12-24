@@ -30,8 +30,10 @@ se puede poner a la izquierda o a la derecha, o cerrar con el botón de la barra
 
 ## Calidad y velocidad
 
-- **Arranque de las canciones**: ~0,5 s desde el clic sin precarga y ~0,1 s con ella (lo
-  enfocado, lo que está bajo el ratón y la siguiente de la cola se preparan solos).
+- **Arranque de las canciones**: ~0,25 s desde el clic sin precarga y ~0,1 s con ella (lo
+  enfocado, lo que está bajo el ratón y la siguiente de la cola se preparan solos). Con Premium, la
+  canción suena en Premium desde el principio si ya estaba preparada; si no, empieza igual de
+  rápido en calidad normal y pasa a la Premium en cuanto llega, sin cortes.
 - **Calidad**: «Alta» (por defecto) da Opus a ~160 kbps, lo máximo que ofrece YouTube Music sin
   Premium. Con **YouTube Premium** y la sesión iniciada, elige «Premium · 256 kbps» en
   Opciones › Reproducción › Calidad del audio. El panel muestra el formato real que suena.
@@ -348,10 +350,23 @@ siguientes, unos 10 s.
 | En el detalle | `↑ ↓` elegir canción, `Intro` reproducir, `S` aleatorio, `I` inspeccionar, `Esc` volver. Con el ratón, un clic elige la canción y el doble la hace sonar (en la cola, la temporal y el Muro también); Opciones › Reproducción › «Clic en una canción» › «Un clic» la hace sonar al primero |
 | Inspeccionar una caja | `I` sobre un álbum o playlist: `← →` girar (contraportada con las canciones), `Espacio` abrir, `D` sacar el disco, `Intro` reproducir, `Esc` salir |
 | Pausa / reanudar | `Espacio` |
+| Silenciar | `Mayús+M` o el altavoz junto al volumen |
+| Cerrar sin parar la música | Cierra la ventana: sigue sonando y la app queda en la bandeja del sistema (la barra de menús en el Mac), con pausa, siguiente, silenciar y «Salir». Sin música, cerrar sale. Opciones › Reproducción › «Al cerrar la ventana» |
+| Volver donde lo dejaste | Al abrir están el volumen, la cola y la canción en su punto, en pausa. Opciones › Reproducción › «Al abrir la app» |
+| Temporizador de apagado | La luna de la cápsula o de la barra: de 15 a 90 minutos o al acabar la canción |
+| Filtrar y ordenar | La franja sobre una playlist abierta, «Me gusta» y Descargas, o `Mayús+⌘F` / `Ctrl+Mayús+F`. Elegir otra vez el mismo orden le da la vuelta; se recuerda en cada lista |
+| Enlaces de YouTube Music | `⌘V` / `Ctrl+V` abre el que tengas copiado (también en «Buscar»). Clic derecho › «Copiar enlace» da el de cualquier canción, álbum o playlist |
+| Tus playlists | «Nueva playlist» en la barra de Playlists o en «Guardar en una playlist». Clic derecho en una tuya para editarla o borrarla, y en una de sus canciones para quitarla |
+| Varias canciones a la vez | `⌘`/`Ctrl` y clic marca una, `Mayús` y clic un tramo, `⌘A` todas y `Esc` ninguna. La franja de arriba y el clic derecho dicen qué hacer con ellas: reproducir, a la cola, guardar, descargar o quitar |
+| Ordenar una playlist tuya | Arrastra una canción (o las marcadas) a su sitio, o `Alt+↑ ↓`. Con la lista en su orden y sin filtrar |
+| Seguir a un artista | «Seguir» en su página. Lo nuevo de los que sigues sale en la primera fila de Álbumes, con un punto en la pestaña |
+| «No me gusta» | Clic derecho en una canción: no vuelve a salir en la radio |
+| Fundido entre canciones | Opciones › Reproducción › «Fundido»: 3, 6 o 10 segundos. Las de un mismo disco van seguidas, sin hueco |
+| Versión nueva | La app avisa cuando la hay y, con un clic, se cambia y se abre donde estaba. En Linux abre la página de descarga. Opciones › Cuenta para buscarla al momento |
 | Buscar | `⌘F` / `Ctrl+F` o el campo «Buscar»: encuentra lo que ya está cargado y añade lo de YouTube Music. `↑ ↓` eligen e `Intro` abre |
 | Opciones | `⌘,` / `Ctrl+,` o el botón de ajustes |
 | Mini reproductor | `M` o el botón junto al volumen; `Esc` o la flecha vuelven a la ventana completa |
-| Reproductor | Una cápsula abajo que se abre al acercar el ratón. El progreso es una línea de luz en el borde de la ventana (Horizonte) o llena la cápsula (Líquida); pulsa o arrastra para saltar. Opciones › Apariencia › «Reproductor», donde también está la barra fija |
+| Reproductor | Una cápsula abajo, siempre en el mismo sitio y con la pausa en el centro; al acercar el ratón se avivan el resto de botones. El progreso es una línea de luz en el borde de la ventana (Horizonte) o llena la cápsula (Líquida); pulsa o arrastra para saltar. Opciones › Apariencia › «Reproductor», donde también está la barra fija |
 | Descargas | Clic derecho › «Descargar» en una canción, un álbum o una playlist: audio, carátula y letra quedan en tu equipo y suenan sin conexión. Están en la sección «Descargas»; se quitan con el clic derecho |
 | Pantalla «Sonando» | Se abre con un clic en la cápsula: la carátula en grande sobre sus colores, y a la derecha la letra (si la hay) y la cola. Se cierra con la flecha o `Esc`; un clic en la carátula la hace «latir» |
 | Letra | Al estilo de Better Lyrics: la línea que suena, grande y brillante a un tercio de la altura, con sus palabras rellenándose al cantarse; las demás, atenuadas, y en las pausas instrumentales tres puntos. Clic en una línea salta a ese momento. Si en «Sonando» no quieres letra ni cola, el botón del panel de la barra las quita y centra la carátula. Opciones › Apariencia › «Calidad de la letra»: Calidad (todo a 60 Hz, ~32 % de CPU), Equilibrado (~20 %, por defecto) o Bajo (~14 %, lo mismo que con la cola a la vista) |

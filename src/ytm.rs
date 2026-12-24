@@ -30,7 +30,7 @@ pub fn http() -> &'static ureq::Agent {
 }
 
 /// Elemento navegable: canción, álbum o playlist.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Item {
     pub title: String,
@@ -52,7 +52,7 @@ pub struct Zone {
 }
 
 /// Pista de la cola de reproducción.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Track {
     pub title: String,
@@ -61,6 +61,24 @@ pub struct Track {
     pub thumb: String,
     pub video_id: String,
     pub duration: f64,
+    /// Su fila en una playlist propia: hace falta para quitarla (la misma canción puede estar dos
+    /// veces). Vacío en lo demás.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub set_video_id: String,
+}
+
+/// Dónde se piden las cosas. Depuración: `MUSICPLAYER_DEBUG_API=http://127.0.0.1:puerto` usa un
+/// servidor de pruebas (probar las playlists sin tocar ninguna cuenta); solo vale en este equipo,
+/// porque las peticiones llevan la sesión.
+fn endpoint() -> &'static str {
+    static BASE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        std::env::var("MUSICPLAYER_DEBUG_API").ok().filter(|url| local_api(url)).unwrap_or_else(|| ENDPOINT.to_owned())
+    });
+    &BASE
+}
+
+fn local_api(url: &str) -> bool {
+    url.strip_prefix("http://127.0.0.1:").is_some_and(|port| port.parse::<u16>().is_ok())
 }
 
 fn post(endpoint: &str, body: Value) -> Result<Value> {
@@ -82,7 +100,7 @@ fn post_client(endpoint: &str, mut body: Value, session: bool, extra: Value) -> 
             body["context"]["client"][clave] = valor;
         }
     }
-    let mut request = http().post(format!("{ENDPOINT}/{endpoint}?prettyPrint=false"))
+    let mut request = http().post(format!("{}/{endpoint}?prettyPrint=false", self::endpoint()))
         .header("User-Agent", USER_AGENT)
         .header("Origin", "https://music.youtube.com");
     // Con sesión, las mismas peticiones devuelven el contenido de la cuenta.
@@ -179,6 +197,142 @@ pub fn add_to_playlist(playlist_id: &str, video_id: &str, source_playlist: &str)
     }
 }
 
+/// Añade varias canciones a la playlist propia `playlist_id`. Las que ya están no se repiten.
+pub fn add_tracks(playlist_id: &str, video_ids: &[String]) -> Result<()> {
+    need_session("guardar en una playlist")?;
+    for tanda in video_ids.chunks(LOTE) {
+        let actions: Vec<Value> = tanda
+            .iter()
+            .map(|id| json!({ "action": "ACTION_ADD_VIDEO", "addedVideoId": id, "dedupeOption": "DEDUPE_OPTION_SKIP" }))
+            .collect();
+        edit(playlist_id, json!(actions), "YouTube Music no las guardó")?;
+    }
+    Ok(())
+}
+
+/// Cambios que caben en una sola petición.
+const LOTE: usize = 100;
+
+fn need_session(para: &str) -> Result<()> {
+    if crate::account::with_session(|_| ()).is_none() {
+        return Err(format!("Hace falta iniciar sesión para {para}."));
+    }
+    Ok(())
+}
+
+/// Privacidad de una playlist tal como la llama YouTube Music; lo que no se reconoce, privada.
+fn privacy(value: &str) -> &'static str {
+    match value {
+        "PUBLIC" => "PUBLIC",
+        "UNLISTED" => "UNLISTED",
+        _ => "PRIVATE",
+    }
+}
+
+/// Crea una playlist en la cuenta, con `video_ids` dentro, y devuelve su id.
+pub fn create_playlist(title: &str, description: &str, privacidad: &str, video_ids: &[String]) -> Result<String> {
+    need_session("crear una playlist")?;
+    let answer = post("playlist/create", create_body(title, description, privacidad, video_ids))?;
+    match string(answer.get("playlistId")) {
+        id if !id.is_empty() => Ok(id),
+        _ => Err("YouTube Music no creó la playlist.".to_owned()),
+    }
+}
+
+fn create_body(title: &str, description: &str, privacidad: &str, video_ids: &[String]) -> Value {
+    let mut body = json!({ "title": title, "description": description, "privacyStatus": privacy(privacidad) });
+    if !video_ids.is_empty() {
+        body["videoIds"] = json!(video_ids);
+    }
+    body
+}
+
+/// Cambios de una playlist propia. Lo que falta no se toca: así un dato que YouTube no dio (la
+/// privacidad, por ejemplo) no se pisa con uno inventado.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Changes {
+    pub titulo: Option<String>,
+    pub descripcion: Option<String>,
+    pub privacidad: Option<String>,
+}
+
+/// Aplica `changes` a una playlist propia.
+pub fn edit_playlist(playlist_id: &str, changes: &Changes) -> Result<()> {
+    need_session("editar una playlist")?;
+    let actions = edit_actions(changes);
+    if actions.is_empty() {
+        return Ok(());
+    }
+    edit(playlist_id, json!(actions), "YouTube Music no cambió la playlist")
+}
+
+fn edit_actions(changes: &Changes) -> Vec<Value> {
+    [
+        changes.titulo.as_ref().map(|title| json!({ "action": "ACTION_SET_PLAYLIST_NAME", "playlistName": title })),
+        changes
+            .descripcion
+            .as_ref()
+            .map(|description| json!({ "action": "ACTION_SET_PLAYLIST_DESCRIPTION", "playlistDescription": description })),
+        changes.privacidad.as_ref().map(|value| json!({ "action": "ACTION_SET_PLAYLIST_PRIVACY", "playlistPrivacy": privacy(value) })),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Quita de una playlist propia las filas de `tracks` (cada una con su `set_video_id`).
+pub fn remove_from_playlist(playlist_id: &str, tracks: &[Track]) -> Result<()> {
+    need_session("quitar canciones de una playlist")?;
+    if tracks.is_empty() || tracks.iter().any(|track| track.set_video_id.is_empty()) {
+        return Err("Esta canción no se puede quitar de la playlist.".to_owned());
+    }
+    for tanda in tracks.chunks(LOTE) {
+        let actions: Vec<Value> = tanda
+            .iter()
+            .map(|t| json!({ "action": "ACTION_REMOVE_VIDEO", "removedVideoId": t.video_id, "setVideoId": t.set_video_id }))
+            .collect();
+        edit(playlist_id, json!(actions), "YouTube Music no la quitó")?;
+    }
+    Ok(())
+}
+
+/// Lleva las filas `rows` (`set_video_id`), en ese orden, justo delante de la fila `before`; con ella
+/// vacía, al final.
+pub fn move_in_playlist(playlist_id: &str, rows: &[String], before: &str) -> Result<()> {
+    need_session("ordenar una playlist")?;
+    for tanda in rows.chunks(LOTE) {
+        edit(playlist_id, json!(move_actions(tanda, before)), "YouTube Music no cambió el orden")?;
+    }
+    Ok(())
+}
+
+fn move_actions(rows: &[String], before: &str) -> Vec<Value> {
+    rows.iter()
+        .map(|row| {
+            let mut action = json!({ "action": "ACTION_MOVE_VIDEO_BEFORE", "setVideoId": row });
+            if !before.is_empty() {
+                action["movedSetVideoIdSuccessor"] = json!(before);
+            }
+            action
+        })
+        .collect()
+}
+
+fn edit(playlist_id: &str, actions: Value, fallo: &str) -> Result<()> {
+    let answer = post("browse/edit_playlist", json!({ "playlistId": playlist_id, "actions": actions }))?;
+    match answer["status"].as_str() {
+        Some(status) if status.contains("SUCCEEDED") => Ok(()),
+        status => Err(format!("{fallo} ({}).", status.unwrap_or("sin respuesta"))),
+    }
+}
+
+/// Borra de la cuenta una playlist propia. No se puede deshacer.
+pub fn delete_playlist(playlist_id: &str) -> Result<()> {
+    need_session("borrar una playlist")?;
+    post("playlist/delete", json!({ "playlistId": playlist_id })).map(|_| ())
+}
+
 /// Marca la canción `video_id` con «Me gusta» en la cuenta. Repetirlo no cambia nada.
 pub fn like(video_id: &str) -> Result<()> {
     rate_target("videoId", video_id, "like/like", "Hace falta iniciar sesión para dar «Me gusta».", "No hay ninguna canción sonando.")
@@ -188,6 +342,54 @@ pub fn like(video_id: &str) -> Result<()> {
 /// gusta»). Repetirlo no cambia nada.
 pub fn remove_like(video_id: &str) -> Result<()> {
     rate_target("videoId", video_id, "like/removelike", "Hace falta iniciar sesión para quitar «Me gusta».", "No hay ninguna canción sonando.")
+}
+
+/// Marca la canción `video_id` con «No me gusta» en la cuenta. Quitarlo es `remove_like`.
+pub fn dislike(video_id: &str) -> Result<()> {
+    rate_target("videoId", video_id, "like/dislike", "Hace falta iniciar sesión para marcar «No me gusta».", "No hay ninguna canción sonando.")
+}
+
+/// Sigue (`on`) o deja de seguir al artista del canal `channel_id` (`Detail::canal`).
+pub fn follow(channel_id: &str, on: bool) -> Result<()> {
+    need_session("seguir a un artista")?;
+    let endpoint = if on { "subscription/subscribe" } else { "subscription/unsubscribe" };
+    post(endpoint, json!({ "channelIds": [channel_id] })).map(|_| ())
+}
+
+/// Artistas que sigue la cuenta.
+pub fn followed_artists() -> Result<Vec<Item>> {
+    need_session("ver a quién sigues")?;
+    let mut page = post("browse", json!({ "browseId": "FEmusic_library_corpus_artists" }))?;
+    let mut artists: Vec<Item> = Vec::new();
+    // De 25 en 25.
+    for _ in 0..20 {
+        let mut rows = Vec::new();
+        find_all(&page, "musicResponsiveListItemRenderer", &mut rows);
+        artists.extend(rows.into_iter().filter_map(followed_artist));
+        let Some(token) = find(&page, "nextContinuationData").map(|data| string(data.get("continuation"))).filter(|t| !t.is_empty()) else { break };
+        page = post("browse", json!({ "continuation": token }))?;
+    }
+    Ok(artists)
+}
+
+fn followed_artist(row: &Value) -> Option<Item> {
+    let browse_id = string(row.pointer("/navigationEndpoint/browseEndpoint/browseId"));
+    let title = text(row.pointer("/flexColumns/0/musicResponsiveListItemFlexColumnRenderer/text"));
+    let id = browse_id.trim_start_matches("MPLA").to_owned();
+    (id.starts_with("UC") && !title.is_empty()).then(|| Item { title, thumb: thumb(row), kind: "artist".to_owned(), browse_id: id, ..Item::default() })
+}
+
+/// Discos (álbumes, singles y EP) de la página de un artista, de cada fila los más nuevos primero.
+pub fn releases(browse_id: &str) -> Result<Vec<Item>> {
+    let page = post("browse", json!({ "browseId": browse_id }))?;
+    Ok(own_releases(zones(&page)))
+}
+
+/// De las filas de la página de un artista, las suyas: las primeras con discos con su año. Más abajo, en
+/// «Destacado en», hay discos de otros.
+fn own_releases(zones: Vec<Zone>) -> Vec<Item> {
+    let with_year = |item: &Item| item.subtitle.split(" • ").any(|part| part.trim().len() == 4 && part.trim().parse::<u32>().is_ok());
+    zones.into_iter().flat_map(|zone| zone.items).filter(|item| item.kind == "album" && with_year(item)).collect()
 }
 
 /// Guarda el álbum (su `playlistId`, p. ej. `OLAK5uy_...`) en la biblioteca de la cuenta.
@@ -436,6 +638,7 @@ pub fn item_track(item: Item) -> Track {
         title: item.title,
         thumb: item.thumb,
         video_id: item.video_id,
+        ..Track::default()
     }
 }
 
@@ -564,8 +767,8 @@ pub fn liked_songs() -> Result<Vec<Zone>> {
 }
 
 /// Página de detalle de un álbum, playlist o artista.
-#[derive(Clone, Debug, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Detail {
     pub title: String,
     pub subtitle: String,
@@ -575,6 +778,14 @@ pub struct Detail {
     pub tracks: Vec<Track>,
     /// Otras zonas de la página (álbumes y singles de un artista).
     pub zonas: Vec<Zone>,
+    /// Playlist de la cuenta: se puede editar y quitarle canciones.
+    pub propia: bool,
+    pub descripcion: String,
+    /// "PRIVATE", "UNLISTED" o "PUBLIC" (solo si es propia; vacío si no se sabe).
+    pub privacidad: String,
+    /// De un artista: el canal con el que se le sigue (no es su `browseId`) y si ya se le sigue.
+    pub canal: String,
+    pub seguido: bool,
 }
 
 /// Detalle de `item`: las canciones de un álbum o playlist, o las de un artista y su
@@ -589,7 +800,25 @@ pub fn detail(target: &Item) -> Result<Detail> {
         ..Detail::default()
     };
     if target.kind != "artist" {
-        out.tracks = playlist_tracks(&target.playlist_id)?;
+        // De un enlace puede llegar solo la página del álbum, sin la lista de sus canciones.
+        if out.playlist_id.is_empty() && !target.browse_id.is_empty() {
+            let (album, _) = album_info(&target.browse_id)?;
+            out.playlist_id = album.playlist_id;
+            out.subtitle = album.subtitle;
+        }
+        let page = playlist_page(&out.playlist_id)?;
+        out.tracks = page.tracks;
+        // Lo que no se sabía al abrirla (un enlace pegado), de su cabecera.
+        for (known, found) in [(&mut out.title, page.title), (&mut out.subtitle, page.subtitle), (&mut out.thumb, page.thumb)] {
+            if known.is_empty() {
+                *known = found;
+            }
+        }
+        if let Some(own) = page.own {
+            out.propia = true;
+            out.descripcion = own.description;
+            out.privacidad = own.privacy;
+        }
         return Ok(out);
     }
 
@@ -604,6 +833,10 @@ pub fn detail(target: &Item) -> Result<Detail> {
             out.thumb = picture;
         }
         out.subtitle = text(find(header, "monthlyListenerCount"));
+        if let Some(button) = find(header, "subscribeButtonRenderer") {
+            out.canal = string(button.get("channelId"));
+            out.seguido = button.get("subscribed").and_then(Value::as_bool).unwrap_or(false);
+        }
     }
     // «Canciones más escuchadas» enlaza con una playlist con todas las del artista.
     let mut shelves = Vec::new();
@@ -923,6 +1156,44 @@ fn seconds(clock: &str) -> f64 {
 /// canción trae su versión en vídeo (otra pista, con otra duración), se corta en ~50 y puede
 /// añadir canciones que no están en la lista.
 pub fn playlist_tracks(playlist_id: &str) -> Result<Vec<Track>> {
+    playlist_page(playlist_id).map(|page| page.tracks)
+}
+
+/// Página de un álbum o playlist: lo que dice su cabecera y sus pistas.
+#[derive(Clone, Debug, Default)]
+pub struct ListPage {
+    pub title: String,
+    pub subtitle: String,
+    pub thumb: String,
+    pub tracks: Vec<Track>,
+    /// Solo de las playlists propias, que se pueden editar.
+    pub own: Option<Own>,
+}
+
+/// Lo que se puede editar de una playlist propia.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Own {
+    pub description: String,
+    /// "PRIVATE", "UNLISTED" o "PUBLIC"; vacío si YouTube no lo dice.
+    pub privacy: String,
+}
+
+/// Datos de edición de la página de una playlist, si es de la cuenta: solo entonces trae la cabecera
+/// editable.
+fn own_playlist(page: &Value) -> Option<Own> {
+    let editable = find(page, "musicEditablePlaylistDetailHeaderRenderer")?;
+    let form = find(editable, "musicPlaylistEditHeaderRenderer");
+    let description = form
+        .map(|form| text(form.get("description")))
+        .filter(|description| !description.is_empty())
+        .or_else(|| find(editable, "musicDescriptionShelfRenderer").map(|shelf| text(shelf.get("description"))))
+        .unwrap_or_default();
+    let privacidad = form.and_then(|form| form.get("privacy")).and_then(Value::as_str).unwrap_or_default();
+    Some(Own { description, privacy: privacidad.to_owned() })
+}
+
+/// Como `playlist_tracks`, con la cabecera de la página.
+pub fn playlist_page(playlist_id: &str) -> Result<ListPage> {
     let page = post("browse", json!({ "browseId": format!("VL{playlist_id}") }))?;
 
     // Artista, álbum y carátula de la cabecera: las filas de un álbum no traen ninguno de los tres.
@@ -970,7 +1241,13 @@ pub fn playlist_tracks(playlist_id: &str) -> Result<Vec<Track>> {
         find_all(&next, "continuationItems", &mut appended);
         items = appended.first().and_then(|list| list.as_array()).cloned().unwrap_or_default();
     }
-    Ok(tracks)
+    Ok(ListPage {
+        title: header.map(|h| text(h.get("title"))).unwrap_or_default(),
+        subtitle: if album_artist.is_empty() { header.map(|h| text(h.get("subtitle"))).unwrap_or_default() } else { album_artist },
+        thumb: album_thumb,
+        tracks,
+        own: own_playlist(&page),
+    })
 }
 
 /// Una fila (`musicResponsiveListItemRenderer`) de un álbum o playlist como pista.
@@ -1011,6 +1288,7 @@ fn track_row(row: &Value, album_artist: &str, album_thumb: &str, album_title: &s
         thumb: if picture.is_empty() { album_thumb.to_owned() } else { picture },
         video_id,
         duration: seconds(&text(row.pointer("/fixedColumns/0/musicResponsiveListItemFixedColumnRenderer/text"))),
+        set_video_id: string(row.pointer("/playlistItemData/playlistSetVideoId")),
     })
 }
 
@@ -1075,6 +1353,7 @@ fn panel_tracks(panel: &Value) -> (Vec<Track>, Option<String>) {
             thumb: thumb(renderer),
             video_id: string(renderer.get("videoId")),
             duration: seconds(&text(renderer.get("lengthText"))),
+            ..Track::default()
         })
         .filter(|track| !track.video_id.is_empty())
         .collect();
@@ -1110,6 +1389,64 @@ fn panel_track_album(renderer: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn peticiones_de_playlists() {
+        let body = create_body("Openings", "", "algo raro", &["abc".to_owned()]);
+        assert_eq!(body, json!({ "title": "Openings", "description": "", "privacyStatus": "PRIVATE", "videoIds": ["abc"] }));
+        assert!(create_body("x", "", "PUBLIC", &[]).get("videoIds").is_none());
+        // Solo se envía lo que cambia; vaciar la descripción también es un cambio.
+        let changes: Changes = serde_json::from_value(json!({ "titulo": "Nuevo", "descripcion": "" })).unwrap();
+        let actions = edit_actions(&changes);
+        assert_eq!(actions.len(), 2);
+        assert_eq!((&actions[0]["playlistName"], &actions[1]["playlistDescription"]), (&json!("Nuevo"), &json!("")));
+        assert!(edit_actions(&Changes::default()).is_empty());
+        // Varias delante de la misma quedan en su orden; sin ella, al final.
+        let mueve = move_actions(&["S2".to_owned(), "S5".to_owned()], "S1");
+        assert_eq!((&mueve[0]["setVideoId"], &mueve[1]["setVideoId"]), (&json!("S2"), &json!("S5")));
+        assert_eq!(mueve[1]["movedSetVideoIdSuccessor"], "S1");
+        assert!(move_actions(&["S2".to_owned()], "")[0].get("movedSetVideoIdSuccessor").is_none());
+        // La API de pruebas, solo en este equipo.
+        assert!(local_api("http://127.0.0.1:8123"));
+        for url in ["http://127.0.0.1.evil.com:80", "http://127.0.0.1:80/@evil.com", "https://evil.com", "http://127.0.0.1:"] {
+            assert!(!local_api(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn artistas_seguidos_y_sus_discos() {
+        let row = json!({
+            "navigationEndpoint": { "browseEndpoint": { "browseId": "MPLAUC123" } },
+            "flexColumns": [{ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "LiSA" }] } } }],
+        });
+        let artist = followed_artist(&row).unwrap();
+        assert_eq!((artist.title.as_str(), artist.browse_id.as_str()), ("LiSA", "UC123"));
+        assert!(followed_artist(&json!({})).is_none());
+        let item = |kind: &str, subtitle: &str| Item { kind: kind.into(), subtitle: subtitle.into(), ..Item::default() };
+        let zone = Zone { titulo: "Singles".into(), items: vec![item("album", "Single • 2026"), item("song", "2026"), item("album", "Rick Astley")] };
+        assert_eq!(own_releases(vec![zone]).len(), 1);
+    }
+
+    #[test]
+    fn solo_las_playlists_propias_se_editan() {
+        let texto = |t: &str| json!({ "runs": [{ "text": t }] });
+        let page = json!({ "contents": [{ "musicEditablePlaylistDetailHeaderRenderer": {
+            "header": { "musicResponsiveHeaderRenderer": {
+                "title": texto("Gym"),
+                "description": { "musicDescriptionShelfRenderer": { "description": texto("Para entrenar") } } } },
+            "editHeader": { "musicPlaylistEditHeaderRenderer": { "privacy": "UNLISTED" } },
+        } }] });
+        assert_eq!(own_playlist(&page), Some(Own { description: "Para entrenar".into(), privacy: "UNLISTED".into() }));
+        assert_eq!(own_playlist(&json!({ "header": { "musicResponsiveHeaderRenderer": {} } })), None);
+    }
+
+    #[test]
+    fn la_fila_de_una_playlist_lleva_su_id() {
+        let row = json!({ "playlistItemData": { "videoId": "abc", "playlistSetVideoId": "S1" } });
+        assert_eq!(track_row(&row, "", "", "").unwrap().set_video_id, "S1");
+        // Y no ensucia el JSON de las demás.
+        assert!(serde_json::to_value(Track::default()).unwrap().get("setVideoId").is_none());
+    }
 
     #[test]
     fn pista_de_una_cancion_de_zona() {

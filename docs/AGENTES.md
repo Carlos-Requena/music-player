@@ -135,7 +135,7 @@ Cada archivo de `src/`, `qml/`, `skins/` y `login/src/` pertenece a **una sola**
 ## 7. Norma: los datos del propietario no se tocan
 
 - **Nunca borres ni sobrescribas** `<config>/musicplayer/` (`settings.json`, `cookies.txt`,
-  `account.json`, `plugins.json`, sus skins y mascotas), `<datos>/musicplayer/historia/` (su
+  `account.json`, `plugins.json`, `cola.json`, `reproduccion.json`, `no-me-gusta.json`, sus skins y mascotas), `<datos>/musicplayer/historia/` (su
   historia de escuchas), `<datos>/musicplayer/descargas/` (sus canciones descargadas) ni `<caché>/musicplayer/`. Las pruebas
   van con `HOME=/ruta/temporal` ([runbooks/verificar-interfaz.md](runbooks/verificar-interfaz.md#aislar-las-pruebas)).
 - **Nunca importes las cookies del navegador del propietario** en una prueba. El camino con
@@ -402,6 +402,23 @@ añadas más casos, y actualiza la lista.
   (`vistaColecciones`) y estilo visual `Píldoras` (`FocalTrackPill`) elegible en detalle de álbumes
   y playlists ([personalizacion](areas/personalizacion.md), [vistas](areas/vistas.md),
   [detalle](areas/detalle.md)).
+- **Uso diario**: la app recuerda volumen, cola y posición; cerrar con música la deja sonando en la
+  bandeja, con el icono **solo mientras está cerrada**; filtrar y ordenar en una **franja siempre a la
+  vista**; en la cápsula **nada se mueve de sitio** y la pausa está siempre en el centro
+  ([ADR-37](decisions/ADR-37-la-capsula-no-se-mueve.md)); temporizador de apagado en la **luna de la cápsula**; playlists en una **hoja centrada**; igualar
+  el volumen, sin huecos, actualizar yt-dlp desde Opciones y pegar o copiar enlaces
+  ([ventana](areas/ventana.md), [reproduccion](areas/reproduccion.md), [catalogo](areas/catalogo.md),
+  [ADR-35](decisions/ADR-35-cerrar-sin-parar-y-recordar-la-sesion.md),
+  [ADR-36](decisions/ADR-36-yt-dlp-que-actualiza-la-app.md)).
+- **La app se actualiza sola**: avisa y un clic lo hace; nada se instala sin ese clic
+  ([ADR-38](decisions/ADR-38-la-app-se-actualiza-sola.md)).
+- **Premium en cuanto esté**: con precarga, desde el principio; si no, empieza en calidad normal y la Premium
+  toma el relevo sin corte y sin esperas añadidas
+  ([ADR-39](decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md)).
+- **Selección múltiple**: al marcar canciones, **la franja cambia** y ofrece qué hacer con ellas; novedades de
+  los artistas que sigues, en la **primera fila de Álbumes**; «No me gusta», y fundido y aviso del sistema al
+  cambiar de canción como opciones desactivadas ([catalogo](areas/catalogo.md),
+  [reproduccion](areas/reproduccion.md), [ventana](areas/ventana.md)).
 - **Idiomas y traducción de la letra (para 1.0)**: interfaz traducible a español, inglés y japonés;
   la traducción y el romaji de la letra (NetEase y Kugou) aparecen solo cuando el idioma de la
   interfaz está en español ([ROADMAP](ROADMAP.md)).

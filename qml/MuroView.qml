@@ -57,6 +57,11 @@ FocusScope {
     }
 
     signal activated(var item)
+    // Varias canciones a la vez (`Main`): sus pistas son las de estas carátulas.
+    property Seleccion seleccion: null
+    function sitio(item) {
+        return seleccion && item && item.kind === "song" ? seleccion.lista.findIndex(t => t.videoId === item.videoId) : -1
+    }
     // El puntero entra (`on`) o sale de un elemento: la ventana lo precarga si se queda en él.
     signal hinted(var item, bool on)
 
@@ -285,17 +290,20 @@ FocusScope {
                         }
                         onHinted: on => root.hinted(modelData, on)
                         // Clic derecho: menú con «Añadir a la lista temporal».
-                        onMenuRequested: donde => cell.Window.window.openMenu(modelData, donde)
+                        marcada: root.seleccion !== null && modelData.kind === "song" && root.seleccion.marcas[modelData.videoId] === true
+                        onMenuRequested: donde => cell.Window.window.openMenu(marcada ? root.seleccion.paraMenu() : modelData, donde)
                         // Opción `clic`: «doble» (un clic elige, el doble abre o hace sonar) o «uno»
                         // (un clic ya lo abre o lo hace sonar).
                         onTapped: cuenta => {
                             root.row = rowItem.index
                             root.col = index
                             root.forceActiveFocus()
+                            if (root.seleccion && root.seleccion.toca(root.sitio(modelData), teclas))
+                                return
                             if (Theme.singleClick && cuenta === 1)
                                 abre()
                         }
-                        onDoubleTapped: if (!Theme.singleClick) abre()
+                        onDoubleTapped: if (!Theme.singleClick && teclas === Qt.NoModifier) abre()
                     }
                 }
             }

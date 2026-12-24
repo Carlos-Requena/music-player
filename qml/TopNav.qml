@@ -28,6 +28,19 @@ Glass {
         z: 2
     }
 
+    // Discos nuevos de tus artistas, sin ver aún.
+    Rectangle {
+        readonly property Item pestana: Library.novedadesSinVer && root.current !== "albumes" && tabs.width > 0 ? root.boton("albumes") : null
+        visible: pestana !== null
+        x: pestana ? pestana.mapToItem(root, pestana.width - 12, 0).x : 0
+        y: 12
+        width: 7
+        height: 7
+        radius: height / 2
+        color: Theme.accent
+        z: 2
+    }
+
     Row {
         id: navRow
         anchors.centerIn: parent

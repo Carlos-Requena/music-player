@@ -2,8 +2,8 @@
 area: catalogo
 titulo: Catálogo de YouTube Music
 resumen: Secciones (Inicio, Explorar, Álbumes, Playlists, Me gusta, Historial), búsqueda, detalle abierto y categorías de playlists, pedidos a InnerTube (Explorar, a ListenBrainz si se elige) y publicados como JSON.
-archivos: [src/ytm.rs, src/library.rs, src/listenbrainz.rs, qml/Catalog.qml, qml/CategoryBar.qml]
-opciones: [categoria, categorias, explorarFuente]
+archivos: [src/ytm.rs, src/library.rs, src/listenbrainz.rs, qml/Catalog.qml, qml/CategoryBar.qml, src/enlaces.rs, qml/FranjaFiltro.qml, qml/HojaPlaylist.qml, qml/Seleccion.qml, src/novedades.rs, src/rechazadas.rs]
+opciones: [categoria, categorias, explorarFuente, orden:*]
 adr: [ADR-04, ADR-06, ADR-09, ADR-19, ADR-20, ADR-22, ADR-34]
 ---
 
@@ -61,6 +61,30 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
   `ytm::album_info` completa el álbum (título, carátula y su playlist `OLAK5uy_…`) y da su artista.
   El detalle se abre al momento con lo que se sabe (el nombre del artista) y comparte el contador
   `detail_request`. Si no hay álbum o artista, se cierra y avisa con `Library.aviso`.
+- **Filtrar y ordenar** (`FranjaFiltro`, una franja siempre a la vista, elegida por el propietario) en una
+  playlist abierta, «Me gusta» y Descargas. Busca todas las palabras en título, artista y álbum, sin
+  tildes ni mayúsculas. Ordena por título, artista, álbum o duración; elegir el mismo le da la vuelta. El
+  orden se recuerda por lista (`orden:<playlistId>`, `orden:megusta`, `orden:descargas`). Lo que suena es
+  lo que se ve, en ese orden. `Mayús+⌘F` va a la franja.
+- **«Me gusta» entera:** la sección trae las primeras; al filtrar u ordenar se piden todas
+  (`Library.loadMegustaTodas`).
+- **Crear y editar playlists** (`HojaPlaylist`, una hoja centrada, elegida por el propietario): nombre,
+  descripción y quién puede verla. Se crea desde la barra de Playlists o al guardar una canción o un
+  álbum («Nueva playlist…»); se edita y se borra con el clic derecho o el lápiz del detalle, y las
+  canciones se quitan con su clic derecho. Solo en las propias.
+- **Selección múltiple** (`Seleccion`; la franja cambia, elegido por el propietario): ⌘/Ctrl y clic marca una
+  canción, Mayús y clic un tramo, ⌘A todas y Esc ninguna. La franja pasa a decir cuántas hay y a ofrecer lo
+  que se puede hacer con ellas: reproducir, a la cola, guardar en una playlist, descargar y quitar; el clic
+  derecho sobre una marcada da el mismo menú. En playlists, álbumes, «Me gusta» y Descargas.
+- **Ordenar una playlist propia** (`Library.moveInPlaylist`): arrastrando una canción o las marcadas, o con
+  Alt+↑/↓. Solo en su orden y sin filtro. Se ve al momento; si YouTube Music no lo acepta, vuelve atrás.
+- **Seguir artistas y sus novedades:** «Seguir» en la página del artista lo sigue en la cuenta
+  (`ytm::follow`). Lo nuevo de los que sigues es la primera fila de Álbumes, «De tus artistas» (elegido por
+  el propietario), con un punto en la pestaña hasta que se abre.
+- **«No me gusta»** (clic derecho): la canción no vuelve a salir en la radio ni en las recomendaciones de la
+  app, y si suena, pasa a la siguiente. Se guarda en este equipo y, con sesión, también en la cuenta.
+- **Enlaces** (`enlaces.rs`): reconoce los de YouTube y YouTube Music (canción, lista, álbum, artista) y
+  da el de cualquier elemento.
 
 ## Reglas y decisiones
 
@@ -75,6 +99,10 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
   idioma y la sesión. Va a la vez que `FEmusic_explore` (`thread::scope`) y, si falla, se queda la
   de la copia guardada para que las tarjetas no se corran bajo el ratón
   ([ADR-22](../decisions/ADR-22-explorar-por-categorias-con-recomendados.md)).
+- **Las novedades se miran una vez al día** (`novedades.rs`), 45 s después de abrir y de una en una: una
+  petición por artista. Se guardan en la caché (`cuenta-novedades.json`) y se borran al cerrar sesión.
+- **«No me gusta» vale sin cuenta** (`<config>/musicplayer/no-me-gusta.json`): si la cuenta falla, en el equipo
+  queda puesto.
 - **InnerTube como el cliente web (`WEB_REMIX`)**, recorriendo las respuestas buscando los
   *renderers* por nombre en vez de fijar rutas completas: cambian a menudo.
 - **JSON hacia QML** ([ADR-04](../decisions/ADR-04-json-hacia-qml.md)): cada sección es
@@ -109,6 +137,11 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 - **Lo que no cambia no se reconstruye en QML:** `Catalog.categorias` sale del texto guardado
   (`categoriasJson`), no de `AppSettings.revision`, para que tocar otra opción no rehaga
   Playlists. Lomos y Cubeta juntan las zonas con `Catalog.allItems`.
+- **Editar solo envía lo que cambia** (`ytm::Changes`): si YouTube no dice la privacidad, no se pisa con
+  una inventada. Una playlist es propia si su página trae la cabecera editable (`own_playlist`).
+- **Quitar una canción necesita su fila** (`setVideoId`), no su `videoId`: la misma puede estar dos veces.
+- **Los cambios de playlists se ven al momento** (`Cambio`) y se confirman con la red 4 s después, que es
+  lo que tarda YouTube Music en reflejarlos.
 
 ## Cómo funciona
 
@@ -143,6 +176,12 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 | `src/listenbrainz.rs` | Explorar: API de ListenBrainz, paso a YouTube Music y su caché; token de ListenBrainz |
 | `qml/Catalog.qml` | Singleton: JSON → objetos, lista de secciones, categorías, retraso de la letra |
 | `qml/CategoryBar.qml` | Pestañas de categorías de Playlists |
+| `src/enlaces.rs` | Enlaces de YouTube Music: qué abre uno y cuál es el de cada elemento |
+| `qml/FranjaFiltro.qml` | Franja de filtrar y ordenar |
+| `qml/Seleccion.qml` | Canciones marcadas de una lista |
+| `src/novedades.rs` | Lo nuevo de los artistas que sigues |
+| `src/rechazadas.rs` | Canciones con «No me gusta» en este equipo |
+| `qml/HojaPlaylist.qml` | Hoja de crear y editar una playlist |
 
 ### Dónde está cada cosa
 
@@ -171,6 +210,14 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 | Qué secciones hay y cuáles exigen sesión | [`sections`](../../qml/Catalog.qml) |
 | Zonas de una sección para su vista | [`zonas`](../../qml/Catalog.qml) |
 | Categorías de playlists | [`saveCategorias`](../../qml/Catalog.qml), [`inCategoria`](../../qml/Catalog.qml) |
+| Filtrar y ordenar | [`arregla`](../../qml/Catalog.qml), [`eligeOrden`](../../qml/Catalog.qml) |
+| Crear, editar, borrar y quitar | [`create_playlist`](../../src/ytm.rs), [`edit_playlist`](../../src/ytm.rs), [`remove_from_playlist`](../../src/ytm.rs), [`cambia_playlists_y`](../../src/library.rs) |
+| Marcar canciones | [`toca`](../../qml/Seleccion.qml), [`paraMenu`](../../qml/Seleccion.qml) |
+| Mover en una playlist | [`move_in_playlist`](../../src/ytm.rs), [`move_in_playlist`](../../src/library.rs) |
+| Seguir y novedades | [`follow`](../../src/ytm.rs), [`followed_artists`](../../src/ytm.rs), [`load_novedades`](../../src/library.rs) |
+| «No me gusta» | [`rechazar`](../../src/library.rs), [`dislike`](../../src/ytm.rs) |
+| Leer un enlace | [`analiza`](../../src/enlaces.rs), [`resuelve_enlace`](../../src/library.rs) |
+| API de pruebas | [`local_api`](../../src/ytm.rs) |
 
 ## Dependencias
 
@@ -189,7 +236,7 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
   [resolucion](resolucion.md) (`ytm::playability`).
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, Hito 1 (`feature/hito-1-paridad-diaria`): guardar/quitar álbumes en la biblioteca (`ytm::save_album`, `ytm::remove_album`, `Library.saveAlbum`), «Me gusta» y guardado de álbum en `ContextMenu.qml` / `Catalog.qml`, `ytm::Track.album`, detección de sesión caducada en `ytm::post_client`, ruta local Windows en `set_playlist_cover`, y Explorar sin cuenta ListenBrainz con «Álbumes más escuchados» (`--probe explore`, 14 álbumes + 30 canciones) y «Según tus «Me gusta»» con sesión ([historial](../history/verificacion/catalogo.md)).
+- **Última verificación:** 2026-12-24, seleccionar, mover, seguir, novedades y «No me gusta», y antes filtrar, ordenar y editar playlists, contra una API falsa local (`MUSICPLAYER_DEBUG_API`), sin ninguna cuenta ([historial](../history/verificacion/catalogo.md)).
 - **Pruebas:** `--probe home|recomendados|explore|explore-youtube|history|albums|playlists|search|album|queue|links|radio|related`
   (`--probe explore <usuario>` para otro usuario de ListenBrainz; `history` necesita sesión). `mod tests` de `src/listenbrainz.rs`: nombres comparables,
   primer artista del crédito, elección del resultado, deduplicación de álbumes, MBID y fecha. `mod tests` de `src/ytm.rs`:
@@ -197,7 +244,7 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
   `cola_con_envoltorio_continuacion_y_enlaces`, `cabecera_elige_caratula_no_foto_artista`,
   `item_track`, `filas_del_historial` y `all_songs`). `mod tests` de `src/library.rs`:
   `recomendados_delante_y_respaldos` y `recorta_zonas_al_limite_y_semillas_variadas`.
-- **Sin verificar:** Recomendados con una sesión real (que la fila personalizada tenga la forma que
+- **Sin verificar:** crear, editar, borrar, quitar y mover canciones, seguir, novedades y «No me gusta» **con una cuenta real** (la forma de las respuestas es la que documenta ytmusicapi); Recomendados con una sesión real (que la fila personalizada tenga la forma que
   se busca) y con la cuenta en japonés; la sección Historial con una sesión real (que `FEmusic_history` dé sus
   zonas por día con este recorrido); el cambio de fuente de Explorar pulsado en Opciones (sí al
   arrancar con la opción puesta); Explorar con el usuario del propietario; «Según tus «Me gusta»» en Explorar con sesión real;

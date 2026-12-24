@@ -1,14 +1,14 @@
 ---
 adr: ADR-33
 titulo: Interfaz «Vuelo», una cápsula que cambia de forma y todo responde al ratón
-estado: aceptada
+estado: ampliada por ADR-37
 fecha: 2026-12-23
 areas: [ventana, reproduccion, vistas, detalle, historia, letra, interfaz-comun, personalizacion, mascotas]
 ---
 
 # ADR-33 · Interfaz «Vuelo», una cápsula que cambia de forma y todo responde al ratón
 
-- **Estado:** Aceptada. Amplía [ADR-23](ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md) y
+- **Estado:** Ampliada por [ADR-37](ADR-37-la-capsula-no-se-mueve.md). Amplía [ADR-23](ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md) y
   cambia dos reglas de [ADR-26](ADR-26-movimiento-interaccion-y-microinteracciones.md): admite muelles
   (`SpringAnimation`) y movimiento de los vecinos de lo que se señala o se pulsa.
 - **Registrada:** 2026-12-23

@@ -2,9 +2,9 @@
 area: resolucion
 titulo: Resolución del audio y arranque instantáneo
 resumen: Obtiene la URL de audio de cada pista (vía rápida, yt-dlp residente o yt-dlp) con caché y precarga, para que suene en décimas de segundo.
-archivos: [src/stream.rs, src/resolver.rs, src/daemon.rs, src/ytdlp_daemon.py]
+archivos: [src/stream.rs, src/resolver.rs, src/daemon.rs, src/ytdlp_daemon.py, src/ytdlp.rs]
 opciones: [calidad, ytdlp]
-adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25, ADR-30, ADR-34]
+adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25, ADR-30, ADR-34, ADR-36, ADR-39]
 ---
 
 # Resolución del audio y arranque instantáneo
@@ -19,6 +19,10 @@ La pieza que hace que una pista suene al hacer clic. Lo que pasa después (mpv, 
   URL ya está.
 - **Calidad** (Opciones › Reproducción): «Alta» da Opus 160k (itag 251) y, si no, AAC 128k (140).
   «Premium · 256 kbps», con sesión, invierte el orden: yt-dlp con las cookies primero.
+- **«Actualizar yt-dlp»** (Opciones › Reproducción, con la versión en uso): baja el oficial y lo usa por
+  delante del instalado ([ADR-36](../decisions/ADR-36-yt-dlp-que-actualiza-la-app.md)).
+- **Sonoridad:** la respuesta de `/player` trae la de cada pista; con yt-dlp o una descarga se pide aparte
+  (`stream::measure`). La usa [reproduccion](reproduccion.md) para igualar el volumen.
 
 ## Reglas y decisiones
 
@@ -49,8 +53,20 @@ La pieza que hace que una pista suene al hacer clic. Lo que pasa después (mpv, 
   resuelve los retos de YouTube): durante 10 min (`PREMIUM_PAUSE`) se usa la vía rápida y después
   se vuelve a probar sola. Cambiar la calidad en Opciones anula la pausa. Si yt-dlp dice «no
   disponible» (la cuenta no ve esa pista), solo esa pista pasa a la vía rápida (`FAST_ONLY`).
+- **Y si no se deja abrir la URL:** primero la misma URL con el cliente de mpv en vez del de ffmpeg; si
+  tampoco, `resolver::rejected` aparca Premium, olvida las demás URLs de esa vía y la pista se carga por la
+  vía rápida. Un corte a media pista no aparca nada.
+- **Con Premium en frío se piden las dos vías** ([ADR-39](../decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md)):
+  `fast_meanwhile` dice cuándo. No, si Premium está aparcado o la pista solo la da una de las dos.
+- **El residente recuerda dos horas lo que no cambia de una canción a otra** (`remember`): la página que dice si
+  la cuenta es Premium y la configuración del cliente, 1,6 s de los 2,2. La app guarda una copia (`RECORDADO`, solo en memoria: lleva datos de la
+  sesión) y se la da al siguiente residente, porque se cierra al minuto. Son métodos internos de yt-dlp: si
+  desaparecen, va como siempre; si una petición falla, se olvida y se repite.
+- **El visitor data se pide al abrir la app** (`stream::warm_up`), y no con la primera canción.
+- **Un vídeo no cuenta como Premium:** si yt-dlp solo da el formato 18, se usa la vía rápida.
+- **Premium nunca baja en silencio:** al aparcarse sale un aviso (`take_premium_notice`).
 - **Clientes de yt-dlp:** sin sesión, `web_embedded,mweb` (los de por defecto piden verificación
-  anti-bot); con sesión, `web_music` con `player_skip=webpage,configs`. Se pueden forzar con
+  anti-bot); con sesión, `web_music` con `player_skip=webpage` (`SESSION_SKIP`). Se pueden forzar con
   `MUSICPLAYER_YTDLP_CLIENTS`.
 - **Prefijo según el origen:** las URLs de yt-dlp se cargan como `lavf://URL` y las de la vía
   rápida tal cual ([TRAMPAS](../TRAMPAS.md#youtube-yt-dlp-y-mpv)).
@@ -73,6 +89,7 @@ hasta 10 min antes de su `expire=`.
 |---|---|---|
 | El foco o el puntero se detienen 250 ms en un elemento (Muro, Lomos; si el puntero sale antes, nada) | Esa canción, o la primera pista del álbum o playlist (y su cola) | `Main.hint` → `Player.prefetchItem` → `hint` o `hint_list` |
 | Empieza a sonar una pista | Las tres siguientes de la cola (con repetición, dando la vuelta) | `Player::prefetch_next` → `prefetch` |
+| El puntero o el teclado se paran en una canción del detalle, o se elige con un clic (al momento) | Esa canción | `DetailView.apunta`, `DetailView.elige` |
 | Se abre un álbum o playlist | Sus seis primeras canciones | `DetailView` → `Player.prefetchTracks` |
 | Se carga una sección | Las cuatro primeras canciones sueltas de su primera fila | `SectionView` → `Player.prefetchTracks` |
 | Se añade algo a la lista temporal | Esa canción | `Player.addToTemporal` |
@@ -95,7 +112,11 @@ guion que lanza ese mismo Python ([ADR-30](../decisions/ADR-30-publicar-en-githu
 | Con precarga, o pasando a la siguiente | 64–254 ms | 2026-11-13, M4 Pro, release |
 | Álbum sin precarga (incluye bajar su lista) | ~0,8 s | 2026-11-13, M4 Pro, release |
 | yt-dlp residente / en un proceso | 2,2–2,5 s / 3,5–4,2 s | 2026-11-13, M4 Pro, release |
-| yt-dlp con sesión (`web_music`) | ~1,7–2,9 s | 2026-11-14, M4 Pro, release |
+| Premium: residente recién reabierto, con lo recordado | 1,3 s | 2026-12-24, M4 Pro, release |
+| Vía rápida, sin precarga, con la app ya abierta | 209–246 ms | 2026-12-24, M4 Pro, release |
+| Premium, con precarga: suena ya en Premium | 261 ms | 2026-12-24, M4 Pro, release |
+| Premium, sin precarga: suena / pasa a Premium desde que su URL llega | 207–264 ms / ~0,4 s | 2026-12-24, M4 Pro, release |
+| Premium: resolver con el residente en caliente / la primera / en un proceso | 0,7 s / 2,5–3,4 s / 2,9–3,4 s | 2026-12-24, M4 Pro, release |
 | Memoria del residente | ~120 MB mientras vive | 2026-11-13, M4 Pro |
 | Windows: vía rápida | ~0,1 s (la primera, 0,3–0,7 s) | 2026-11-22, PC del propietario, Windows 11, release |
 | Windows: residente / `yt-dlp.exe` en un proceso (sin sesión) | 2,4–2,5 s (la primera, 4,8 s) / 7,2–7,8 s | 2026-11-22, PC del propietario, Windows 11, release |
@@ -112,6 +133,7 @@ La vía rápida sirve unas 9 de cada 10 pistas.
 | `src/resolver.rs` | Orden de las vías, caché, precarga, clientes y opciones de yt-dlp |
 | `src/daemon.rs` | yt-dlp residente: lanzarlo, pedirle, cerrarlo |
 | `src/ytdlp_daemon.py` | El servidor de yt-dlp (Python) |
+| `src/ytdlp.rs` | El yt-dlp que actualiza la app: bajarlo, comprobarlo y decidir cuál se usa |
 
 ### Dónde está cada cosa
 
@@ -126,8 +148,13 @@ La vía rápida sirve unas 9 de cada 10 pistas.
 | Pistas que exigen cuenta | [`NEEDS_SESSION`](../../src/resolver.rs) |
 | Otra edición de una pista no disponible | [`alternative`](../../src/resolver.rs), [`same_song`](../../src/resolver.rs) |
 | Premium aparcado tras un fallo de yt-dlp | [`premium_paused`](../../src/resolver.rs) |
+| Sonar por la vía rápida mientras llega Premium | [`fast_meanwhile`](../../src/resolver.rs), [`is_premium`](../../src/resolver.rs) |
+| Lo que recuerda el residente | [`remember`](../../src/ytdlp_daemon.py), [`RECORDADO`](../../src/daemon.rs) |
 | Mejor formato de audio | [`best_audio`](../../src/stream.rs) |
 | Visitor data | [`visitor_data`](../../src/stream.rs) |
+| Actualizar yt-dlp y cuál se usa | [`actualiza`](../../src/ytdlp.rs), [`activa`](../../src/ytdlp.rs) |
+| Premium: qué se pide, vídeo en vez de audio, URL rechazada y sonda | [`SESSION_SKIP`](../../src/resolver.rs), [`video_only`](../../src/resolver.rs), [`rejected`](../../src/resolver.rs), [`probe_premium`](../../src/resolver.rs) |
+| Sonoridad de una pista | [`loudness_of`](../../src/stream.rs), [`measure_loudness`](../../src/resolver.rs) |
 
 ## Dependencias
 
@@ -140,12 +167,12 @@ La vía rápida sirve unas 9 de cada 10 pistas.
   [personalizacion](personalizacion.md) (las opciones `calidad` y `ytdlp`).
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, avisos accionables para sesión caducada y errores de `yt-dlp` (`resolver::user_error`, con prueba unitaria); residente con el Python de la app de macOS para distribuir (`--probe resolve`, sin sesión) ([historial](../history/verificacion/resolucion.md)).
+- **Última verificación:** 2026-12-24, Premium con la cuenta del propietario y los auxiliares de la app instalada (255–267 kbps), su respaldo sin certificados, y actualizar yt-dlp ([historial](../history/verificacion/resolucion.md)).
 - **Pruebas:** `mod tests` de `src/stream.rs` (elección del mejor audio) y de `src/resolver.rs`
   (misma canción en otra edición, artista principal, «no disponible», traducción de errores a
   avisos, caducidad `expire=` y caché en memoria). El resto, con
   `--probe fast`, `--probe resolve` (solo el residente) y `--probe playable` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)).
-- **Sin verificar:** Premium 256 kbps con una cuenta Premium real en Linux; en Windows, el
+- **Sin verificar:** actualizar yt-dlp en Windows, en Linux y en la app de macOS para distribuir, y sin Python (el ejecutable autónomo); Premium 256 kbps con una cuenta Premium real en Linux; en Windows, el
   residente con sesión (`web_music` y cookies), desde la app instalada y con la ventana abierta, y
   las ediciones de otra región y la pausa de Premium; el residente de la app de macOS para
   distribuir con sesión y Premium.

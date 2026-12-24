@@ -72,7 +72,8 @@ yt-dlp y deno), y el instalador de Windows solo se podía crear en un PC con Win
 - Publicar es subir la versión de `Cargo.toml`, crear la etiqueta y publicar el borrador; nada
   sale sin que el propietario lo publique.
 - mpv, yt-dlp, deno y Python van en la versión del día en que se compila. Si YouTube cambia y
-  yt-dlp deja de funcionar, hay que publicar una versión nueva (la app no se actualiza sola).
+  yt-dlp deja de funcionar, se actualiza desde Opciones ([ADR-36](ADR-36-yt-dlp-que-actualiza-la-app.md)) o con
+  una versión nueva, que la app ofrece sola ([ADR-38](ADR-38-la-app-se-actualiza-sola.md)).
 - Un cambio en cómo se buscan los programas auxiliares se piensa también para
   `Contents/Helpers` de la app de macOS.
 - El Python de la app se lanza con `-B`: escribir `.pyc` dentro de la app firmada rompería su sello;

@@ -29,6 +29,16 @@ QtObject {
     readonly property var explorar: parse(Library.explorar)
     readonly property var playlists: parse(Library.playlists)
     readonly property var albumes: parse(Library.albumes)
+    // Lo que han sacado los artistas que sigues, delante en Álbumes (solo si hay algo).
+    readonly property var novedades: parse(Library.novedades)
+    readonly property var albumesVista: novedades.length ? [{ titulo: Theme.t("De tus artistas"), items: novedades }].concat(albumes) : albumes
+    // «No me gusta»: no vuelven a salir en la radio.
+    readonly property var rechazadas: {
+        const out = {}
+        for (const id of parse(Library.rechazadas))
+            out[id] = true
+        return out
+    }
     readonly property var busqueda: parse(Library.busqueda)
     readonly property var megusta: parse(Library.megusta)
     readonly property var historial: parse(Library.historial)
@@ -59,10 +69,107 @@ QtObject {
     readonly property var zonasDescargas: {
         const tarjeta = d => ({ kind: "song", title: d.title, subtitle: d.artist, thumb: d.thumb, videoId: d.videoId, browseId: "", playlistId: "" })
         const out = []
-        if (colaDescargas.length)
+        if (colaDescargas.length && filtro === "")
             out.push({ titulo: Theme.t("Bajando"), items: colaDescargas.map(tarjeta) })
-        if (descargas.length)
-            out.push({ titulo: Theme.t("En este equipo"), items: descargas.map(tarjeta) })
+        if (descargasVista.length)
+            out.push({ titulo: Theme.t("En este equipo"), items: descargasVista.map(tarjeta) })
+        return out
+    }
+
+    // ---- Filtrar y ordenar (`FranjaFiltro`) ----
+    // Lo escrito en la franja de la sección a la vista («Me gusta» o Descargas); lo pone `Main`.
+    property string filtro: ""
+    readonly property string ordenDescargas: AppSettings.opcion("orden:descargas", AppSettings.revision)
+    readonly property string ordenMegusta: AppSettings.opcion("orden:megusta", AppSettings.revision)
+    readonly property var descargasVista: arregla(descargas, filtro, ordenDescargas)
+
+    // «Me gusta»: la sección trae las primeras; la lista entera se pide al filtrar u ordenar y, una
+    // vez aquí, se queda.
+    readonly property var megustaTodas: parse(Library.megustaTodas)
+    readonly property var megustaPistas: megustaTodas.length ? megustaTodas
+        : allItems(megusta).map(i => {
+            const partes = (i.subtitle || "").split(" • ")
+            return { title: i.title, artist: partes[0] || "", album: partes[1] || "", thumb: i.thumb, videoId: i.videoId, duration: 0 }
+        })
+    readonly property bool megustaArreglada: filtro !== "" || ordenMegusta !== ""
+    readonly property var megustaVista: megustaArreglada ? arregla(megustaPistas, filtro, ordenMegusta) : megustaPistas
+    readonly property var zonasMegusta: {
+        if (!megustaArreglada && !megustaTodas.length)
+            return megusta
+        if (!megustaVista.length)
+            return []
+        return [{ titulo: megusta.length ? megusta[0].titulo : Theme.t("Me gusta"), items: megustaVista.map(t => ({
+            kind: "song", title: t.title, subtitle: [t.artist, t.album].filter(x => x).join(" • "), thumb: t.thumb,
+            videoId: t.videoId, browseId: "", playlistId: "LM"
+        })) }]
+    }
+
+    // Texto para comparar: sin mayúsculas ni tildes.
+    function plano(texto) {
+        return (texto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    }
+
+    // Las pistas de `lista` que contienen todas las palabras de `texto` (en el título, el artista o el
+    // álbum), en el orden pedido: "titulo", "artista", "album" o "duracion", con «-» delante al revés;
+    // "-lista" es el de siempre al revés. Sin nada que hacer devuelve la misma lista. Cada pista lleva
+    // en `n` su número en la original.
+    function arregla(lista, texto, orden) {
+        const palabras = plano(texto).split(/\s+/).filter(p => p !== "")
+        if (!palabras.length && !orden)
+            return lista
+        let out = lista.map((t, i) => ({ t: t, n: i + 1 }))
+        if (palabras.length)
+            out = out.filter(x => {
+                const donde = plano(x.t.title + " " + (x.t.artist || "") + " " + (x.t.album || ""))
+                return palabras.every(p => donde.indexOf(p) >= 0)
+            })
+        if (orden) {
+            const alReves = orden[0] === "-", campo = alReves ? orden.slice(1) : orden
+            const clave = campo === "titulo" ? t => plano(t.title)
+                        : campo === "artista" ? t => plano(t.artist)
+                        : campo === "album" ? t => plano(t.album)
+                        : campo === "duracion" ? t => t.duration || 0 : null
+            if (clave)
+                for (const x of out)
+                    x.k = clave(x.t)
+            const signo = alReves ? -1 : 1
+            // Lo que no tiene artista o álbum va al final en los dos sentidos.
+            out.sort((a, b) => {
+                if (a.k !== b.k) {
+                    if (a.k === "" || b.k === "")
+                        return a.k === "" ? 1 : -1
+                    return a.k < b.k ? -signo : signo
+                }
+                return clave ? a.n - b.n : signo * (a.n - b.n)
+            })
+        }
+        return out.map(x => Object.assign({}, x.t, { n: x.n }))
+    }
+
+    readonly property var ordenes: [
+        { id: "titulo", label: Theme.t("Título") },
+        { id: "artista", label: Theme.t("Artista") },
+        { id: "album", label: Theme.t("Álbum") },
+        { id: "duracion", label: Theme.t("Duración") }
+    ]
+    // Nombre de un orden guardado, con su sentido.
+    function nombreOrden(orden, deSerie) {
+        const alReves = orden[0] === "-", campo = alReves ? orden.slice(1) : orden
+        const hallado = ordenes.find(o => o.id === campo)
+        return (hallado ? hallado.label : deSerie) + (alReves ? " ↓" : hallado ? " ↑" : "")
+    }
+    // Elegir el orden que ya está le da la vuelta.
+    function eligeOrden(clave, campo) {
+        const ahora = AppSettings.opcion("orden:" + clave, AppSettings.revision)
+        const nuevo = campo === "lista" ? (ahora === "" ? "-lista" : "") : ahora === campo ? "-" + campo : campo
+        AppSettings.setOpcion("orden:" + clave, nuevo)
+    }
+
+    // Lo que ofrece el temporizador de apagado (la cápsula, la barra y la bandeja).
+    readonly property var temporizadores: {
+        const out = [15, 30, 45, 60, 90].map(m => ({ id: String(m), label: Theme.tf("{0} minutos", m) }))
+        out.push({ id: "cancion", label: Theme.t("Al acabar la canción") })
+        out.push({ id: "", label: Theme.t("Sin temporizador") })
         return out
     }
 
@@ -315,9 +422,9 @@ QtObject {
         switch (section) {
         case "explorar": return explorar
         case "playlists": return playlistsVista
-        case "albumes": return albumes
+        case "albumes": return albumesVista
         case "buscar": return busqueda
-        case "megusta": return megusta
+        case "megusta": return zonasMegusta
         case "descargas": return zonasDescargas
         case "historial": return historial
         default: return inicio

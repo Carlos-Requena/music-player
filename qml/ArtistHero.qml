@@ -701,6 +701,15 @@ Item {
                     root.play(0, true)
                 }
             }
+
+            // Sus discos nuevos salen en Álbumes, en «De tus artistas».
+            PillButton {
+                readonly property bool sigue: root.detail !== null && root.detail.seguido === true
+                visible: Account.signedIn && root.detail !== null && (root.detail.canal || "") !== ""
+                text: sigue ? Theme.t("Siguiendo") : Theme.t("Seguir")
+                icon: sigue ? Theme.iconCheck : Theme.iconPlus
+                onClicked: Library.seguirArtista(root.detail.canal, root.detail.title, !sigue)
+            }
         }
     }
 }

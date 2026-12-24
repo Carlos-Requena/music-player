@@ -248,6 +248,7 @@ fn track(recording: &Recording, item: &Item) -> Track {
         thumb: item.thumb.clone(),
         video_id: item.video_id.clone(),
         duration: if recording.duration > 0.0 { recording.duration } else { parsed.duration },
+        ..Track::default()
     }
 }
 

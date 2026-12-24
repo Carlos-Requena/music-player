@@ -2,9 +2,9 @@
 area: personalizacion
 titulo: Opciones, skins y aspecto
 resumen: Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente.
-archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json, skins/papel.json, qml/Tintes.qml]
-opciones: [idioma, ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma, inclinacion]
-adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31, ADR-33]
+archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json, skins/papel.json, qml/Tintes.qml, src/actualizar.rs, qml/AvisoVersion.qml]
+opciones: [idioma, ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma, inclinacion, actualizar, actualizarOmitida, versionVista]
+adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31, ADR-33, ADR-36, ADR-38]
 ---
 
 # Opciones, skins y aspecto
@@ -29,9 +29,12 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   relleno (`placeholder`, clave `relleno`) y las sombras (`shadow`, clave `sombra`). Cambiar de skin
   no necesita reiniciar.
 - **Acerca de y diagnóstico** (en Opciones › Cuenta): muestra `AppSettings.appVersion`, ofrece copia
-  de diagnóstico sin credenciales ni rutas privadas (`AppSettings.diagnostico`) y comprobación
-  manual bajo demanda de nueva publicación en GitHub (`AppSettings.comprobarActualizacion`, sin
-  tráfico en segundo plano).
+  de diagnóstico sin credenciales ni rutas privadas (`AppSettings.diagnostico`) y buscar
+  una versión nueva al momento.
+- **La app se actualiza sola** ([ADR-38](../decisions/ADR-38-la-app-se-actualiza-sola.md)): una pastilla
+  («Hay una versión nueva», `AvisoVersion`) ofrece actualizar, ver qué cambia u omitirla. Al actualizar baja,
+  comprueba, se cambia y se abre donde estaba. Opciones: `actualizar` (no mirar), `actualizarOmitida` (la
+  versión que no se quiere) y `versionVista` (para saludar una vez a la nueva).
 - **Opciones de disposición** genéricas (`AppSettings.opcion`/`setOpcion`), guardadas en
   `<config>/musicplayer/settings.json`. Se aplican al momento, sin reiniciar: `setOpcion` y
   `setVista` suben `AppSettings.revision`, y `opcion(clave, revision)` y `vista(seccion, revision)`
@@ -106,6 +109,8 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   (M8), el filo de la búsqueda (M9), la línea de los avisos (M10), el aro del tirador al arrastrar
   (M11), las bandas del ecualizador, el canto del CD, el suelo de Lomos, el borde del mini sonando,
   «Recomendados» y la barra de «Tu año». Aros con `qml/Prisma.qml` (una `Shape` sin textura).
+- **Opciones › Reproducción** reúne además «Igualar el volumen», «Al abrir la app», «Al cerrar la ventana» y
+  «Actualizar yt-dlp» (una fila con botón, `kind: "ytdlp"` en `optionRows`).
 
 ## Reglas y decisiones
 
@@ -242,7 +247,8 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | Juntar skins incluidas y del usuario | [`all_skins`](../../src/settings.rs) |
 | Color con valor por defecto | [`pick`](../../qml/Theme.qml) |
 | Detección de skin clara y tokens adaptativos | [`isLight`](../../qml/Theme.qml), [`scrim`](../../qml/Theme.qml), [`well`](../../qml/Theme.qml), [`shadow`](../../qml/Theme.qml) |
-| Acerca de, diagnóstico y comprobación de versión | [`diagnostico`](../../src/settings.rs), [`comprobar_actualizacion`](../../src/settings.rs), [`parse_semver`](../../src/settings.rs) |
+| Acerca de, diagnóstico y comprobación de versión | [`diagnostico`](../../src/settings.rs), [`comprobar_actualizacion`](../../src/settings.rs), [`semver`](../../src/actualizar.rs) |
+| Actualizarse: buscar, si toca, instalar y borrar la anterior | [`busca`](../../src/actualizar.rs), [`toca`](../../src/actualizar.rs), [`instala`](../../src/actualizar.rs), [`limpia`](../../src/actualizar.rs) |
 | Radio de una carátula (opción `esquinas`) | [`coverRadius`](../../qml/Theme.qml) |
 | Pie de descripciones de la hoja compacta | [`showHint`](../../qml/SettingsSheet.qml) |
 | Imagen de una skin de carpeta | [`skinImage`](../../qml/Theme.qml) |
@@ -279,15 +285,15 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-23, opciones `reproductor` e `inclinacion`, tintes compartidos (`Tintes`) y skin Papel con la cápsula; capturas de Opciones y de Inicio ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-24, filas nuevas de Reproducción y las dos de `kind` propio; captura con `--settings-cat reproduccion` ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta`,
   `preferencias_antiguas_sin_decorado` y `compara_versiones_semver_y_skin_clara_papel` en `cargo test`;
   capturas con `--settings-cat` y `--set-skin`; `--set clave valor` cambia una opción en marcha y la
   línea `opciones:` dice si se aplicó.
 - **Sin verificar:** «Fluido» en skins claras y en Linux/Windows; la deriva con música sonando de
   verdad; «Plano» en una pantalla antigua; la miniatura de una skin de carpeta con fondo; abrir la
-  carpeta en Linux (`xdg-open`); la comprobación de actualización en vivo contra GitHub Releases y
-  el botón «Copiar diagnóstico» con clic real en Windows y Linux.
+  carpeta en Linux (`xdg-open`); actualizarse desde una publicación real de GitHub, en
+  `/Applications` y en Windows; el botón «Copiar diagnóstico» con clic real en Windows y Linux.
 - **Historial:** [docs/history/verificacion/personalizacion.md](../history/verificacion/personalizacion.md).
 
 ## Pendiente
