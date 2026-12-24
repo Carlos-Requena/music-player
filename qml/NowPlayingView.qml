@@ -837,17 +837,10 @@ FocusScope {
             width: root.sideWidth
             height: root.sideBottom - y
             radius: Theme.radiusL
-            // «Profundidad» (ADR-33): la letra, sin recuadro, se aleja un poco hacia la derecha.
-            readonly property bool honda: Theme.capsule
-            transform: [
-                Translate { x: Theme.reducedMotion ? 0 : -10 * root.tabProgress },
-                Matrix4x4 {
-                    matrix: !lyricsBox.honda || Theme.bend <= 0 ? Qt.matrix4x4()
-                          : Theme.plane(lyricsBox.width, lyricsBox.height, -Camara.y * 5 * Theme.bend, 5 + 8 * Theme.bend + Camara.x * 8 * Theme.bend, 0, 1300)
-                }
-            ]
-            color: Theme.ambientFluid || honda ? "transparent" : Theme.well
-            border.width: Theme.ambientFluid || honda ? 0 : 1
+            // La letra va siempre recta: es para leer (lo pidió el propietario).
+            transform: Translate { x: Theme.reducedMotion ? 0 : -10 * root.tabProgress }
+            color: Theme.ambientFluid || Theme.capsule ? "transparent" : Theme.well
+            border.width: Theme.ambientFluid || Theme.capsule ? 0 : 1
             border.color: Theme.glassBorder
 
             // El ajuste de retraso es el pie discreto de la propia letra (`LyricsTiming`). Solo

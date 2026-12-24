@@ -2,9 +2,9 @@
 area: historia
 titulo: Historia musical
 resumen: Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año».
-archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs, qml/HistoriaView.qml, qml/RioCromatico.qml, qml/ResumenMesView.qml, qml/PatronesHitosView.qml, qml/TuAnoView.qml, qml/RioCaratulas.qml]
-opciones: [historia, historiaCarpeta, rioFlujo]
-adr: [ADR-27, ADR-28, ADR-33]
+archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/analitica/memoria.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs, qml/HistoriaView.qml, qml/RioCromatico.qml, qml/ResumenMesView.qml, qml/PatronesHitosView.qml, qml/TuAnoView.qml, qml/RioCaratulas.qml, qml/CancionesView.qml, qml/Tocable.qml, qml/HoyView.qml, qml/Travesia.qml, qml/FichaHistoria.qml, qml/CarreraView.qml, qml/Sello.qml, qml/SellosView.qml, qml/CompararView.qml, qml/CaraHistoria.qml, qml/Palabras.qml, qml/Reloj24.qml]
+opciones: [historia, historiaCarpeta, rioFlujo, tuAnoMusica]
+adr: [ADR-27, ADR-28, ADR-33, ADR-40]
 ---
 
 # Historia musical
@@ -12,7 +12,7 @@ adr: [ADR-27, ADR-28, ADR-33]
 El núcleo (Rust) y la interfaz (Qt 6 / QML) de la Historia: guarda cada escucha en el disco del
 propietario, la une con lo que saben YouTube Music, Google Takeout, Last.fm y ListenBrainz,
 publica en el singleton QML `Historia` todas las consultas y presenta la sección **Historia** con
-el **Río Cromático**, la **Recopilación Mensual**, **Patrones**, **Hitos y Memoria** y **«Tu año»**
+la portada **Hoy**, el **Río Cromático**, las **Canciones**, la **Recopilación Mensual**, **Patrones**, **Hitos y Memoria** y **«Tu año»**
 a pantalla completa.
 
 ## Qué hace
@@ -32,6 +32,27 @@ a pantalla completa.
 - **Calcula** la línea temporal por año, mes, semana y día con sesiones, la recopilación de cada
   mes, los patrones (reloj de 24 h, mapa de calor, rachas, saltos, idiomas, dispositivos…), los
   hitos y «Tal día como hoy», y «Tu año». Exporta a JSON y CSV.
+- **Todo lo que tiene nombre se pulsa** (petición del propietario): una canción de un día, de un top, de un
+  recuerdo o de «Tu año» suena con **un clic** (aquí no hay nada que elegir, así que la opción `clic` no
+  cuenta) y con el derecho abre su menú; un artista o un álbum de un top se abre. Lo hace `Tocable`, y
+  `Main.abreDeHistoria` decide. Lo importado sin `videoId` se busca por su nombre ([catalogo](catalogo.md)).
+- **Canciones**: pestaña con todo lo que ha sonado, una fila por canción, con buscador (título, artista o
+  álbum, sin tildes) y orden por recientes, más escuchadas o las primeras. Intro pone la primera.
+- **Hoy** ([ADR-40](../decisions/ADR-40-la-historia-se-vive-y-tu-ano-es-una-travesia.md)), por donde se abre: el día en
+  24 horas frente a un día normal, la semana, la racha, «Tal día como hoy», las mezclas, lo último y el sello
+  más cercano.
+- **Mezclas** (`mezclas`): «Las de las N h», «Las olvidadas», «Recién llegadas», «Tu verano», «Las de siempre», «De
+  madrugada» y «Hace un año». Solo salen con 5 canciones o más. Se abren como una lista, suenan con ▸ o se guardan como playlist.
+- **Tu historia con una canción o un artista** (`FichaHistoria`): desde el clic derecho en cualquier canción de la
+  app, la línea «La conoces desde…» de un artista o el clic derecho en un artista de la Historia.
+- **La carrera del año** (Patrones): los artistas adelantándose semana a semana; incluye a los que fueron
+  delante y se quedaron atrás.
+- **Sellos** (Hitos): los hitos como colección, por familias, y lo que falta para el siguiente de cada una.
+- **Comparar** (Meses): dos meses o dos años. Las subidas y bajadas van en parte del tiempo de cada
+  periodo, así uno a medias se puede poner junto a uno entero.
+- **«Tu año», la Travesía** (`TuAnoView`, `Travesia`): la cámara recorre el río del año parada a parada y al final lo
+  enseña entero, con los meses pulsables. Avanza sola; flechas, rueda, clic a los lados, espacio (pausa) y Esc. Cada parada
+  suena con su canción (`tuAnoMusica`; `"no"` la quita) si no sonaba ya nada, y esas muestras no se guardan (`setMuestra`).
 - **El río responde al ratón** ([ADR-33](../decisions/ADR-33-interfaz-vuelo.md); «sin latido», por petición del propietario): visto en
   perspectiva, un poco doblado hacia el ratón. En reposo solo corren unas vetas de luz muy despacio;
   bajo el puntero se abomba y se acerca a él, y al moverlo deja una estela que se apaga
@@ -55,6 +76,11 @@ a pantalla completa.
   `Theme.reducedMotion` o fuera de Historia › Línea, el reloj se detiene a 0 % CPU en reposo.
 
 ## Reglas y decisiones
+
+- **La deriva de la Travesía va con un `Timer`, no con `FrameAnimation`**, salvo mientras la cámara viaja: la
+  animación por fotograma redibuja la ventana a la frecuencia de la pantalla ([TRAMPAS](../TRAMPAS.md#qt-quick-y-qml)).
+- **Un solo ratón para toda la Travesía** (`enPunto`): sin gestores en las carátulas, que se mueven.
+- **Hitos no repite lo de Hoy**: «Tal día como hoy» y la canción de hoy viven en la portada.
 
 - **Diario de solo añadir por equipo + índice SQLite reconstruible** en
   `<datos>/musicplayer/historia/` ([ADR-27](../decisions/ADR-27-historia-local-con-diario-y-sqlite.md)).
@@ -141,6 +167,10 @@ propiedad descarta las respuestas de peticiones anteriores. Los errores de lectu
 
 | QML | Tipo | Qué |
 |---|---|---|
+| `cancionesJson` | `string` | `busca`, `orden`, `total` y `canciones` (hasta 400): `title`, `artist`, `album`, `thumb`, `videoId`, `duration`, `escuchas`, `segundos`, `primera`, `ultima` |
+| `loadCanciones(busca, orden)` | | `orden`: `recientes`, `escuchas` o `primeras` |
+| `hoyJson` · `mezclasJson` · `fichaJson` · `carreraJson` · `sellosJson` · `comparaJson` | `string` | Resultado de `loadHoy()`, `loadMezclas()`, `loadFicha(que, videoId, artista, titulo)`, `loadCarrera(anio)`, `loadSellos()` y `loadCompara(a, b)` |
+| `setMuestra(bool)` | | Lo que empiece a sonar mientras está puesta no se guarda |
 | `lineaJson` · `diaJson` · `mesesJson` · `resumenMesJson` · `patronesJson` · `hitosJson` · `tuAnoJson` · `artistInfoJson` · `trackInfoJson` | `string` | Resultado de su `load*`/`lookup*` |
 | `estadoJson` | `string` | Estado; se actualiza solo (al abrir, tras cada escucha, importación o sincronización) |
 | `incognito` | `bool` (solo lectura) | Cambia con `setIncognito` |
@@ -262,24 +292,39 @@ los seis con más tiempo).
 
 ### `tuAnoJson`
 
-`anio`, `vacio`, `totales`, `pistas` (top 25 reproducible, `[ytm::Track]`, para sonar de fondo),
-`listenbrainz` («year in music» guardado, tal cual, o `null`) y `diapositivas[]`, cada una con
-`tipo`:
+`anio`, `vacio`, `totales`, `pistas` (top 25 reproducible, `[ytm::Track]`), `listenbrainz` («year in music» guardado, tal
+cual, o `null`), `cauce` (los doce meses: `clave`, `nombre`, `titulo`, `escuchas`, `segundos`, `horasTexto` y `obras`, hasta
+cuatro [Canción]) y `paradas[]`, en el orden del viaje. Cada parada lleva `tipo`, `mes` (dónde para: 0 es enero y
+11, diciembre; siempre crece) y, si la hay, `cancion` ([Canción], sin repetir entre paradas si se puede):
 
 | `tipo` | Campos |
 |---|---|
-| `portada` | `titulo`, `subtitulo`, `mosaico` |
-| `minutos` | `valor`, `escuchas`, `dias`, `canciones`, `artistas`, `texto`, `comparacion` («+12 % frente a 2025» o vacío) |
-| `topArtista` | `artist`, `thumb`, `escuchas`, `segundos`, `texto`, `otros` [{`artist`, `thumb`, `escuchas`}] |
-| `topCanciones` | `lista` (5 [Puesto]) |
-| `obsesion` | los de `obsesion` |
-| `descubrimiento` | `detalle` (los de `descubrimiento`) |
-| `mesMasIntenso` | `mes`, `titulo`, `segundos`, `texto` |
-| `horario` | `horario` (como en el resumen), `reloj` (24) |
-| `racha` | `detalle` (como `rachas`) |
-| `idiomas` · `dispositivos` | `lista` |
-| `primeraYUltima` | `primera`, `ultima` ([Pista]) |
-| `cierre` | `texto` |
+| `portada` | `anio`, `canciones`, `artistas`, `texto`, `fechaTexto` |
+| `mes` | `clave`, `nombre`, `minutos`, `texto`, `fecha` |
+| `obsesion` | los de `obsesion` y `fechaTexto` |
+| `descubrimiento` | los de `descubrimiento`, con su tipo en `que`, y `fechaTexto` |
+| `artista` | `artist`, `thumb`, `escuchas`, `dias`, `horasTexto`, `otros` [{`artist`, `thumb`, `escuchas`}] |
+| `horario` | `hora`, `reloj` (24), `etiqueta` |
+| `racha` | `dias`, `texto`, `artista` (como en `rachas`) |
+| `mapa` | `idiomas`, `dispositivos` |
+| `canciones` | `lista` (5 [Canción]) |
+| `cierre` | `minutos`, `escuchas`, `dias`, `canciones`, `artistas`, `comparacion` (vacía si el año anterior no está entero), `ultima` |
+
+**[Canción]**: lo de `ytm::Track` más `album` y `escuchas`.
+
+### Hoy, fichas, carrera, sellos y comparar
+
+- `hoyJson`: `fecha`, `titulo`, `totales`, `horas` (24), `normal` (segundos de un día con música, de las últimas ocho
+  semanas), `racha` {`actual`, `maxima`}, `semana` [{`fecha`, `dia`, `segundos`, `thumb`}], `recientes` (8 [Canción]),
+  `cancionDelDia`, `recuerdos`, `haceUnMes`, `sello` y `ultimoSello`.
+- `mezclasJson`: `lista` [{`id`, `titulo`, `detalle`, `pistas` (hasta 40 [Canción])}]. Aparte de `hoyJson` porque repasa toda la historia.
+- `fichaJson`: `que`, `title`, `artist`, `thumb`, `videoId`, `escuchas`, `horasTexto`, `dias`, `canciones`, `puesto`, `delArtista`,
+  `primera`, `ultima` (y su `…Texto`), `record`, `racha`, `horas` (24), `meses`, `calendario` [[fecha, veces]] del último año, `frases`,
+  `topCanciones` y `estreno`.
+- `carreraJson`: `anio`, `puestos`, `pasos` [{`fecha`, `etiqueta`}] y `artistas` [{`artist`, `thumb`, `acumulado`}].
+- `sellosJson`: `ganados` [{`familia`, `cifra`, `texto`, `icono`, `fecha`, `fechaTexto`, `detalle`}] y `siguientes` (con `progreso` 0…1 y `falta`).
+- `comparaJson`: `a` y `b` {`clave`, `titulo`, `totales`, `reloj`, `horario`, `nuevas`, `topCanciones`, `topArtistas`}, `parecido` (0…1),
+  `suben`, `bajan` [{`artist`, `delta`}], `enComun`, `comunes`, `meses` y `anios` (los periodos que se pueden elegir).
 
 ### `estadoJson`
 
@@ -310,6 +355,8 @@ puede abrir: {`error`, `activa`, `incognito`}.
   nada reproducible. Ni captura, ni sincroniza, ni importa.
 - `--probe historia [archivo|carga]`: el motor en una carpeta temporal, con tiempos.
 
+- `--historia-tab tuano --parada n` abre la Travesía en esa parada y `--ficha "artista|canción"` (o solo el artista), una ficha.
+
 ## Medidas
 
 | Situación | Medida | Fecha y máquina |
@@ -323,6 +370,9 @@ puede abrir: {`error`, `activa`, `incognito`}.
 | Historia abierta (`--demo-historia`, 1440×900 Retina) con `rioFlujo: "no"` (reposo) | 0,05–0,06 s de CPU en 25 s (~0,2 %); 253 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
 | Historia abierta (`--demo-historia`, 1440×900 Retina) con `rioFlujo: "continuo"` (~18 Hz, `stageBackdrop` aislado) | 1,18–1,33 s de CPU en 25 s (~4,7–5,3 %); 383–387 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
 | Historia abierta con las carátulas y las vetas (`rioFlujo: "continuo"`), frente a la versión anterior en la misma prueba | 1,31 s de CPU en 20 s y 344 MB; antes de ADR-33, 1,30 s y 351 MB | 2026-12-23, M4 Pro, release |
+| Hoy · Hitos, en reposo (`--demo-historia`, 1440×900 Retina) | 0,09 · 0,06 s de CPU en 20 s; 307–337 · 314 MB | 2026-12-24, M4 Pro, release |
+| Travesía: parada · avanzando sola | 1,25 · 2,8 s de CPU en 20 s; 427–458 MB. Tras cerrarla, 0,02 s en 10 s y 311–316 MB | 2026-12-24, M4 Pro, release |
+| 87 844 escuchas: hoy · mezclas · ficha de artista · carrera · sellos · comparar años · «Tu año» | 182 · 241 · 47 · 2 · 72 · 136 · 99 ms | 2026-12-24, `--probe historia carga` |
 | Inicio en reposo con `rioFlujo: "continuo"` | 0,05 s de CPU en 25 s (~0,2 %); 241 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
 
 ## Archivos
@@ -332,7 +382,8 @@ puede abrir: {`error`, `activa`, `incognito`}.
 | `src/historia.rs` | Singleton `Historia`, hilo de la historia, captura (F1), sincronización, importación y sonda |
 | `src/historia/almacen.rs` | Diario, índice SQLite, indexar, reconstruir, borrar, notas y estado |
 | `src/historia/fusion.rs` | Modelo (`Escucha`, `Precision`, fuentes) y reglas de fusión |
-| `src/historia/analitica.rs` | Consultas: línea, día, meses, recopilación, patrones, hitos, «Tu año», fichas, exportación |
+| `src/historia/analitica.rs` | Consultas: línea, día, meses, recopilación, patrones, hitos, «Tu año», exportación |
+| `src/historia/analitica/memoria.rs` | Hoy, fichas, carrera, sellos, mezclas, comparar y las paradas de la Travesía |
 | `src/historia/tiempo.rs` | Fechas, ISO 8601, nombres en español y desfase local |
 | `src/historia/demo.rs` | Datos de demostración y prueba de carga |
 | `src/historia/fuentes/mod.rs` | Turnos por servicio (`esperar_turno`) |
@@ -346,8 +397,18 @@ puede abrir: {`error`, `activa`, `incognito`}.
 | `shaders/rio.frag` (+ `.qsb`) | Sombreador fluido del Río Cromático (4 skins + `Plano`, morfismo, crestas y eje elásticos, estela, y vetas); se compila con `scripts/shaders.sh` |
 | `qml/ResumenMesView.qml` | Recopilación mensual: cuadrícula anual de 12 meses, ficha abierta del mes, nota personal y tarjeta PNG |
 | `qml/PatronesHitosView.qml` | Patrones (estratos, reloj 24 h, mapa 7×24, rachas, saltos, diversidad, idiomas, dispositivos) e Hitos y Memoria |
-| `qml/TuAnoView.qml` | Resumen anual «Tu año» a pantalla completa con drag-to-dismiss 1:1 y diapositivas |
+| `qml/TuAnoView.qml` | «Tu año»: las paradas, su texto, su música y los gestos |
+| `qml/Travesia.qml` | El río del año, la cámara y las carátulas a la deriva |
+| `shaders/travesia.frag` (+ `.qsb`) | Fondo, río en cinco capas y vetas; las cuentas del eje y del ancho, iguales que en `Travesia.qml` |
+| `qml/HoyView.qml` | La portada «Hoy» y las mezclas |
+| `qml/FichaHistoria.qml` | Tu historia con una canción o un artista |
+| `qml/CarreraView.qml` | La carrera del año |
+| `qml/SellosView.qml`, `qml/Sello.qml` | La colección y un sello |
+| `qml/CompararView.qml` | Dos periodos, uno frente al otro |
+| `qml/CaraHistoria.qml`, `qml/Palabras.qml`, `qml/Reloj24.qml` | Carátula o placa con iniciales, titular que entra palabra a palabra y anillo de 24 horas |
 | `qml/RioCaratulas.qml` | Carátulas en las crestas y abanico del día señalado |
+| `qml/CancionesView.qml` | Pestaña «Canciones»: buscador, orden y lista |
+| `qml/Tocable.qml` | Hace pulsable una canción, un artista o un álbum |
 
 ### Dónde está cada cosa
 
@@ -369,6 +430,13 @@ puede abrir: {`error`, `activa`, `incognito`}.
 | Obra (clave normalizada) | [`clave_obra`](../../src/historia/fusion.rs) |
 | Sesiones (hueco de 30 min) | [`sesiones`](../../src/historia/analitica.rs) |
 | Recopilación mensual | [`resumen_mes`](../../src/historia/analitica.rs) |
+| Canciones para encontrar | [`canciones`](../../src/historia/analitica.rs) |
+| Dónde para la cámara | [`paradas`](../../src/historia/analitica/memoria.rs), [`en_el_rio`](../../src/historia/analitica/memoria.rs) |
+| La cámara y su reloj | [`avanza`](../../qml/Travesia.qml) |
+| Música de las paradas | [`ponMusica`](../../qml/TuAnoView.qml), [`empiezaMusica`](../../qml/TuAnoView.qml) |
+| Familias de sellos y umbrales | [`sellos`](../../src/historia/analitica/memoria.rs) |
+| Listas que salen solas | [`mezclas`](../../src/historia/analitica/memoria.rs) |
+| Qué pasa al pulsar | [`abreDeHistoria`](../../qml/Main.qml) |
 | Hitos guardados | [`hitos_guardados`](../../src/historia/analitica.rs) |
 | Escrituras de un título | [`escritura`](../../src/historia/analitica.rs) |
 | Ancla e intervalos de YouTube Music | [`ancla`](../../src/historia/fuentes/ytm_sync.rs), [`estrechar`](../../src/historia/fuentes/ytm_sync.rs), [`intervalo_de_grupo`](../../src/historia/fuentes/ytm_sync.rs) |
@@ -387,7 +455,7 @@ puede abrir: {`error`, `activa`, `incognito`}.
   cliente HTTP y la normalización de nombres.
 - **[sesion](sesion.md)** (`account::with_session`): sin sesión no se consulta YouTube Music.
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, piezas comunes): desplazamiento con rueda de PC y controles compartidos.
-- **[personalizacion](personalizacion.md)** (`AppSettings`, `Ambient`): opción `historia`, adaptación a las cuatro skins y fondo ambiente de «Tu año».
+- **[personalizacion](personalizacion.md)** (`AppSettings`, `Ambient`): opción `historia`, adaptación a las skins y la opción `tuAnoMusica`.
 - **[reproduccion](reproduccion.md)** (`Player`): reproducción directa desde la cápsula del tiempo y avisos de pistas listas.
 - **La usan:** [plugins](plugins.md) (`historia::registrar_evento`,
   `historia::programar_sincronizacion`), [personalizacion](personalizacion.md) (la opción),
@@ -396,8 +464,8 @@ puede abrir: {`error`, `activa`, `incognito`}.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-23, río en perspectiva con carátulas en las crestas, abanico del día y estela, sin destello; `obras` en `lineaJson`; capturas con `--demo-historia` y medidas ([historial](../history/verificacion/historia.md)).
-- **Pruebas:** `mod tests` de `src/historia.rs`, `almacen.rs` (incluye sincronización Mac/Windows,
+- **Última verificación:** 2026-12-24, Hoy, fichas, carrera, sellos, mezclas, comparar y la Travesía, con `--demo-historia` y con una historia de prueba con canciones reales; el 2026-12-23, río en perspectiva con carátulas en las crestas, abanico del día y estela, sin destello; `obras` en `lineaJson`; capturas con `--demo-historia` y medidas ([historial](../history/verificacion/historia.md)).
+- **Pruebas:** `mod tests` de `src/historia.rs`, `analitica/memoria.rs`, `almacen.rs` (incluye sincronización Mac/Windows,
   fusión con `Y` de ambos equipos, notas y borrados, línea incompleta sin `\n`, carpeta offline y
   `reconstruir()`), `analitica.rs`, `demo.rs`, `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`,
   `fuentes/ytm_sync.rs`, `fuentes/lastfm_sync.rs`, `fuentes/listenbrainz_sync.rs` y
@@ -413,6 +481,9 @@ puede abrir: {`error`, `activa`, `incognito`}.
 - **Historial:** [docs/history/verificacion/historia.md](../history/verificacion/historia.md).
 
 ## Pendiente
+
+- Los textos que escribe Rust (frases de la ficha, sellos, mezclas) solo están en español, como el resto de la Historia.
+- Una mezcla de canciones importadas sin `videoId` no puede sonar entera: hay que abrirla y pulsar una.
 
 - Excluir contextos (P5), unir o separar obras a mano (I8), resumen semanal y estacional (R20,
   R21) y el resto de la propuesta ([ROADMAP](../ROADMAP.md)).

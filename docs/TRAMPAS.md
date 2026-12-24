@@ -75,6 +75,12 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   elemento, `delegado.Window.window.openMenu(…)`.
 - **Arrastrar dentro de una lista la desplaza** en vez de mover la fila: un `MouseArea` con
   `preventStealing: true` (como `QueueList`).
+- **`FrameAnimation` (o una `NumberAnimation` larga) redibuja la ventana a la frecuencia de la pantalla** aunque te
+  saltes fotogramas dentro: a 120 Hz, una deriva lenta gastaba un 24 % de CPU y con un `Timer` de 50 ms, un 6 %
+  (`Travesia.qml`). También una barra de avance de varios segundos.
+- **Una propiedad derivada aún vale lo de antes dentro del `onXChanged`** de la que depende: aplaza lo que la lea con
+  `Qt.callLater` (la música de `TuAnoView` no arrancaba).
+- **`Qt.callLater(forceActiveFocus)` no hace nada:** envuélvelo, `Qt.callLater(() => root.forceActiveFocus())`.
 - **«Hover» sobre algo que se mueve:** un `HoverHandler`, un `MouseArea` con `cursorShape` o un
   `TapHandler` encima de contenido animado obligan a repasar esa parte de la escena en cada
   fotograma. En la letra llevaba la CPU de ~5 % a ~25 %. Un solo gestor para toda la vista, con

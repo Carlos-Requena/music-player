@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/l
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · letra recta y bordes fundidos
+
+- **Cambio:** fuera la perspectiva de «Sonando» y el adorno tras la última línea; cada línea se funde antes del borde.
+- **Cómo:** «紅蓮華» con `--now --panel` y con `--panel`, a los 20 s y cerca del final. CPU en «Sonando»: 2,1 s en
+  25 s, con letra de LRCLIB (sin tiempo por sílaba, así que no es comparable con la tabla de Medidas).
+- **Sin verificar:** con letra por sílabas; el último renglón de la canción; romaji y traducción junto a un borde.
+
 ## 2026-12-04 · Hito 4: romaji y traducción de letra (NetEase y Kugou, solo en español)
 
 - **Cambio:** campos `roma` y `tr` en `lyrics::Line`, `tv=1`/`rv=1` + `attach_lrc_extras` en

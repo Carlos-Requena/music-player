@@ -86,6 +86,10 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 - **Enlaces** (`enlaces.rs`): reconoce los de YouTube y YouTube Music (canción, lista, álbum, artista) y
   da el de cualquier elemento.
 
+- **Abrir algo por su nombre** (`Library.abrirNombre`): de una escucha importada solo se sabe el título y el
+  artista; se busca en YouTube Music y termina como un enlace pegado (`enlaceListo`). `la_que_es` prefiere lo
+  que coincide en título y artista.
+
 ## Reglas y decisiones
 
 - **Los videoclips no llevan álbum** en su ficha: `song_links` busca la versión de audio de la

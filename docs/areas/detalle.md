@@ -78,7 +78,8 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 - **Playlist abierta:** la franja de filtrar y ordenar ([catalogo](catalogo.md)) sobre sus canciones; las
   numeradas conservan su número. Con canciones marcadas, la franja ofrece qué hacer con ellas. En una propia
   se ordena arrastrando o con Alt+↑/↓. En una propia, el lápiz la edita y el clic derecho en una canción la
-  quita, sin perder el sitio en la lista. «Descargar todo» y el recuento son de la lista entera.
+  quita, sin perder el sitio en la lista. La lista empieza debajo de la franja (`huecoArriba`): las canciones
+  se funden al llegar a ella y nunca pasan por detrás. «Descargar todo» y el recuento son de la lista entera.
 
 ## Reglas y decisiones
 
@@ -141,6 +142,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 | Medidas de la cabecera del artista | [`photo`](../../qml/ArtistHero.qml), [`ringOuter`](../../qml/ArtistHero.qml) |
 | Anillo polar GPU, latido y tono | [`orbitaShader`](../../qml/ArtistHero.qml), [`beat`](../../qml/ArtistHero.qml), [`shade`](../../qml/ArtistHero.qml) |
 | Cabecera «Escenario focal» y píldoras de pista | [`focalRing`](../../qml/AlbumFocalHero.qml), [`focalAlbum`](../../qml/DetailView.qml), [`FocalTrackPill`](../../qml/DetailView.qml) |
+| Hueco sobre la primera fila, bajo la franja | [`huecoArriba`](../../qml/DetailView.qml) |
 | Margen de la cuadrícula | [`inset`](../../qml/DetailView.qml) |
 | Columnas, lado de la ficha y filas | [`columns`](../../qml/DetailView.qml), [`tileSide`](../../qml/DetailView.qml), [`tileRows`](../../qml/DetailView.qml) |
 | Número, automático o carátula (`fichasAlbum`, `fichasPlaylist`) | [`numbered`](../../qml/DetailView.qml), [`fichasMode`](../../qml/DetailView.qml), [`trackMeta`](../../qml/DetailView.qml), [`runTintProber`](../../qml/DetailView.qml) |
@@ -158,14 +160,14 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 - **[reproduccion](reproduccion.md)** (`Player.playTracks`, `Player.prefetchTracks`): reproducir y
   precargar.
 - **[sesion](sesion.md)** (`Account.signedIn`): «Seguir», en la página de un artista, pide sesión.
-- **[historia](historia.md)** (`Historia.lookupArtist`, `Historia.artistInfoJson`): línea discreta «La conoces desde…» en `ArtistHero.qml`.
+- **[historia](historia.md)** (`Historia.lookupArtist`, `Historia.artistInfoJson`): línea discreta «La conoces desde…» en `ArtistHero.qml`, que abre su ficha.
 - **[vistas](vistas.md)** (`MuroView`): la cuadrícula de una categoría de Explorar con álbumes.
 - **[personalizacion](personalizacion.md)** (`AppSettings.opcion`): las opciones `detalleAlbum`, `fichasAlbum` y `fichasPlaylist`.
 - **[interfaz-comun](interfaz-comun.md)** (`SongTile`, `WheelScroll`, `Cover`, botones): las fichas de canción, la rueda y las piezas de la cabecera.
 - **La usan:** [ventana](ventana.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, marcar varias, ordenar arrastrando, «Seguir», filtrar, editar y quitar; capturas con `--open --filtro` ([historial](../history/verificacion/detalle.md)).
+- **Última verificación:** 2026-12-24, lista bajada con la franja encima; marcar varias, ordenar arrastrando, «Seguir», filtrar, editar y quitar; capturas con `--open --filtro` ([historial](../history/verificacion/detalle.md)).
 - **Pruebas:** capturas con `--autoplay --open`, `--related ID`, `--shuffle`, `--detail-at y` e `--inspect flip|open|disc`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** la cuadrícula de canciones con el teclado de verdad y en una ventana

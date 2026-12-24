@@ -188,7 +188,7 @@ pub fn main_artist(credit: &str) -> &str {
 /// El resultado de la búsqueda que corresponde a `title` de `artist`: el primero (de los tres
 /// primeros) cuyo título o artista coincide. Basta con uno de los dos porque ListenBrainz y
 /// YouTube escriben a veces el mismo nombre en alfabetos distintos (japonés y romaji).
-fn pick(results: Vec<Item>, title: &str, artist: &str) -> Option<Item> {
+pub fn pick(results: Vec<Item>, title: &str, artist: &str) -> Option<Item> {
     let artist = normalize(main_artist(artist));
     results.into_iter().take(3).find(|item| {
         same_name(title, &item.title) || (!artist.is_empty() && normalize(&item.subtitle).contains(&artist))

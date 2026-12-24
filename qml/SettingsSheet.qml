@@ -178,7 +178,7 @@ Item {
           hint: "Horizonte: una cápsula que se abre al acercar el ratón y el progreso en una línea de luz en el borde de la ventana. Líquida: el progreso llena la cápsula. Barra: la barra fija de siempre.",
           fallback: "horizonte", options: [{ id: "horizonte", label: "Horizonte" }, { id: "liquida", label: "Líquida" }, { id: "barra", label: "Barra" }] },
         { cat: "apariencia", key: "inclinacion", label: "Vista inclinada",
-          hint: "Cuánto se doblan hacia el ratón las carátulas, la Mesa de luz, el río de Historia y la letra. Con el ratón quieto no se mueve nada.",
+          hint: "Cuánto se doblan hacia el ratón las carátulas, la Mesa de luz y el río de Historia. Con el ratón quieto no se mueve nada.",
           fallback: "muysuave", options: [{ id: "muysuave", label: "Muy suave" }, { id: "suave", label: "Suave" }, { id: "marcada", label: "Marcada" }, { id: "no", label: "No" }] },
         { cat: "apariencia", key: "barra", label: "Barra de reproducción",
           hint: "Solo con el reproductor «Barra». Clásica: la posición bajo los botones. Compacta: más baja, la posición arriba.",

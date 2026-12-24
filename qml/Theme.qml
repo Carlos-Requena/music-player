@@ -198,7 +198,7 @@ QtObject {
         { id: "estanterias", label: "Lomos y Cubeta", hint: "Telón lateral de Lomos y cartel de la Cubeta." },
         { id: "detalle", label: "Detalle y fin de álbum", hint: "Fin del álbum, columna libre de un EP, Órbita y categorías." },
         { id: "muro", label: "Fin del Muro", hint: "Al llegar al final de una sección en Muro." },
-        { id: "panel", label: "Panel de cola y letra", hint: "Cola corta, fin de la letra y «Radio sin fin»." },
+        { id: "panel", label: "Panel de cola y letra", hint: "Cola corta y «Radio sin fin»." },
         { id: "mini", label: "Mini reproductor", hint: "En pausa, a la derecha de los botones." },
         { id: "historia", label: "Historia e Hitos", hint: "Tu año, resumen mensual, día sin escuchas e Hitos." },
         { id: "opciones", label: "Opciones y plugins", hint: "Esta hoja, el ecualizador y la cuenta." },
@@ -466,6 +466,7 @@ QtObject {
     // aquí (lo comprueba `docs.py check`).
 
     // Tipografía en ocho niveles. La letra de las canciones tiene su propia escala (`lyricsScale`).
+    readonly property int fontHero: 74      // titulares de «Tu año», a pantalla completa
     readonly property int fontDisplay: 40   // nombre de lo enfocado (Muro, Lomos, Cubeta), artista
     readonly property int fontTitle: 28     // título de una pantalla: detalle, Opciones, Sonando
     readonly property int fontHeading: 20   // título del panel, tarjetas de Explorar

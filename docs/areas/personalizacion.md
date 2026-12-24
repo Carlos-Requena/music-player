@@ -81,8 +81,8 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   Cubeta (telón lateral derecho, cartel en la pared) · Detalle y fin de álbum (colofón, columna libre
   de un EP, guardián de la Órbita en ventanas de 1500 px o más, marca de categoría) · Fin del Muro
   (figura entera fundida junto al recuento y «Volver arriba») · Panel de cola y letra (cola corta,
-  llama al final de la letra, «Radio sin fin» buscando) · Mini reproductor (en pausa) · Historia e
-  Hitos (portada y cierre de «Tu año», tarjeta editorial del mes, Hito destacado con la figura
+  «Radio sin fin» buscando) · Mini reproductor (en pausa) · Historia e
+  Hitos (portada de «Tu año», tarjeta editorial del mes, Hito destacado con la figura
   entera, historia vacía) · Opciones y plugins (la hoja, el pie del ecualizador, la cuenta) ·
   Guardar en playlist (figura bajo las playlists y sello del aviso) · Detrás del contenido (tenue;
   cede ante el fin del Muro, Lomos/Cubeta, el detalle e Historia).

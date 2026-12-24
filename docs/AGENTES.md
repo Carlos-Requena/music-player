@@ -290,6 +290,11 @@ añadas más casos, y actualiza la lista.
 - **Letra de varias fuentes** (LRCLIB, NetEase y Kugou; mucho anime): la fuente se cambia en
   cada canción pulsando su nombre en el pie de la letra, y las líneas sin tiempo por palabra se
   iluminan enteras (el estimado, como opción) ([letra](areas/letra.md)).
+- **Letra recta**: nunca inclinada, sin líneas cortadas en los bordes y sin adornos al final
+  ([letra](areas/letra.md)).
+- **La Historia, un sitio al que volver** ([ADR-40](decisions/ADR-40-la-historia-se-vive-y-tu-ano-es-una-travesia.md)): se abre
+  en **Hoy**; todo lo que tiene nombre se pulsa y suena; fichas de canción y artista, carrera, sellos, mezclas y
+  comparar; y «Tu año» es la **Travesía** por el río ([historia](areas/historia.md)).
 - **Letra centrada** en horizontal y en vertical, y el ajuste de retraso como un pie discreto de
   texto tenue bajo ella ([letra](areas/letra.md)).
 - **Explorar con ListenBrainz (Troi)**: Explorar muestra las listas y recomendaciones de

@@ -4,7 +4,7 @@ titulo: Ventana y navegación
 resumen: Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho.
 archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml, qml/Viaje.qml, qml/Paleta.qml, qml/Bandeja.qml]
 opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada, zenRespiracion, zenRitmo, cerrar, avisoCancion]
-adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33, ADR-35, ADR-37, ADR-38]
+adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33, ADR-35, ADR-37, ADR-38, ADR-41]
 ---
 
 # Ventana y navegación

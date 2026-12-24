@@ -75,6 +75,9 @@ FocusScope {
     // Hueco alrededor de la cuadrícula para el halo de la ficha bajo el ratón (`SongTile`: desenfoque
     // de 28 px) y el aro de la elegida: la lista recorta lo que sale de ella.
     readonly property real glowRoom: 36
+    // Hueco sobre la primera fila. Con la franja de filtrar encima, la lista empieza justo debajo de
+    // ella (nada pasa por detrás) y basta con lo que crece una fila o el aro de una ficha.
+    readonly property real huecoArriba: !conFranja ? glowRoom : listTracks || pillTracks ? 10 : tileReach + 8
     // Margen lateral de la cuadrícula, dentro de la lista: el hueco del halo (en vistas a todo el
     // ancho, al menos el margen de la ventana).
     readonly property real inset: Math.max(glowRoom, fullWidth ? Theme.margin : 0)
@@ -606,10 +609,10 @@ FocusScope {
         const dentroY = y - list.y + list.contentY
         let fila = list.indexAt(10, dentroY)
         if (fila < 0)
-            return dentroY < list.originY + list.headerItem.height + glowRoom ? 0 : tracks.length
+            return dentroY < list.originY + list.headerItem.height + huecoArriba ? 0 : tracks.length
         const columna = Math.max(0, Math.min(rowColumns - 1, Math.floor((x - list.x - inset) / (rowWidth + rowGap))))
         const enCelda = rowColumns > 1 ? (x - list.x - inset - columna * (rowWidth + rowGap)) / rowWidth
-                                       : (dentroY - list.itemAtIndex(fila).y - (fila === 0 ? glowRoom : 0)) / 58
+                                       : (dentroY - list.itemAtIndex(fila).y - (fila === 0 ? huecoArriba : 0)) / 58
         return Math.min(tracks.length, fila * rowColumns + columna + (enCelda > 0.5 ? 1 : 0))
     }
     function mueve(filas, sitio) {
@@ -673,7 +676,7 @@ FocusScope {
         readonly property int columna: celda % root.rowColumns
         // `contentY` se lee para seguir a la lista cuando se desplaza.
         readonly property Item pieza: root.arrastrando && n >= 0 && list.contentY > -Infinity ? list.itemAtIndex(fila) : null
-        readonly property real arriba: pieza ? list.y + pieza.y - list.contentY + (fila === 0 ? root.glowRoom : 0) : 0
+        readonly property real arriba: pieza ? list.y + pieza.y - list.contentY + (fila === 0 ? root.huecoArriba : 0) : 0
         visible: pieza !== null
         z: 4
         x: list.x + root.inset + columna * (root.rowWidth + root.rowGap) + (root.rowColumns > 1 ? (alFinal ? root.rowWidth + 4 : -8) : 0)
@@ -773,7 +776,7 @@ FocusScope {
         // (`inset`, `glowRoom` arriba) deja las fichas donde iban y el halo no se corta.
         x: root.fullWidth ? 0 : info.x + info.width + (root.conDisco ? root.coverSide * 0.23 : 0) + Theme.margin - root.glowRoom
         width: root.fullWidth ? root.width : root.width - x
-        y: root.fullWidth ? 0 : 84 - root.glowRoom + (root.conFranja ? franja.height + 12 : 0)
+        y: root.fullWidth ? 0 : root.conFranja ? franja.y + franja.height + 4 : 84 - root.glowRoom
         bottomMargin: root.glowRoom + root.bottomInset
         height: root.height - y
         clip: true
@@ -855,6 +858,9 @@ FocusScope {
             required property int index
 
             width: list.width
+            // La fila que se va por arriba se funde antes de cortarse bajo la franja.
+            opacity: root.conFranja ? Math.max(0, Math.min(1, (y + height - list.contentY) / Math.max(1, height - huecoPropio))) : 1
+            readonly property real huecoPropio: index === 0 ? root.huecoArriba : 0
             height: root.listTracks ? filas.y + filas.height : root.pillTracks ? (focalTiles.y + focalTiles.height) : (tiles.y + tiles.height)
 
             // Disposición «Lista».
@@ -863,7 +869,7 @@ FocusScope {
                 visible: root.listTracks
                 x: root.inset
                 // Con etiqueta encima («Relacionado») no hace falta más hueco.
-                y: tileRow.index === 0 && !root.related ? root.glowRoom : 0
+                y: tileRow.index === 0 && !root.related ? root.huecoArriba : 0
                 spacing: root.rowGap
 
                 Repeater {
@@ -910,7 +916,7 @@ FocusScope {
                 x: root.inset
                 // Hueco arriba en la primera fila: en un álbum (sin cabecera encima), el halo y el
                 // aro; en un artista, el aro de la elegida bajo la etiqueta «Canciones».
-                y: tileRow.index === 0 ? (root.artist ? root.tileReach : root.glowRoom) : 0
+                y: tileRow.index === 0 ? (root.artist ? root.tileReach : root.huecoArriba) : 0
                 spacing: root.tileGap
 
                 Repeater {
@@ -976,7 +982,7 @@ FocusScope {
                 id: focalTiles
                 visible: root.pillTracks
                 x: root.inset
-                y: tileRow.index === 0 ? (root.focalAlbum ? 4 : root.glowRoom) : 0
+                y: tileRow.index === 0 ? (root.focalAlbum ? 4 : root.huecoArriba) : 0
                 spacing: root.focalGap
 
                 Repeater {

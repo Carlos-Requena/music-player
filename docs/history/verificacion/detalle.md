@@ -5,6 +5,14 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · las canciones ya no pasan por detrás de la franja
+
+- **Fallo:** la lista empezaba 24 px por encima del borde de abajo de la franja de filtrar (reservaba el hueco
+  del halo) y, al bajar, las canciones se veían a través de ella.
+- **Cómo:** playlist real de 182 canciones con `--enlace` y la rueda simulada, arriba del todo y bajada.
+- **Sin verificar:** ordenar arrastrando con el nuevo hueco (`sitioEn` usa el mismo `huecoArriba`); fichas y
+  píldoras con franja.
+
 ## 2026-12-24 · marcar varias, ordenar arrastrando y «Seguir»
 
 - **Cómo:** la API falsa y clics simulados; capturas a mitad del arrastre (`draghold`) y al soltar. Detalle en

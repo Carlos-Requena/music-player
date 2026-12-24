@@ -12,9 +12,11 @@ Item {
 
     property string mode: "patrones"
     property int highlightedArtist: -1
-    property int selectedMemoryIdx: 0
 
     signal dayRequested(string fechaIso)
+
+    // Año de la carrera que ya se ha pedido.
+    property int anioCarrera: 0
 
     function parseObj(json) {
         if (!json || json === "" || json === "{}")
@@ -113,7 +115,6 @@ Item {
 
     onHighlightedArtistChanged: strataCanvas.requestPaint()
 
-    onHitosDataChanged: selectedMemoryIdx = 0
 
     Connections {
         target: AppSettings
@@ -161,6 +162,11 @@ Item {
             x: Theme.margin
             width: patronesFlick.width - 2 * Theme.margin
             spacing: 16
+
+            CarreraView {
+                width: parent.width
+                anio: root.anioCarrera
+            }
 
             // 1. Estratos del año (T-D) a ancho completo
             Glass {
@@ -1132,10 +1138,6 @@ Item {
 
         WheelScroll { view: hitosFlick }
 
-        readonly property var recuerdos: root.hitosData.talDiaComoHoy || []
-        readonly property var activeRecuerdo: recuerdos.length > 0
-            ? recuerdos[Math.min(root.selectedMemoryIdx, recuerdos.length - 1)]
-            : null
         readonly property var hitosList: root.hitosData.hitos || []
         readonly property var capsulaList: root.hitosData.capsula || []
 
@@ -1145,320 +1147,10 @@ Item {
             width: hitosFlick.width - 2 * Theme.margin
             spacing: 18
 
-            // 1. Banner «Tal día como hoy» (M1)
-            Glass {
-                id: memoryBanner
+            // 1. Los sellos: lo que está al caer y la colección.
+            SellosView {
                 width: parent.width
-                height: Math.max(152, memCol.implicitHeight + 40)
-                radius: Theme.radiusL
-                tint: Theme.glassStrong
-
-                Column {
-                    id: memCol
-                    x: 24
-                    y: 20
-                    width: parent.width - 48
-                    spacing: 12
-
-                    Item {
-                        width: parent.width
-                        height: 36
-
-                        Row {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 8
-
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                path: Theme.iconCalendar
-                                size: 16
-                                color: Theme.accent
-                            }
-
-                            SectionLabel {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "Tal día como hoy"
-                            }
-                        }
-
-                        Tabs {
-                            visible: hitosFlick.recuerdos.length > 0
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            navigate: false
-                            well: true
-                            current: "" + root.selectedMemoryIdx
-                            tabs: hitosFlick.recuerdos.map((r, i) => ({ id: "" + i, label: r.etiqueta || ("Hace " + r.haceAnos + " año(s)") }))
-                            onPicked: id => root.selectedMemoryIdx = parseInt(id)
-                        }
-                    }
-
-                    Text {
-                        visible: !hitosFlick.activeRecuerdo
-                        text: "Todavía no hay escuchas registradas en este mismo día de años anteriores. Cuando cumplas un año con tu historia, tus recuerdos aparecerán aquí."
-                        color: Theme.textMuted
-                        font.pixelSize: Theme.fontBody
-                        wrapMode: Text.WordWrap
-                        width: parent.width
-                    }
-
-                    Item {
-                        id: memRow
-                        visible: !!hitosFlick.activeRecuerdo
-                        width: parent.width
-                        height: 76
-
-                        readonly property var mem: hitosFlick.activeRecuerdo
-                        readonly property color cTint: root.fallbackColor(mem && mem.cancion ? mem.cancion.artist : "recuerdo", "")
-
-                        // Portada o monograma de la canción del recuerdo
-                        Item {
-                            x: 0
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 68
-                            height: 68
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Theme.coverRadius(width)
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Qt.lighter(memRow.cTint, 1.25) }
-                                    GradientStop { position: 1.0; color: Qt.darker(memRow.cTint, 1.65) }
-                                }
-                                Text {
-                                    visible: !(memRow.mem && memRow.mem.cancion && memRow.mem.cancion.thumb)
-                                    anchors.centerIn: parent
-                                    text: root.monogram(memRow.mem && memRow.mem.cancion ? memRow.mem.cancion.artist : "H")
-                                    color: Theme.text
-                                    font.pixelSize: Theme.fontHeading
-                                    font.weight: Font.Bold
-                                }
-                            }
-
-                            Cover {
-                                anchors.fill: parent
-                                visible: !!(memRow.mem && memRow.mem.cancion && memRow.mem.cancion.thumb)
-                                thumb: memRow.mem && memRow.mem.cancion ? (memRow.mem.cancion.thumb || "") : ""
-                                pixels: 160
-                                radius: Theme.coverRadius(width)
-                                placeholder: false
-                            }
-                        }
-
-                        Column {
-                            x: 84
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 84 - memActions.implicitWidth - 16
-                            spacing: 4
-
-                            Text {
-                                width: parent.width
-                                text: memRow.mem ? (memRow.mem.titulo || memRow.mem.fecha) : ""
-                                color: Theme.text
-                                font.pixelSize: Theme.fontHeading
-                                font.weight: Font.Bold
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                width: parent.width
-                                text: {
-                                    const m = memRow.mem
-                                    if (!m)
-                                        return ""
-                                    const base = root.formatHoras(m.segundos) + " · " + root.formatNumber(m.escuchas) + " escuchas"
-                                    return m.cancion ? (base + "  —  " + m.cancion.title + " (" + m.cancion.artist + ")") : base
-                                }
-                                color: Theme.textMuted
-                                font.pixelSize: Theme.fontBody
-                                font.features: ({ "tnum": 1 })
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        Row {
-                            id: memActions
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 8
-
-                            PillButton {
-                                text: "Ver día"
-                                icon: Theme.iconClock
-                                onClicked: if (hitosFlick.activeRecuerdo) root.dayRequested(hitosFlick.activeRecuerdo.fecha)
-                            }
-
-                            PillButton {
-                                primary: true
-                                text: "Escuchar recuerdo"
-                                icon: Theme.iconPlay
-                                onClicked: if (hitosFlick.activeRecuerdo) Historia.requestPeriodTracks("recuerdo", hitosFlick.activeRecuerdo.fecha)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. Fila de 2 tarjetas: Canción de hoy (M8) + Hace un mes
-            Row {
-                width: parent.width
-                spacing: 16
-                visible: !!(root.hitosData.cancionDelDia || root.hitosData.haceUnMes)
-
-                // Canción de hoy (M8)
-                Glass {
-                    id: todayCard
-                    width: (hitosCol.width - 16) / 2
-                    height: 112
-                    radius: Theme.radiusM
-                    tint: Theme.glass
-
-                    readonly property var song: root.hitosData.cancionDelDia
-                    readonly property color cTint: root.fallbackColor(song ? (song.artist + song.title) : "hoy", "")
-
-                    Item {
-                        x: 18
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 60
-                        height: 60
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.coverRadius(width)
-                            gradient: Gradient {
-                                GradientStop { position: 0.0; color: Qt.lighter(todayCard.cTint, 1.25) }
-                                GradientStop { position: 1.0; color: Qt.darker(todayCard.cTint, 1.65) }
-                            }
-                            Text {
-                                visible: !(todayCard.song && todayCard.song.thumb)
-                                anchors.centerIn: parent
-                                text: root.monogram(todayCard.song ? todayCard.song.artist : "H")
-                                color: Theme.text
-                                font.pixelSize: Theme.fontHeading
-                                font.weight: Font.Bold
-                            }
-                        }
-
-                        Cover {
-                            anchors.fill: parent
-                            visible: !!(todayCard.song && todayCard.song.thumb)
-                            thumb: todayCard.song ? (todayCard.song.thumb || "") : ""
-                            pixels: 140
-                            radius: Theme.coverRadius(width)
-                            placeholder: false
-                        }
-                    }
-
-                    Column {
-                        x: 92
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 92 - 20
-                        spacing: 3
-
-                        Row {
-                            spacing: 6
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                path: Theme.iconStar
-                                size: 13
-                                color: Theme.accent
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "CANCIÓN DE HOY"
-                                color: Theme.textFaint
-                                font.pixelSize: Theme.fontMini
-                                font.letterSpacing: Theme.labelSpacing
-                            }
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: todayCard.song ? todayCard.song.title : "Sin escuchas hoy"
-                            color: Theme.text
-                            font.pixelSize: Theme.fontHeading
-                            font.weight: Font.Bold
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: todayCard.song
-                                  ? (todayCard.song.artist + (todayCard.song.escuchasEseDia > 1 ? (" · " + todayCard.song.escuchasEseDia + " veces hoy") : ""))
-                                  : ""
-                            color: Theme.textMuted
-                            font.pixelSize: Theme.fontSmall
-                            font.features: ({ "tnum": 1 })
-                            elide: Text.ElideRight
-                        }
-                    }
-                }
-
-                // Hace un mes
-                Glass {
-                    id: monthAgoCard
-                    width: (hitosCol.width - 16) / 2
-                    height: 112
-                    radius: Theme.radiusM
-                    tint: Theme.glass
-
-                    readonly property var hm: root.hitosData.haceUnMes
-
-                    Column {
-                        x: 20
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 40 - (hmBtn.visible ? hmBtn.width + 12 : 0)
-                        spacing: 4
-
-                        Row {
-                            spacing: 6
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                path: Theme.iconClock
-                                size: 13
-                                color: Theme.accent
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "HACE UN MES"
-                                color: Theme.textFaint
-                                font.pixelSize: Theme.fontMini
-                                font.letterSpacing: Theme.labelSpacing
-                            }
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: monthAgoCard.hm ? (monthAgoCard.hm.titulo || monthAgoCard.hm.fecha) : "Sin escuchas hace un mes"
-                            color: Theme.text
-                            font.pixelSize: Theme.fontHeading
-                            font.weight: Font.Bold
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            width: parent.width
-                            visible: !!monthAgoCard.hm
-                            text: monthAgoCard.hm
-                                  ? (root.formatHoras(monthAgoCard.hm.segundos) + " · " + root.formatNumber(monthAgoCard.hm.escuchas) + " escuchas")
-                                  : ""
-                            color: Theme.textMuted
-                            font.pixelSize: Theme.fontSmall
-                            font.features: ({ "tnum": 1 })
-                        }
-                    }
-
-                    PillButton {
-                        id: hmBtn
-                        visible: !!monthAgoCard.hm
-                        anchors.right: parent.right
-                        anchors.rightMargin: 18
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "Abrir día"
-                        onClicked: if (monthAgoCard.hm) root.dayRequested(monthAgoCard.hm.fecha)
-                    }
-                }
+                onDayRequested: fechaIso => root.dayRequested(fechaIso)
             }
 
             // S18 · Hito destacado: el principal (el primero del muro) en grande, con una franja
@@ -1540,7 +1232,7 @@ Item {
                 }
             }
 
-            // 3. Muro de hitos (M4)
+            // 2. Muro de hitos (M4)
             Column {
                 width: parent.width
                 spacing: 12
@@ -1662,7 +1354,7 @@ Item {
                 }
             }
 
-            // 4. Cápsula del tiempo (M9) — «¿La recuerdas?»
+            // 3. Cápsula del tiempo (M9) — «¿La recuerdas?»
             Column {
                 width: parent.width
                 spacing: 12
@@ -1693,7 +1385,14 @@ Item {
                             radius: Theme.radiusM
                             tint: Theme.glass
 
+                            Tocable {
+                                pista: capCard.modelData
+                                radio: capCard.radius
+                                caratula: capCara
+                            }
+
                             Item {
+                                id: capCara
                                 x: 14
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 52
@@ -1729,7 +1428,7 @@ Item {
                             Column {
                                 x: 78
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 78 - 58
+                                width: parent.width - 78 - 16
                                 spacing: 2
 
                                 Text {
@@ -1756,31 +1455,6 @@ Item {
                                     font.pixelSize: Theme.fontMini
                                     font.features: ({ "tnum": 1 })
                                     elide: Text.ElideRight
-                                }
-                            }
-
-                            IconButton {
-                                anchors.right: parent.right
-                                anchors.rightMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                icon: Theme.iconPlay
-                                filled: true
-                                solid: true
-                                iconSize: 16
-                                label: "Reproducir " + capCard.modelData.title
-                                onClicked: {
-                                    if (capCard.modelData.videoId && capCard.modelData.videoId !== "") {
-                                        Player.playItem(JSON.stringify({
-                                            kind: "song",
-                                            videoId: capCard.modelData.videoId,
-                                            title: capCard.modelData.title,
-                                            artist: capCard.modelData.artist,
-                                            subtitle: capCard.modelData.artist,
-                                            thumb: capCard.modelData.thumb || ""
-                                        }))
-                                    } else if (capCard.modelData.ultimaVez) {
-                                        Historia.requestPeriodTracks("recuerdo", capCard.modelData.ultimaVez)
-                                    }
                                 }
                             }
                         }

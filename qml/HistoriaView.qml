@@ -10,7 +10,7 @@ FocusScope {
     // Alto que tapa la cápsula por abajo: las listas llegan al borde y lo dejan como margen.
     property real bottomInset: 0
 
-    property string initialTab: "linea"
+    property string initialTab: "hoy"
     property string initialMes: ""
     property string initialEscala: "mes"
     property bool editingText: false
@@ -24,7 +24,9 @@ FocusScope {
     property string escala: initialEscala
     property string rangoPatrones: "ano"
 
+    property bool loadedHoy: false
     property bool loadedLinea: false
+    property bool loadedCanciones: false
     property bool loadedMeses: false
     property bool loadedPatrones: false
     property bool loadedHitos: false
@@ -84,9 +86,15 @@ FocusScope {
     }
 
     function ensureTabLoaded(targetTab) {
-        if (targetTab === "linea" && !loadedLinea) {
+        if (targetTab === "hoy" && !loadedHoy) {
+            loadedHoy = true
+            hoyView.carga()
+        } else if (targetTab === "linea" && !loadedLinea) {
             loadedLinea = true
             Historia.loadLinea(escala, "", "")
+        } else if (targetTab === "canciones" && !loadedCanciones) {
+            loadedCanciones = true
+            cancionesView.carga()
         } else if (targetTab === "meses" && !loadedMeses) {
             loadedMeses = true
             const y = initialMes !== "" && initialMes.length >= 4 ? parseInt(initialMes.slice(0, 4)) : 0
@@ -98,6 +106,7 @@ FocusScope {
             loadPatronesActual()
         } else if (targetTab === "hitos" && !loadedHitos) {
             loadedHitos = true
+            Historia.loadSellos()
             Historia.loadHitos()
         }
     }
@@ -107,12 +116,17 @@ FocusScope {
                   : rangoPatrones === "90d" ? "90d"
                   : "todo"
         Historia.loadPatrones(arg)
+        // La carrera es de un año entero, da igual el rango.
+        if (patronesView.anioCarrera !== currentYear) {
+            patronesView.anioCarrera = currentYear
+            Historia.loadCarrera(currentYear)
+        }
     }
 
     function selectTab(nextTab) {
         if (tab === nextTab)
             return
-        const order = ["linea", "meses", "patrones", "hitos"]
+        const order = ["hoy", "linea", "canciones", "meses", "patrones", "hitos"]
         const prevIdx = order.indexOf(tab)
         const nextIdx = order.indexOf(nextTab)
         tabDir = (prevIdx >= 0 && nextIdx >= 0) ? (nextIdx > prevIdx ? 1 : -1) : 0
@@ -178,6 +192,9 @@ FocusScope {
         // Al volver a Historia tras visitar otra sección, comprueba la carpeta compartida en disco.
         if (visible && loadedLinea)
             Historia.syncFolderNow()
+        // La portada habla de hoy: al volver, al día.
+        if (visible && loadedHoy)
+            hoyView.carga()
     }
 
     Connections {
@@ -188,15 +205,28 @@ FocusScope {
             const n = st.escuchas !== undefined ? st.escuchas : 0
             const cambio = root.lastEscuchas >= 0 && n !== root.lastEscuchas
             root.lastEscuchas = n
-            if (n > 0 && !root.editingText && (cambio || (root.tab === "linea" && (!root.lineaData || !root.lineaData.puntos)))) {
-                if (root.tab === "linea") {
+            if (n > 0 && !root.editingText && (cambio || (root.tab === "linea" && (!root.lineaData || !root.lineaData.puntos)) || (root.tab === "hoy" && !hoyView.listo))) {
+                // Lo demás se rehace al volver a su pestaña.
+                root.loadedHoy = root.loadedCanciones = root.loadedMeses = root.loadedPatrones = root.loadedHitos = false
+                patronesView.anioCarrera = 0
+                if (root.tab === "hoy") {
+                    root.loadedHoy = true
+                    hoyView.carga()
+                } else if (root.tab === "linea") {
                     root.loadedLinea = true
                     Historia.loadLinea(root.escala, rioView.currentAnchorDate || "", "")
+                } else if (root.tab === "canciones") {
+                    root.loadedCanciones = true
+                    cancionesView.carga()
                 } else if (root.tab === "meses") {
+                    root.loadedMeses = true
                     Historia.loadMeses(root.currentYear)
                 } else if (root.tab === "patrones") {
+                    root.loadedPatrones = true
                     root.loadPatronesActual()
                 } else if (root.tab === "hitos") {
+                    root.loadedHitos = true
+                    Historia.loadSellos()
                     Historia.loadHitos()
                 }
             }
@@ -242,7 +272,9 @@ FocusScope {
             well: true
             current: root.tab
             tabs: [
+                { id: "hoy", label: Theme.t("Hoy") },
                 { id: "linea", label: Theme.t("Línea") },
+                { id: "canciones", label: Theme.t("Canciones") },
                 { id: "meses", label: Theme.t("Meses") },
                 { id: "patrones", label: Theme.t("Patrones") },
                 { id: "hitos", label: Theme.t("Hitos") }
@@ -486,6 +518,16 @@ FocusScope {
             }
         }
 
+        // La portada.
+        HoyView {
+            id: hoyView
+            bottomInset: root.bottomInset
+            anchors.fill: parent
+            visible: !root.isEmpty && root.tab === "hoy"
+            onDayRequested: fechaIso => root.jumpToDateInLinea(fechaIso)
+            onSellosRequested: root.selectTab("hitos")
+        }
+
         // 1. Línea temporal — Estilo 3: Río Cromático
         RioCromatico {
             id: rioView
@@ -496,6 +538,15 @@ FocusScope {
             onImportRequested: root.openImportDialog()
             onOpenRelatedRequested: (item, que) => root.openRelatedRequested(item, que)
             onEscalaChangeRequested: nextEscala => root.setEscala(nextEscala)
+        }
+
+        // Todas las canciones, para encontrarlas y ponerlas.
+        CancionesView {
+            id: cancionesView
+            bottomInset: root.bottomInset
+            anchors.fill: parent
+            visible: !root.isEmpty && root.tab === "canciones"
+            onEscribiendoChanged: root.editingText = escribiendo
         }
 
         // 2. Recopilación Mensual

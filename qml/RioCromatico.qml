@@ -1514,8 +1514,13 @@ Item {
                             Rectangle {
                                 visible: !!root.dia.cancionDelDia
                                 width: Math.min(parent.width, sotdRow.implicitWidth + 24)
-                                height: 34
+                                height: Theme.hit
                                 radius: height / 2
+
+                                Tocable {
+                                    pista: root.dia.cancionDelDia || null
+                                    radio: height / 2
+                                }
                                 color: Qt.rgba(root.dayTint.r, root.dayTint.g, root.dayTint.b, 0.16)
                                 border.width: 1
                                 border.color: Qt.rgba(root.dayTint.r, root.dayTint.g, root.dayTint.b, 0.48)
@@ -1555,7 +1560,7 @@ Item {
                                 Rectangle {
                                     required property var modelData
                                     width: Math.min(drawerCol.width, hitoRow.implicitWidth + 24)
-                                    height: 34
+                                    height: Theme.hit
                                     radius: height / 2
                                     color: Theme.control
                                     border.width: 1
@@ -1802,9 +1807,16 @@ Item {
                                                     width: tracksCol.width
                                                     height: 48
 
+                                                    Tocable {
+                                                        id: pistaTocable
+                                                        pista: pistaRow.modelData
+                                                        caratula: pistaCara
+                                                    }
+
                                                     // Miniatura o placa cromática
                                                     Item {
-                                                        x: 4
+                                                        id: pistaCara
+                                                        x: 7
                                                         anchors.verticalCenter: parent.verticalCenter
                                                         width: 34
                                                         height: 34
@@ -1847,7 +1859,7 @@ Item {
                                                         Text {
                                                             width: parent.width
                                                             text: pistaRow.modelData.title || ""
-                                                            color: pistaRow.modelData.saltada ? Theme.textMuted : Theme.text
+                                                            color: pistaTocable.suena ? Theme.accent : pistaRow.modelData.saltada ? Theme.textMuted : Theme.text
                                                             font.pixelSize: Theme.fontBase
                                                             font.weight: Font.Medium
                                                             elide: Text.ElideRight

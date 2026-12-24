@@ -5,6 +5,28 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/h
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · Hoy, fichas, carrera, sellos, mezclas, comparar y la Travesía (ADR-40)
+
+- **Cambio:** `analitica/memoria.rs` y once componentes de QML; «Tu año» deja las diapositivas. «Tal día como hoy» y la
+  canción de hoy pasan de Hitos a Hoy.
+- **Cómo:** cinco pruebas en `memoria.rs`; capturas de cada pantalla en 1440 × 900 y 1120 × 720, con Vidrio, Papel y Neón y con
+  movimiento reducido (`--demo-historia`). Con una historia de prueba de 1 670 escuchas con vídeo real, cargada por la carpeta
+  compartida: cada parada cambia a su canción, 50 s de muestras no añaden ninguna escucha y una canción elegida a mano, sí.
+  Espacio, flechas y Esc, entrando por su botón.
+- **Fallos que salieron al probar:** la música no arrancaba, «Tu año» no tomaba el foco, el contenido desaparecía
+  al empezar a cerrarse y la obsesión del año sonaba en casi todas las paradas.
+- **Sin verificar:** la historia real del propietario; con sesión («Guardar como playlist»); la rueda y el trackpad de verdad;
+  abrir una mezcla; decorado en la portada; Linux y Windows (el sombreador se compila para ellos, pero no se ha visto).
+
+## 2026-12-24 · Canciones, y todo lo que tiene nombre se pulsa
+
+- **Cambio:** `CancionesView`, `Tocable`, `analitica::canciones` y `Library.abrirNombre`.
+- **Cómo:** prueba `canciones_para_encontrar`; con `--demo-historia`, clics simulados en una canción de la lista
+  y de un día, búsqueda «lem yone» y captura de un mes; ventana de 1120 × 720. Una canción sin `videoId` se
+  busca (servidor local) y suena.
+- **Sin verificar:** con la historia real; el menú del clic derecho; los tops de artistas y álbumes, los hitos y
+  «Tu año» pulsados; con miles de canciones.
+
 ## 2026-12-23 · Color de carátula, fundido y sin cortes en el Río
 
 - **Cambio:** el color salía de `almacen::color_de` (un tono al azar por nombre); ahora es el de la

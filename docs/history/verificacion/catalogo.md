@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/c
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · abrir una canción, un artista o un álbum por su nombre
+
+- **Cómo:** prueba `la_cancion_que_se_busca_por_su_nombre` y un clic simulado en la Historia con un servidor
+  local que imita la búsqueda (`MUSICPLAYER_DEBUG_API`): elige la segunda, que es la buena, y suena.
+- **Sin verificar:** contra YouTube Music de verdad: `search` devolvía 403 a todo, también a `--probe search`.
+  Artistas y álbumes por su nombre.
+
 ## 2026-12-24 · selección múltiple, mover, seguir, novedades y «No me gusta»
 
 - **Cómo:** la API falsa local con una cuenta inventada y clics simulados con ⌘ y Mayús
