@@ -221,6 +221,11 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   operaciones de un mismo manejador, y la lectura que espera los eventos de mpv bloquea cada orden
   hasta que llega un evento. Se abre «overlapped» y cada operación espera solo a sí misma
   (`tuberia::Tuberia`).
+- **`mpv.exe` no arranca sin `vulkan-1.dll`** (salida `0xc0000135`): la ponen los controladores gráficos, así que
+  falta en máquinas virtuales y en GitHub Actions. El instalador lleva la oficial de LunarG junto a mpv.
+- **Un archivo descargado con otro nombre se empaqueta con ese nombre:** `Descargar` le pone delante el
+  identificador de GitHub y `yt-dlp.exe` acabó como `872332768-yt-dlp.exe`, que la app no encuentra. Copia
+  siempre con el nombre de destino.
 - **Cada proceso auxiliar abre una ventana de consola** si lo lanza una app gráfica: lánzalos con
   `audio::command` (`CREATE_NO_WINDOW`), nunca con `Command::new` a secas.
 - **Sin señales, los hijos quedan huérfanos** al cerrar la app a la fuerza: el «job» con

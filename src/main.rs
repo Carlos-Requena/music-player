@@ -310,22 +310,35 @@ fn salud(local: bool) -> bool {
         bien &= va;
     };
     for programa in ["yt-dlp", "deno"] {
-        let responde = audio::which(programa, &path)
-            .and_then(|ruta| audio::command(ruta).arg("--version").env("PATH", &path).output().ok())
-            .is_some_and(|salida| salida.status.success());
-        dice(programa, responde);
+        let responde = match audio::which(programa, &path) {
+            Some(ruta) => match audio::command(&ruta).arg("--version").env("PATH", &path).output() {
+                Ok(salida) if salida.status.success() => Ok(()),
+                Ok(salida) => Err(format!("{}: {}", salida.status, String::from_utf8_lossy(&salida.stderr).trim())),
+                Err(error) => Err(error.to_string()),
+            },
+            None => Err("no está".to_owned()),
+        };
+        if let Err(motivo) = &responde {
+            println!("     {programa}: {motivo}");
+        }
+        dice(programa, responde.is_ok());
     }
     let suena = |url: &str| {
         let (avisa, espera) = std::sync::mpsc::channel();
-        let Ok(mut mpv) = audio::Mpv::spawn(move |event| {
+        let motor = audio::Mpv::spawn(move |event| {
             let suena = match event {
                 audio::Event::Started => true,
                 audio::Event::Failed | audio::Event::Exited => false,
                 _ => return,
             };
             let _ = avisa.send(suena);
-        }) else {
-            return false;
+        });
+        let mut mpv = match motor {
+            Ok(mpv) => mpv,
+            Err(error) => {
+                println!("     mpv: {error}");
+                return false;
+            }
         };
         mpv.load(url, 0.0, "").is_ok() && espera.recv_timeout(std::time::Duration::from_secs(25)).unwrap_or(false)
     };

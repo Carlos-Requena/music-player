@@ -168,8 +168,23 @@ if ($SinDescargas) {
     Extraer7z $mpv $mpvCarpeta
     Copy-Item (Join-Path $mpvCarpeta "mpv.exe") $origen
 
+    # mpv.exe no arranca sin vulkan-1.dll, que solo ponen los controladores de la tarjeta gráfica: en
+    # un equipo o una máquina virtual sin ellos, la app se quedaba muda. La oficial, junto al programa.
+    $vulkan = Join-Path $descargas "vulkan-runtime-components.zip"
+    if (-not (Test-Path $vulkan)) {
+        Write-Host "  descargando vulkan-runtime-components.zip…"
+        Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip" -OutFile $vulkan
+    }
+    $vulkanCarpeta = Join-Path $descargas "vulkan"
+    Expand-Archive $vulkan -DestinationPath $vulkanCarpeta -Force
+    $dll = Get-ChildItem $vulkanCarpeta -Recurse -Filter "vulkan-1.dll" | Where-Object { $_.Directory.Name -eq "x64" } | Select-Object -First 1
+    if (-not $dll) { throw "El paquete de Vulkan no trae x64\vulkan-1.dll." }
+    Copy-Item $dll.FullName $origen
+    Get-ChildItem $vulkanCarpeta -Recurse -Filter "VulkanRT-License.txt" | Select-Object -First 1 | Copy-Item -Destination $origen
+
+    # Con su nombre: el archivo descargado lleva delante el identificador de GitHub.
     $ytdlp = Descargar (Ultima "yt-dlp/yt-dlp" '^yt-dlp\.exe$')
-    Copy-Item $ytdlp $origen
+    Copy-Item $ytdlp (Join-Path $origen "yt-dlp.exe")
 
     # El Python embebido más reciente de python.org (la carpeta de una versión aparece antes que
     # sus archivos: se usa la primera que ya tiene el zip) y el yt-dlp en script.
@@ -202,6 +217,10 @@ if ($SinDescargas) {
         Expand-Archive $ffmpeg -DestinationPath (Join-Path $descargas "ffmpeg") -Force
         Get-ChildItem (Join-Path $descargas "ffmpeg") -Recurse -Include ffmpeg.exe, ffprobe.exe | Copy-Item -Destination $origen
     }
+}
+
+foreach ($programa in @("musicplayer.exe", "mpv.exe", "yt-dlp.exe", "deno.exe")) {
+    if (-not (Test-Path (Join-Path $origen $programa))) { throw "Falta $programa en la carpeta del instalador." }
 }
 
 # --- Instalador -----------------------------------------------------------------------------

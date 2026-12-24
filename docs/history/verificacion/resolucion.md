@@ -5,6 +5,15 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · Windows: yt-dlp y mpv dentro del instalador
+
+- **Fallo:** `scripts/comprobar-app.ps1`, en su primera pasada en GitHub, paró la 1.2.0: en la app instalada no
+  respondían yt-dlp ni mpv. El `.zip` de la 1.1.0 llevaba `872332768-yt-dlp.exe` en vez de `yt-dlp.exe` (el
+  residente, que usa otro archivo, lo tapaba), y su `mpv.exe` importa `vulkan-1.dll`, que no está en una
+  máquina sin controladores gráficos.
+- **Arreglo:** yt-dlp con su nombre, `vulkan-1.dll` de LunarG al lado, y la sonda dice el motivo de cada fallo.
+- **No verificado:** en un PC con Windows.
+
 ## 2026-12-24 · el residente hereda lo recordado
 
 - **Cómo:** `--probe resolve` cerrando el residente entre canciones: 3,4 s la primera, ~0,7 s en caliente y
