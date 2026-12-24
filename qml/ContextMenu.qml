@@ -148,6 +148,8 @@ Item {
             out.push({ id: "album", label: Theme.t("Ir al álbum"), icon: Theme.iconAlbum })
         if ((isSong && item.videoId) || (item.kind === "album" && item.browseId))
             out.push({ id: "artista", label: Theme.t("Ver artista"), icon: Theme.iconArtist })
+        if (isSong && item.title)
+            out.push({ id: "historia", label: Theme.t("Tu historia con ella"), icon: Theme.iconWaveform })
         // Lo que se parece a la canción: la pestaña «Relacionado» de YouTube Music.
         if (isSong && item.videoId)
             out.push({ id: "relacionado", label: Theme.t("Relacionado"), icon: Theme.iconRelated })
@@ -304,6 +306,8 @@ Item {
             notify(Theme.tf("«{0}» quitada de la cola", target.title))
         } else if (action === "album" || action === "artista" || action === "relacionado") {
             root.relatedRequested(target, action === "album" ? "album" : action === "artista" ? "artist" : "related")
+        } else if (action === "historia") {
+            root.Window.window.abreFicha("song", target)
         } else if (action === "megusta") {
             Library.like(target.videoId, target.title, !Catalog.isLiked(target.videoId))
         } else if (action === "nomegusta") {

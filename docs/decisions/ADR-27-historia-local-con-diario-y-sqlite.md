@@ -1,14 +1,14 @@
 ---
 adr: ADR-27
 titulo: Historia local con diarios de solo añadir y un índice SQLite reconstruible
-estado: aceptada
+estado: ampliada por ADR-40
 fecha: 2026-12-04
 areas: [historia]
 ---
 
 # ADR-27 · Historia local con diarios de solo añadir y un índice SQLite reconstruible
 
-- **Estado:** Aceptada.
+- **Estado:** Ampliada por [ADR-40](ADR-40-la-historia-se-vive-y-tu-ano-es-una-travesia.md).
 - **Registrada:** 2026-12-04
 - **Ámbito:** [historia](../areas/historia.md)
 

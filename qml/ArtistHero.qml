@@ -671,9 +671,16 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.artistHistory ? root.artistHistory.texto : ""
-                color: Theme.textFaint
+                color: sobreHistoria.hovered ? Theme.text : Theme.textFaint
                 font.pixelSize: Theme.fontSmall
                 font.features: ({ "tnum": 1 })
+                font.underline: sobreHistoria.hovered
+                Accessible.role: Accessible.Button
+                Accessible.name: Theme.t("Tu historia con este artista")
+                Accessible.onPressAction: abreHistoria()
+                function abreHistoria() { root.Window.window.abreFicha("artist", { artist: root.detail.title, thumb: root.detail.thumb }) }
+                HoverHandler { id: sobreHistoria; cursorShape: Qt.PointingHandCursor }
+                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; margin: 14; onTapped: parent.abreHistoria() }
             }
         }
 

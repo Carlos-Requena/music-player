@@ -184,6 +184,33 @@ Window {
         }
     }
 
+    // ---- Lo que se pulsa en la Historia (`Tocable`) ----
+    function cancionDe(p) {
+        return { kind: "song", videoId: p.videoId || "", title: p.title || "", artist: p.artist || "", subtitle: p.artist || "", album: p.album || "", thumb: p.thumb || "", duration: p.duration || 0 }
+    }
+    // Una canción suena; un artista o un álbum se abre. Lo importado sin `videoId` se busca por su nombre.
+    function abreDeHistoria(p, que, caratula) {
+        if (que === "song" && p.videoId) {
+            if (caratula && p.thumb)
+                despega(caratula)
+            choose(cancionDe(p))
+            return
+        }
+        if (que !== "song")
+            tuAnoOpen = false
+        const nombre = que === "artist" ? p.artist : que === "album" ? p.album : p.title
+        avisa(Theme.tf("Buscando «{0}»…", nombre), "enlace", false)
+        Library.abrirNombre(que, nombre, p.artist || "")
+    }
+
+    // «Tu historia con ella» (o con un artista): su ficha, encima de donde estés.
+    function abreFicha(que, pista) {
+        ficha.abre(que, pista)
+    }
+    function guardaMezcla(mezcla) {
+        hojaPlaylist.crea({ kind: "varias", title: mezcla.titulo, pistas: mezcla.pistas.filter(p => p.videoId) }, mezcla.titulo)
+    }
+
     // La carátula pulsada viaja hasta la grande del detalle y, al cerrarlo, vuelve a su sitio.
     property Item origenDetalle: null
     function vuelaAlDetalle(item, sale) {
@@ -567,7 +594,7 @@ Window {
             settingsScroll.at = parseInt(arg("--settings-at"))
             settingsScroll.start()
         }
-        if (!settingsOpen)
+        if (!settingsOpen && !tuAnoOpen)
             sectionView.forceActiveFocus()
     }
 
@@ -655,7 +682,7 @@ Window {
     }
 
     // Escribiendo en el buscador: los atajos de una letra no cuentan.
-    readonly property bool escribiendo: searchField.editing || paletaLoader.active || hojaPlaylist.abierta || franja.editing || detailView.filtrando
+    readonly property bool escribiendo: searchField.editing || paletaLoader.active || hojaPlaylist.abierta || ficha.abierta || franja.editing || detailView.filtrando
     Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
     Shortcut { sequence: "M"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
     Shortcut { sequence: "Shift+M"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing; onActivated: Player.alternarMudo() }
@@ -950,7 +977,9 @@ Window {
                     const t = win.arg("--historia-tab")
                     if (win.arg("--historia-mes") !== "")
                         return "meses"
-                    return t === "meses" || t === "patrones" || t === "hitos" ? t : "linea"
+                    if (win.arg("--historia-escala") !== "")
+                        return "linea"
+                    return ["linea", "canciones", "meses", "patrones", "hitos"].indexOf(t) >= 0 ? t : "hoy"
                 }
                 initialMes: win.arg("--historia-mes")
                 initialEscala: {
@@ -1439,6 +1468,12 @@ Window {
         anio: win.tuAnoYear
         focus: open
         onCloseRequested: win.tuAnoOpen = false
+        onPlaylistRequested: (varias, titulo) => {
+            win.tuAnoOpen = false
+            hojaPlaylist.crea(varias, titulo)
+        }
+        // Depuración: `--parada n` va a esa.
+        onParadasChanged: if (win.arg("--parada") !== "" && paradas.length) { sigue = false; Qt.callLater(ve, parseInt(win.arg("--parada"))) }
     }
 
     MiniPlayer {
@@ -1507,6 +1542,19 @@ Window {
         y: win.height - win.bottomReserve - height
         cabe: win.zenChrome > 0.5 && !win.settingsOpen && !win.inspecting && !win.tuAnoOpen && !(win.capsula && win.capsula.cola)
         onActualizar: win.actualiza()
+    }
+
+    FichaHistoria {
+        id: ficha
+        anchors.fill: parent
+        z: 9
+        // Depuración: `--ficha "artista"` o `--ficha "artista|canción"`.
+        Component.onCompleted: {
+            const p = win.arg("--ficha").split("|")
+            if (p[0] !== "")
+                abre(p.length > 1 ? "song" : "artist", { artist: p[0], title: p[1] || "" })
+        }
+        onClosed: win.nowOpen ? nowPlayingView.forceActiveFocus() : win.detailOpen ? detailView.forceActiveFocus() : win.section === "historial" ? historiaLoader.forceActiveFocus() : sectionView.forceActiveFocus()
     }
 
     HojaPlaylist {

@@ -195,6 +195,12 @@ pub mod qobject {
         #[qinvokable]
         fn open_link(self: Pin<&mut Library>, texto: &QString);
 
+        /// Busca por su nombre una canción (`que`: `song`), un artista (`artist`) o un álbum (`album`) de
+        /// los que solo se sabe eso (una escucha importada de Last.fm, un puesto de un resumen) y termina
+        /// con `enlace_listo`, como un enlace (o con `aviso`).
+        #[qinvokable]
+        fn abrir_nombre(self: Pin<&mut Library>, que: &QString, nombre: &QString, artista: &QString);
+
         /// Lo que abre el enlace, con su título y su carátula (JSON de `ytm::Item`).
         #[qsignal]
         fn enlace_listo(self: Pin<&mut Library>, item: QString);
@@ -306,6 +312,31 @@ fn resuelve_enlace(mut item: ytm::Item) -> ytm::Result<ytm::Item> {
         item = ytm::album_info(&item.browse_id)?.0;
     }
     Ok(item)
+}
+
+/// Lo que en YouTube Music se llama `nombre` (ver `abrir_nombre`); el error va vacío si no está.
+fn resuelve_nombre(que: &str, nombre: &str, artista: &str) -> ytm::Result<ytm::Item> {
+    use crate::listenbrainz::{main_artist, same_name};
+    if que == "artist" {
+        let hallados = ytm::search_artists(main_artist(nombre))?;
+        let mismo = hallados.iter().find(|item| same_name(main_artist(nombre), &item.title)).or(hallados.first());
+        return mismo.cloned().ok_or_else(String::new);
+    }
+    let hallados = ytm::search_one_kind(&format!("{} {nombre}", main_artist(artista)), que == "album")?;
+    let mut item = la_que_es(hallados, nombre, artista).ok_or_else(String::new)?;
+    if que != "album" {
+        item.kind = "song".to_owned();
+    }
+    Ok(item)
+}
+
+/// De lo que ha encontrado una búsqueda, lo que se llama `nombre` y es de `artista`; si nada coincide en las
+/// dos cosas, lo que más se le parece (un mismo nombre puede venir en otro alfabeto).
+fn la_que_es(hallados: Vec<ytm::Item>, nombre: &str, artista: &str) -> Option<ytm::Item> {
+    use crate::listenbrainz::{main_artist, normalize, pick, same_name};
+    let de = normalize(main_artist(artista));
+    let exacta = hallados.iter().take(5).find(|item| same_name(nombre, &item.title) && normalize(&item.subtitle).contains(&de));
+    exacta.cloned().or_else(|| pick(hallados, nombre, artista))
 }
 
 /// Copia en disco de cada sección para mostrar algo al instante al abrir la app.
@@ -942,12 +973,15 @@ impl qobject::Library {
 
     fn open_zona(mut self: Pin<&mut Self>, zona: &QString) {
         use cxx_qt::CxxQtType;
-        let Ok(zona) = serde_json::from_str::<Zone>(&zona.to_string()) else { return };
+        let texto = zona.to_string();
+        let Ok(zona) = serde_json::from_str::<Zone>(&texto) else { return };
+        // De dónde viene, si no es de Explorar (una mezcla de la Historia).
+        let detalle = serde_json::from_str::<serde_json::Value>(&texto).ok().and_then(|z| z["detalle"].as_str().map(str::to_owned));
         // Anula lo que estuviera llegando de un detalle anterior.
         self.as_mut().rust_mut().detail_request += 1;
         let mut detail = ytm::Detail {
             title: zona.titulo.clone(),
-            subtitle: "Explorar".to_owned(),
+            subtitle: detalle.unwrap_or_else(|| "Explorar".to_owned()),
             thumb: zona.items.first().map(|item| item.thumb.clone()).unwrap_or_default(),
             kind: "zona".to_owned(),
             ..ytm::Detail::default()
@@ -1371,27 +1405,52 @@ impl qobject::Library {
         QString::from(&crate::enlaces::enlace(&value))
     }
 
-    fn open_link(mut self: Pin<&mut Self>, texto: &QString) {
-        use cxx_qt::CxxQtType;
+    fn open_link(self: Pin<&mut Self>, texto: &QString) {
         let Some(item) = crate::enlaces::analiza(&texto.to_string()) else {
             self.aviso(QString::from(&crate::i18n::t("Eso no es un enlace de YouTube Music")));
             return;
         };
+        self.abre_lo_que(move || {
+            resuelve_enlace(item).map_err(|error| {
+                eprintln!("enlace: {error}");
+                crate::i18n::t("No se pudo abrir el enlace")
+            })
+        });
+    }
+
+    fn abrir_nombre(self: Pin<&mut Self>, que: &QString, nombre: &QString, artista: &QString) {
+        let (que, nombre, artista) = (que.to_string(), nombre.to_string(), artista.to_string());
+        if nombre.trim().is_empty() {
+            return;
+        }
+        self.abre_lo_que(move || {
+            resuelve_nombre(&que, &nombre, &artista).map_err(|error| {
+                eprintln!("buscar por nombre: {error}");
+                if error.is_empty() {
+                    crate::i18n::tf("No se encontró «{0}» en YouTube Music", &[&nombre])
+                } else {
+                    crate::i18n::t("YouTube Music no responde. Prueba otra vez en un momento.")
+                }
+            })
+        });
+    }
+
+    /// Averigua en un hilo qué hay que abrir y termina con `enlace_listo`, o con `aviso` si no se pudo.
+    /// Solo cuenta lo último que se pidió.
+    fn abre_lo_que(mut self: Pin<&mut Self>, resuelve: impl FnOnce() -> Result<ytm::Item, String> + Send + 'static) {
+        use cxx_qt::CxxQtType;
         let request = self.link_request + 1;
         self.as_mut().rust_mut().link_request = request;
         let qt = self.qt_thread();
         thread::spawn(move || {
-            let result = resuelve_enlace(item);
+            let result = resuelve();
             let _ = qt.queue(move |library| {
                 if library.link_request != request {
                     return;
                 }
                 match result {
                     Ok(item) => library.enlace_listo(QString::from(&serde_json::to_string(&item).unwrap_or_default())),
-                    Err(error) => {
-                        eprintln!("enlace: {error}");
-                        library.aviso(QString::from(&crate::i18n::t("No se pudo abrir el enlace")));
-                    }
+                    Err(mensaje) => library.aviso(QString::from(&mensaje)),
                 }
             });
         });
@@ -1433,6 +1492,16 @@ mod tests {
 
     fn song(id: &str, artist: &str) -> ytm::Item {
         ytm::Item { title: id.into(), subtitle: format!("{artist} • 3:00"), kind: "song".into(), video_id: id.into(), ..ytm::Item::default() }
+    }
+
+    #[test]
+    fn la_cancion_que_se_busca_por_su_nombre() {
+        let hallados = || vec![song("Lemon Tree", "Fool's Garden"), song("Lemon", "Otro"), song("Lemon", "Kenshi Yonezu")];
+        assert!(la_que_es(hallados(), "Lemon", "Kenshi Yonezu feat. X").unwrap().subtitle.starts_with("Kenshi"));
+        // Sin artista, la primera que se llama así; con el título en otro alfabeto, la de su artista.
+        assert_eq!(la_que_es(hallados(), "Lemon", "").unwrap().title, "Lemon Tree");
+        assert_eq!(la_que_es(vec![song("Gunjou", "YOASOBI")], "群青", "YOASOBI").unwrap().title, "Gunjou");
+        assert!(la_que_es(vec![song("Nada", "Nadie")], "Lemon", "Kenshi Yonezu").is_none());
     }
 
     #[test]

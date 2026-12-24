@@ -30,6 +30,9 @@ fn sql(error: rusqlite::Error) -> String {
 pub const HUECO_SESION: i64 = 30 * 60;
 const MESES_CORTOS: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
+mod memoria;
+pub use memoria::{carrera, comparar, ficha, mezclas, portada, sellos};
+
 /// Una escucha leída del índice, con su obra y su fecha y hora locales.
 #[derive(Clone, Debug)]
 pub struct Fila {
@@ -1584,98 +1587,21 @@ pub fn hitos(conn: &Connection, hoy: Fecha) -> Result<Value> {
 // ---------------------------------------------------------------------------------------------
 // Tu año
 
-/// «Tu año» (R22): diapositivas listas para la pantalla completa y las pistas para sonar de fondo.
+/// «Tu año» (R22), una Travesía por el río: el `cauce` de los doce meses, las `paradas` en orden y las
+/// pistas para oírlo.
 pub fn tu_ano(conn: &Connection, anio: i32, hoy: Fecha, listenbrainz: Option<Value>) -> Result<Value> {
     let rango = Rango::anio(anio);
-    let filtro = Filtro::default();
-    let t = totales(conn, rango, &filtro)?;
+    let t = totales(conn, rango, &Filtro::default())?;
     if t.escuchas == 0 {
-        return Ok(json!({ "anio": anio, "vacio": true, "diapositivas": [], "pistas": [] }));
+        return Ok(json!({ "anio": anio, "vacio": true, "cauce": [], "paradas": [], "pistas": [] }));
     }
-    let top = top_obras(conn, rango, &filtro, 25)?;
-    let artistas = top_artistas(conn, rango, 5)?;
-    let (horario, reloj) = horario(conn, rango)?;
-    let mut diapositivas = vec![json!({
-        "tipo": "portada", "titulo": format!("Tu año {anio}"),
-        "subtitulo": if rango.hasta > hoy { format!("Hasta el {}", tiempo::fecha_media(hoy)) } else { "El año completo".to_owned() },
-        "mosaico": top.iter().take(4).map(|p| p.thumb.clone()).collect::<Vec<_>>(),
-    })];
-    let anterior = totales(conn, Rango::anio(anio - 1), &filtro)?;
-    diapositivas.push(json!({
-        "tipo": "minutos", "valor": t.segundos / 60, "escuchas": t.escuchas, "dias": t.dias, "canciones": t.canciones, "artistas": t.artistas,
-        "texto": format!("Escuchaste {} minutos de música", tiempo::miles(t.segundos / 60)),
-        "comparacion": if anterior.segundos > 0 {
-            let cambio = (t.segundos - anterior.segundos) as f64 / anterior.segundos as f64 * 100.0;
-            format!("{}{:.0} % frente a {}", if cambio >= 0.0 { "+" } else { "" }, cambio, anio - 1)
-        } else { String::new() },
-    }));
-    if let Some(primero) = artistas.first() {
-        diapositivas.push(json!({
-            "tipo": "topArtista", "artist": primero.artista, "thumb": primero.thumb, "escuchas": primero.escuchas,
-            "segundos": primero.segundos, "texto": format!("Tu artista del año: {} ({} escuchas)", primero.artista, primero.escuchas),
-            "otros": artistas.iter().skip(1).map(|p| json!({ "artist": p.artista, "thumb": p.thumb, "escuchas": p.escuchas })).collect::<Vec<_>>(),
-        }));
-    }
-    diapositivas.push(json!({
-        "tipo": "topCanciones",
-        "lista": top.iter().take(5).enumerate().map(|(i, p)| puesto_cancion(i, p, &HashMap::new())).collect::<Vec<_>>(),
-    }));
-    let obsesion = obsesion(conn, rango)?;
-    if !obsesion.is_null() {
-        let mut o = obsesion;
-        o["tipo"] = json!("obsesion");
-        diapositivas.push(o);
-    }
-    let descubrimiento = descubrimiento(conn, rango)?;
-    if !descubrimiento.is_null() {
-        diapositivas.push(json!({ "tipo": "descubrimiento", "detalle": descubrimiento }));
-    }
-    let mut consulta = conn
-        .prepare_cached("SELECT substr(fecha, 1, 7), SUM(segundos) FROM dias WHERE fecha BETWEEN ?1 AND ?2 GROUP BY 1 ORDER BY 2 DESC LIMIT 1")
-        .map_err(sql)?;
-    if let Some((mes, segundos)) = consulta
-        .query_row(params_from_iter(rango.valores()), |f| Ok((f.get::<_, String>(0)?, f.get::<_, i64>(1)?)))
-        .optional()
-        .map_err(sql)?
-    {
-        let fecha = Fecha::parse(&mes).unwrap_or(rango.desde);
-        diapositivas.push(json!({
-            "tipo": "mesMasIntenso", "mes": mes, "titulo": tiempo::mes_titulo(fecha.anio, fecha.mes), "segundos": segundos,
-            "texto": format!("{} fue tu mes más intenso: {}", tiempo::mes_titulo(fecha.anio, fecha.mes), tiempo::duracion_texto(segundos)),
-        }));
-    }
-    diapositivas.push(json!({ "tipo": "horario", "horario": horario, "reloj": reloj }));
-    let racha = rachas_json(conn, rango, hoy)?;
-    diapositivas.push(json!({ "tipo": "racha", "detalle": racha }));
-    diapositivas.push(json!({ "tipo": "idiomas", "lista": idiomas(conn, rango)? }));
-    diapositivas.push(json!({ "tipo": "dispositivos", "lista": dispositivos(conn, rango)? }));
-    let extremo = |orden: &str| -> Result<Option<Fila>> {
-        let mut consulta = conn
-            .prepare_cached(&format!(
-                "SELECT {COLUMNAS}, obra_id, fecha, hora FROM escuchas WHERE fecha BETWEEN ?1 AND ?2 ORDER BY inicio {orden} LIMIT 1"
-            ))
-            .map_err(sql)?;
-        consulta
-            .query_row(params_from_iter(rango.valores()), |f| {
-                Ok(Fila { e: escucha_de_fila(f)?, obra: f.get(24)?, fecha: f.get(25)?, hora: f.get::<_, i64>(26)? as u32 })
-            })
-            .optional()
-            .map_err(sql)
-    };
-    diapositivas.push(json!({
-        "tipo": "primeraYUltima",
-        "primera": extremo("ASC")?.as_ref().map(pista_json),
-        "ultima": extremo("DESC")?.as_ref().map(pista_json),
-    }));
-    diapositivas.push(json!({
-        "tipo": "cierre",
-        "texto": format!("{} canciones, {} artistas y {} días con música. Gracias por este {anio}.", tiempo::miles(t.canciones), tiempo::miles(t.artistas), t.dias),
-    }));
+    let top = top_obras(conn, rango, &Filtro::default(), 25)?;
     Ok(json!({
         "anio": anio,
         "vacio": false,
         "totales": t.json(rango.dias()),
-        "diapositivas": diapositivas,
+        "cauce": memoria::cauce(conn, anio)?,
+        "paradas": memoria::paradas(conn, anio, hoy, &t, &top)?,
         "pistas": top.iter().filter(|p| !p.video_id.is_empty()).map(Puesto::track).collect::<Vec<_>>(),
         "listenbrainz": listenbrainz.unwrap_or(Value::Null),
     }))
@@ -1734,6 +1660,63 @@ pub fn pistas_periodo(conn: &Connection, tipo: &str, clave: &str, hoy: Fecha) ->
     }
 }
 
+/// Texto comparable para buscar: minúsculas y sin las tildes de las lenguas latinas.
+fn plano(texto: &str) -> String {
+    texto
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ñ' => 'n',
+            'ç' => 'c',
+            _ => c,
+        })
+        .collect()
+}
+
+/// Todas las canciones que han sonado alguna vez, una por obra, para encontrarlas y pulsarlas:
+/// las que contienen cada palabra de `busca` (título, artista o álbum), en el `orden` pedido
+/// (`recientes`, `escuchas` o `primeras`) y, como mucho, `limite` (`total` dice cuántas hay).
+pub fn canciones(conn: &Connection, busca: &str, orden: &str, limite: usize) -> Result<Value> {
+    let orden_sql = match orden {
+        "escuchas" => "COUNT(*) DESC, MAX(inicio) DESC",
+        "primeras" => "MIN(inicio)",
+        _ => "MAX(inicio) DESC",
+    };
+    let mut consulta = conn
+        .prepare_cached(&format!(
+            "SELECT MAX(titulo), MAX(artista), MAX(album), MAX(thumb), COALESCE(MAX(CASE WHEN video_id <> '' THEN video_id END), ''), \
+             MAX(duracion), COUNT(*), SUM(segundos_ef), MIN(fecha), MAX(fecha) FROM escuchas GROUP BY obra_id ORDER BY {orden_sql}"
+        ))
+        .map_err(sql)?;
+    let palabras: Vec<String> = plano(busca).split_whitespace().map(str::to_owned).collect();
+    let mut filas = consulta.query([]).map_err(sql)?;
+    let (mut total, mut lista) = (0usize, Vec::new());
+    while let Some(f) = filas.next().map_err(sql)? {
+        let texto = |i: usize| f.get::<_, String>(i).map_err(sql);
+        let (titulo, artista, album) = (texto(0)?, texto(1)?, texto(2)?);
+        if !palabras.is_empty() {
+            let donde = plano(&format!("{titulo} {artista} {album}"));
+            if !palabras.iter().all(|palabra| donde.contains(palabra.as_str())) {
+                continue;
+            }
+        }
+        total += 1;
+        if lista.len() < limite {
+            lista.push(json!({
+                "title": titulo, "artist": artista, "album": album, "thumb": texto(3)?, "videoId": texto(4)?,
+                "duration": f.get::<_, f64>(5).map_err(sql)?, "escuchas": f.get::<_, i64>(6).map_err(sql)?,
+                "segundos": f.get::<_, i64>(7).map_err(sql)?, "primera": texto(8)?, "ultima": texto(9)?,
+            }));
+        }
+    }
+    Ok(json!({ "busca": busca, "orden": orden, "total": total, "canciones": lista }))
+}
+
 /// «La conoces desde…» (M2): primera escucha, totales y canciones más escuchadas de un artista.
 pub fn info_artista(conn: &Connection, artista: &str, hoy: Fecha) -> Result<Value> {
     let clave = fusion::artista_normal(artista);
@@ -1776,18 +1759,7 @@ pub fn info_artista(conn: &Connection, artista: &str, hoy: Fecha) -> Result<Valu
 /// Ficha de una pista (M3): «N.ª escucha · la primera, el …». La que suena aún no está en la
 /// historia (se guarda al terminar), así que es la siguiente al recuento.
 pub fn info_pista(conn: &Connection, video_id: &str, artista: &str, titulo: &str) -> Result<Value> {
-    let obra: Option<i64> = if video_id.is_empty() {
-        None
-    } else {
-        conn.query_row("SELECT obra_id FROM pistas WHERE video_id = ?1", [video_id], |f| f.get(0)).optional().map_err(sql)?
-    };
-    let obra = match obra {
-        Some(obra) => Some(obra),
-        None => conn
-            .query_row("SELECT id FROM obras WHERE clave = ?1", [fusion::clave_obra(artista, titulo)], |f| f.get(0))
-            .optional()
-            .map_err(sql)?,
-    };
+    let obra = memoria::obra_de(conn, video_id, artista, titulo)?;
     let datos: (i64, Option<i64>, Option<i32>, Option<i64>, i64) = match obra {
         Some(obra) => conn
             .query_row(
@@ -2044,13 +2016,32 @@ mod tests {
     }
 
     #[test]
+    fn canciones_para_encontrar() {
+        let (_dir, almacen) = historia("canciones");
+        let todas = canciones(&almacen.conn, "", "escuchas", 100).unwrap();
+        assert_eq!(todas["canciones"][0]["title"], "Lemon");
+        assert_eq!(todas["canciones"][0]["videoId"], "v2");
+        assert_eq!(todas["total"].as_u64().unwrap() as usize, todas["canciones"].as_array().unwrap().len());
+        // Sin mayúsculas ni tildes, por título y artista a la vez, y con límite.
+        let una = canciones(&almacen.conn, "yonezú LEM", "recientes", 100).unwrap();
+        assert_eq!((una["total"].as_u64(), una["canciones"][0]["artist"].as_str()), (Some(1), Some("Kenshi Yonezu")));
+        let corta = canciones(&almacen.conn, "", "recientes", 1).unwrap();
+        assert_eq!(corta["canciones"].as_array().unwrap().len(), 1);
+        assert!(corta["total"].as_u64().unwrap() > 1);
+        let primeras = canciones(&almacen.conn, "", "primeras", 100).unwrap();
+        let fechas: Vec<&str> = primeras["canciones"].as_array().unwrap().iter().map(|c| c["primera"].as_str().unwrap()).collect();
+        assert!(fechas.windows(2).all(|par| par[0] <= par[1]));
+        assert_eq!(canciones(&almacen.conn, "nada así", "recientes", 9).unwrap()["total"], 0);
+    }
+
+    #[test]
     fn tu_ano_y_pistas() {
         let (_dir, almacen) = historia("tuano");
         let ano = tu_ano(&almacen.conn, 2026, Fecha::new(2026, 12, 4), None).unwrap();
         assert_eq!(ano["vacio"], false);
-        let tipos: Vec<&str> = ano["diapositivas"].as_array().unwrap().iter().map(|d| d["tipo"].as_str().unwrap()).collect();
+        let tipos: Vec<&str> = ano["paradas"].as_array().unwrap().iter().map(|d| d["tipo"].as_str().unwrap()).collect();
         assert_eq!(tipos.first(), Some(&"portada"));
-        assert!(tipos.contains(&"topArtista") && tipos.contains(&"cierre"));
+        assert!(tipos.contains(&"artista") && tipos.contains(&"cierre"));
         assert_eq!(ano["pistas"][0]["videoId"], "v2");
         let (titulo, pistas) = pistas_periodo(&almacen.conn, "dia", "2026-11-03", Fecha::new(2026, 12, 4)).unwrap();
         assert_eq!((titulo.as_str(), pistas.len()), ("martes, 3 de noviembre de 2026", 1));

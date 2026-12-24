@@ -38,17 +38,17 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [Catálogo de YouTube Music](areas/catalogo.md) | Secciones (Inicio, Explorar, Álbumes, Playlists, Me gusta, Historial), búsqueda, detalle abierto y categorías de playlists, pedidos a InnerTube (Explorar, a ListenBrainz si se elige) y publicados como JSON. | `categoria`, `categorias`, `explorarFuente`, `orden:*` | [ADR-04](decisions/ADR-04-json-hacia-qml.md), [ADR-06](decisions/ADR-06-canciones-por-la-pagina-de-la-lista.md), [ADR-09](decisions/ADR-09-cache-de-secciones-en-disco.md), [ADR-19](decisions/ADR-19-explorar-con-listenbrainz.md), [ADR-20](decisions/ADR-20-fuente-de-explorar-a-elegir.md), [ADR-22](decisions/ADR-22-explorar-por-categorias-con-recomendados.md), [ADR-34](decisions/ADR-34-descargas-en-el-equipo.md) |
 | [Descargas](areas/descargas.md) | Guarda canciones, álbumes y playlists en el equipo (audio, carátula y letra) para oírlos sin conexión o aunque YouTube los retire, con un efecto propio mientras bajan. | `descargaEfecto` | [ADR-34](decisions/ADR-34-descargas-en-el-equipo.md) |
 | [Detalle e inspeccionar](areas/detalle.md) | Detalle de un álbum, playlist o artista con Reproducir y Aleatorio, y el modo inspeccionar que gira la caja, la abre y saca el disco. | `detalleAlbum`, `fichasAlbum`, `fichasPlaylist`, `cancionesDetalle` | [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md) |
-| [Historia musical](areas/historia.md) | Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año». | `historia`, `historiaCarpeta`, `rioFlujo` | [ADR-27](decisions/ADR-27-historia-local-con-diario-y-sqlite.md), [ADR-28](decisions/ADR-28-fusion-de-fuentes-de-escucha.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md) |
+| [Historia musical](areas/historia.md) | Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año». | `historia`, `historiaCarpeta`, `rioFlujo`, `tuAnoMusica` | [ADR-27](decisions/ADR-27-historia-local-con-diario-y-sqlite.md), [ADR-28](decisions/ADR-28-fusion-de-fuentes-de-escucha.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-40](decisions/ADR-40-la-historia-se-vive-y-tu-ano-es-una-travesia.md) |
 | [Registro de escuchas](areas/historial.md) | Apunta en el historial de YouTube Music lo que suena, con los mismos avisos que manda su reproductor, sin retrasar el arranque. | `historial` | [ADR-12](decisions/ADR-12-historial-con-los-avisos-del-reproductor.md) |
 | [Piezas comunes de la interfaz](areas/interfaz-comun.md) | Vidrio, carátula, icono, botones, deslizador, pestañas y campo de texto que usan todas las pantallas. | — | [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md) |
-| [Letra sincronizada](areas/letra.md) | Letra de LRCLIB, NetEase y Kugou, a elegir, palabra a palabra con los tiempos reales de cada sílaba, al estilo Better Lyrics, con tres calidades y retraso ajustable por canción. | `letraOrigen`, `letraTraduccion`, `letraSinTiempos`, `letraCalidad`, `letraTamano`, `letraFuente`, `letraPeso`, `letraAlineacion`, `letraAnimada`, `retraso:*`, `origen:*` | [ADR-13](decisions/ADR-13-letra-de-lrclib-con-un-solo-gestor.md), [ADR-18](decisions/ADR-18-letra-de-varias-fuentes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-31](decisions/ADR-31-internacionalizacion-unificada.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md) |
+| [Letra sincronizada](areas/letra.md) | Letra de LRCLIB, NetEase y Kugou, a elegir, palabra a palabra con los tiempos reales de cada sílaba, al estilo Better Lyrics, con tres calidades y retraso ajustable por canción. | `letraOrigen`, `letraTraduccion`, `letraSinTiempos`, `letraCalidad`, `letraTamano`, `letraFuente`, `letraPeso`, `letraAlineacion`, `letraAnimada`, `retraso:*`, `origen:*` | [ADR-13](decisions/ADR-13-letra-de-lrclib-con-un-solo-gestor.md), [ADR-18](decisions/ADR-18-letra-de-varias-fuentes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-31](decisions/ADR-31-internacionalizacion-unificada.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-41](decisions/ADR-41-la-letra-va-recta.md) |
 | [Mascotas](areas/mascotas.md) | Una imagen que cambia de pose según lo que pasa en el reproductor, reacciona unos segundos a lo que haces (pincharla, pasar canción, guardar en una playlist) y puede dar «Me gusta»; carpetas del usuario con PNG por pose. | `mascotaContenido` | [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md) |
 | [Opciones, skins y aspecto](areas/personalizacion.md) | Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente. | `idioma`, `ambiente`, `ambienteMovimiento`, `desenfoque`, `esquinas`, `compacto`, `movimiento`, `decoradoSitios`, `decoradoPresencia`, `decoradoTamano`, `decoradoLado`, `decoradoNocturno`, `decoradoTranquila`, `decoradoZona:*`, `prisma`, `inclinacion`, `actualizar`, `actualizarOmitida`, `versionVista` | [ADR-11](decisions/ADR-11-skins-en-json-y-opciones-genericas.md), [ADR-17](decisions/ADR-17-fondo-fluido-con-sombreador-propio.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-31](decisions/ADR-31-internacionalizacion-unificada.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-36](decisions/ADR-36-yt-dlp-que-actualiza-la-app.md), [ADR-38](decisions/ADR-38-la-app-se-actualiza-sola.md) |
 | [Plugins (Discord, Last.fm y ListenBrainz)](areas/plugins.md) | Discord Rich Presence («Escuchando…»), scrobbling a Last.fm y escuchas en ListenBrainz, alimentados por los eventos del reproductor en un hilo propio. | — | [ADR-15](decisions/ADR-15-plugins-en-un-hilo-propio.md), [ADR-19](decisions/ADR-19-explorar-con-listenbrainz.md), [ADR-24](decisions/ADR-24-version-de-windows.md) |
 | [Reproducción y cola](areas/reproduccion.md) | Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte. | `barra`, `ecualizador`, `ecualizadorBandas`, `amplificador`, `clic`, `reproductor`, `normalizar`, `reanudar`, `fundido` | [ADR-02](decisions/ADR-02-mpv-en-proceso-aparte.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-24](decisions/ADR-24-version-de-windows.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-34](decisions/ADR-34-descargas-en-el-equipo.md), [ADR-35](decisions/ADR-35-cerrar-sin-parar-y-recordar-la-sesion.md), [ADR-37](decisions/ADR-37-la-capsula-no-se-mueve.md), [ADR-39](decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md) |
 | [Resolución del audio y arranque instantáneo](areas/resolucion.md) | Obtiene la URL de audio de cada pista (vía rápida, yt-dlp residente o yt-dlp) con caché y precarga, para que suene en décimas de segundo. | `calidad`, `ytdlp` | [ADR-03](decisions/ADR-03-via-rapida-y-yt-dlp-de-respaldo.md), [ADR-05](decisions/ADR-05-precarga-de-urls.md), [ADR-08](decisions/ADR-08-yt-dlp-residente.md), [ADR-24](decisions/ADR-24-version-de-windows.md), [ADR-25](decisions/ADR-25-yt-dlp-residente-en-windows.md), [ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md), [ADR-34](decisions/ADR-34-descargas-en-el-equipo.md), [ADR-36](decisions/ADR-36-yt-dlp-que-actualiza-la-app.md), [ADR-39](decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md) |
 | [Sesión de YouTube Music](areas/sesion.md) | Iniciar sesión (ventana propia o cookies del navegador), guardar solo las cookies de youtube.com y firmar las peticiones con SAPISIDHASH. | — | [ADR-07](decisions/ADR-07-inicio-de-sesion-en-proceso-aparte.md), [ADR-24](decisions/ADR-24-version-de-windows.md) |
-| [Ventana y navegación](areas/ventana.md) | Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho. | `panel`, `sonando`, `sonandoTitulo`, `caratulaCalidad`, `caratulaAnimada`, `zenRespiracion`, `zenRitmo`, `cerrar`, `avisoCancion` | [ADR-10](decisions/ADR-10-mini-reproductor-oculta-la-ventana.md), [ADR-21](decisions/ADR-21-caratula-animada-de-apple-music.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-35](decisions/ADR-35-cerrar-sin-parar-y-recordar-la-sesion.md), [ADR-37](decisions/ADR-37-la-capsula-no-se-mueve.md), [ADR-38](decisions/ADR-38-la-app-se-actualiza-sola.md) |
+| [Ventana y navegación](areas/ventana.md) | Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho. | `panel`, `sonando`, `sonandoTitulo`, `caratulaCalidad`, `caratulaAnimada`, `zenRespiracion`, `zenRitmo`, `cerrar`, `avisoCancion` | [ADR-10](decisions/ADR-10-mini-reproductor-oculta-la-ventana.md), [ADR-21](decisions/ADR-21-caratula-animada-de-apple-music.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-35](decisions/ADR-35-cerrar-sin-parar-y-recordar-la-sesion.md), [ADR-37](decisions/ADR-37-la-capsula-no-se-mueve.md), [ADR-38](decisions/ADR-38-la-app-se-actualiza-sola.md), [ADR-41](decisions/ADR-41-la-letra-va-recta.md) |
 | [Vistas de las secciones](areas/vistas.md) | Muro fijo en la mayoría de secciones; Playlists y Álbumes eligen en Opciones › Vistas entre Mesa de luz (por defecto), Baldas y Lomos. | `vistaColecciones`, `caratulas`, `brillo`, `inicioProtagonista` | [ADR-14](decisions/ADR-14-lomos-con-matrices-propias.md), [ADR-22](decisions/ADR-22-explorar-por-categorias-con-recomendados.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md) |
 <!-- /generado -->
 
@@ -71,13 +71,17 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`qml/BotonPlay.qml`](../qml/BotonPlay.qml) | [Reproducción y cola](areas/reproduccion.md) |
 | [`qml/BurbujaTiempo.qml`](../qml/BurbujaTiempo.qml) | [Reproducción y cola](areas/reproduccion.md) |
 | [`qml/Camara.qml`](../qml/Camara.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
+| [`qml/CancionesView.qml`](../qml/CancionesView.qml) | [Historia musical](areas/historia.md) |
 | [`qml/Capsula.qml`](../qml/Capsula.qml) | [Reproducción y cola](areas/reproduccion.md) |
+| [`qml/CaraHistoria.qml`](../qml/CaraHistoria.qml) | [Historia musical](areas/historia.md) |
 | [`qml/CaratulaGiro.qml`](../qml/CaratulaGiro.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
+| [`qml/CarreraView.qml`](../qml/CarreraView.qml) | [Historia musical](areas/historia.md) |
 | [`qml/CartaViva.qml`](../qml/CartaViva.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
 | [`qml/Catalog.qml`](../qml/Catalog.qml) | [Catálogo de YouTube Music](areas/catalogo.md) |
 | [`qml/CategoriasView.qml`](../qml/CategoriasView.qml) | [Vistas de las secciones](areas/vistas.md) |
 | [`qml/CategoryBar.qml`](../qml/CategoryBar.qml) | [Catálogo de YouTube Music](areas/catalogo.md) |
 | [`qml/Cifras.qml`](../qml/Cifras.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
+| [`qml/CompararView.qml`](../qml/CompararView.qml) | [Historia musical](areas/historia.md) |
 | [`qml/ContextMenu.qml`](../qml/ContextMenu.qml) | [Ventana y navegación](areas/ventana.md) |
 | [`qml/Cover.qml`](../qml/Cover.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
 | [`qml/CubetaView.qml`](../qml/CubetaView.qml) | [Vistas de las secciones](areas/vistas.md) |
@@ -86,6 +90,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`qml/DescargasBar.qml`](../qml/DescargasBar.qml) | [Descargas](areas/descargas.md) |
 | [`qml/DetailView.qml`](../qml/DetailView.qml) | [Detalle e inspeccionar](areas/detalle.md) |
 | [`qml/EmptyState.qml`](../qml/EmptyState.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
+| [`qml/FichaHistoria.qml`](../qml/FichaHistoria.qml) | [Historia musical](areas/historia.md) |
 | [`qml/FocusRing.qml`](../qml/FocusRing.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
 | [`qml/FocusedCaption.qml`](../qml/FocusedCaption.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
 | [`qml/FranjaFiltro.qml`](../qml/FranjaFiltro.qml) | [Catálogo de YouTube Music](areas/catalogo.md) |
@@ -93,6 +98,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`qml/HistoriaView.qml`](../qml/HistoriaView.qml) | [Historia musical](areas/historia.md) |
 | [`qml/HojaPlaylist.qml`](../qml/HojaPlaylist.qml) | [Catálogo de YouTube Music](areas/catalogo.md) |
 | [`qml/Horizonte.qml`](../qml/Horizonte.qml) | [Reproducción y cola](areas/reproduccion.md) |
+| [`qml/HoyView.qml`](../qml/HoyView.qml) | [Historia musical](areas/historia.md) |
 | [`qml/Icon.qml`](../qml/Icon.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
 | [`qml/IconButton.qml`](../qml/IconButton.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
 | [`qml/InspectView.qml`](../qml/InspectView.qml) | [Detalle e inspeccionar](areas/detalle.md) |
@@ -109,6 +115,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`qml/NowPlayingPanel.qml`](../qml/NowPlayingPanel.qml) | [Ventana y navegación](areas/ventana.md) |
 | [`qml/NowPlayingView.qml`](../qml/NowPlayingView.qml) | [Ventana y navegación](areas/ventana.md) |
 | [`qml/Onda.qml`](../qml/Onda.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
+| [`qml/Palabras.qml`](../qml/Palabras.qml) | [Historia musical](areas/historia.md) |
 | [`qml/Paleta.qml`](../qml/Paleta.qml) | [Ventana y navegación](areas/ventana.md) |
 | [`qml/PatronesHitosView.qml`](../qml/PatronesHitosView.qml) | [Historia musical](areas/historia.md) |
 | [`qml/PillButton.qml`](../qml/PillButton.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
@@ -117,6 +124,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`qml/Prisma.qml`](../qml/Prisma.qml) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`qml/QueueList.qml`](../qml/QueueList.qml) | [Reproducción y cola](areas/reproduccion.md) |
 | [`qml/Rebote.qml`](../qml/Rebote.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
+| [`qml/Reloj24.qml`](../qml/Reloj24.qml) | [Historia musical](areas/historia.md) |
 | [`qml/Resalte.qml`](../qml/Resalte.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
 | [`qml/ResumenMesView.qml`](../qml/ResumenMesView.qml) | [Historia musical](areas/historia.md) |
 | [`qml/RioCaratulas.qml`](../qml/RioCaratulas.qml) | [Historia musical](areas/historia.md) |
@@ -125,6 +133,8 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`qml/SectionLabel.qml`](../qml/SectionLabel.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
 | [`qml/SectionView.qml`](../qml/SectionView.qml) | [Vistas de las secciones](areas/vistas.md) |
 | [`qml/Seleccion.qml`](../qml/Seleccion.qml) | [Catálogo de YouTube Music](areas/catalogo.md) |
+| [`qml/Sello.qml`](../qml/Sello.qml) | [Historia musical](areas/historia.md) |
+| [`qml/SellosView.qml`](../qml/SellosView.qml) | [Historia musical](areas/historia.md) |
 | [`qml/SettingsSheet.qml`](../qml/SettingsSheet.qml) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`qml/Slider.qml`](../qml/Slider.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
 | [`qml/SongTile.qml`](../qml/SongTile.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
@@ -136,8 +146,10 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`qml/TintProbe.qml`](../qml/TintProbe.qml) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`qml/Tintes.qml`](../qml/Tintes.qml) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`qml/ToastStack.qml`](../qml/ToastStack.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
+| [`qml/Tocable.qml`](../qml/Tocable.qml) | [Historia musical](areas/historia.md) |
 | [`qml/TopNav.qml`](../qml/TopNav.qml) | [Ventana y navegación](areas/ventana.md) |
 | [`qml/TrackRow.qml`](../qml/TrackRow.qml) | [Piezas comunes de la interfaz](areas/interfaz-comun.md) |
+| [`qml/Travesia.qml`](../qml/Travesia.qml) | [Historia musical](areas/historia.md) |
 | [`qml/TuAnoView.qml`](../qml/TuAnoView.qml) | [Historia musical](areas/historia.md) |
 | [`qml/Viaje.qml`](../qml/Viaje.qml) | [Ventana y navegación](areas/ventana.md) |
 | [`qml/ViewSwitcher.qml`](../qml/ViewSwitcher.qml) | [Vistas de las secciones](areas/vistas.md) |
@@ -159,6 +171,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`src/historia.rs`](../src/historia.rs) | [Historia musical](areas/historia.md) |
 | [`src/historia/almacen.rs`](../src/historia/almacen.rs) | [Historia musical](areas/historia.md) |
 | [`src/historia/analitica.rs`](../src/historia/analitica.rs) | [Historia musical](areas/historia.md) |
+| [`src/historia/analitica/memoria.rs`](../src/historia/analitica/memoria.rs) | [Historia musical](areas/historia.md) |
 | [`src/historia/demo.rs`](../src/historia/demo.rs) | [Historia musical](areas/historia.md) |
 | [`src/historia/fuentes/lastfm_sync.rs`](../src/historia/fuentes/lastfm_sync.rs) | [Historia musical](areas/historia.md) |
 | [`src/historia/fuentes/listenbrainz_sync.rs`](../src/historia/fuentes/listenbrainz_sync.rs) | [Historia musical](areas/historia.md) |
@@ -268,6 +281,7 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 | `rioFlujo` | Flujo del Río Cromático (apariencia) | [Historia musical](areas/historia.md) |
 | `sonando` | Pantalla Sonando (vistas) | [Ventana y navegación](areas/ventana.md) |
 | `sonandoTitulo` | Título en Sonando (vistas) | [Ventana y navegación](areas/ventana.md) |
+| `tuAnoMusica` | — (interna) | [Historia musical](areas/historia.md) |
 | `versionVista` | — (interna) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | `vistaColecciones` | Vista de Álbumes y Playlists (vistas) | [Vistas de las secciones](areas/vistas.md) |
 | `ytdlp` | yt-dlp residente (reproduccion) | [Resolución del audio y arranque instantáneo](areas/resolucion.md) |

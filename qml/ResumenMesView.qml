@@ -126,7 +126,7 @@ Item {
         id: gridFlick
         bottomMargin: root.bottomInset
         anchors.fill: parent
-        visible: root.openMes === ""
+        visible: root.openMes === "" && !root.comparando
         contentWidth: width
         contentHeight: gridCol.implicitHeight + 28
         clip: true
@@ -157,6 +157,14 @@ Item {
                         current: "" + (root.mesesData.anio || "")
                         tabs: root.anios.map(a => ({ id: "" + a, label: "" + a }))
                         onPicked: id => Historia.loadMeses(parseInt(id))
+                    }
+
+                    PillButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: Theme.iconSort
+                        text: Theme.t("Comparar")
+                        visible: (root.mesesData.totales || ({})).escuchas > 0
+                        onClicked: root.comparando = true
                     }
 
                     Text {
@@ -472,6 +480,25 @@ Item {
                 }
             }
         }
+    }
+
+    // ── Comparar dos meses o dos años ───────────────────────────────────────────────────────
+    property bool comparando: false
+    Loader {
+        anchors.fill: parent
+        active: root.comparando
+        sourceComponent: CompararView {
+            bottomInset: root.bottomInset
+            hoy: root.ultimoMes
+            Component.onCompleted: empieza(false)
+            onCerrada: root.comparando = false
+        }
+    }
+    // El último mes entero con música: uno recién empezado no dice nada.
+    readonly property string ultimoMes: {
+        const todos = meses.filter(m => !m.vacio && !m.futuro), enteros = todos.filter(m => !m.enCurso)
+        const con = enteros.length ? enteros : todos
+        return con.length ? con[con.length - 1].clave : new Date().toISOString().slice(0, 7)
     }
 
     // ── Nivel 2: Ficha editorial del mes abierto ────────────────────────────────────────────
@@ -903,6 +930,8 @@ Item {
 
                 readonly property var cards: [
                     {
+                        que: "song",
+                        pista: root.resumen.obsesion || null,
                         kicker: "Obsesión del mes",
                         icon: Theme.iconFlame,
                         present: !!root.resumen.obsesion,
@@ -912,6 +941,8 @@ Item {
                         thumb: root.resumen.obsesion ? (root.resumen.obsesion.thumb || "") : ""
                     },
                     {
+                        que: root.resumen.descubrimiento && root.resumen.descubrimiento.tipo === "artista" ? "artist" : "song",
+                        pista: root.resumen.descubrimiento || null,
                         kicker: "Descubrimiento",
                         icon: Theme.iconSparkle,
                         present: !!root.resumen.descubrimiento,
@@ -921,6 +952,8 @@ Item {
                         thumb: root.resumen.descubrimiento ? (root.resumen.descubrimiento.thumb || "") : ""
                     },
                     {
+                        que: "artist",
+                        pista: root.resumen.regreso || null,
                         kicker: "El que volvió",
                         icon: Theme.iconRefresh,
                         present: !!root.resumen.regreso,
@@ -944,6 +977,13 @@ Item {
                         radius: Theme.radiusM
                         tint: modelData.present ? Theme.glass : Theme.well
                         opacity: modelData.present ? 1.0 : 0.6
+
+                        Tocable {
+                            pista: trioCard.modelData.present ? trioCard.modelData.pista : null
+                            que: trioCard.modelData.que
+                            radio: trioCard.radius
+                            caratula: trioCara
+                        }
 
                         Column {
                             x: 18
@@ -974,6 +1014,7 @@ Item {
                                 spacing: 12
 
                                 Item {
+                                    id: trioCara
                                     width: 44
                                     height: 44
                                     anchors.verticalCenter: parent.verticalCenter
@@ -1116,10 +1157,11 @@ Item {
                             width: topCol.width
                             height: 52
 
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Theme.radiusS
-                                color: rankHover.hovered ? Theme.control : "transparent"
+                            Tocable {
+                                id: rankTocable
+                                pista: rankRow.modelData
+                                que: root.topTab === "artistas" ? "artist" : root.topTab === "albumes" ? "album" : "song"
+                                caratula: rankCara
                             }
 
                             // Posición
@@ -1140,7 +1182,7 @@ Item {
                                 x: 40
                                 width: 44
                                 anchors.verticalCenter: parent.verticalCenter
-                                horizontalAlignment: Text.AlignCenter
+                                horizontalAlignment: Text.AlignHCenter
                                 text: {
                                     const d = modelData.delta || ""
                                     if (d === "nueva") return "nueva"
@@ -1159,6 +1201,7 @@ Item {
 
                             // Carátula o placa cromática
                             Item {
+                                id: rankCara
                                 x: 92
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 36
@@ -1200,7 +1243,7 @@ Item {
                                 Text {
                                     width: parent.width
                                     text: rankRow.mainTitle
-                                    color: Theme.text
+                                    color: rankTocable.suena ? Theme.accent : Theme.text
                                     font.pixelSize: Theme.fontBody
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
@@ -1250,7 +1293,6 @@ Item {
                                 }
                             }
 
-                            HoverHandler { id: rankHover }
                         }
                     }
                 }

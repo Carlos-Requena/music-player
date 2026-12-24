@@ -74,6 +74,20 @@ pub mod qobject {
         #[qproperty(QString, artist_info_json)]
         /// «N.ª escucha» de una pista (`lookup_track`).
         #[qproperty(QString, track_info_json)]
+        /// Todas tus canciones, para encontrarlas y pulsarlas (`load_canciones`).
+        #[qproperty(QString, canciones_json)]
+        /// La portada «Hoy» (`load_hoy`).
+        #[qproperty(QString, hoy_json)]
+        /// Mezclas que salen de la historia (`load_mezclas`).
+        #[qproperty(QString, mezclas_json)]
+        /// Tu historia con una canción o un artista (`load_ficha`).
+        #[qproperty(QString, ficha_json)]
+        /// La carrera de artistas de un año (`load_carrera`).
+        #[qproperty(QString, carrera_json)]
+        /// Los sellos ganados y los siguientes (`load_sellos`).
+        #[qproperty(QString, sellos_json)]
+        /// Dos periodos, uno frente al otro (`load_compara`).
+        #[qproperty(QString, compara_json)]
         /// Incógnito: no se guarda lo que suena (hasta cerrar la app).
         #[qproperty(bool, incognito, READ, NOTIFY)]
         /// Se guarda la historia (opción `historia`).
@@ -143,6 +157,35 @@ pub mod qobject {
         #[qinvokable]
         fn set_enabled(self: Pin<&mut Historia>, activo: bool);
 
+        /// Las canciones que han sonado que contienen `busca`, en orden `recientes`, `escuchas` o `primeras`.
+        #[qinvokable]
+        fn load_canciones(self: Pin<&mut Historia>, busca: &QString, orden: &QString);
+
+        #[qinvokable]
+        fn load_hoy(self: Pin<&mut Historia>);
+
+        #[qinvokable]
+        fn load_mezclas(self: Pin<&mut Historia>);
+
+        /// `que`: `song` (por `video_id` o por su nombre) o `artist`.
+        #[qinvokable]
+        fn load_ficha(self: Pin<&mut Historia>, que: &QString, video_id: &QString, artista: &QString, titulo: &QString);
+
+        #[qinvokable]
+        fn load_carrera(self: Pin<&mut Historia>, anio: i32);
+
+        #[qinvokable]
+        fn load_sellos(self: Pin<&mut Historia>);
+
+        /// `a` y `b`: `AAAA-MM` o `AAAA`.
+        #[qinvokable]
+        fn load_compara(self: Pin<&mut Historia>, a: &QString, b: &QString);
+
+        /// Lo que empiece a sonar mientras está puesta es una muestra (la música de «Tu año», que cambia de
+        /// canción sola): no se guarda en la historia.
+        #[qinvokable]
+        fn set_muestra(self: Pin<&mut Historia>, activa: bool);
+
         #[qinvokable]
         fn lookup_artist(self: Pin<&mut Historia>, artista: &QString);
 
@@ -163,6 +206,8 @@ pub mod qobject {
 
 static ACTIVA: AtomicBool = AtomicBool::new(true);
 static INCOGNITO: AtomicBool = AtomicBool::new(false);
+/// Lo que empiece a sonar es una muestra y no cuenta (`set_muestra`).
+static MUESTRA: AtomicBool = AtomicBool::new(false);
 static DEMO: AtomicBool = AtomicBool::new(false);
 static REPRODUCIENDO: AtomicBool = AtomicBool::new(false);
 static PROGRAMADA: AtomicBool = AtomicBool::new(false);
@@ -178,6 +223,8 @@ static CARPETA_COMPARTIDA: LazyLock<Mutex<Option<PathBuf>>> = LazyLock::new(Defa
 
 /// Segundos mínimos escuchados para guardar una escucha de esta app.
 pub const MINIMO_SEGUNDOS: u32 = 10;
+/// Canciones que se mandan de una vez a la lista «Canciones»; para llegar a las demás, se busca.
+const MAX_CANCIONES: usize = 400;
 /// Primera consulta de las fuentes tras abrir la app, y cada cuánto se repite.
 const PRIMERA_SINCRONIZACION: Duration = Duration::from_secs(60);
 const CADA_SINCRONIZACION: Duration = Duration::from_secs(45 * 60);
@@ -465,7 +512,7 @@ pub fn registrar_evento(evento: &plugins::Event) {
             }
             captura.pista = Some(pista.clone());
             captura.inicio = tiempo::ahora();
-            captura.incognito = INCOGNITO.load(Ordering::Relaxed);
+            captura.incognito = INCOGNITO.load(Ordering::Relaxed) || MUESTRA.load(Ordering::Relaxed);
             REPRODUCIENDO.store(true, Ordering::Relaxed);
         }
         plugins::Event::Ended { saltada, segundos_escuchados } => {
@@ -916,6 +963,13 @@ enum Pedido {
     Artista,
     Pista,
     Periodo,
+    Canciones,
+    Hoy,
+    Mezclas,
+    Ficha,
+    Carrera,
+    Sellos,
+    Compara,
 }
 
 pub struct HistoriaRust {
@@ -929,9 +983,16 @@ pub struct HistoriaRust {
     estado_json: QString,
     artist_info_json: QString,
     track_info_json: QString,
+    canciones_json: QString,
+    hoy_json: QString,
+    mezclas_json: QString,
+    ficha_json: QString,
+    carrera_json: QString,
+    sellos_json: QString,
+    compara_json: QString,
     incognito: bool,
     enabled: bool,
-    peticiones: [u64; 10],
+    peticiones: [u64; 17],
 }
 
 impl Default for HistoriaRust {
@@ -947,10 +1008,17 @@ impl Default for HistoriaRust {
             tu_ano_json: vacio.clone(),
             estado_json: vacio.clone(),
             artist_info_json: vacio.clone(),
-            track_info_json: vacio,
+            track_info_json: vacio.clone(),
+            canciones_json: vacio.clone(),
+            hoy_json: vacio.clone(),
+            mezclas_json: vacio.clone(),
+            ficha_json: vacio.clone(),
+            carrera_json: vacio.clone(),
+            sellos_json: vacio.clone(),
+            compara_json: vacio,
             incognito: INCOGNITO.load(Ordering::Relaxed),
             enabled: activa(),
-            peticiones: [0; 10],
+            peticiones: [0; 17],
         }
     }
 }
@@ -1007,6 +1075,13 @@ impl qobject::Historia {
                     Pedido::TuAno => historia.as_mut().set_tu_ano_json(texto),
                     Pedido::Artista => historia.as_mut().set_artist_info_json(texto),
                     Pedido::Pista => historia.as_mut().set_track_info_json(texto),
+                    Pedido::Canciones => historia.as_mut().set_canciones_json(texto),
+                    Pedido::Hoy => historia.as_mut().set_hoy_json(texto),
+                    Pedido::Mezclas => historia.as_mut().set_mezclas_json(texto),
+                    Pedido::Ficha => historia.as_mut().set_ficha_json(texto),
+                    Pedido::Carrera => historia.as_mut().set_carrera_json(texto),
+                    Pedido::Sellos => historia.as_mut().set_sellos_json(texto),
+                    Pedido::Compara => historia.as_mut().set_compara_json(texto),
                     Pedido::Periodo => {
                         let titulo = QString::from(valor["titulo"].as_str().unwrap_or_default());
                         let pistas = QString::from(&valor["pistas"].to_string());
@@ -1164,6 +1239,48 @@ impl qobject::Historia {
         enviar(|motor| motor.publicar_estado());
     }
 
+    fn load_canciones(self: Pin<&mut Self>, busca: &QString, orden: &QString) {
+        let (busca, orden) = (busca.to_string(), orden.to_string());
+        self.pedir(Pedido::Canciones, move |motor| analitica::canciones(&motor.almacen()?.conn, &busca, &orden, MAX_CANCIONES));
+    }
+
+    fn load_hoy(self: Pin<&mut Self>) {
+        self.pedir(Pedido::Hoy, |motor| analitica::portada(&motor.almacen()?.conn, hoy()));
+    }
+
+    fn load_mezclas(self: Pin<&mut Self>) {
+        self.pedir(Pedido::Mezclas, |motor| {
+            let ahora = tiempo::ahora();
+            let hora = tiempo::local(ahora, tiempo::desfase_local(ahora)).hora;
+            analitica::mezclas(&motor.almacen()?.conn, hoy(), hora)
+        });
+    }
+
+    fn load_ficha(self: Pin<&mut Self>, que: &QString, video_id: &QString, artista: &QString, titulo: &QString) {
+        let (que, video_id, artista, titulo) = (que.to_string(), video_id.to_string(), artista.to_string(), titulo.to_string());
+        self.pedir(Pedido::Ficha, move |motor| analitica::ficha(&motor.almacen()?.conn, &que, &video_id, &artista, &titulo, hoy()));
+    }
+
+    fn load_carrera(self: Pin<&mut Self>, anio: i32) {
+        self.pedir(Pedido::Carrera, move |motor| {
+            let hoy = hoy();
+            analitica::carrera(&motor.almacen()?.conn, if anio > 0 { anio } else { hoy.anio }, hoy)
+        });
+    }
+
+    fn load_sellos(self: Pin<&mut Self>) {
+        self.pedir(Pedido::Sellos, |motor| analitica::sellos(&motor.almacen()?.conn, hoy()));
+    }
+
+    fn load_compara(self: Pin<&mut Self>, a: &QString, b: &QString) {
+        let (a, b) = (a.to_string(), b.to_string());
+        self.pedir(Pedido::Compara, move |motor| analitica::comparar(&motor.almacen()?.conn, &a, &b, hoy()));
+    }
+
+    fn set_muestra(self: Pin<&mut Self>, activa: bool) {
+        MUESTRA.store(activa, Ordering::Relaxed);
+    }
+
     fn lookup_artist(self: Pin<&mut Self>, artista: &QString) {
         let artista = artista.to_string();
         self.pedir(Pedido::Artista, move |motor| {
@@ -1299,9 +1416,15 @@ pub fn sonda(archivo: &str) {
         println!("  {} hitos · tal día como hoy {}", v["hitos"].as_array().map_or(0, Vec::len), v["talDiaComoHoy"].as_array().map_or(0, Vec::len));
     }
     if let Some(v) = medir("tu año", || analitica::tu_ano(conn, hoy.anio, hoy, None)) {
-        println!("  {} diapositivas · {} pistas", v["diapositivas"].as_array().map_or(0, Vec::len), v["pistas"].as_array().map_or(0, Vec::len));
+        println!("  {} paradas · {} pistas", v["paradas"].as_array().map_or(0, Vec::len), v["pistas"].as_array().map_or(0, Vec::len));
     }
     let exportado = dir.join("exportacion.csv");
+    medir("hoy", || analitica::portada(conn, hoy));
+    medir("mezclas", || analitica::mezclas(conn, hoy, 21));
+    medir("ficha de un artista", || analitica::ficha(conn, "artist", "", "YOASOBI", "", hoy));
+    medir("carrera del año", || analitica::carrera(conn, hoy.anio, hoy));
+    medir("sellos", || analitica::sellos(conn, hoy));
+    medir("comparar dos años", || analitica::comparar(conn, &(hoy.anio - 1).to_string(), &hoy.anio.to_string(), hoy));
     if let Some(n) = medir("exportar CSV", || analitica::exportar(conn, &exportado, "csv")) {
         println!("  {n} filas, {} KB", std::fs::metadata(&exportado).map_or(0, |m| m.len()) / 1024);
     }

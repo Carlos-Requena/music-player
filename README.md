@@ -205,7 +205,7 @@ Cada decorado es una carpeta en `decorados/` junto a la de skins
   decorado» (por defecto), la barra de progreso y «Me gusta» se pintan con ese degradado; en
   «Siempre», con el del decorado o uno pastel de serie; en «No», nunca.
 
-- `recortes` (opcional): trozos de la imagen para los sitios pequeños (`llama`: fin de la letra, mini,
+- `recortes` (opcional): trozos de la imagen para los sitios pequeños (`llama`: mini,
   aviso de «Me gusta», fin del álbum; `cara`: cola corta, cuenta, librillo del CD), como
   `[x, y, ancho, alto]` en fracciones de la imagen (0–1). Sin ellos, se usa la figura entera.
 - `imagenes` (opcional): otra imagen para una zona concreta (`arranque`, `busqueda`, `sonando`,
@@ -241,7 +241,7 @@ En **Opciones › Plugins**:
 
 La sección **Historia** guarda tu historial musical en local (lo que escuchas en la app, el móvil
 por YouTube Music, Takeout, Last.fm o ListenBrainz) con línea temporal, recopilaciones mensuales,
-patrones, hitos y «Tu año».
+patrones, sellos y «Tu año», un viaje por la música del año.
 
 ### Sincronizar la Historia entre Mac y Windows (Google Drive)
 

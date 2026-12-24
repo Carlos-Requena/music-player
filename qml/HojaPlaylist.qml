@@ -37,11 +37,12 @@ FocusScope {
     visible: shown > 0.001
     opacity: shown
 
-    function crea(dentro) {
+    // `titulo`: el nombre que ya trae puesto.
+    function crea(dentro, titulo) {
         item = dentro || null
         antes = null
         enviando = false
-        nombre.text = ""
+        nombre.text = titulo || ""
         descripcion.text = ""
         privacidad = "PRIVATE"
         modo = "crear"

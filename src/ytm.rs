@@ -1133,6 +1133,12 @@ pub fn search_one_kind(query: &str, albums: bool) -> Result<Vec<Item>> {
     Ok(zones(&page).into_iter().flat_map(|zone| zone.items).collect())
 }
 
+/// Primeros resultados de una búsqueda de artistas.
+pub fn search_artists(query: &str) -> Result<Vec<Item>> {
+    let page = post("search", json!({ "query": query, "params": SEARCH_ARTISTS }))?;
+    Ok(zones(&page).into_iter().flat_map(|zone| zone.items).collect())
+}
+
 /// Canciones de una búsqueda hecha sin la cuenta: lo que YouTube Music da a cualquiera desde
 /// esta red. Con la sesión, la cuenta puede devolver ediciones de otra región (p. ej. la
 /// japonesa de un single) que aquí no se pueden escuchar; esta búsqueda da la que sí.

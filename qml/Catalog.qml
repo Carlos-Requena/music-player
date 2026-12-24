@@ -413,6 +413,30 @@ QtObject {
         }))
     }
 
+    // ---- Carátulas de la Historia ----
+    // La demostración (`--demo-historia`) no las trae: toma prestadas las de Álbumes.
+    readonly property var prestadas: Qt.application.arguments.indexOf("--demo-historia") >= 0 ? allItems(albumes) : []
+    function semilla(texto) {
+        let n = 0
+        for (let i = 0; i < texto.length; ++i)
+            n = ((n << 5) - n + texto.charCodeAt(i)) | 0
+        return Math.abs(n)
+    }
+    function cara(pista) {
+        if (!pista)
+            return ""
+        if (pista.thumb || !prestadas.length)
+            return pista.thumb || ""
+        return prestadas[semilla((pista.title || "") + (pista.artist || "")) % prestadas.length].thumb
+    }
+    // Un color para lo que no tiene carátula (o aún no se ha medido): siempre el mismo para el mismo nombre.
+    function colorDe(pista) {
+        const medido = Tintes.de(cara(pista))
+        if (medido !== "")
+            return Qt.color(medido)
+        return Qt.hsla(semilla(pista ? (pista.artist || "") + (pista.title || "") : "") % 360 / 360, Theme.isGrafito ? 0.14 : 0.42, 0.46, 1)
+    }
+
     // Los elementos de todas las zonas, seguidos (las vistas de uno en uno: Lomos y Cubeta).
     function allItems(zonas) {
         return [].concat(...zonas.map(zona => zona.items))
