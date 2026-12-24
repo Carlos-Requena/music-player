@@ -80,7 +80,9 @@ jobs:
         run: ./scripts/crear-instalador-windows.ps1 -Portable
       - name: Comprobar la app instalada
         run: ./scripts/comprobar-app.ps1
+      # También si la comprobación falla, para poder mirar qué lleva.
       - uses: actions/upload-artifact@v4
+        if: success() || failure()
         with:
           name: windows
           path: |

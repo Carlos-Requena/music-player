@@ -393,8 +393,11 @@ impl Mpv {
         let socket = match connect(&socket_path, Duration::from_secs(5)) {
             Ok(socket) => socket,
             Err(error) => {
+                // Si mpv se cerró solo, su código dice más que «no hay tubería»: en Windows, 0xc0000135 es
+                // que le falta una DLL.
+                let salida = child.try_wait().ok().flatten();
                 let _ = child.kill();
-                return Err(error);
+                return Err(salida.map_or(error, |salida| io::Error::other(format!("mpv se cerró al arrancar ({salida})"))));
             }
         };
         let reader = clone_socket(&socket)?;
