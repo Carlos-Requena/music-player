@@ -1157,7 +1157,7 @@ dependencies = [
 
 [[package]]
 name = "musicplayer"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "base64 0.22.1",
  "cc",
@@ -1180,7 +1180,7 @@ dependencies = [
 
 [[package]]
 name = "musicplayer-login"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "cc",
  "webview2-com",

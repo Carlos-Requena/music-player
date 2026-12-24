@@ -1,19 +1,31 @@
-## Reproductor de música v1.2.0
+## Reproductor de música v1.3.0
 
 **Si usas YouTube Premium, instala esta versión:** en la 1.1.0, la calidad Premium no sonaba.
 
-- **Premium arreglado y mucho más rápido:** la canción empieza al momento y pasa a 256 kbps en cuanto llega, sin cortes. Lo que ya estaba preparado suena en Premium desde el principio.
-- **La app se actualiza sola:** a partir de esta versión avisa cuando hay una nueva y, con un clic, se cambia y se vuelve a abrir donde estabas. También puedes actualizar yt-dlp desde Opciones si YouTube cambia algo.
-- **Vuelve donde lo dejaste:** recuerda el volumen, la cola y la canción en su punto.
-- **Cierra la ventana y sigue sonando:** la app queda en la bandeja del sistema (la barra de menús en el Mac).
-- **Sonido:** todas las canciones al mismo volumen, sin huecos entre ellas, fundido opcional, silencio rápido y temporizador de apagado.
-- **Tus playlists:** créalas, edítalas, ordénalas arrastrando y quita canciones. Filtra y ordena cualquier lista, y marca varias canciones a la vez con ⌘/Ctrl o Mayús.
-- **Artistas:** síguelos y verás lo nuevo que publican en la primera fila de Álbumes.
-- **«No me gusta»** para que una canción no vuelva a salir en la radio, y **enlaces** de YouTube Music que se pegan y se copian.
+### Tu historia musical, nueva entera
 
-**Cambia respecto a la 1.1.0:** los botones de la cápsula están siempre en el mismo sitio, con la pausa en el centro. Al cerrar la ventana con música, la app sigue sonando; se cambia en Opciones › Reproducción › «Al cerrar la ventana».
+- **«Tu año» es un viaje:** la cámara recorre el río de tu música, para en lo que importó (tu obsesión, quién llegó nuevo, el mes que se desbordó) y suena con sus canciones. Al final ves el año entero y puedes volver a cualquier mes.
+- **Hoy:** la Historia se abre con tu día en 24 horas, la semana, la racha y lo que escuchabas hace un año.
+- **Mezclas que salen solas:** «Las olvidadas», «Tu verano», «De madrugada»… para oírlas o guardarlas como playlist.
+- **Tu historia con cada canción y cada artista:** desde cuándo, cuántas veces y a qué horas. Con el clic derecho en cualquier canción.
+- **La carrera del año, sellos** para tus hitos y **comparar** dos meses o dos años.
+- **Todo se pulsa y suena**, y en «Canciones» buscas entre todo lo que has escuchado.
 
-La 1.1.0 y las anteriores no avisan de versiones nuevas: esta hay que descargarla a mano.
+### Arreglado
+
+- En Álbumes y Playlists, el disco ya no se queda suelto al pasar de una carátula a otra.
+- Al bajar por una playlist, las canciones ya no se ven por detrás de la barra de filtrar.
+- La letra va siempre recta y no se corta en los bordes.
+
+### Si vienes de la 1.1.0
+
+- **Premium arreglado y mucho más rápido:** la canción empieza al momento y pasa a 256 kbps en cuanto llega, sin cortes.
+- **La app se actualiza sola:** a partir de ahora avisa cuando hay una versión nueva y se cambia con un clic. La 1.1.0 y las anteriores no avisan: esta hay que descargarla a mano.
+- **Vuelve donde lo dejaste** y, al cerrar la ventana con música, **sigue sonando** desde la bandeja (se cambia en Opciones › Reproducción › «Al cerrar la ventana»).
+- **Sonido:** mismo volumen en todas las canciones, sin huecos, fundido opcional, silencio rápido y temporizador de apagado.
+- **Tus playlists:** créalas, edítalas, ordénalas arrastrando, fíltralas y marca varias canciones a la vez.
+- **Artistas** que se siguen, **«No me gusta»** y **enlaces** de YouTube Music que se pegan y se copian.
+- Los botones de la cápsula están siempre en el mismo sitio, con la pausa en el centro.
 
 ## Descargar
 
