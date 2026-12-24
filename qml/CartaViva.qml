@@ -26,6 +26,9 @@ Item {
     property bool conPlaca: true
 
     readonly property bool encima: sobre.hovered
+    // Una de varias elegidas (`Seleccion`).
+    property bool marcada: false
+    readonly property int teclas: toque.point.modifiers
     readonly property bool lit: encima && Theme.hoverGlow
     // Lo que sale volando al elegirla.
     readonly property alias cara: cuerpo
@@ -176,6 +179,24 @@ Item {
                     horizontalAlignment: placa.redonda ? Text.AlignHCenter : Text.AlignLeft
                     elide: Text.ElideRight
                 }
+            }
+        }
+
+        Rectangle {
+            visible: root.marcada
+            anchors.fill: parent
+            radius: root.corner
+            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28)
+            border.width: 3
+            border.color: Theme.accent
+            Rectangle {
+                x: 8
+                y: 8
+                width: 30
+                height: 30
+                radius: height / 2
+                color: Theme.text
+                Icon { anchors.centerIn: parent; path: Theme.iconCheck; size: 18; color: Theme.ground }
             }
         }
 

@@ -14,10 +14,21 @@ FocusScope {
     // Conserva el último detalle durante la salida suave para no parpadear en vacío.
     property var lastDetail: null
     readonly property var detail: Catalog.detalle !== null ? Catalog.detalle : lastDetail
-    readonly property var tracks: detail ? (detail.tracks || []) : []
+    // Todas las canciones y las que se ven: en una playlist, las que deja la franja, en su orden. Es lo
+    // que suena al pulsar «Reproducir».
+    readonly property var todas: detail ? (detail.tracks || []) : []
+    readonly property var tracks: conFranja ? Catalog.arregla(todas, franja.texto, franja.orden) : todas
+    readonly property bool conFranja: detail !== null && !fullWidth && todas.length > 1 && !wall
+    readonly property bool filtrando: franja.editing
     // Al llegar las canciones se resuelven las primeras: así la que elijas suena al momento,
     // también las que YouTube solo da con sesión (que tardan ~2 s en resolverse).
-    onTracksChanged: if (open && tracks.length) Player.prefetchTracks(JSON.stringify(tracks.slice(0, 6)), 6)
+    onTodasChanged: if (open && tracks.length) Player.prefetchTracks(JSON.stringify(tracks.slice(0, 6)), 6)
+    // Al filtrar u ordenar, la elegida y la señalada ya no son las mismas.
+    onTracksChanged: {
+        current = sigue >= 0 && sigue < tracks.length ? sigue : 0
+        sigue = -1
+        senalada = -1
+    }
     property real shown: open ? 1 : 0
     Behavior on shown {
         enabled: !Theme.reducedMotion
@@ -53,7 +64,7 @@ FocusScope {
     readonly property bool related: detail !== null && detail.kind === "related"
     // Categoría de Explorar (`Library.openZona`): canciones en la lista o elementos en cuadrícula.
     readonly property bool zona: detail !== null && detail.kind === "zona"
-    readonly property real totalSeconds: tracks.reduce((sum, track) => sum + (track.duration || 0), 0)
+    readonly property real totalSeconds: todas.reduce((sum, track) => sum + (track.duration || 0), 0)
     property int current: 0
     // Color dominante de la foto o carátula (la sonda de la ventana), con transición suave.
     property color tint: Theme.neutralTint
@@ -91,6 +102,21 @@ FocusScope {
         if (senalada >= 0)
             ultima = senalada
         portadaTimer.restart()
+        apunta(senalada)
+    }
+    onCurrentChanged: apunta(current)
+    // La señalada o la elegida con el teclado se va resolviendo si te quedas en ella: al pulsarla ya
+    // está lista.
+    function apunta(k) {
+        if (open && activeFocus && k >= 0 && k < tracks.length)
+            root.Window.window.hint(tracks[k])
+    }
+    // Con doble clic, el primero ya la pide.
+    function elige(k) {
+        current = k
+        forceActiveFocus()
+        if (k >= 0 && k < tracks.length)
+            Player.prefetchItem(JSON.stringify(tracks[k]))
     }
     property real empuje: senalada >= 0 && !Theme.reducedMotion ? 1 : 0
     Behavior on empuje { SmoothedAnimation { velocity: -1; duration: 240 } }
@@ -201,6 +227,8 @@ FocusScope {
     signal closed()
     signal inspect()
     signal opened(var item)
+    // «Editar» de una playlist propia.
+    signal editRequested()
 
     function play(index, shuffle) {
         if (tracks.length)
@@ -208,13 +236,13 @@ FocusScope {
     }
 
     // ---- Descargas ----
-    readonly property int enEquipo: tracks.filter(t => Catalog.descargadas[t.videoId] === true).length
-    readonly property int enCola: tracks.filter(t => Catalog.pendientes[t.videoId] === true).length
+    readonly property int enEquipo: todas.filter(t => Catalog.descargadas[t.videoId] === true).length
+    readonly property int enCola: todas.filter(t => Catalog.pendientes[t.videoId] === true).length
     readonly property bool bajando: enCola > 0
-    readonly property bool descargadoTodo: tracks.length > 0 && enEquipo === tracks.length
+    readonly property bool descargadoTodo: todas.length > 0 && enEquipo === todas.length
     function descarga() {
         // Las de un álbum no traen carátula ni álbum propios.
-        const pistas = tracks.map(t => Object.assign({}, t, { thumb: t.thumb || detail.thumb, album: t.album || (album ? detail.title : "") }))
+        const pistas = todas.map(t => Object.assign({}, t, { thumb: t.thumb || detail.thumb, album: t.album || (album ? detail.title : "") }))
         Descargas.descargarPistas(JSON.stringify(pistas))
     }
 
@@ -228,13 +256,21 @@ FocusScope {
             current = Math.max(0, Math.min(tracks.length - 1, current + delta))
     }
 
+    property string idAnterior: ""
     onDetailChanged: {
-        current = 0
+        if (detail === null || detail.playlistId !== idAnterior)
+            elegidas.limpia()
         senalada = -1
         runTintProber.stop()
         runTintCache = ({})
         runTintRevision++
-        list.positionViewAtBeginning()
+        // Al quitar una canción o editarla es la misma lista: se queda donde estabas.
+        const id = detail ? detail.playlistId || "" : "", y = list.contentY
+        if (id !== "" && id === idAnterior)
+            Qt.callLater(() => { list.contentY = Math.max(list.originY, Math.min(y, list.originY + list.contentHeight - list.height)) })
+        else
+            list.positionViewAtBeginning()
+        idAnterior = id
         if (visible && open && runThumbs.length > 0)
             runTintProber.next()
     }
@@ -344,15 +380,28 @@ FocusScope {
         }
     }
 
-    Keys.onEscapePressed: root.closed()
-    Keys.onUpPressed: step(-activeColumns)
-    Keys.onDownPressed: step(activeColumns)
+    Keys.onEscapePressed: elegidas.hay ? elegidas.limpia() : root.closed()
+    // Alt con ↑ o ↓ cambia de sitio la canción elegida (como arrastrarla).
+    Keys.onUpPressed: event => event.modifiers & Qt.AltModifier ? empuja(-1) : step(-activeColumns)
+    Keys.onDownPressed: event => event.modifiers & Qt.AltModifier ? empuja(1) : step(activeColumns)
+    function empuja(hacia) {
+        const pista = tracks[current], sitio = current + hacia
+        if (!ordenable || !pista || sitio < 0 || sitio >= tracks.length)
+            return
+        mueve([pista.setVideoId], hacia > 0 ? sitio + 1 : sitio)
+        sigue = sitio
+    }
+    // La elegida tras mover una fila con el teclado (la lista vuelve a llegar entera).
+    property int sigue: -1
     Keys.onLeftPressed: step(-1)
     Keys.onRightPressed: step(1)
     Keys.onReturnPressed: play(current, false)
     Keys.onEnterPressed: play(current, false)
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_S) {
+        if (event.matches(StandardKey.SelectAll)) {
+            elegidas.todas()
+            event.accepted = true
+        } else if (event.key === Qt.Key_S && event.modifiers === Qt.NoModifier) {
             play(0, true)
             event.accepted = true
         } else if (event.key === Qt.Key_I && !root.artist && !root.related && !root.zona) {
@@ -475,8 +524,8 @@ FocusScope {
                 const parts = []
                 if (root.detail && root.detail.subtitle)
                     parts.push(root.detail.subtitle)
-                if (root.tracks.length)
-                    parts.push((root.tracks.length === 1 ? Theme.tf("{0} canción", root.tracks.length) : Theme.tf("{0} canciones", root.tracks.length))
+                if (root.todas.length)
+                    parts.push((root.todas.length === 1 ? Theme.tf("{0} canción", root.todas.length) : Theme.tf("{0} canciones", root.todas.length))
                                + (root.totalSeconds > 0 ? " · " + Theme.tf("{0} min", Math.round(root.totalSeconds / 60)) : ""))
                 return parts.join(" · ")
             }
@@ -485,8 +534,9 @@ FocusScope {
             wrapMode: Text.WordWrap
         }
 
-        Row {
-            spacing: 10
+        Flow {
+            width: parent.width
+            spacing: 8
 
             PillButton {
                 text: Theme.t("Reproducir")
@@ -504,7 +554,7 @@ FocusScope {
             }
 
             IconButton {
-                visible: root.tracks.length > 0
+                visible: root.todas.length > 0
                 icon: root.descargadoTodo ? Theme.iconCheck : Theme.iconDownload
                 label: root.descargadoTodo ? Theme.t("Todo está descargado") : Theme.t("Descargar todo")
                 solid: true
@@ -519,12 +569,183 @@ FocusScope {
                 solid: true
                 onClicked: root.inspect()
             }
+
+            IconButton {
+                visible: root.detail !== null && root.detail.propia === true
+                icon: Theme.iconEdit
+                iconSize: 18
+                label: Theme.t("Editar playlist")
+                solid: true
+                onClicked: root.editRequested()
+            }
         }
+    }
+
+    // ---- Varias canciones a la vez ----
+    Seleccion {
+        id: elegidas
+        lista: root.fullWidth ? [] : root.tracks
+        origen: root.detail !== null && root.detail.propia === true ? "playlist" : ""
+        enPlaylist: root.detail ? { id: root.detail.playlistId, titulo: root.detail.title } : null
+    }
+    function menuDe(pista, marcada, donde) {
+        root.Window.window.openMenu(marcada ? elegidas.paraMenu() : pista, donde)
+    }
+
+    // ---- Ordenar una playlist propia arrastrando ----
+    // Solo en su orden y entera: con un filtro u otro orden no se sabría dónde cae.
+    readonly property bool ordenable: listTracks && detail !== null && detail.propia === true && todas.length > 1
+                                      && franja.texto.trim() === "" && franja.orden === ""
+    // Lo que se arrastra (sus `setVideoId`), delante de qué fila caería y dónde está el puntero.
+    property var llevadas: []
+    property int destino: -1
+    readonly property bool arrastrando: llevadas.length > 0
+
+    // Sitio de la lista bajo el punto (`x`, `y`) de esta vista: entre qué canciones caería.
+    function sitioEn(x, y) {
+        const dentroY = y - list.y + list.contentY
+        let fila = list.indexAt(10, dentroY)
+        if (fila < 0)
+            return dentroY < list.originY + list.headerItem.height + glowRoom ? 0 : tracks.length
+        const columna = Math.max(0, Math.min(rowColumns - 1, Math.floor((x - list.x - inset) / (rowWidth + rowGap))))
+        const enCelda = rowColumns > 1 ? (x - list.x - inset - columna * (rowWidth + rowGap)) / rowWidth
+                                       : (dentroY - list.itemAtIndex(fila).y - (fila === 0 ? glowRoom : 0)) / 58
+        return Math.min(tracks.length, fila * rowColumns + columna + (enCelda > 0.5 ? 1 : 0))
+    }
+    function mueve(filas, sitio) {
+        // La primera que se queda a partir de ahí; si no hay, van al final.
+        const resto = tracks.slice(sitio).find(t => filas.indexOf(t.setVideoId) < 0)
+        const antes = tracks.map(t => t.setVideoId).join()
+        const quedan = tracks.filter(t => filas.indexOf(t.setVideoId) < 0)
+        const at = resto ? quedan.indexOf(resto) : quedan.length
+        const despues = quedan.map(t => t.setVideoId)
+        despues.splice(at, 0, ...filas)
+        if (despues.join() !== antes)
+            Library.moveInPlaylist(detail.playlistId, JSON.stringify(filas), resto ? resto.setVideoId : "")
+    }
+    DragHandler {
+        id: arrastre
+        enabled: root.ordenable
+        target: null
+        acceptedButtons: Qt.LeftButton
+        dragThreshold: 8
+        onActiveChanged: {
+            if (active) {
+                const p = centroid.pressPosition
+                if (p.x < list.x + root.inset || p.y < list.y + 20 || p.y > root.height - root.bottomInset)
+                    return
+                const fila = list.indexAt(10, p.y - list.y + list.contentY)
+                const columna = Math.max(0, Math.min(root.rowColumns - 1, Math.floor((p.x - list.x - root.inset) / (root.rowWidth + root.rowGap))))
+                const pista = root.tracks[fila * root.rowColumns + columna]
+                if (fila < 0 || !pista || !pista.setVideoId)
+                    return
+                root.llevadas = elegidas.marcada(pista, elegidas.marcas) ? elegidas.pistas.map(t => t.setVideoId) : [pista.setVideoId]
+            } else if (root.arrastrando) {
+                const filas = root.llevadas, sitio = root.destino
+                root.llevadas = []
+                root.destino = -1
+                if (sitio >= 0)
+                    root.mueve(filas, sitio)
+            }
+        }
+        onCentroidChanged: if (root.arrastrando && active) root.destino = root.sitioEn(centroid.position.x, centroid.position.y)
+        onCanceled: { root.llevadas = []; root.destino = -1 }
+    }
+    // Cerca de un borde, la lista se desplaza sola.
+    Timer {
+        readonly property real y: arrastre.centroid.position.y
+        readonly property real suelo: root.height - root.bottomInset
+        running: root.arrastrando && (y < list.y + root.glowRoom + 40 || y > suelo - 40)
+        interval: 16
+        repeat: true
+        onTriggered: {
+            list.contentY = Math.max(list.originY, Math.min(list.originY + list.contentHeight + list.bottomMargin - list.height, list.contentY + (y > suelo - 40 ? 9 : -9)))
+            root.destino = root.sitioEn(arrastre.centroid.position.x, y)
+        }
+    }
+    // Dónde caerá.
+    Rectangle {
+        id: marcaDestino
+        readonly property int n: root.destino
+        readonly property bool alFinal: n >= root.tracks.length
+        readonly property int celda: alFinal ? root.tracks.length - 1 : n
+        readonly property int fila: Math.floor(celda / root.rowColumns)
+        readonly property int columna: celda % root.rowColumns
+        // `contentY` se lee para seguir a la lista cuando se desplaza.
+        readonly property Item pieza: root.arrastrando && n >= 0 && list.contentY > -Infinity ? list.itemAtIndex(fila) : null
+        readonly property real arriba: pieza ? list.y + pieza.y - list.contentY + (fila === 0 ? root.glowRoom : 0) : 0
+        visible: pieza !== null
+        z: 4
+        x: list.x + root.inset + columna * (root.rowWidth + root.rowGap) + (root.rowColumns > 1 ? (alFinal ? root.rowWidth + 4 : -8) : 0)
+        y: root.rowColumns > 1 ? arriba + 4 : arriba + (alFinal ? 60 : -4)
+        width: root.rowColumns > 1 ? 4 : root.rowWidth
+        height: root.rowColumns > 1 ? 50 : 4
+        radius: 2 // fijo: la mitad de su grosor
+        color: Theme.accent
+    }
+    // Lo que se lleva, junto al puntero.
+    Rectangle {
+        visible: root.arrastrando
+        z: 5
+        x: arrastre.centroid.position.x + 14
+        y: arrastre.centroid.position.y + 10
+        width: Math.min(280, textoLlevadas.implicitWidth + 28)
+        height: 36
+        radius: height / 2
+        color: Theme.text
+        Text {
+            id: textoLlevadas
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, 252)
+            text: {
+                if (root.llevadas.length !== 1)
+                    return Theme.tf("{0} canciones", root.llevadas.length)
+                const pista = root.tracks.find(t => t.setVideoId === root.llevadas[0])
+                return pista ? pista.title : ""
+            }
+            color: Theme.ground
+            font.pixelSize: Theme.fontSmall
+            font.weight: Font.DemiBold
+            elide: Text.ElideRight
+        }
+    }
+
+    // Filtrar y ordenar una lista, sobre sus canciones.
+    FranjaFiltro {
+        id: franja
+        z: 2
+        visible: root.conFranja
+        x: list.x + root.inset
+        y: 84
+        width: Math.min(560, list.width - 2 * root.inset)
+        clave: root.detail && (root.detail.kind === "playlist" || root.detail.kind === "album") ? root.detail.playlistId || "" : ""
+        deSerie: root.album ? Theme.t("Orden del disco") : Theme.t("Orden de la lista")
+        seleccion: elegidas
+        total: root.todas.length
+        visibles: root.tracks.length
+        onDone: root.forceActiveFocus()
+    }
+    // Depuración: `--filtro texto`.
+    function filtra(texto) { franja.escribe(texto) }
+    function edita() {
+        if (conFranja)
+            franja.edita()
+    }
+
+    EmptyState {
+        visible: root.conFranja && root.tracks.length === 0 && !Library.detalleLoading
+        x: list.x + (list.width - width) / 2
+        y: 220
+        width: Math.min(420, list.width - 2 * Theme.margin)
+        icon: Theme.iconFilter
+        text: Theme.tf("Ninguna canción coincide con «{0}».", franja.texto.trim())
+        action: Theme.t("Quitar el filtro")
+        onTriggered: franja.limpia()
     }
 
     // Categoría de Explorar sin canciones (álbumes, listas): el mismo Muro que Inicio, con el
     // nombre de la elegida abajo; abrir una la lleva a su detalle.
-    readonly property bool wall: root.zona && root.tracks.length === 0 && root.zonas.length > 0
+    readonly property bool wall: root.zona && root.todas.length === 0 && root.zonas.length > 0
 
     Loader {
         id: wallLoader
@@ -552,11 +773,13 @@ FocusScope {
         // (`inset`, `glowRoom` arriba) deja las fichas donde iban y el halo no se corta.
         x: root.fullWidth ? 0 : info.x + info.width + (root.conDisco ? root.coverSide * 0.23 : 0) + Theme.margin - root.glowRoom
         width: root.fullWidth ? root.width : root.width - x
-        y: root.fullWidth ? 0 : 84 - root.glowRoom
+        y: root.fullWidth ? 0 : 84 - root.glowRoom + (root.conFranja ? franja.height + 12 : 0)
         bottomMargin: root.glowRoom + root.bottomInset
         height: root.height - y
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        // Donde se puede ordenar, arrastrar mueve la canción y no la lista (la rueda, igual que siempre).
+        acceptedButtons: root.ordenable ? Qt.NoButton : Qt.LeftButton
         // Una fila de fichas por elemento: solo existen las filas a la vista y unas pocas más.
         model: root.tileRows
         currentIndex: Math.floor(root.current / root.activeColumns)
@@ -576,7 +799,7 @@ FocusScope {
             // Solo existe con un artista: así un álbum no paga su anillo ni sus tarjetas.
             Loader {
                 width: list.width
-                height: active ? Math.max(560, list.height - 40) : 0
+                height: active ? Math.max(560, list.height - 40 - root.bottomInset * 0.6) : 0
                 active: root.artist
                 sourceComponent: ArtistHero {
                     detail: root.detail
@@ -654,17 +877,18 @@ FocusScope {
 
                         width: root.rowWidth
                         track: modelData
-                        number: trackIndex + 1
+                        number: modelData.n || trackIndex + 1
                         conCaratula: !root.album
                         // En un álbum, el artista solo si no es el del álbum (colaboraciones).
                         conArtista: !root.album || !root.detail || (root.detail.subtitle || "").indexOf(modelData.artist || "") < 0
                         chosen: trackIndex === root.current && root.activeFocus && !encima
                         playing: Player.queue !== "" && Player.title === modelData.title && Player.artist === modelData.artist
-                        aparta: root.apartada(trackIndex)
-                        onSelected: {
-                            root.current = trackIndex
-                            root.forceActiveFocus()
-                        }
+                        aparta: root.arrastrando ? 0 : root.apartada(trackIndex)
+                        marcada: elegidas.marcada(modelData, elegidas.marcas)
+                        levantada: root.arrastrando && root.llevadas.indexOf(modelData.setVideoId) >= 0
+                        conTeclas: teclas => elegidas.toca(trackIndex, teclas)
+                        onMenuRequested: donde => root.menuDe(modelData, marcada, donde)
+                        onSelected: root.elige(trackIndex)
                         onActivated: root.play(trackIndex, false)
                         onEntered: on => {
                             if (on) {
@@ -703,7 +927,7 @@ FocusScope {
                         title: modelData.title
                         artist: modelData.artist
                         thumb: modelData.thumb || ""
-                        number: root.numbered ? track + 1 : 0
+                        number: root.numbered ? modelData.n || track + 1 : 0
                         numberOnly: meta ? meta.numberOnly : root.numberOnly
                         tint: meta && meta.repeated ? root.runTintOf(meta.key, root.runTintRevision) : root.tint
                         playing: Player.queue !== "" && Player.title === modelData.title && Player.artist === modelData.artist
@@ -715,7 +939,19 @@ FocusScope {
                         // Clic derecho: menú con «Añadir a la lista temporal».
                         TapHandler {
                             acceptedButtons: Qt.RightButton
-                            onTapped: eventPoint => tile.Window.window.openMenu(tile.modelData, eventPoint.scenePosition)
+                            onTapped: eventPoint => root.menuDe(tile.modelData, tile.marcada, eventPoint.scenePosition)
+                        }
+
+                        readonly property bool marcada: elegidas.marcada(modelData, elegidas.marcas)
+                        Rectangle {
+                            visible: tile.marcada
+                            width: tile.side
+                            height: tile.side
+                            radius: Theme.coverRadius(tile.side)
+                            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28)
+                            border.width: 3
+                            border.color: Theme.accent
+                            Icon { anchors.centerIn: parent; path: Theme.iconCheck; size: 28; color: Theme.text }
                         }
 
                         // Un clic elige o hace sonar según la opción `clic`; el doble, siempre suena.
@@ -723,8 +959,9 @@ FocusScope {
                             id: tileTap
                             gesturePolicy: TapHandler.ReleaseWithinBounds
                             onTapped: {
-                                root.current = tile.track
-                                root.forceActiveFocus()
+                                root.elige(tile.track)
+                                if (elegidas.toca(tile.track, tileTap.point.modifiers))
+                                    return
                                 if (Theme.singleClick && tapCount === 1)
                                     root.play(tile.track, false)
                             }
@@ -752,14 +989,13 @@ FocusScope {
 
                         width: root.focalPillWidth
                         track: modelData
-                        number: trackIndex + 1
+                        number: modelData.n || trackIndex + 1
                         showArtist: !root.album
                         chosen: trackIndex === root.current
+                        marcada: elegidas.marcada(modelData, elegidas.marcas)
+                        conTeclas: teclas => elegidas.toca(trackIndex, teclas)
                         playing: Player.queue !== "" && Player.title === modelData.title && Player.artist === modelData.artist
-                        onSelected: {
-                            root.current = trackIndex
-                            root.forceActiveFocus()
-                        }
+                        onSelected: root.elige(trackIndex)
                         onActivated: root.play(trackIndex, false)
                     }
                 }
@@ -780,7 +1016,7 @@ FocusScope {
             // No sale si la columna libre (S10) ya enseña la figura.
             Item {
                 readonly property bool active: !root.artist && !root.zona && !root.related && root.tracks.length > 0
-                                               && !freeColumn.roomy
+                                               && !freeColumn.roomy && root.tracks.length === root.todas.length
                 width: parent.width
                 height: active ? 160 : 0
                 visible: active
@@ -919,6 +1155,8 @@ FocusScope {
         property bool showArtist: false
         property bool chosen: false
         property bool playing: false
+        property bool marcada: false
+        property var conTeclas: null
 
         signal selected()
         signal activated()
@@ -927,10 +1165,10 @@ FocusScope {
         height: hasSub ? Theme.hit + 12 : Theme.hit + 4
         radius: Theme.radiusS
         color: playing ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)
-             : chosen ? Theme.controlActive
+             : chosen || marcada ? Theme.controlActive
              : pillHover.hovered ? Theme.control : Theme.glass
         border.width: chosen ? 1.5 : 1
-        border.color: chosen ? Theme.text
+        border.color: marcada ? Theme.accent : chosen ? Theme.text
                     : playing ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55)
                     : pillHover.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.25)
                     : Theme.glassBorder
@@ -1042,7 +1280,7 @@ FocusScope {
             gesturePolicy: TapHandler.ReleaseWithinBounds
             onTapped: eventPoint => {
                 if (pill.track)
-                    pill.Window.window.openMenu(pill.track, eventPoint.scenePosition)
+                    root.menuDe(pill.track, pill.marcada, eventPoint.scenePosition)
             }
         }
 
@@ -1051,6 +1289,8 @@ FocusScope {
             gesturePolicy: TapHandler.ReleaseWithinBounds
             onTapped: {
                 pill.selected()
+                if (pill.conTeclas && pill.conTeclas(pillTap.point.modifiers))
+                    return
                 if (Theme.singleClick && tapCount === 1)
                     pill.activated()
             }

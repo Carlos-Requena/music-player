@@ -74,6 +74,11 @@ const QML_FILES: &[&str] = &[
     "qml/VolumenElastico.qml",
     "qml/CaratulaGiro.qml",
     "qml/BurbujaTiempo.qml",
+    "qml/Bandeja.qml",
+    "qml/AvisoVersion.qml",
+    "qml/FranjaFiltro.qml",
+    "qml/HojaPlaylist.qml",
+    "qml/Seleccion.qml",
 ];
 
 /// Singletons QML (tema y datos de ejemplo).
@@ -91,6 +96,10 @@ const SHADERS: &[&str] = &[
     "shaders/arte.frag",
     "shaders/liquida.frag", "shaders/descarga.frag",
 ];
+
+/// Iconos de la bandeja del sistema (`qml/Bandeja.qml`): el disco en silueta para la barra de menús
+/// del Mac, que lo tiñe, y en color para las demás.
+const TRAY_ICONS: &[&str] = &["assets/bandeja.png", "assets/bandeja@2x.png", "assets/bandeja-color.png"];
 
 fn main() {
     // Aviso si un sombreador cambió y su .qsb no se volvió a compilar.
@@ -118,6 +127,7 @@ fn main() {
         .qt_module("Quick")
         .qt_module("Network")
         .qrc_resources(SHADERS.iter().map(|source| format!("{source}.qsb")).collect::<Vec<_>>())
+        .qrc_resources(TRAY_ICONS.iter().copied())
         .cpp_file("src/window.cpp")
         .cpp_file("src/signals.cpp")
         .files(["src/account.rs", "src/descargas.rs", "src/historia.rs", "src/library.rs", "src/player.rs", "src/plugins.rs", "src/settings.rs"])

@@ -6,7 +6,7 @@
 //! Las skins son archivos JSON: las incluidas (`skins/` del repositorio, dentro del
 //! binario) y las del usuario en `<config>/musicplayer/skins/*.json`.
 
-use std::{collections::BTreeMap, fs, path::PathBuf, pin::Pin, process::Command, time::Duration};
+use std::{collections::BTreeMap, fs, path::PathBuf, pin::Pin, process::Command};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
@@ -44,6 +44,17 @@ pub mod qobject {
         #[qproperty(QString, app_version)]
         #[qproperty(QString, update_status)]
         #[qproperty(QString, update_url)]
+        // Versión nueva hallada (vacío si no hay), si se puede instalar desde aquí, y cómo va.
+        #[qproperty(QString, update_version)]
+        #[qproperty(bool, update_installable)]
+        #[qproperty(bool, update_busy)]
+        #[qproperty(f64, update_progress)]
+        // yt-dlp que se usa («2026.12.12», vacío si no se sabe aún), si es el que actualiza la app, lo
+        // último que dijo el botón «Actualizar» y si está trabajando.
+        #[qproperty(QString, ytdlp_version)]
+        #[qproperty(bool, ytdlp_propio)]
+        #[qproperty(QString, ytdlp_estado)]
+        #[qproperty(bool, ytdlp_ocupado)]
         type AppSettings = super::AppSettingsRust;
 
         /// Valor de una opción de disposición ("" si no se ha elegido).
@@ -113,9 +124,37 @@ pub mod qobject {
         #[qinvokable]
         fn diagnostico(self: &AppSettings) -> QString;
 
-        /// Consulta bajo demanda la última publicación en GitHub Releases (nunca en segundo plano).
+        /// Mira si hay una versión más nueva en GitHub (`update_version`). `sola`: la pide la app al
+        /// abrirse; como mucho una vez al día y sin avisar de los fallos.
         #[qinvokable]
-        fn comprobar_actualizacion(self: Pin<&mut AppSettings>);
+        fn comprobar_actualizacion(self: Pin<&mut AppSettings>, sola: bool);
+
+        /// Baja e instala la versión hallada. Termina con `actualizacion_lista` (hay que cerrar la
+        /// app: se vuelve a abrir sola, sonando si `sonando`) o con `actualizacion_fallida`.
+        #[qinvokable]
+        fn instalar_actualizacion(self: Pin<&mut AppSettings>, sonando: bool);
+
+        #[qsignal]
+        fn actualizacion_lista(self: Pin<&mut AppSettings>);
+
+        #[qsignal]
+        fn actualizacion_fallida(self: Pin<&mut AppSettings>, mensaje: QString);
+
+        /// Borra la versión anterior, guardada por si la nueva no arrancaba.
+        #[qinvokable]
+        fn limpiar_actualizacion(self: &AppSettings);
+
+        /// Averigua qué versión de yt-dlp se usa (`ytdlp_version`).
+        #[qinvokable]
+        fn mirar_ytdlp(self: Pin<&mut AppSettings>);
+
+        /// Baja el último yt-dlp si hay uno más nuevo. Termina con `ytdlp_estado`.
+        #[qinvokable]
+        fn actualizar_ytdlp(self: Pin<&mut AppSettings>);
+
+        /// Hay un yt-dlp nuevo en uso.
+        #[qsignal]
+        fn ytdlp_cambiado(self: Pin<&mut AppSettings>);
     }
 
     impl cxx_qt::Threading for AppSettings {}
@@ -206,7 +245,7 @@ fn write_settings(text: String) {
 
 /// Escribe en un archivo aparte y lo pone en su sitio de una vez: si la app se cierra a mitad,
 /// queda el archivo anterior entero, nunca uno cortado.
-fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+pub fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
@@ -472,6 +511,15 @@ pub struct AppSettingsRust {
     app_version: QString,
     update_status: QString,
     update_url: QString,
+    update_version: QString,
+    update_installable: bool,
+    update_busy: bool,
+    update_progress: f64,
+    nueva: crate::actualizar::Nueva,
+    ytdlp_version: QString,
+    ytdlp_propio: bool,
+    ytdlp_estado: QString,
+    ytdlp_ocupado: bool,
     vistas: BTreeMap<String, String>,
     /// Sobrescrituras en memoria solo para pruebas (`--set-vista`); no se guardan ni pisan disco.
     vistas_sesion: BTreeMap<String, String>,
@@ -490,6 +538,9 @@ impl Default for AppSettingsRust {
             false,
         );
         crate::library::set_explorar_youtube(stored.opciones.get("explorarFuente").map(String::as_str) == Some("youtube"));
+        crate::audio::set_normalize(stored.opciones.get("normalizar").map(String::as_str) != Some("no"));
+        crate::audio::set_crossfade(stored.opciones.get("fundido").map(String::as_str).unwrap_or(""));
+        crate::reanudar::set_modo(stored.opciones.get("reanudar").map(String::as_str).unwrap_or(""));
         crate::i18n::set_lang(stored.opciones.get("idioma").map(String::as_str).unwrap_or("es"));
         apply_effects(&stored.opciones);
         crate::tintes::precargar();
@@ -510,6 +561,15 @@ impl Default for AppSettingsRust {
             app_version: QString::from(env!("CARGO_PKG_VERSION")),
             update_status: QString::default(),
             update_url: QString::default(),
+            update_version: QString::default(),
+            update_installable: false,
+            update_busy: false,
+            update_progress: 0.0,
+            nueva: Default::default(),
+            ytdlp_version: QString::default(),
+            ytdlp_propio: false,
+            ytdlp_estado: QString::default(),
+            ytdlp_ocupado: false,
             vistas: stored.vistas,
             vistas_sesion: BTreeMap::new(),
             opciones: stored.opciones,
@@ -576,15 +636,106 @@ impl qobject::AppSettings {
         QString::from(&summary)
     }
 
-    fn comprobar_actualizacion(mut self: Pin<&mut Self>) {
-        self.as_mut().set_update_url(QString::default());
-        self.as_mut().set_update_status(QString::from(&crate::i18n::t("Comprobando actualizaciones…")));
+    fn comprobar_actualizacion(mut self: Pin<&mut Self>, sola: bool) {
+        if *self.update_busy() {
+            return;
+        }
+        if !sola {
+            self.as_mut().set_update_status(QString::from(&crate::i18n::t("Comprobando actualizaciones…")));
+        }
         let qt = self.qt_thread();
         std::thread::spawn(move || {
-            let (status, url) = check_github_release(env!("CARGO_PKG_VERSION"));
+            // Sola, una vez al día y sin decir nada si no hay red o no hay nada nuevo.
+            if sola && !crate::actualizar::toca() {
+                return;
+            }
+            let hallada = crate::actualizar::busca();
             let _ = qt.queue(move |mut settings| {
-                settings.as_mut().set_update_status(QString::from(&status));
-                settings.as_mut().set_update_url(QString::from(&url));
+                let actual = env!("CARGO_PKG_VERSION");
+                let (nueva, estado) = match hallada {
+                    Ok(Some(nueva)) => {
+                        let estado = crate::i18n::tf("Hay una versión nueva disponible: {0}", &[&nueva.version]);
+                        (nueva, estado)
+                    }
+                    Ok(None) => (Default::default(), crate::i18n::tf("Ya tienes la última versión ({0}).", &[actual])),
+                    Err(error) => {
+                        eprintln!("actualizar: {error}");
+                        (Default::default(), crate::i18n::t("No se pudo comprobar si hay actualizaciones."))
+                    }
+                };
+                settings.as_mut().set_update_version(QString::from(&nueva.version));
+                settings.as_mut().set_update_url(QString::from(&nueva.pagina));
+                settings.as_mut().set_update_installable(nueva.archivo.is_some());
+                if !sola || !nueva.version.is_empty() {
+                    settings.as_mut().set_update_status(QString::from(&estado));
+                }
+                settings.as_mut().rust_mut().nueva = nueva;
+            });
+        });
+    }
+
+    fn instalar_actualizacion(mut self: Pin<&mut Self>, sonando: bool) {
+        if *self.update_busy() || self.nueva.archivo.is_none() {
+            return;
+        }
+        self.as_mut().set_update_busy(true);
+        self.as_mut().set_update_progress(0.0);
+        self.as_mut().set_update_status(QString::from(&crate::i18n::t("Descargando la versión nueva…")));
+        let nueva = self.nueva.clone();
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let hilo = qt.clone();
+            let avance = move |parte: f64| {
+                let _ = hilo.queue(move |mut settings| {
+                    settings.as_mut().set_update_progress(parte);
+                    if parte >= 1.0 {
+                        settings.set_update_status(QString::from(&crate::i18n::t("Instalando…")));
+                    }
+                });
+            };
+            let hecha = crate::actualizar::instala(&nueva, sonando, &avance);
+            let _ = qt.queue(move |mut settings| match hecha {
+                Ok(()) => settings.actualizacion_lista(),
+                Err(error) => {
+                    settings.as_mut().set_update_busy(false);
+                    settings.as_mut().set_update_status(QString::from(&error));
+                    settings.actualizacion_fallida(QString::from(&error));
+                }
+            });
+        });
+    }
+
+    fn limpiar_actualizacion(&self) {
+        std::thread::spawn(crate::actualizar::limpia);
+    }
+
+    fn mirar_ytdlp(self: Pin<&mut Self>) {
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let (version, propio) = crate::ytdlp::en_uso();
+            let _ = qt.queue(move |mut settings| {
+                settings.as_mut().set_ytdlp_version(QString::from(&version));
+                settings.set_ytdlp_propio(propio);
+            });
+        });
+    }
+
+    fn actualizar_ytdlp(mut self: Pin<&mut Self>) {
+        if *self.ytdlp_ocupado() {
+            return;
+        }
+        self.as_mut().set_ytdlp_ocupado(true);
+        self.as_mut().set_ytdlp_estado(QString::from(&crate::i18n::t("Buscando la última versión…")));
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let (mensaje, cambio) = crate::ytdlp::actualiza().unwrap_or_else(|error| (error, false));
+            let _ = qt.queue(move |mut settings| {
+                settings.as_mut().set_ytdlp_ocupado(false);
+                settings.as_mut().set_ytdlp_estado(QString::from(&mensaje));
+                settings.as_mut().mirar_ytdlp();
+                if cambio {
+                    settings.ytdlp_cambiado();
+                }
             });
         });
     }
@@ -607,6 +758,9 @@ impl qobject::AppSettings {
             "historia" => crate::historia::set_activa(valor_str != "no"),
             "historiaCarpeta" => crate::historia::set_carpeta_compartida(&valor_str, true),
             "explorarFuente" => crate::library::set_explorar_youtube(valor_str == "youtube"),
+            "normalizar" => crate::audio::set_normalize(valor_str != "no"),
+            "fundido" => crate::audio::set_crossfade(&valor_str),
+            "reanudar" => crate::reanudar::set_modo(&valor_str),
             "idioma" => crate::i18n::set_lang(&valor_str),
             _ => {}
         }
@@ -717,47 +871,6 @@ fn tool_version(program: &str, args: &[&str]) -> String {
     }
 }
 
-/// Analiza una etiqueta semver (`v1.0.0`, `1.2.3-rc1`) a `(mayor, menor, parche)`.
-fn parse_semver(tag: &str) -> Option<(u32, u32, u32)> {
-    let clean = tag.trim().trim_start_matches(['v', 'V']);
-    let core = clean.split('-').next()?;
-    let mut parts = core.split('.');
-    let major = parts.next()?.parse().ok()?;
-    let minor = parts.next().unwrap_or("0").parse().ok()?;
-    let patch = parts.next().unwrap_or("0").parse().ok()?;
-    Some((major, minor, patch))
-}
-
-fn check_github_release(current: &str) -> (String, String) {
-    const LATEST_URL: &str = "https://api.github.com/repos/Carlos-Requena/music-player/releases/latest";
-    let req = crate::ytm::http()
-        .get(LATEST_URL)
-        .header("User-Agent", concat!("musicplayer/", env!("CARGO_PKG_VERSION")))
-        .header("Accept", "application/vnd.github+json")
-        .config()
-        .timeout_global(Some(Duration::from_secs(6)))
-        .build();
-    let Ok(mut resp) = req.call() else {
-        return (crate::i18n::t("No se pudo comprobar si hay actualizaciones."), String::new());
-    };
-    let Ok(json) = resp.body_mut().read_json::<serde_json::Value>() else {
-        return (crate::i18n::t("No se pudo comprobar si hay actualizaciones."), String::new());
-    };
-    let Some(tag) = json["tag_name"].as_str() else {
-        return (crate::i18n::tf("Ya tienes la última versión ({0}).", &[current]), String::new());
-    };
-    let html_url = json["html_url"]
-        .as_str()
-        .unwrap_or("https://github.com/Carlos-Requena/music-player/releases")
-        .to_owned();
-    match (parse_semver(tag), parse_semver(current)) {
-        (Some(latest), Some(now)) if latest > now => {
-            (crate::i18n::tf("Hay una versión nueva disponible: {0}", &[tag]), html_url)
-        }
-        _ => (crate::i18n::tf("Ya tienes la última versión ({0}).", &[current]), String::new()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -857,11 +970,7 @@ mod tests {
     }
 
     #[test]
-    fn compara_versiones_semver_y_skin_clara_papel() {
-        assert_eq!(parse_semver("v1.0.0"), Some((1, 0, 0)));
-        assert_eq!(parse_semver("1.2.3-rc1"), Some((1, 2, 3)));
-        assert!(parse_semver("v1.1.0") > parse_semver("1.0.0"));
-        assert!(parse_semver("v0.9.0") < parse_semver("1.0.0"));
+    fn trae_la_skin_clara_papel() {
         assert!(BUILTIN_SKINS.iter().any(|(id, _)| *id == "papel"));
     }
 }

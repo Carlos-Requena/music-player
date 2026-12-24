@@ -13,6 +13,9 @@ FocusScope {
     // margen; las demás terminan antes.
     property real bottomInset: 0
 
+    // Varias canciones a la vez, en «Me gusta» y Descargas.
+    property Seleccion seleccion: null
+
     readonly property var zonas: Catalog.zonas(section)
     // Las primeras canciones sueltas de la sección quedan resueltas de antemano.
     // (Solo se envían esas cuatro, no la fila entera.)
@@ -134,6 +137,7 @@ FocusScope {
         MuroView {
             zonas: root.zonas
             bottomInset: root.bottomInset
+            seleccion: root.section === "megusta" || root.section === "descargas" ? root.seleccion : null
             protagonista: root.section === "inicio" && AppSettings.opcion("inicioProtagonista", AppSettings.revision) !== "no"
             focus: true
             onActivated: item => root.activated(item)

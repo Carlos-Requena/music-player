@@ -107,7 +107,7 @@ gestor de puntero por elemento encima}.
   \item[yt-dlp sin sesión] Con los clientes por defecto YouTube pide verificación anti-bot en
   pistas de YouTube Music. Se usan \cod{web_embedded,mweb} (\cod{resolver::ytdlp_clients}).
   \item[yt-dlp con sesión] Solo \cod{web_music} da las pistas reservadas a cuentas y los
-  formatos Premium; con \cod{player_skip=webpage,configs} tarda ~1,7 s en vez de ~3 s.
+  formatos Premium. Se salta la página (\cod{player_skip=webpage}) pero no \cod{configs}.
   Diagnóstico: \cod{--probe playable ID} y \cod{--probe account}.
   \item[yt-dlp reescribe el archivo de \texttt{--cookies}] Al terminar. \emph{Nunca} le pases el
   \cod{cookies.txt} original: usa \cod{account::cookies_copy}.

@@ -31,7 +31,7 @@ Rectangle {
     Column {
         id: columna
         anchors.centerIn: parent
-        width: Math.min(396, Math.max(tiempo.implicitWidth, linea.visible ? linea.implicitWidth : 0))
+        width: Math.min(396, Math.max(tiempo.implicitWidth, root.verso !== "" ? linea.implicitWidth : 0))
         Text {
             id: tiempo
             anchors.horizontalCenter: parent.horizontalCenter

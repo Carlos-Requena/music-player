@@ -1,15 +1,19 @@
-## Reproductor de música v1.1.0
+## Reproductor de música v1.2.0
 
-Una interfaz nueva que responde al ratón y descargas para oír tu música sin conexión:
+**Si usas YouTube Premium, instala esta versión:** en la 1.1.0, la calidad Premium no sonaba.
 
-- **Reproductor en cápsula:** abajo y centrado, se abre al acercar el ratón. El progreso puede ser una línea de luz en el borde de la ventana (**Horizonte**) o llenar la cápsula (**Líquida**). La barra de siempre sigue en Opciones › Apariencia › Reproductor.
-- **Todo responde al ratón:** las carátulas se inclinan y apartan a sus vecinas, y viajan de la rejilla a la cápsula, a «Sonando» o al álbum. Cuánto se inclinan se elige en Opciones (o se quita).
-- **Descargas:** clic derecho › **Descargar** en una canción, un álbum o una playlist. Se guardan en tu equipo con su carátula y su letra, y suenan sin conexión, desde la nueva sección **Descargas**. Con tres efectos a elegir mientras bajan.
-- **Álbumes y playlists en lista** de dos columnas, Inicio con una recomendación protagonista y Explorar en mosaico.
-- **Búsqueda en paleta:** encuentra al instante lo que ya tienes cargado y añade lo de YouTube Music.
-- **Historia:** el río lleva el color y las carátulas de lo que escuchaste cada día; señala un día para ver sus canciones.
+- **Premium arreglado y mucho más rápido:** la canción empieza al momento y pasa a 256 kbps en cuanto llega, sin cortes. Lo que ya estaba preparado suena en Premium desde el principio.
+- **La app se actualiza sola:** a partir de esta versión avisa cuando hay una nueva y, con un clic, se cambia y se vuelve a abrir donde estabas. También puedes actualizar yt-dlp desde Opciones si YouTube cambia algo.
+- **Vuelve donde lo dejaste:** recuerda el volumen, la cola y la canción en su punto.
+- **Cierra la ventana y sigue sonando:** la app queda en la bandeja del sistema (la barra de menús en el Mac).
+- **Sonido:** todas las canciones al mismo volumen, sin huecos entre ellas, fundido opcional, silencio rápido y temporizador de apagado.
+- **Tus playlists:** créalas, edítalas, ordénalas arrastrando y quita canciones. Filtra y ordena cualquier lista, y marca varias canciones a la vez con ⌘/Ctrl o Mayús.
+- **Artistas:** síguelos y verás lo nuevo que publican en la primera fila de Álbumes.
+- **«No me gusta»** para que una canción no vuelva a salir en la radio, y **enlaces** de YouTube Music que se pegan y se copian.
 
-**Cambia respecto a la 1.0:** con la cápsula, elegir una canción ya no abre «Sonando»; se abre pulsando la cápsula. Tus opciones guardadas no se tocan.
+**Cambia respecto a la 1.1.0:** los botones de la cápsula están siempre en el mismo sitio, con la pausa en el centro. Al cerrar la ventana con música, la app sigue sonando; se cambia en Opciones › Reproducción › «Al cerrar la ventana».
+
+La 1.1.0 y las anteriores no avisan de versiones nuevas: esta hay que descargarla a mano.
 
 ## Descargar
 

@@ -5,6 +5,18 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · marcar varias, ordenar arrastrando y «Seguir»
+
+- **Cómo:** la API falsa y clics simulados; capturas a mitad del arrastre (`draghold`) y al soltar. Detalle en
+  [catalogo](catalogo.md).
+- **No verificado:** arrastrar en una lista larga hasta el borde con un ratón de verdad.
+
+## 2026-12-24 · franja de filtro y orden, y edición de playlists propias
+
+- **Cómo:** `--section playlists --autoplay --open --filtro a` y una playlist real con `--enlace`, con
+  capturas; detalle completo en [catalogo](catalogo.md).
+- **No verificado:** la franja con las disposiciones «Número» y «Píldoras».
+
 ## 2026-12-23 · Canciones en lista (ADR-33)
 
 - **Cambio:** `PistaFila`, `listTracks`, `portadaThumb` y opción `cancionesDetalle`; `fichasAlbum` y

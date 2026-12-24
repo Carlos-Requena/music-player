@@ -11,6 +11,8 @@ Item {
     property bool open: false
     property Item backdrop: null
     signal closed()
+    // Instalar la versión nueva (o abrir su página, si esta copia no se instala sola).
+    signal updateRequested()
 
     property real shown: open ? 1 : 0
     Behavior on shown {
@@ -132,6 +134,27 @@ Item {
         { cat: "reproduccion", key: "clic", label: "Clic en una canción",
           hint: "En el Muro, el detalle, la cola y la temporal. Doble clic: un clic elige y el doble abre o hace sonar. Un clic: abre o suena al momento, y el nombre de lo que está bajo el ratón sale abajo.",
           fallback: "doble", options: [{ id: "doble", label: "Doble clic" }, { id: "uno", label: "Un clic" }] },
+        { cat: "reproduccion", key: "normalizar", label: "Igualar el volumen",
+          hint: "Todas las canciones suenan igual de fuertes, con la medida que da YouTube: baja las fuertes y sube un poco las flojas, sin aplastar la música.",
+          fallback: "si", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] },
+        { cat: "reproduccion", key: "fundido", label: "Fundido entre canciones",
+          hint: "La que acaba se va apagando mientras entra la siguiente. Dentro de un mismo disco no se funde: suenan seguidas, sin hueco. Mientras dura usa unos 75 MB más.",
+          fallback: "no", options: [{ id: "no", label: "No" }, { id: "3", label: "3 s" }, { id: "6", label: "6 s" }, { id: "10", label: "10 s" }] },
+        { cat: "reproduccion", key: "avisoCancion", label: "Avisar al cambiar de canción",
+          hint: "Un aviso del sistema con el título, solo mientras la ventana está cerrada. El sistema puede pedirte permiso la primera vez.",
+          fallback: "no", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }], advanced: true },
+        { cat: "reproduccion", key: "reanudar", label: "Al abrir la app",
+          hint: "Tu cola y la canción donde la dejaste, en pausa o sonando. El volumen se recuerda siempre.",
+          fallback: "pausa", options: [{ id: "pausa", label: "En pausa" }, { id: "sonando", label: "Sonando" }, { id: "no", label: "Vacía" }] },
+        { cat: "reproduccion", key: "cerrar", label: "Al cerrar la ventana",
+          hint: "Si hay música, sigue sonando y la app queda en la bandeja del sistema (la barra de menús en el Mac). Sin música, cerrar sale siempre.",
+          fallback: "seguir", options: [{ id: "seguir", label: "Seguir sonando" }, { id: "salir", label: "Salir" }] },
+        { cat: "reproduccion", kind: "ytdlp", key: "", label: "Actualizar yt-dlp",
+          hint: "Es lo que consigue el audio cuando la vía rápida no basta. YouTube cambia a menudo: si las canciones dejan de sonar, actualízalo.",
+          fallback: "", options: [] },
+        { cat: "reproduccion", key: "actualizar", label: "Avisar de versiones nuevas",
+          hint: "Pregunta a GitHub una vez al día. No se descarga nada hasta que pulsas «Actualizar»; entonces la app se cambia sola y vuelve a abrirse donde estabas.",
+          fallback: "si", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }], advanced: true },
         { cat: "reproduccion", key: "historial", label: "Registrar en YouTube Music",
           hint: "Con sesión, lo que escuchas cuenta como reproducción: entra en tu historial y tus recomendaciones, y suma para el artista. No retrasa el arranque. YouTube puede pausar otro dispositivo que suene a la vez con tu cuenta.",
           fallback: "si", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] },
@@ -351,13 +374,17 @@ Item {
         required property var modelData
         property bool showCategory: false
         readonly property bool isFolder: modelData.kind === "folder"
-        readonly property string rawValue: AppSettings.opcion(modelData.key, AppSettings.revision)
+        // Fila de «Actualizar yt-dlp»: la versión en uso y un botón.
+        readonly property bool isYtdlp: modelData.kind === "ytdlp"
+        readonly property bool isPlain: !isFolder && !isYtdlp
+        Component.onCompleted: if (isYtdlp && AppSettings.ytdlpVersion === "") AppSettings.mirarYtdlp()
+        readonly property string rawValue: isYtdlp ? "" : AppSettings.opcion(modelData.key, AppSettings.revision)
         readonly property string value: rawValue !== "" ? rawValue : modelData.fallback
         readonly property var carpetaEstado: isFolder && root.historiaEstado.carpetaCompartida ? root.historiaEstado.carpetaCompartida : null
         readonly property bool carpetaSinConexion: isFolder && rawValue !== "" && carpetaEstado !== null && carpetaEstado.carpeta === rawValue && carpetaEstado.disponible === false
         readonly property int carpetaEquipos: isFolder && carpetaEstado !== null && carpetaEstado.disponible && carpetaEstado.equipos ? carpetaEstado.equipos.length : 0
 
-        readonly property var translatedOptions: isFolder ? []
+        readonly property var translatedOptions: !isPlain ? []
             : modelData.options.map(o => ({ id: o.id, label: modelData.key === "idioma" ? o.label : Theme.t(o.label) }))
         readonly property string translatedHint: modelData.hint !== undefined ? Theme.t(modelData.hint) : ""
 
@@ -371,7 +398,7 @@ Item {
         Column {
             id: optionLabels
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(120, parent.width - (optionRow.isFolder ? optionFolderControls.width : optionSegments.width) - 20)
+            width: Math.max(120, parent.width - (optionRow.isFolder ? optionFolderControls.width : optionRow.isYtdlp ? ytdlpButton.width : optionSegments.width) - 20)
             spacing: 2
 
             Row {
@@ -396,6 +423,19 @@ Item {
                     font.pixelSize: Theme.fontMini
                     font.weight: Font.Medium
                 }
+            }
+
+            Text {
+                width: parent.width
+                visible: optionRow.isYtdlp && text !== ""
+                text: AppSettings.ytdlpEstado !== "" ? AppSettings.ytdlpEstado
+                    : AppSettings.ytdlpVersion === "" ? ""
+                    : AppSettings.ytdlpPropio ? Theme.tf("Versión {0}, puesta al día por la app", AppSettings.ytdlpVersion)
+                    : Theme.tf("Versión {0}, la instalada en el equipo", AppSettings.ytdlpVersion)
+                color: Theme.accent
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.Medium
+                wrapMode: Text.WordWrap
             }
 
             Text {
@@ -431,7 +471,7 @@ Item {
 
         Segmented {
             id: optionSegments
-            visible: !optionRow.isFolder
+            visible: optionRow.isPlain
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(440, optionRow.width * 0.64, optionRow.translatedOptions.length
@@ -439,6 +479,17 @@ Item {
             options: optionRow.translatedOptions
             value: optionRow.value
             onPicked: id => AppSettings.setOpcion(optionRow.modelData.key, id)
+        }
+
+        PillButton {
+            id: ytdlpButton
+            visible: optionRow.isYtdlp
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            enabled: !AppSettings.ytdlpOcupado
+            icon: Theme.iconRefresh
+            text: AppSettings.ytdlpOcupado ? Theme.t("Actualizando…") : Theme.t("Actualizar")
+            onClicked: AppSettings.actualizarYtdlp()
         }
 
         Row {
@@ -1165,7 +1216,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: Theme.t("Cliente ligero de escritorio para YouTube Music (Qt 6 / QML + Rust). Sin telemetría ni comprobaciones automáticas en segundo plano.")
+                        text: Theme.t("Cliente ligero de escritorio para YouTube Music (Qt 6 / QML + Rust). Sin telemetría: solo pregunta a GitHub, una vez al día, si hay una versión nueva.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap
@@ -1177,14 +1228,17 @@ Item {
                         PillButton {
                             text: Theme.t("Buscar actualizaciones")
                             icon: Theme.iconRefresh
-                            onClicked: AppSettings.comprobarActualizacion()
+                            enabled: !AppSettings.updateBusy
+                            onClicked: AppSettings.comprobarActualizacion(false)
                         }
 
                         PillButton {
                             visible: AppSettings.updateUrl !== ""
                             primary: true
-                            text: Theme.t("Abrir descarga")
-                            onClicked: Qt.openUrlExternally(AppSettings.updateUrl)
+                            enabled: !AppSettings.updateBusy
+                            text: AppSettings.updateBusy ? Math.round(AppSettings.updateProgress * 100) + " %"
+                                : AppSettings.updateInstallable ? Theme.tf("Actualizar a la {0}", AppSettings.updateVersion) : Theme.t("Abrir descarga")
+                            onClicked: root.updateRequested()
                         }
 
                         PillButton {

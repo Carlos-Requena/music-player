@@ -2,9 +2,9 @@
 area: ventana
 titulo: Ventana y navegación
 resumen: Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho.
-archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml, qml/Viaje.qml, qml/Paleta.qml]
-opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada, zenRespiracion, zenRitmo]
-adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33]
+archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml, qml/Viaje.qml, qml/Paleta.qml, qml/Bandeja.qml]
+opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada, zenRespiracion, zenRitmo, cerrar, avisoCancion]
+adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33, ADR-35, ADR-37, ADR-38]
 ---
 
 # Ventana y navegación
@@ -158,6 +158,18 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   derecha, debajo del contenido y lejos de la mascota; con `decoradoSitios: siempre`, además tenue
   detrás del Muro. En «Sonando» sin nada sonando llena el hueco de la carátula (y el recuadro de la
   cola vacía). El mini reproductor pinta su progreso con el prisma si está activado.
+- **Cerrar con música no la para** ([ADR-35](../decisions/ADR-35-cerrar-sin-parar-y-recordar-la-sesion.md)):
+  la ventana se oculta y aparece el icono de la bandeja (`Bandeja.qml`) con lo que suena, pausa,
+  siguiente, anterior, silenciar, temporizador, «Abrir la ventana» y «Salir». Al volver (el menú, un clic
+  en el icono fuera del Mac, el Dock o lanzar la app otra vez) el icono se va. Sin música, cerrar sale.
+  Opción `cerrar`: seguir sonando (por defecto) o salir.
+- **Aviso del sistema al cambiar de canción** (opción `avisoCancion`, desactivada por defecto): con la ventana
+  cerrada, una notificación con título y artista, desde el icono de la bandeja.
+- **Enlaces de YouTube Music**: `⌘V`/`Ctrl+V` fuera de un campo de texto, o pegarlo en la paleta, abre la
+  canción, el álbum, la playlist o el artista (`Main.abreEnlace`); «Copiar enlace» está en el menú de clic
+  derecho ([catalogo](catalogo.md)).
+- **El menú de clic derecho sirve también de menú de botón** (`kind: "orden"` y `kind: "temporizador"`),
+  con `haciaArriba` para los que salen de la cápsula.
 
 ## Reglas y decisiones
 
@@ -205,6 +217,10 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   que la vista trasera se oculta; cambiar de sección desliza `SectionView` y `historiaLoader`
   (`±Theme.shiftS`) en la dirección de `TopNav`; en `NowPlayingView`, alternar entre Letra y Cola
   transiciona en opacidad y `Translate x` (`tabProgress`).
+- **⌘Q y «Salir» cierran las ventanas antes de salir** y, si una se niega, Qt no sale: `window.cpp` pone
+  `saliendo` en la ventana al llegar `QEvent::Quit`, y `onClosing` lo respeta.
+- **Bandeja en un archivo aparte y cargada al cerrar**: trae `Qt.labs.platform`, que carga QtWidgets. Si
+  falta el módulo o el escritorio no tiene bandeja, cerrar sale de la app.
 
 ## Cómo funciona
 
@@ -228,6 +244,8 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 | «Sonando» abierta, Grande con cola (1440×900, Retina) | 252–264 MB, igual que la Clásica con dos capas (254–273 MB; ruido ±10 MB) | 2026-11-16, M4 Pro, release |
 | «Sonando» Grande sin cola (1440×900, Retina) con la carátula animada de *DELTARUNE Piano Collections, Vol. 1* (960 px, 30 fps) frente a la opción en No | 311–326 MB y ~17–20 % de CPU frente a 311 MB y ~1,5 % (25 s acumulados) | 2026-11-20, M4 Pro, release |
 | «Sonando» sin cola (1440×900, Retina), carátula Máxima (1600 px) frente a Alta (1200 px) | 248–249 MB frente a 243–247 MB (~+4 MB; canciones distintas en cada pasada) | 2026-11-16, M4 Pro, release |
+| Inicio sonando, app empaquetada: 1.1.0 / 1.2.0 (tres pasadas alternas) | 367 / 377 MB de media | 2026-12-24, M4 Pro, `--distribuible` |
+| Cerrada, en la bandeja y sonando | 197 MB (353 con la ventana abierta en Álbumes) y ~1 % de CPU (0,2 s en 20 s) | 2026-12-24, M4 Pro, release |
 
 ## Archivos
 
@@ -246,6 +264,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 | `qml/ContextMenu.qml` | Menú de clic derecho |
 | `qml/Viaje.qml` | La carátula que vuela de un sitio a otro |
 | `qml/Paleta.qml` | Buscador en paleta |
+| `qml/Bandeja.qml` | Icono y menú de la bandeja del sistema |
 
 ### Dónde está cada cosa
 
@@ -267,9 +286,12 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 | Menú de la canción que suena | [`openPlayingMenu`](../../qml/Main.qml) |
 | Carátula animada: cuándo se pide y se muestra | [`wantsAnimated`](../../qml/NowPlayingView.qml), [`textureSide`](../../qml/MotionCover.qml) |
 | Vuelo de la carátula | [`volar`](../../qml/Viaje.qml), [`despega`](../../qml/Main.qml), [`vuelaAlDetalle`](../../qml/Main.qml) |
-| Aviso en la cápsula o en la pila | [`avisa`](../../qml/Main.qml) |
+| Aviso sobre la cápsula o en la pila | [`avisa`](../../qml/Main.qml) |
 | Paleta: lo cargado y lo de la red | [`locales`](../../qml/Paleta.qml), [`remotos`](../../qml/Paleta.qml) |
 | «Sonando» en su sitio y volteo | [`enSitio`](../../qml/NowPlayingView.qml), [`thumbVista`](../../qml/NowPlayingView.qml) |
+| Cerrar sin parar y volver | [`onClosing`](../../qml/Main.qml), [`despierta`](../../qml/Main.qml) |
+| Salir de verdad; una sola app abierta | [`musicplayer_watch_quit`](../../src/window.cpp), [`musicplayer_single_instance`](../../src/window.cpp) |
+| Abrir y copiar enlaces | [`abreEnlace`](../../qml/Main.qml), [`copia`](../../qml/Main.qml) |
 
 ## Dependencias
 
@@ -294,9 +316,9 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **La usan:** ninguna (es la raíz).
 ## Estado actual
 
-- **Última verificación:** 2026-12-23, cápsula, vuelos de la carátula, paleta de búsqueda y «Sonando» en su sitio con la letra en profundidad; capturas a mitad de cada vuelo y medidas ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** `mod tests` de `src/animada.rs` (incluye `url_local_valida_en_unix_y_windows`); capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
-- **Sin verificar:** carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
+- **Sin verificar:** el aviso del sistema al cambiar de canción; el aspecto del icono de la bandeja y su menú, volver con un clic en el Dock y ⌘Q con el teclado; la bandeja en Windows, KDE y GNOME; carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px
   mientras carga (en las capturas la grande ya estaba); que el teclado vuelva a la sección al
   cerrar «Sonando»; la carátula animada en Linux y en la app empaquetada, sin Qt Multimedia

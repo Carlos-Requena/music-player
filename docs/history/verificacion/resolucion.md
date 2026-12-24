@@ -5,6 +5,45 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · el residente hereda lo recordado
+
+- **Cómo:** `--probe resolve` cerrando el residente entre canciones: 3,4 s la primera, ~0,7 s en caliente y
+  1,3 s recién reabierto (antes, otra vez 2,5–3,4 s).
+- **No verificado:** qué pasa cuando YouTube cambia de reproductor con lo recordado a medias; si falla, se
+  olvida y se repite.
+
+## 2026-12-24 · Premium más rápido y precarga en el detalle
+
+- **Perfil** con la cuenta del propietario: de 2,2–2,4 s por canción, 0,9 eran la página inicial y 0,7 la
+  configuración, iguales en todas. Recordándolas: 612–867 ms, con yt-dlp 2026.11.23 y 2026.12.12.
+- **Vía normal:** la primera canción, 407 → 246 ms (el visitor data ya está); las demás, 188–219 ms, igual que
+  la 1.1.0: ahí el tiempo es de YouTube y de abrir el audio.
+- **Medida anterior del residente en caliente con Premium:** 2,3–2,8 s.
+- **No verificado:** Windows y Linux.
+
+## 2026-12-24 · Premium arreglado: dos fallos solo de la app empaquetada
+
+- **Fallo:** en la app 1.1.0 instalada, con sesión y calidad Premium, no sonaba nada. Con los programas de
+  Homebrew, sí: por eso no se veía al desarrollar.
+- **Causas**, comprobadas con la cuenta del propietario (con su permiso): (1) su mpv no trae certificados y
+  rechaza `lavf://` («Peer certificate failed verification»); (2) su yt-dlp, 2026.12.12, con
+  `player_skip=configs` descarta todos los audios.
+- **Descartado:** que YouTube rechazara las URLs (se leen enteras, con 206) y que yt-dlp no reconociera la
+  cuenta como Premium.
+- **Cómo:** `--probe premium`; una matriz de dos yt-dlp, dos mpv y tres canciones, al principio y al 80 %;
+  y la app con el `PATH` de `/Applications/Reproductor.app/Contents/Helpers`: 255, 267 y 259 kbps. Sin
+  certificados a propósito, el respaldo la abre igual (255 kbps). Empalme sin hueco en Premium, 266 kbps.
+- **App empaquetada** (`--distribuible`, sin Homebrew en el `PATH`): cinco canciones, 237–283 kbps. Un clic sin
+  precarga, 3,2 s; la siguiente, 0,28 s; justo al abrir la app, 4,8–6,3 s (compite con la precarga).
+- **No verificado:** Windows y Linux.
+
+## 2026-12-24 · actualizar yt-dlp desde la app
+
+- **Cómo:** macOS con el yt-dlp de Homebrew y `HOME` de pruebas: `--probe ytdlp`, `--probe ytdlp
+  actualiza` y `--probe resolve dQw4w9WgXcQ` (3,9 s, ok, con el paquete nuevo).
+- **Resultado:** suma SHA-256 comprobada, `estado.json` con el instalado y el Python, y el nuevo en uso.
+- **No verificado:** Windows, Linux, la app de macOS para distribuir, y el ejecutable autónomo.
+
 ## 2026-12-04 · Hito 1: avisos accionables para sesión caducada y errores de yt-dlp
 
 - **Cambio:** `resolver::user_error` traduce los errores técnicos de resolución y `yt-dlp` a mensajes breves y accionables en español; `Player` guarda `last_resolve_error` para enseñarlo si falla también el gancho de `mpv`.

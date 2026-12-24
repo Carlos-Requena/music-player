@@ -55,6 +55,11 @@ HOME="$PRUEBA" MUSICPLAYER_SILENT=1 ./target/release/musicplayer \
 | `--settings-at y` | Abre las opciones desplazadas `y` píxeles |
 | `--minimize ms` | Minimiza la ventana tras ese tiempo; con `--hide` la oculta y con `--mini` abre el mini reproductor (la captura toma entonces el mini) |
 | `--restore ms` | (con `--minimize`) vuelve a la ventana grande tras ese tiempo; con `--mini`, como el botón del mini |
+| `--ventana 1120x720` | Abre la ventana de ese tamaño (el mínimo es ese) |
+| `--filtro texto` | Lo escribe a los 3 s en la franja de filtrar que haya a la vista |
+| `--enlace url` | Abre ese enlace de YouTube Music, como al pegarlo |
+| `--temporizador valor` | Pone el temporizador de apagado (minutos, con decimales, o `cancion`) |
+| `--cerrar ms` | Cierra la ventana como su botón (con música, se oculta); `--despierta ms` la vuelve a enseñar después |
 | `--set clave valor` | Cambia esa opción al segundo de arrancar, como en Opciones; la línea `opciones:` de la salida dice si se aplicó sin reiniciar |
 | `--set-vista vista` | Lo mismo con la vista de la sección (`muro`, `lomos`, `cubeta`) |
 | `--now` | Arranca con la pantalla «Sonando» abierta |
@@ -82,7 +87,13 @@ Un argumento nuevo se añade a `Main.qml` (`arg`) y a esta tabla en la misma tar
 la cola). `--cola` arranca con la cola abierta, `--paleta texto` con la paleta de búsqueda y `--play-thumb url`
 da carátula a `--play`. `"x,y,wheel,ms,pasos"` gira la rueda `pasos` muescas (positivo, hacia abajo); antes
 mueve el ratón allí, así que con `0` pasos sirve para ver el «hover» sin pulsar (un `drag` no lo
-deja).
+deja). `"0,0,teclas,ms,texto"` escribe donde esté el foco y, con `=` delante, es una combinación
+(`=Return`, `=Ctrl+V`, que en el Mac es ⌘V). Copiar y pegar, con `QT_QPA_PLATFORM=offscreen`: así no se
+toca el portapapeles del equipo. `ctrl` y `shift` como botón son un clic con ⌘/Ctrl o Mayús. Con la ventana
+tapada del todo macOS no dibuja y `--shot` no acaba: ponle un tiempo límite.
+
+`MUSICPLAYER_DEBUG_RELEASES=http://127.0.0.1:…` cambia GitHub por un servidor local para probar la
+actualización de la app; hazlo con una copia instalada en una carpeta temporal.
 
 ## Qué mirar
 

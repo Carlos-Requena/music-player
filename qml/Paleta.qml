@@ -13,9 +13,12 @@ FocusScope {
 
     signal chosen(var item)
     signal submitted(string query)
+    // Un enlace de YouTube Music pegado: se abre lo que sea.
+    signal linkRequested(string enlace)
     signal dismissed()
 
     readonly property string query: campo.text.trim()
+    readonly property bool enlace: Library.esEnlace(query)
     // Lo último que se pidió a la red.
     property string pedida: ""
     property int elegida: 0
@@ -78,6 +81,8 @@ FocusScope {
         return out
     }
     readonly property var filas: {
+        if (enlace)
+            return [{ enlace: true }]
         const out = []
         if (locales.length)
             out.push({ rotulo: query === "" ? Theme.t("Para empezar") : Theme.t("En tu biblioteca") })
@@ -123,6 +128,10 @@ FocusScope {
         const fila = filas[i]
         if (!fila || fila.rotulo)
             return
+        if (fila.enlace) {
+            linkRequested(query)
+            return
+        }
         if (fila.todo) {
             submitted(query)
             return
@@ -137,7 +146,7 @@ FocusScope {
     Timer {
         id: espera
         interval: 550
-        onTriggered: if (root.query.length >= 2 && root.pedida !== root.query) {
+        onTriggered: if (!root.enlace && root.query.length >= 2 && root.pedida !== root.query) {
             root.pedida = root.query
             Library.search(root.query)
         }
@@ -212,7 +221,7 @@ FocusScope {
             Text {
                 anchors.fill: parent
                 visible: campo.text === ""
-                text: Theme.t("Canciones, álbumes, artistas o listas")
+                text: Theme.t("Canciones, álbumes, artistas, listas o un enlace")
                 color: Theme.textFaint
                 font: campo.font
                 verticalAlignment: Text.AlignVCenter
@@ -261,7 +270,7 @@ FocusScope {
                 readonly property bool elegible: !modelData.rotulo
                 readonly property bool elegida: index === root.elegida
                 width: lista.width
-                height: modelData.rotulo ? 36 : modelData.todo ? 52 : Theme.rowHeight
+                height: modelData.rotulo ? 36 : modelData.todo || modelData.enlace ? 52 : Theme.rowHeight
 
                 SectionLabel {
                     visible: !fila.elegible
@@ -284,10 +293,10 @@ FocusScope {
                     radius: fila.modelData.item && fila.modelData.item.kind === "artist" ? width / 2 : Theme.radiusS
                 }
                 Icon {
-                    visible: fila.modelData.todo === true
+                    visible: fila.modelData.todo === true || fila.modelData.enlace === true
                     x: 21
                     anchors.verticalCenter: parent.verticalCenter
-                    path: Theme.iconSearch
+                    path: fila.modelData.enlace ? Theme.iconLink : Theme.iconSearch
                     size: 18
                     color: Theme.textMuted
                 }
@@ -299,7 +308,8 @@ FocusScope {
                     spacing: 1
                     Text {
                         width: parent.width
-                        text: fila.modelData.todo ? Theme.tf("Ver todos los resultados de «{0}»", root.query)
+                        text: fila.modelData.enlace ? Theme.t("Abrir este enlace de YouTube Music")
+                            : fila.modelData.todo ? Theme.tf("Ver todos los resultados de «{0}»", root.query)
                             : fila.modelData.item ? fila.modelData.item.title : ""
                         color: Theme.text
                         font.pixelSize: Theme.fontBase

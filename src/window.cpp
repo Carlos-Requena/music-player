@@ -4,11 +4,16 @@
 // el controlador de macOS reserva ~100 MB para una ventana que se redibuja y, sin esto, los
 // mantiene aunque nadie la vea. Al volver a mostrarse, Qt los recrea (unos milisegundos).
 
+#include <QtCore/QCryptographicHash>
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
 #include <QtCore/QUrl>
+#include <QtGui/QKeySequence>
 #include <QtGui/QMouseEvent>
+#include <QtNetwork/QLocalServer>
+#include <QtNetwork/QLocalSocket>
 #include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QNetworkProxyFactory>
 #include <QtGui/QGuiApplication>
@@ -60,13 +65,39 @@ Q_GUI_EXPORT void qt_handleMouseEvent(QWindow *window, const QPointF &local, con
                                       Qt::KeyboardModifiers mods, int timestamp);
 
 static void sendMouse(QQuickWindow *window, QEvent::Type type, QPointF at, Qt::MouseButton button,
-                      Qt::MouseButtons buttons)
+                      Qt::MouseButtons buttons, Qt::KeyboardModifiers mods = Qt::NoModifier)
 {
     static QElapsedTimer reloj;
     if (!reloj.isValid())
         reloj.start();
-    qt_handleMouseEvent(window, at, window->mapToGlobal(at), buttons, button, type, Qt::NoModifier,
+    qt_handleMouseEvent(window, at, window->mapToGlobal(at), buttons, button, type, mods,
                         int(reloj.elapsed()) + 1);
+}
+
+// El atajo pasa antes que la tecla, como con el teclado de verdad (también es la que usa QTest).
+Q_GUI_EXPORT bool qt_sendShortcutOverrideEvent(QObject *o, ulong timestamp, int k, Qt::KeyboardModifiers mods,
+                                               const QString &text = QString(), bool autorep = false,
+                                               ushort count = 1);
+
+// Escribe `text` donde esté el foco; con «=» delante es una combinación («=Ctrl+V», «=Return»).
+static void sendKeys(QQuickWindow *window, const QString &text)
+{
+    const auto press = [window](int key, Qt::KeyboardModifiers mods, const QString &typed) {
+        if (qt_sendShortcutOverrideEvent(window, 0, key, mods, typed))
+            return;
+        QKeyEvent down(QEvent::KeyPress, key, mods, typed);
+        QGuiApplication::sendEvent(window, &down);
+        QKeyEvent up(QEvent::KeyRelease, key, mods, typed);
+        QGuiApplication::sendEvent(window, &up);
+    };
+    if (text.startsWith(u'=')) {
+        const QKeySequence keys = QKeySequence::fromString(text.mid(1));
+        if (!keys.isEmpty())
+            press(keys[0].key(), keys[0].keyboardModifiers(), QString());
+        return;
+    }
+    for (const QChar character : text)
+        press(0, Qt::NoModifier, QString(character));
 }
 
 // Arrastre con el botón izquierdo de `from` a `to` en ~400 ms; con `hold` no suelta (para
@@ -91,10 +122,10 @@ static void scheduleDebugDrag(QQuickWindow *window, QPointF from, QPointF to, in
 }
 
 // Depuración: MUSICPLAYER_DEBUG_CLICK="x,y,boton,ms[;x,y,boton,ms…]" envía clics de ratón de
-// verdad a la ventana principal (boton: left o right; ms desde el arranque). Sirve para
+// verdad a la ventana principal (boton: left, right, ctrl o shift —clic izquierdo con esa tecla—; ms desde el arranque). Sirve para
 // probar menús y gestos en capturas automáticas sin tocar el ratón. «x,y,drag,ms,x2,y2»
 // arrastra hasta (x2, y2) y «x,y,draghold,ms,x2,y2» lo mismo sin soltar. «x,y,wheel,ms,pasos»
-// gira la rueda `pasos` muescas (positivo, hacia abajo).
+// gira la rueda `pasos` muescas (positivo, hacia abajo). «0,0,teclas,ms,texto» escribe (`sendKeys`).
 static void scheduleDebugClicks(QQuickWindow *window)
 {
     const QByteArray spec = qgetenv("MUSICPLAYER_DEBUG_CLICK");
@@ -102,6 +133,11 @@ static void scheduleDebugClicks(QQuickWindow *window)
         return;
     for (const QByteArray &click : spec.split(';')) {
         const QList<QByteArray> parts = click.split(',');
+        if (parts.size() == 5 && parts[2] == "teclas") {
+            const QString text = QString::fromUtf8(parts[4]);
+            QTimer::singleShot(parts[3].toInt(), window, [window, text]() { sendKeys(window, text); });
+            continue;
+        }
         if (parts.size() == 5 && parts[2] == "wheel") {
             const QPointF at(parts[0].toDouble(), parts[1].toDouble());
             const int steps = parts[4].toInt();
@@ -126,12 +162,76 @@ static void scheduleDebugClicks(QQuickWindow *window)
             continue;
         const QPointF at(parts[0].toDouble(), parts[1].toDouble());
         const Qt::MouseButton button = parts[2] == "right" ? Qt::RightButton : Qt::LeftButton;
-        QTimer::singleShot(parts[3].toInt(), window, [window, at, button]() {
+        const Qt::KeyboardModifiers mods = parts[2] == "ctrl" ? Qt::ControlModifier : parts[2] == "shift" ? Qt::ShiftModifier : Qt::NoModifier;
+        QTimer::singleShot(parts[3].toInt(), window, [window, at, button, mods]() {
             sendMouse(window, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton);
-            sendMouse(window, QEvent::MouseButtonPress, at, button, button);
-            sendMouse(window, QEvent::MouseButtonRelease, at, button, Qt::NoButton);
+            sendMouse(window, QEvent::MouseButtonPress, at, button, button, mods);
+            sendMouse(window, QEvent::MouseButtonRelease, at, button, Qt::NoButton, mods);
         });
     }
+}
+
+// Cerrar la ventana con música la oculta (la app sigue en la bandeja), pero salir de verdad (⌘Q, el
+// menú «Salir», SIGTERM, apagar el equipo) también pasa por cerrar las ventanas: Qt las cierra antes
+// de salir y, si una se niega, no sale. Aquí se avisa a cada ventana antes de que la cierre.
+namespace {
+
+class QuitWatcher : public QObject
+{
+public:
+    using QObject::QObject;
+
+    bool eventFilter(QObject *target, QEvent *event) override
+    {
+        if (event->type() == QEvent::Quit && target == qApp) {
+            for (QWindow *window : QGuiApplication::topLevelWindows())
+                window->setProperty("saliendo", true);
+        }
+        return false;
+    }
+};
+
+} // namespace
+
+// Una sola app abierta: si ya hay otra con esta clave, se le pide que enseñe su ventana y devuelve
+// `false`. La clave lleva el programa y la carpeta de usuario: la app instalada y la compilada a mano, o
+// una prueba con otro HOME, no se estorban.
+extern "C" bool musicplayer_single_instance()
+{
+    const QByteArray key = QCoreApplication::applicationFilePath().toUtf8() + '\n' + QDir::homePath().toUtf8();
+    const QString name = QStringLiteral("musicplayer-")
+        + QString::fromLatin1(QCryptographicHash::hash(key, QCryptographicHash::Sha256).toHex().left(16));
+
+    QLocalSocket other;
+    other.connectToServer(name);
+    if (other.waitForConnected(300)) {
+        other.write("abre\n");
+        other.waitForBytesWritten(300);
+        other.disconnectFromServer();
+        return false;
+    }
+
+    // Un cierre a la fuerza deja el socket en disco.
+    QLocalServer::removeServer(name);
+    auto *server = new QLocalServer(qApp);
+    server->setSocketOptions(QLocalServer::UserAccessOption);
+    QObject::connect(server, &QLocalServer::newConnection, server, [server]() {
+        while (QLocalSocket *socket = server->nextPendingConnection())
+            socket->deleteLater();
+        for (QWindow *window : QGuiApplication::topLevelWindows()) {
+            // `despierta` es de la ventana principal (`Main.qml`).
+            if (window->metaObject()->indexOfMethod("despierta()") >= 0)
+                QMetaObject::invokeMethod(window, "despierta");
+        }
+    });
+    if (!server->listen(name))
+        qWarning("instancia única: %s", qPrintable(server->errorString()));
+    return true;
+}
+
+extern "C" void musicplayer_watch_quit()
+{
+    qApp->installEventFilter(new QuitWatcher(qApp));
 }
 
 // Manejador nativo de la ventana principal (el HWND en Windows), que piden los controles

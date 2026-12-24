@@ -5,6 +5,44 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · el relevo a Premium, cinco veces más corto
+
+- **Fallo:** con la Premium ya lista, el relevo tardaba 2,0 s más en ponerla: abría entonces el segundo mpv, iba
+  0,9 s por delante y esperaba cinco medidas (una cada 0,1 s).
+- **Ahora:** ~0,42 s en cinco canciones, con 0 a −7 ms de desfase. Canción pulsada en un álbum recién abierto:
+  Premium desde el principio, a los 261 ms. Pausar antes o durante el relevo sigue bien y no quedan mpv vivos.
+- **No verificado:** de oído.
+
+## 2026-12-24 · relevo a Premium (ADR-39), fundido y rechazos
+
+- **Relevo:** cinco canciones con la cuenta del propietario (con su permiso, copia borrada al acabar):
+  suenan a los 223–254 ms del clic y pasan a Premium (226–266 kbps) con −1 a −5 ms de desfase. Antes, 3,4 s
+  la primera. Con pausa antes de que llegue, sigue en Premium por donde iba.
+- **App empaquetada** (sin Homebrew en el `PATH`): tres canciones Premium, 202–670 ms y relevo con −8 a −10 ms.
+- **Rechazos:** estropeando la primera URL a propósito, otra suena a los 476–564 ms. Antes, ~2 s o más.
+- **Fundido:** 3 s entre dos tonos, leyendo los volúmenes por el socket de cada mpv: se cruzan sin bache y el
+  primer motor se cierra.
+- **No verificado:** de oído; saltar dentro de la canción justo durante el relevo; Windows y Linux.
+
+## 2026-12-24 · Cápsula sin movimiento (ADR-37)
+
+- **Cómo:** capturas en reposo, con el ratón encima, con temporizador, cola, «Sonando», Líquida, skin
+  Papel y ventana de 1120 × 720 (`--ventana`): la pausa, siempre en el centro. Un clic simulado desde
+  fuera pausa; otro entre dos mandos no abre «Sonando».
+- **No verificado:** con el ratón de verdad, que es como apareció el problema.
+
+## 2026-12-24 · sesión recordada, empalme sin hueco, igualar el volumen, temporizador y silencio
+
+- **Cómo:** macOS (M4 Pro, release), `HOME` de pruebas y `MUSICPLAYER_SILENT=1`. `cargo test` (128/128).
+- **Empalme:** dos trozos de un mismo seno por la cola interna de mpv con `--ao=pcm`: 8,000 s exactos de
+  3 + 5, sin ceros en la costura y con la ganancia cambiando ahí mismo (−6,00 dB). En la app,
+  `MUSICPLAYER_DEBUG_AUDIO=a.flac,b.flac` y dos canciones reales desde 14 s antes del final: «empalme con
+  la siguiente, sin cargarla» y, leyendo `af` por el socket de mpv, −3,8 dB y luego −5,4 dB.
+- **Sesión:** cerrar y abrir deja canción, posición, cola de 50 y volumen; `reanudar: sonando` desde el
+  segundo 61 arranca en 331 ms. Reabrir en silencio lo conserva.
+- **Temporizador:** `--temporizador 0.15` pausa a los 9 s; `--temporizador cancion`, al acabar.
+- **No verificado:** el sonido real, Premium, Linux y Windows.
+
 ## 2026-12-23 · Cápsula «Vuelo»: Horizonte y Líquida (ADR-33)
 
 - **Cambio:** `Capsula`, `Horizonte`, `BotonPlay`, `VolumenElastico`, `BurbujaTiempo` y `MeGusta`; opción

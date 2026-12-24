@@ -34,6 +34,17 @@ y los deja en un **borrador** de publicación que el propietario revisa y public
    vez) y, debajo, los cambios desde la anterior. Editarlo si hace falta y pulsar **Publish
    release**.
 
+Al publicarlo, las apps instaladas lo ofrecen solas en menos de un día
+([ADR-38](../decisions/ADR-38-la-app-se-actualiza-sola.md)): **no cambies los nombres de los archivos** ni
+publiques un borrador que no hayas probado.
+
+## Comprobar lo empaquetado
+
+`scripts/comprobar-app.sh target/Reproductor-<v>-macos-arm64.dmg` (y `comprobar-app.ps1` en Windows) abre la
+app empaquetada sin los programas de tu equipo a su alcance y comprueba con `--probe salud` que tiene su
+yt-dlp, su deno, su mpv y certificados con los que leer de internet. El workflow lo pasa siempre y, si falla,
+no hay borrador. No prueba Premium: eso pide una cuenta (`--probe premium`).
+
 ## Qué lleva cada archivo
 
 | Archivo | Lo crea | Dentro |
@@ -43,7 +54,7 @@ y los deja en un **borrador** de publicación que el propietario revisa y public
 | `Reproductor-<v>-macos-arm64.dmg` | `scripts/crear-app-macos.sh --distribuible` | `Reproductor.app` con Qt y, en `Contents/Helpers`, mpv oficial, deno y Python con yt-dlp |
 
 mpv, yt-dlp, deno y Python son las últimas versiones publicadas el día que se compila: si YouTube
-cambia y yt-dlp deja de funcionar, basta con publicar una versión nueva.
+cambia y yt-dlp deja de funcionar, se actualiza desde Opciones o con una versión nueva.
 
 ## Errores habituales
 

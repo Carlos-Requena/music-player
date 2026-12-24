@@ -78,6 +78,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./scripts/crear-instalador-windows.ps1 -Portable
+      - name: Comprobar la app instalada
+        run: ./scripts/comprobar-app.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -101,6 +103,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: scripts/crear-app-macos.sh --distribuible
+      # Lo que se va a publicar tiene que funcionar: se abre la app del .dmg, sin Homebrew a su alcance.
+      - name: Comprobar la app empaquetada
+        run: scripts/comprobar-app.sh target/Reproductor-*-macos-arm64.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: macos

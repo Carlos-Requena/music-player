@@ -113,6 +113,9 @@ pub struct Guardada {
     pub bytes: u64,
     /// Cuándo se guardó (segundos desde 1970).
     pub fecha: u64,
+    /// Lo que se aparta de la sonoridad de referencia (dB), para normalizar también sin conexión.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sonoridad: Option<f64>,
 }
 
 #[derive(Default)]
@@ -200,6 +203,22 @@ pub fn archivo(video_id: &str) -> Option<String> {
     let nombre = con_estado(|e| e.donde.get(video_id).map(|&i| e.guardadas[i].archivo.clone()))??;
     let path = carpeta()?.join(nombre);
     path.is_file().then(|| path.to_string_lossy().into_owned())
+}
+
+/// Sonoridad guardada de `video_id` (ver `stream::loudness`).
+pub fn sonoridad(video_id: &str) -> Option<f64> {
+    con_estado(|e| e.donde.get(video_id).and_then(|&i| e.guardadas[i].sonoridad))?
+}
+
+/// Apunta la sonoridad de una canción guardada que aún no la tenía. Toca el disco: desde un hilo.
+pub fn apunta_sonoridad(video_id: &str, db: f64) {
+    con_estado(|e| {
+        let Some(&i) = e.donde.get(video_id) else { return };
+        if e.guardadas[i].sonoridad.is_none() {
+            e.guardadas[i].sonoridad = Some(db);
+            guarda_indice(e);
+        }
+    });
 }
 
 /// Letra guardada de `video_id` (el mismo JSON que publica el reproductor).
@@ -343,6 +362,7 @@ fn baja_cancion(pista: &Track, avance: &mut dyn FnMut(f64) -> bool) -> Result<Gu
         archivo: nombre,
         bytes,
         fecha: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()),
+        sonoridad: crate::stream::measure(id),
     })
 }
 

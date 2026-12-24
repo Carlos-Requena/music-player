@@ -59,7 +59,8 @@ Lo marcado **(decidir)** necesita una decisión del propietario antes de empezar
 
 Hitos separados para no bloquear la salida de `v1.0.0`. En `v1.1.0`: la interfaz «Vuelo»
 ([ADR-33](decisions/ADR-33-interfaz-vuelo.md)) y las descargas
-([ADR-34](decisions/ADR-34-descargas-en-el-equipo.md)). Quedan:
+([ADR-34](decisions/ADR-34-descargas-en-el-equipo.md)). En `v1.2.0`: el uso diario
+(ADR-35 a ADR-39 en [decisions/](decisions/README.md)). Quedan:
 
 - **Versión para la TV (webOS)**: extraer el núcleo sin Qt a un crate aparte, servidor HTTP local,
   app web y empaquetado `.ipk` ([EN-CURSO.md](EN-CURSO.md)).

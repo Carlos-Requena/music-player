@@ -13,6 +13,8 @@ Glass {
     property string pendingPlaylist: ""
 
     signal done()
+    // «Nueva playlist».
+    signal playlistRequested()
 
     implicitWidth: row.implicitWidth + 8
     implicitHeight: Theme.hit + 8
@@ -118,6 +120,20 @@ Glass {
                 sourceComponent: nameField
                 onLoaded: item.start()
             }
+        }
+
+        // Aparte de las categorías, que solo están en la app: esto crea una playlist en la cuenta.
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: 22
+            color: Theme.glassBorder
+        }
+        IconButton {
+            icon: Theme.iconSaveList
+            iconSize: 18
+            label: Theme.t("Nueva playlist")
+            onClicked: root.playlistRequested()
         }
     }
 

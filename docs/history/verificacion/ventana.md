@@ -5,6 +5,17 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · cerrar sin parar, bandeja, instancia única y enlaces
+
+- **Cómo:** `--play ID --cerrar 3000 --despierta 2000` (se oculta con `bandeja true`, vuelve y sigue
+  `sonando true`); `--cerrar` sin música y con `cerrar: salir` (la app sale sola); `kill` con la ventana
+  abierta y cerrada (sale, sin mpv vivo); dos veces la app sin argumentos (la segunda sale con 0).
+- **Enlaces:** `--enlace` con una canción (`youtu.be`), un álbum (`/browse/MPREb_…`) y una playlist
+  reales; copiar con el clic derecho y pegar con teclas simuladas, con `QT_QPA_PLATFORM=offscreen` para no
+  tocar el portapapeles del equipo.
+- **Medidas:** abierta 350–356 MB, igual que la 1.1.0 (351–354, tres pasadas alternas); cerrada, 197.
+- **No verificado:** el icono y su menú a la vista, el Dock, ⌘Q con teclado, Linux y Windows.
+
 ## 2026-12-23 · Vuelos, paleta y «Sonando» en su sitio (ADR-33)
 
 - **Cambio:** `Viaje`, `Paleta`, `Main.despega`/`avisa`, `NowPlayingView` con `enSitio` y `thumbVista`, y

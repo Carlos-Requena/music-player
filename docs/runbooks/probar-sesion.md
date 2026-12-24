@@ -28,6 +28,14 @@ La app debe avisar de que la sesión caducó, borrarla y seguir funcionando sin 
 
 4. Comprueba: el aviso de sesión caducada, que `cookies.txt` ya no está y que Inicio carga.
 
+## La biblioteca sin ninguna cuenta
+
+`MUSICPLAYER_DEBUG_API=http://127.0.0.1:<puerto>` manda las peticiones de YouTube Music a un servidor de
+pruebas (solo de este equipo: llevan la sesión). Con el `cookies.txt` falso de arriba y un servidor que
+conteste a `account/account_menu`, `browse`, `playlist/create`, `playlist/delete` y
+`browse/edit_playlist`, se prueban las playlists de principio a fin. Las formas que tiene que devolver son
+las que leen `zones`, `playlist_page` y `own_playlist` de `src/ytm.rs`.
+
 ## Lo demás
 
 - `cargo test` cubre la lectura de cookies (solo youtube.com), el bloqueo de Safari y el formato de

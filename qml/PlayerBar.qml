@@ -362,10 +362,22 @@ Item {
             onClicked: root.lyricsToggled()
         }
 
-        Icon {
+        IconButton {
+            id: luna
             anchors.verticalCenter: parent.verticalCenter
-            path: Theme.iconVolume
-            color: Theme.textMuted
+            icon: Theme.iconMoon
+            solid: Player.temporizador !== ""
+            foreground: Player.temporizador !== "" ? Theme.accent : Theme.text
+            label: Player.temporizadorResta > 0 ? Theme.tf("Temporizador · {0} min", Player.temporizadorResta) : Theme.t("Temporizador de apagado")
+            onClicked: luna.Window.window.openTimerMenu(luna)
+        }
+
+        IconButton {
+            anchors.verticalCenter: parent.verticalCenter
+            icon: Player.mudo ? Theme.iconMute : Theme.iconVolume
+            foreground: Player.mudo ? Theme.accent : Theme.textMuted
+            label: Player.mudo ? Theme.t("Devolver el sonido") : Theme.t("Silenciar")
+            onClicked: Player.alternarMudo()
         }
 
         Slider {

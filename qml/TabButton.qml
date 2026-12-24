@@ -25,7 +25,8 @@ Item {
 
     readonly property color ink: chosen ? (navigate ? Theme.ground : Theme.text) : Theme.textMuted
 
-    implicitWidth: content.implicitWidth + 26
+    // Lo que pide el texto entero, no lo que ocupa: este depende del ancho, y sería un círculo.
+    implicitWidth: (icon !== "" ? 18 : 0) + (icon !== "" && text !== "" ? content.spacing : 0) + rotulo.implicitWidth + 26
     implicitHeight: Theme.hit
     activeFocusOnTab: true
     scale: !Theme.reducedMotion && tap.pressed ? Theme.pressScale : 1
@@ -76,6 +77,8 @@ Item {
         }
 
         Text {
+            id: rotulo
+            visible: text !== ""
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, root.width - (root.icon !== "" ? 30 : 0) - (root.alignLeft ? 28 : 16))
             text: root.text

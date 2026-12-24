@@ -6,7 +6,10 @@
 //! (identificador de visitante) para no pedir la verificación anti-bot; se obtiene una vez
 //! con `/visitor_id` y se reutiliza.
 
-use std::sync::{LazyLock, Mutex};
+use std::{
+    collections::HashMap,
+    sync::{LazyLock, Mutex},
+};
 
 use serde_json::{json, Value};
 
@@ -50,6 +53,13 @@ fn visitor_data() -> Result<String, String> {
         *current = visitor.clone();
     }
     Ok(visitor)
+}
+
+/// Pide ya el visitor data: la primera canción se ahorra esa petición (~150 ms) y abrir la conexión.
+pub fn warm_up() {
+    if let Err(error) = visitor_data() {
+        eprintln!("{error}");
+    }
 }
 
 /// Olvida el visitor data (si YouTube empieza a pedir verificación, se pide otro).
@@ -104,6 +114,41 @@ fn best_audio(player: &Value) -> Option<String> {
     })
 }
 
+/// Lo que cada pista se aparta de la sonoridad de referencia (dB; positivo, más fuerte), según
+/// `/player`. Sirve para normalizar el volumen (`audio::normal_gain`).
+static LOUDNESS: LazyLock<Mutex<HashMap<String, f64>>> = LazyLock::new(Default::default);
+
+/// Sonoridad ya conocida de `video_id`.
+pub fn loudness(video_id: &str) -> Option<f64> {
+    LOUDNESS.lock().ok()?.get(video_id).copied()
+}
+
+/// Sonoridad en una respuesta de `/player`: la del formato que se elige o la de la pista entera.
+fn loudness_of(player: &Value) -> Option<f64> {
+    let config = &player["playerConfig"]["audioConfig"];
+    let formats = player["streamingData"]["adaptiveFormats"].as_array();
+    AUDIO_ITAGS
+        .iter()
+        .find_map(|itag| formats?.iter().find(|format| format["itag"].as_u64() == Some(*itag))?["loudnessDb"].as_f64())
+        .or_else(|| config["loudnessDb"].as_f64())
+        .or_else(|| Some(config["trackAbsoluteLoudnessLkfs"].as_f64()? - config["loudnessTargetLkfs"].as_f64()?))
+}
+
+fn note_loudness(video_id: &str, player: &Value) {
+    if let (Some(db), Ok(mut known)) = (loudness_of(player), LOUDNESS.lock()) {
+        known.insert(video_id.to_owned(), db);
+    }
+}
+
+/// Pide la sonoridad de `video_id` cuando su audio llega por otra vía (yt-dlp o una descarga).
+/// Bloquea ~0,3 s: desde un hilo de trabajo.
+pub fn measure(video_id: &str) -> Option<f64> {
+    if loudness(video_id).is_none() {
+        note_loudness(video_id, &request(video_id, &visitor_data().ok()?).ok()?);
+    }
+    loudness(video_id)
+}
+
 /// ¿YouTube se negó a dar la pista (no disponible sin sesión, restringida…)? Distinto de un
 /// fallo de red o de la verificación anti-bot, que sí merecen otro intento.
 pub fn refused(error: &str) -> bool {
@@ -117,6 +162,7 @@ pub fn resolve(video_id: &str) -> Result<String, String> {
         let player = request(video_id, &visitor)?;
         let status = player["playabilityStatus"]["status"].as_str().unwrap_or_default();
         if status == "OK" {
+            note_loudness(video_id, &player);
             return best_audio(&player).ok_or_else(|| "sin formatos de audio directos".to_owned());
         }
         let reason = player["playabilityStatus"]["reason"].as_str().unwrap_or(status).to_owned();
@@ -144,5 +190,15 @@ mod tests {
         ] } });
         // 251 está cifrado (sin `url`): se salta y gana AAC 128k.
         assert_eq!(best_audio(&player).as_deref(), Some("aac"));
+    }
+
+    #[test]
+    fn sonoridad_del_formato_o_de_la_pista() {
+        let formato = json!({ "streamingData": { "adaptiveFormats": [{ "itag": 251, "loudnessDb": 8.07 }] },
+            "playerConfig": { "audioConfig": { "loudnessDb": 1.0 } } });
+        assert_eq!(loudness_of(&formato), Some(8.07));
+        let pista = json!({ "playerConfig": { "audioConfig": { "trackAbsoluteLoudnessLkfs": -5.5, "loudnessTargetLkfs": -14 } } });
+        assert_eq!(loudness_of(&pista), Some(8.5));
+        assert_eq!(loudness_of(&json!({})), None);
     }
 }

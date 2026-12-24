@@ -49,9 +49,53 @@ pub const EQ_BANDS: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 
 /// Ganancia máxima de cada banda y del amplificador, en dB (hacia arriba y, las bandas, abajo).
 pub const EQ_LIMIT: f64 = 12.0;
 
-/// Cadena de filtros de audio de mpv (`af`) que piden el ecualizador y el amplificador; vacía
-/// si no hay ninguno. La pone `settings` y la aplica `Player` al arrancar mpv y al cambiarla.
-static EFFECTS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// Lo que piden el ecualizador (ganancia de cada banda) y el amplificador (dB). Lo pone `settings` y
+/// lo aplica `Player` al cargar cada pista y al cambiarlo.
+static EFFECTS: std::sync::Mutex<(Vec<f64>, f64)> = std::sync::Mutex::new((Vec::new(), 0.0));
+
+/// Normalizar el volumen (opción `normalizar`).
+static NORMALIZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// Lo más que se baja una pista fuerte y lo más que se sube una floja (dB). Subir mucho aplastaría
+/// los picos contra el limitador.
+const NORMALIZE_DOWN: f64 = 20.0;
+const NORMALIZE_UP: f64 = 6.0;
+
+pub fn set_normalize(on: bool) {
+    NORMALIZE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Segundos de fundido entre canciones (opción `fundido`); 0, ninguno.
+static CROSSFADE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub fn set_crossfade(value: &str) {
+    CROSSFADE.store(value.parse::<u8>().unwrap_or(0).min(15), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn crossfade() -> f64 {
+    f64::from(CROSSFADE.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Volumen de la que entra y de la que sale cuando va hecha la parte `done` (0–1) del fundido, sobre
+/// `volume`. Las dos suman siempre la misma potencia, así que no hay bache en medio; la raíz cúbica
+/// deshace la curva que mpv aplica a su volumen.
+pub fn crossfade_volumes(volume: f64, done: f64) -> (f64, f64) {
+    let angle = done.clamp(0.0, 1.0) * std::f64::consts::FRAC_PI_2;
+    (volume * angle.sin().cbrt(), volume * angle.cos().max(0.0).cbrt())
+}
+
+/// Volumen de cada motor al relevar una canción por ella misma en mejor calidad. Es la misma señal en
+/// los dos, así que lo constante es la suma de las amplitudes y no la de las potencias.
+pub fn relay_volumes(volume: f64, done: f64) -> (f64, f64) {
+    let done = done.clamp(0.0, 1.0);
+    (volume * done.cbrt(), volume * (1.0 - done).cbrt())
+}
+
+/// Ganancia (dB) que deja una pista a la sonoridad de referencia de YouTube, a partir de lo que se
+/// aparta de ella (`loudnessDb`: positivo, más fuerte). 0 si no se sabe o no se normaliza.
+pub fn normal_gain(loudness: Option<f64>) -> f64 {
+    let on = NORMALIZE.load(std::sync::atomic::Ordering::Relaxed);
+    loudness.filter(|db| on && db.is_finite()).map_or(0.0, |db| (-db).clamp(-NORMALIZE_DOWN, NORMALIZE_UP))
+}
 
 /// Medidor de nivel que va siempre al final de los filtros de audio, con su etiqueta: así la
 /// respiración del modo Zen lee el nivel (`af-metadata/nivel`) sin cambiar `af` en caliente,
@@ -79,9 +123,10 @@ pub fn level_from_db(db: f64) -> f64 {
 }
 
 /// Cadena de filtros para unas ganancias por banda (dB, en el orden de `EQ_BANDS`; las que
-/// falten cuentan como 0) y un amplificador (dB). Las bandas a 0 no se añaden; si algo sube el
-/// nivel, un limitador al final evita la distorsión por saturación.
-pub fn effects_chain(gains: &[f64], boost_db: f64) -> String {
+/// falten cuentan como 0), un amplificador (dB) y la ganancia de normalizar la pista (`normal_gain`).
+/// Las bandas a 0 no se añaden; si algo sube el nivel, un limitador al final evita la distorsión por
+/// saturación.
+pub fn effects_chain(gains: &[f64], boost_db: f64, normal_db: f64) -> String {
     let mut filters: Vec<String> = EQ_BANDS
         .iter()
         .zip(gains)
@@ -89,11 +134,11 @@ pub fn effects_chain(gains: &[f64], boost_db: f64) -> String {
         .filter(|(_, gain)| gain.abs() >= 0.05)
         .map(|(freq, gain)| format!("equalizer=f={freq}:t=o:w=1:g={gain:.1}"))
         .collect();
-    let boost = boost_db.clamp(0.0, EQ_LIMIT);
-    if boost >= 0.05 {
-        filters.push(format!("volume=volume={boost:.1}dB"));
+    let volume = boost_db.clamp(0.0, EQ_LIMIT) + normal_db;
+    if volume.abs() >= 0.05 {
+        filters.push(format!("volume=volume={volume:.1}dB"));
     }
-    if boost >= 0.05 || gains.iter().any(|gain| *gain >= 0.05) {
+    if volume >= 0.05 || gains.iter().any(|gain| *gain >= 0.05) {
         filters.push("alimiter=limit=0.97:level=disabled".to_owned());
     }
     if filters.is_empty() {
@@ -103,7 +148,7 @@ pub fn effects_chain(gains: &[f64], boost_db: f64) -> String {
     }
 }
 
-/// Guarda la cadena de efectos a partir de las opciones: `ecualizador` ("si" lo activa),
+/// Guarda los efectos a partir de las opciones: `ecualizador` ("si" lo activa),
 /// `ecualizadorBandas` (ganancias separadas por comas) y `amplificador` (dB).
 pub fn configure(eq_on: bool, bands: &str, boost: &str) {
     let gains: Vec<f64> = if eq_on {
@@ -111,15 +156,14 @@ pub fn configure(eq_on: bool, bands: &str, boost: &str) {
     } else {
         Vec::new()
     };
-    let chain = effects_chain(&gains, boost.trim().parse().unwrap_or(0.0));
     if let Ok(mut effects) = EFFECTS.lock() {
-        *effects = chain;
+        *effects = (gains, boost.trim().parse().unwrap_or(0.0));
     }
 }
 
-/// La cadena de efectos vigente (ver `configure`).
-pub fn effects() -> String {
-    EFFECTS.lock().map(|effects| effects.clone()).unwrap_or_default()
+/// La cadena de efectos vigente (ver `configure`) para una pista con la ganancia `normal_db`.
+pub fn effects(normal_db: f64) -> String {
+    EFFECTS.lock().map(|effects| effects_chain(&effects.0, effects.1, normal_db)).unwrap_or_default()
 }
 
 /// Rutas donde suelen vivir mpv y yt-dlp y que una app gráfica no hereda en su PATH.
@@ -224,8 +268,17 @@ fn release_quarantine(dirs: &[PathBuf]) {
 
 /// El PATH del sistema con `extra_paths` detrás y, delante, lo que trae la propia app: en
 /// Windows, la carpeta del ejecutable (el instalador deja allí mpv, yt-dlp, deno y ffmpeg); en la
-/// app de macOS para distribuir, sus `Contents/Helpers` (`bundled_helpers`).
+/// app de macOS para distribuir, sus `Contents/Helpers` (`bundled_helpers`). Lo primero de todo, el
+/// yt-dlp que actualiza la propia app, si vale más que el instalado (`ytdlp.rs`).
 pub fn search_path() -> String {
+    let base = base_path();
+    let Some(own) = crate::ytdlp::activa() else { return base };
+    let dirs = std::iter::once(own).chain(env::split_paths(&base));
+    env::join_paths(dirs).map(|path| path.to_string_lossy().into_owned()).unwrap_or(base)
+}
+
+/// `search_path` sin el yt-dlp de la app: donde está el instalado.
+pub fn base_path() -> String {
     let mut dirs: Vec<PathBuf> = env::var_os("PATH").map(|path| env::split_paths(&path).collect()).unwrap_or_default();
     let mut own: Vec<PathBuf> = Vec::new();
     if cfg!(windows) {
@@ -307,12 +360,21 @@ impl Mpv {
             .args(["--osc=no", "--load-stats-overlay=no", "--load-console=no", "--load-auto-profiles=no"])
             .args(["--load-select=no", "--load-positioning=no", "--load-commands=no", "--load-context-menu=no"])
             .args(["--demuxer-max-bytes=16MiB", "--demuxer-max-back-bytes=4MiB"])
+            // La siguiente de su cola interna (`append`) se abre antes de acabar la que suena: así
+            // empalman sin hueco.
+            .arg("--prefetch-playlist=yes")
             .arg("--ytdl-format=bestaudio/best")
+            // Si YouTube rechaza una URL directa, yt-dlp no la arregla y son dos segundos perdidos: la
+            // app pide otra (`Event::Failed`).
+            .arg("--script-opts-append=ytdl_hook-exclude=googlevideo.com/")
             .arg(format!("--input-ipc-server={}", socket_path.display()))
             .env("PATH", &path)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
+        if let Some(certificates) = system_certificates() {
+            command.arg(format!("--tls-ca-file={certificates}"));
+        }
         // Plan B cuando no hay URL resuelta: el gancho de yt-dlp de mpv, con las mismas
         // opciones que usa `resolver`.
         for option in crate::resolver::ytdlp_options(&path) {
@@ -353,16 +415,39 @@ impl Mpv {
         self.socket.write_all(line.as_bytes())
     }
 
-    /// Carga una URL: la de audio ya resuelta, tal cual la dejó `resolver` (con `lavf://` delante
-    /// si debe leerla ffmpeg), o la de la página (la resuelve el gancho de yt-dlp de mpv: lento).
     /// Indica si el proceso mpv sigue vivo.
     pub fn alive(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
     }
 
-    pub fn load(&mut self, url: &str) -> io::Result<()> {
-        self.command(json!(["loadfile", url, "replace"]))?;
+    /// Carga una URL y la hace sonar desde `start` segundos: la de audio ya resuelta, tal cual la
+    /// dejó `resolver` (con `lavf://` delante si debe leerla ffmpeg), o la de la página (la resuelve
+    /// el gancho de yt-dlp de mpv: lento). `chain`: los efectos de esta pista (`effects`).
+    pub fn load(&mut self, url: &str, start: f64, chain: &str) -> io::Result<()> {
+        self.command(loadfile(url, "replace", start, chain))?;
         self.set_pause(false)
+    }
+
+    /// Abre `url` en `start` y la deja en pausa; `Event::Started` dice cuándo está lista para sonar.
+    pub fn load_paused(&mut self, url: &str, start: f64, chain: &str) -> io::Result<()> {
+        self.set_pause(true)?;
+        self.command(loadfile(url, "replace", start, chain))
+    }
+
+    /// Deja `url` lista para sonar en cuanto acabe la que suena, sin hueco. Al empalmar, mpv avisa
+    /// con `Event::Ended` de la que acaba y `Event::Started` de esta.
+    pub fn append(&mut self, url: &str, chain: &str) -> io::Result<()> {
+        self.command(loadfile(url, "append", 0.0, chain))
+    }
+
+    /// Quita lo que `append` dejó esperando; la que suena sigue.
+    pub fn forget_next(&mut self) -> io::Result<()> {
+        self.command(json!(["playlist-clear"]))
+    }
+
+    /// Silencia o devuelve el sonido sin tocar el volumen.
+    pub fn set_mute(&mut self, on: bool) -> io::Result<()> {
+        self.command(json!(["set_property", "mute", on]))
     }
 
     pub fn set_pause(&mut self, paused: bool) -> io::Result<()> {
@@ -409,10 +494,32 @@ impl Drop for Mpv {
     }
 }
 
+/// Orden `loadfile` con las opciones de esta pista. Los filtros van por pista y no como opción
+/// global: así la ganancia de cada una cambia justo en el empalme. Con nombres y no por posición,
+/// que cambió de una versión de mpv a otra.
+fn loadfile(url: &str, flags: &str, start: f64, chain: &str) -> Value {
+    let mut options = json!({ "af": with_meter(chain) });
+    if start > 0.0 {
+        options["start"] = json!(format!("{start:.2}"));
+    }
+    json!({ "name": "loadfile", "url": url, "flags": flags, "options": options })
+}
+
+/// Certificados con los que mpv comprueba las conexiones. El mpv oficial que lleva la app de macOS no
+/// trae ninguno y su ffmpeg los exige: sin esto no abre nada con `lavf://`, que es todo lo de yt-dlp
+/// (Premium). El de Homebrew y los de Linux y Windows ya encuentran los suyos.
+fn system_certificates() -> Option<&'static str> {
+    const MACOS: &str = "/etc/ssl/cert.pem";
+    (cfg!(target_os = "macos") && Path::new(MACOS).is_file()).then_some(MACOS)
+}
+
 /// Dónde escucha mpv. Los sockets Unix admiten rutas de ~104 bytes: con una carpeta temporal
 /// larga se usa /tmp. En Windows es una tubería con nombre, que no deja nada en disco.
 fn socket_path() -> PathBuf {
-    let name = format!("musicplayer-mpv-{}", std::process::id());
+    // Uno por motor: en un fundido hay dos a la vez.
+    static NUMBER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let number = NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let name = format!("musicplayer-mpv-{}-{number}", std::process::id());
     if cfg!(windows) {
         return PathBuf::from(format!(r"\\.\pipe\{name}"));
     }
@@ -566,25 +673,25 @@ fn read_events(socket: Ipc, on_event: impl Fn(Event)) {
 
 #[cfg(test)]
 mod tests {
-    use super::{effects_chain, level_from_db, with_meter, Message};
+    use super::{effects_chain, level_from_db, loadfile, normal_gain, with_meter, Message};
 
     #[test]
     fn sin_efectos_no_hay_filtros() {
-        assert_eq!(effects_chain(&[], 0.0), "");
-        assert_eq!(effects_chain(&[0.0; 10], 0.0), "");
+        assert_eq!(effects_chain(&[], 0.0, 0.0), "");
+        assert_eq!(effects_chain(&[0.0; 10], 0.0, 0.0), "");
     }
 
     #[test]
     fn bandas_y_amplificador() {
         assert_eq!(
-            effects_chain(&[6.0, 0.0, -3.0], 4.0),
+            effects_chain(&[6.0, 0.0, -3.0], 4.0, 0.0),
             "lavfi=[equalizer=f=31:t=o:w=1:g=6.0,equalizer=f=125:t=o:w=1:g=-3.0,volume=volume=4.0dB,alimiter=limit=0.97:level=disabled]"
         );
     }
 
     #[test]
     fn solo_recortes_sin_limitador_y_limites() {
-        assert_eq!(effects_chain(&[-4.0], 0.0), "lavfi=[equalizer=f=31:t=o:w=1:g=-4.0]");
+        assert_eq!(effects_chain(&[-4.0], 0.0, 0.0), "lavfi=[equalizer=f=31:t=o:w=1:g=-4.0]");
         // El medidor de nivel va siempre, detrás de los efectos o solo.
         assert_eq!(level_from_db(-36.0), 0.0);
         assert_eq!(level_from_db(f64::NEG_INFINITY), 0.0);
@@ -592,8 +699,53 @@ mod tests {
         assert_eq!(level_from_db(0.0), 1.0);
         assert!(with_meter("").starts_with("@nivel:lavfi=[astats"));
         assert!(with_meter("lavfi=[x]").starts_with("lavfi=[x],@nivel:"));
-        assert!(effects_chain(&[40.0], 99.0).contains("g=12.0"));
-        assert!(effects_chain(&[40.0], 99.0).contains("volume=12.0dB"));
+        assert!(effects_chain(&[40.0], 99.0, 0.0).contains("g=12.0"));
+        assert!(effects_chain(&[40.0], 99.0, 0.0).contains("volume=12.0dB"));
+    }
+
+    #[test]
+    fn normaliza_bajando_lo_fuerte_y_subiendo_poco_lo_flojo() {
+        // `normal_gain` no toca nada sin dato; el resto depende de la opción, activada por defecto.
+        assert_eq!(normal_gain(None), 0.0);
+        assert_eq!(normal_gain(Some(f64::NAN)), 0.0);
+        assert_eq!(normal_gain(Some(8.07)), -8.07);
+        assert_eq!(normal_gain(Some(-3.0)), 3.0);
+        assert_eq!(normal_gain(Some(-15.0)), 6.0);
+        // Solo bajar no necesita limitador; subir, sí. Se suma al amplificador en un solo filtro.
+        assert_eq!(effects_chain(&[], 0.0, -8.07), "lavfi=[volume=volume=-8.1dB]");
+        assert_eq!(effects_chain(&[], 0.0, 3.0), "lavfi=[volume=volume=3.0dB,alimiter=limit=0.97:level=disabled]");
+        assert_eq!(effects_chain(&[], 4.0, -4.0), "");
+    }
+
+    #[test]
+    fn el_fundido_mantiene_la_potencia() {
+        assert_eq!(super::crossfade_volumes(80.0, 0.0), (0.0, 80.0));
+        let (entra, sale) = super::crossfade_volumes(80.0, 1.0);
+        assert!((entra - 80.0).abs() < 1e-9 && sale < 0.01);
+        // mpv eleva el volumen al cubo: la suma de los cuadrados de esa amplitud es constante.
+        for done in [0.1, 0.5, 0.8] {
+            let (entra, sale) = super::crossfade_volumes(1.0, done);
+            assert!((entra.powi(3).powi(2) + sale.powi(3).powi(2) - 1.0).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn el_relevo_mantiene_la_amplitud() {
+        assert_eq!(super::relay_volumes(80.0, 0.0), (0.0, 80.0));
+        assert_eq!(super::relay_volumes(80.0, 1.0), (80.0, 0.0));
+        for done in [0.1, 0.5, 0.8] {
+            let (entra, sale) = super::relay_volumes(1.0, done);
+            assert!((entra.powi(3) + sale.powi(3) - 1.0).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn cada_pista_lleva_sus_filtros_y_su_inicio() {
+        let desde = loadfile("u", "replace", 61.5, "lavfi=[x]");
+        assert_eq!((desde["name"].as_str(), desde["flags"].as_str()), (Some("loadfile"), Some("replace")));
+        assert_eq!(desde["options"]["start"], "61.50");
+        assert!(desde["options"]["af"].as_str().unwrap().starts_with("lavfi=[x],@nivel:"));
+        assert!(loadfile("u", "append", 0.0, "")["options"].get("start").is_none());
     }
 
     #[test]
