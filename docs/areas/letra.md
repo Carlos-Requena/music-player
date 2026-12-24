@@ -4,7 +4,7 @@ titulo: Letra sincronizada
 resumen: Letra de LRCLIB, NetEase y Kugou, a elegir, palabra a palabra con los tiempos reales de cada sílaba, al estilo Better Lyrics, con tres calidades y retraso ajustable por canción.
 archivos: [src/lyrics.rs, qml/LyricsView.qml, qml/LyricsTiming.qml]
 opciones: [letraOrigen, letraTraduccion, letraSinTiempos, letraCalidad, letraTamano, letraFuente, letraPeso, letraAlineacion, letraAnimada, retraso:*, origen:*]
-adr: [ADR-13, ADR-18, ADR-26, ADR-29, ADR-31, ADR-33]
+adr: [ADR-13, ADR-18, ADR-26, ADR-29, ADR-31, ADR-33, ADR-41]
 ---
 
 # Letra sincronizada
@@ -45,6 +45,8 @@ retraso, bajo la propia letra.
   Centrada, la línea que suena va también en el centro vertical (`anchorRatio` 0,5; a la
   izquierda, al 37 % como Better Lyrics), y la letra nunca deja hueco arriba: al empezar llena la
   zona desde arriba y la línea que suena baja hasta el centro.
+- **Recta y sin cortes** (petición del propietario): la letra no se inclina nunca, y cada línea se funde entera
+  antes de llegar a un borde (`asomo`), así que ninguna sale cortada; tras la última no hay adornos.
 - **Retraso por canción** (`retraso:<videoId>`): «−» la adelanta y «+» la atrasa medio segundo;
   pulsar el texto la vuelve a poner en hora. Positivo: la letra va más tarde. Es un **pie
   discreto** centrado bajo la letra (`LyricsTiming`, diseño B elegido por el propietario entre
@@ -93,6 +95,8 @@ retraso, bajo la propia letra.
   el artista limpio y la duración) para pedirla (`defer_lyrics`); si la cola falla, la pide con
   los datos de la tarjeta. `Catalog.lyricsChosen` solo cambia si cambia la fuente: cada fuente
   que llega o cada opción que se toca no reconstruyen la letra.
+- **El fundido de los bordes es por línea**, no una máscara: una capa volvería a copiarse en cada paso del
+  barrido y dejaría el texto menos nítido.
 - **Texto sin `Text.CurveRendering`** en «Calidad»: costaba ~95 MB más.
 - **Ninguna palabra se sale de su línea:** una más ancha que la línea (en un recuadro estrecho,
   como «supercalifragilisticexpialidocious») se encoge hasta caber; las demás conservan su tamaño.
@@ -147,6 +151,7 @@ Pro con pantalla ProMotion, ventana 1440×900 en Retina, release, audio local
 | Tiempos de cada palabra | [`timing`](../../qml/LyricsView.qml) |
 | Pausa larga de la intro | [`INTRO_GAP`](../../src/lyrics.rs) |
 | Línea bajo el clic | [`lineUnder`](../../qml/LyricsView.qml) |
+| Fundido junto a los bordes | [`asomo`](../../qml/LyricsView.qml) |
 | Reloj del barrido | [`advance`](../../qml/LyricsView.qml) |
 | Brillo de la línea activa | [`glow`](../../qml/LyricsView.qml), [`glowSource`](../../qml/LyricsView.qml) |
 | Elegir la fuente sin rehacer la letra | [`chooseLyrics`](../../qml/Catalog.qml) |
@@ -164,7 +169,7 @@ Pro con pantalla ProMotion, ventana 1440×900 en Retina, release, audio local
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-04, romaji y traducción de NetEase y Kugou en `src/lyrics.rs` y `qml/LyricsView.qml` (restringidos a español, [ADR-31](../decisions/ADR-31-internacionalizacion-unificada.md)); pruebas unitarias de ambos formatos, sonda `--probe lyrics "紅蓮華" "LiSA" 236` en vivo y captura de Opciones › Letra revisada ([historial](../history/verificacion/letra.md)).
+- **Última verificación:** 2026-12-24, letra recta y fundida en los bordes, en «Sonando» y en el panel; el 2026-12-04, romaji y traducción de NetEase y Kugou en `src/lyrics.rs` y `qml/LyricsView.qml` (restringidos a español, [ADR-31](../decisions/ADR-31-internacionalizacion-unificada.md)); pruebas unitarias de ambos formatos, sonda `--probe lyrics "紅蓮華" "LiSA" 236` en vivo y captura de Opciones › Letra revisada ([historial](../history/verificacion/letra.md)).
 - **Pruebas:** `mod tests` de `src/lyrics.rs` (pausas e intro, LRC con palabras, KRC y YRC,
   romaji y traducción de NetEase y Kugou, créditos, limpieza del título, elección por duración,
   orden de las fuentes).

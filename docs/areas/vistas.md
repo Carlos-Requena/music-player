@@ -159,7 +159,10 @@ skin.
   no sobre espacio vacío debajo ni las fotos de la mesa pisen el título.
 - **Bajo el ratón** (`senalada`): la foto se levanta con su nombre dentro y las vecinas se apartan
   (`empujon`), solo con la mesa parada (`quieta`): al pasar de una a otra, las fotos cruzan bajo el
-  ratón. El disco (`Vinilo`) asoma tras la elegida cuando la mesa se para.
+  ratón.
+- **El disco (`Vinilo`) es de su carta**: va dentro de ella, detrás de la carátula, y se mueve, gira y crece
+  con ella. Asoma cuando la mesa se para (`asoma`) y está guardado en cuanto la carta baja (`fuera`), así que
+  nunca se queda solo en el centro.
 - La regleta de colores (`regleta`) se pinta en un único `Canvas`. Los tintes ya medidos vienen de
   Rust (`AppSettings.tintes`, [personalizacion](personalizacion.md)): duran toda la sesión y se
   guardan en `<caché>/musicplayer/tintes.json`, así que al entrar en la sección o al reabrir la app
@@ -213,6 +216,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 | Brillo e inclinación de la carátula bajo el ratón en el Muro | [`lit`](../../qml/CartaViva.qml), [`giro`](../../qml/CartaViva.qml) |
 | Fila de la protagonista | [`heroCount`](../../qml/MuroView.qml) |
 | Mosaico de Explorar | [`sitios`](../../qml/CategoriasView.qml) |
+| Lo que asoma el disco | [`fuera`](../../qml/MesaView.qml) |
 | Foto señalada en la Mesa y lo que aparta | [`senalada`](../../qml/MesaView.qml), [`empujon`](../../qml/MesaView.qml) |
 | Opción y color del brillo | [`hoverGlow`](../../qml/Theme.qml), [`glow`](../../qml/Theme.qml) |
 | Tarjetas de Explorar y cuál brilla | [`cards`](../../qml/CategoriasView.qml), [`lit`](../../qml/CategoriasView.qml), [`glow`](../../qml/CategoriasView.qml) |
@@ -232,7 +236,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-23, Muro con protagonista y nombre dentro, Explorar en mosaico y Mesa de luz viva (inclinación, disco, botones y lupa en la regleta); capturas con el ratón simulado ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-24, el disco de la Mesa viaja con su carátula (capturas a mitad del clic en una vecina). El 2026-12-23, Muro con protagonista y nombre dentro, Explorar en mosaico y Mesa de luz viva (inclinación, disco, botones y lupa en la regleta); capturas con el ratón simulado ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de

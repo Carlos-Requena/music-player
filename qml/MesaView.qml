@@ -427,22 +427,6 @@ FocusScope {
             matrix: Theme.plane(table.width, table.height, -Camara.y * 11 * Theme.bend, Camara.x * 17 * Theme.bend, 0, 1500)
         }
 
-        // El disco de la elegida, entre ella y las demás.
-        Vinilo {
-            readonly property var item: root.currentItem
-            readonly property bool toca: root.items.length > 0 && item && item.kind !== "artist"
-            property real sale: toca && root.asoma && !drag.active ? (root.encima === root.index ? 0.25 : 0.19) : 0
-            Behavior on sale { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.002 } }
-            z: 2999
-            visible: sale > 0.01
-            width: root.chosenSide * 0.95
-            height: width
-            x: root.centerX - width / 2 + root.chosenSide * sale
-            y: root.centerY - height / 2
-            tint: currentTint.tint
-            gira: root.encima === root.index
-        }
-
         Repeater {
             model: root.ring
 
@@ -524,6 +508,25 @@ FocusScope {
                 Behavior on mx { SmoothedAnimation { velocity: -1; duration: 240 } }
                 Behavior on my { SmoothedAnimation { velocity: -1; duration: 240 } }
                 readonly property real giro: 8 + 14 * Theme.bend
+
+                // El disco va dentro de la carta, detrás de su carátula: se mueve, gira y crece con ella.
+                // Asoma cuando la mesa se para; en cuanto la carta baja (`c`) ya está guardado.
+                readonly property bool asoma: elegida && root.asoma && !drag.active && modelData.kind !== "artist"
+                                              && cuerpo.opacity === 1
+                property real sale: asoma ? (senalada ? 0.25 : 0.19) : 0
+                Behavior on sale { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.002 } }
+                readonly property real fuera: Math.max(0, sale) * root.smooth(Math.max(0, Math.min(1, (c - 0.72) / 0.28)))
+                Loader {
+                    active: card.fuera > 0.004 && cuerpo.opacity > 0
+                    sourceComponent: Vinilo {
+                        x: root.side * (0.025 + card.fuera)
+                        y: root.side * 0.025
+                        width: root.side * 0.95
+                        height: width
+                        tint: card.elegida ? currentTint.tint : root.tintOf(card.modelData)
+                        gira: card.senalada && card.elegida
+                    }
+                }
 
                 Item {
                     id: cuerpo

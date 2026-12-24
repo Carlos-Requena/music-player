@@ -5,6 +5,14 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-24 · el disco de la Mesa viaja con su carátula
+
+- **Fallo:** al pulsar otra carátula (o arrastrar), la elegida se iba y el disco se quedaba en el centro: era
+  una pieza de la mesa, no de la carta, y se guardaba con su propio muelle.
+- **Cómo:** `MUSICPLAYER_DEBUG_CLICK="1070,420,left,6000"` en Álbumes con `--delay` entre 6040 y 6300, antes y
+  después: capturas a mitad del movimiento.
+- **Sin verificar:** Playlists con sesión (misma vista); abrir y cerrar un álbum mirando el disco.
+
 ## 2026-12-23 · Muro, Explorar y Mesa de luz de «Vuelo» (ADR-33)
 
 - **Cambio:** `MuroView` con `CartaViva`, `heroCount` y bordes que se hunden; `CategoriasView` en mosaico

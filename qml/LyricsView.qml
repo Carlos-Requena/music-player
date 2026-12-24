@@ -225,6 +225,21 @@ Item {
     // Deja sitio abajo para el ajuste de retraso.
     readonly property real timingHeight: showTiming && lines.length ? Theme.hit + 8 : 0
 
+    // Lo que se ve de una línea según lo cerca que esté de un borde: se funde entera antes de llegar
+    // a él, así que ninguna sale cortada. (Por línea y no con una máscara: el texto sigue nítido y no
+    // hay otra capa que copiar en cada paso del barrido.) Arriba solo si la letra ya ha subido: al
+    // empezar la canción, la primera línea va pegada al borde.
+    readonly property real difuminado: Math.min(84, viewport.height * 0.18)
+    function asomo(y, alto, activa) {
+        if (activa)
+            return 1
+        const arriba = Math.min(difuminado, -column.y)
+        const a = arriba < 1 ? 1 : Math.max(0, Math.min(1, (column.y + y) / arriba))
+        const b = Math.max(0, Math.min(1, (viewport.height - column.y - y - alto) / difuminado))
+        const t = Math.min(a, b)
+        return t * t * (3 - 2 * t)
+    }
+
     // Coloca la línea de `scrollLine` a su altura. Con `animated`, cada línea recorre la
     // distancia con su propia duración (ver `slideFrom`).
     function place(animated) {
@@ -385,8 +400,9 @@ Item {
                     // lejanas solo dejan de pintarse (opacidad 0 no se dibuja).
                     visible: !gap || gapShown
 
-                    opacity: !near ? 0 : active ? 1 : 0.3
-                    Behavior on opacity { enabled: !Theme.reducedMotion; NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
+                    property real viveza: active ? 1 : 0.3
+                    Behavior on viveza { enabled: !Theme.reducedMotion; NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
+                    opacity: near ? viveza * root.asomo(y + slide.y, height - root.fontSize * 0.6, active) : 0
 
                     transform: Translate { id: slide }
 
@@ -643,38 +659,6 @@ Item {
                             ? 1 + 0.075 * (1 - Math.cos(2 * Math.PI * Math.max(0, root.clock - line.start) / 2.5))
                             : 1
                     }
-                }
-            }
-
-            // Fin de la letra (zona «panel»): tras la última línea, la llama pequeña con un hilo
-            // prismático, centrada como el pie de retraso. Solo existe al llegar al final.
-            Item {
-                readonly property bool reached: root.lines.length > 2 && root.scrollLine >= root.lines.length - 2
-                width: parent.width
-                height: reached ? 96 : 0
-
-                Rectangle {
-                    visible: parent.reached && Theme.prismOn
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 18
-                    width: 72
-                    height: 1
-                    gradient: Theme.prismGradient
-                }
-
-                Decorado {
-                    x: 0
-                    y: 26
-                    width: parent.width
-                    height: 60
-                    zona: "panel"
-                    recorte: "llama"
-                    align: Qt.AlignHCenter
-                    valign: Qt.AlignTop
-                    maxHeight: 56
-                    base: 0.8
-                    edge: 0.08
-                    wanted: parent.reached && root.visible
                 }
             }
         }
