@@ -1,7 +1,8 @@
-## Reproductor de música v1.3.1
+## Reproductor de música v1.3.2
 
-### Arreglado en la 1.3.1
+### Arreglado desde la 1.3.0
 
+- **Lo importado de Google Takeout, con su carátula:** la app busca sola la carátula, el álbum y la duración de cada canción, así que las horas de tu historia también son más exactas.
 - **Sin escuchas repetidas en Historia:** si usas la app en dos equipos con una carpeta compartida, algunas canciones se contaban dos veces. La primera vez que abras esta versión, tu historia se corrige sola.
 - **Google Takeout en japonés:** se puede importar tal cual, con los títulos limpios.
 
