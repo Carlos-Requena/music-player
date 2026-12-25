@@ -136,7 +136,11 @@ a pantalla completa.
    `getRecentTracks`) y el propio formato (exportación JSON o diarios). `limpiar_titulo` quita el
    texto de la actividad de Takeout, que va en el idioma de la cuenta: delante en español e inglés,
    detrás en japonés (« を視聴しました»). Takeout puede traer solo la última escucha de cada canción
-   por día UTC, así que no decide qué sobra: solo añade y precisa.
+   por día UTC, así que no decide qué sobra: solo añade y precisa. Tampoco trae carátula, álbum ni
+   duración: `completar_fichas` (al importar y en la primera sincronización) los pide a YouTube
+   Music con `ytm::track_details`, sin la cuenta, en lotes de 100 cada 2 s, y los guarda en el
+   diario como `Registro::Pista`, así que llegan a los demás equipos sin volver a pedirlos. Una
+   canción que ya no está disponible se queda con la miniatura de su vídeo.
 5. **Last.fm y ListenBrainz (F4, F5).** Lectura incremental con cursor en `sync_estado`
    (`lastfm:ultimo_uts`, `listenbrainz:ultimo_ts`); se indexan antes que YouTube Music para que
    sus horas exactas anclen los intervalos. «Year in music» de ListenBrainz, una vez por semana.
@@ -470,7 +474,7 @@ puede abrir: {`error`, `activa`, `incognito`}.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-25, un Takeout real exportado en japonés y las escuchas `Y` repetidas entre equipos, con copias de los diarios reales de Mac y Windows; el 2026-12-24, Hoy, fichas, carrera, sellos, mezclas, comparar y la Travesía, con `--demo-historia` y con una historia de prueba con canciones reales; el 2026-12-23, río en perspectiva con carátulas en las crestas, abanico del día y estela, sin destello; `obras` en `lineaJson`; capturas con `--demo-historia` y medidas ([historial](../history/verificacion/historia.md)).
+- **Última verificación:** 2026-12-25, carátulas, álbum y duración de lo importado, con una copia de la historia real; el mismo día, un Takeout real exportado en japonés y las escuchas `Y` repetidas entre equipos, con copias de los diarios reales de Mac y Windows; el 2026-12-24, Hoy, fichas, carrera, sellos, mezclas, comparar y la Travesía, con `--demo-historia` y con una historia de prueba con canciones reales; el 2026-12-23, río en perspectiva con carátulas en las crestas, abanico del día y estela, sin destello; `obras` en `lineaJson`; capturas con `--demo-historia` y medidas ([historial](../history/verificacion/historia.md)).
 - **Pruebas:** `mod tests` de `src/historia.rs`, `analitica/memoria.rs`, `almacen.rs` (incluye sincronización Mac/Windows,
   fusión con `Y` de ambos equipos, notas y borrados, línea incompleta sin `\n`, carpeta offline y
   `reconstruir()`), `analitica.rs`, `demo.rs`, `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`,

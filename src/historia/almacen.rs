@@ -43,6 +43,20 @@ pub enum Registro {
     Borrar { uids: Vec<String> },
     /// Nota personal de un mes o un día (`clave`: `AAAA-MM` o `AAAA-MM-DD`).
     Nota { clave: String, texto: String, ts: i64 },
+    /// Lo que le falta a una canción importada (Takeout no trae carátula, álbum ni duración).
+    Pista(Ficha),
+}
+
+/// Carátula, álbum y duración de una canción.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Ficha {
+    pub video_id: String,
+    #[serde(default)]
+    pub album: String,
+    #[serde(default)]
+    pub thumb: String,
+    #[serde(default)]
+    pub duracion: f64,
 }
 
 /// Este equipo: identificador para su diario y tipo (`mac`, `linux`, `windows`).
@@ -479,6 +493,7 @@ impl Almacen {
                         }
                     }
                     Registro::Borrar { uids } => self.aplicar_borrado(&uids).map(|n| borradas_archivo += n),
+                    Registro::Pista(ficha) => self.aplicar_ficha(&ficha),
                     Registro::Nota { clave, texto, ts } => self.aplicar_nota(&clave, &texto, ts).map(|cambio| {
                         if cambio {
                             notas_archivo += 1;
@@ -644,12 +659,126 @@ impl Almacen {
         Ok(out)
     }
 
+    /// Apunta la pista de una escucha con `videoId` (o completa lo que le faltaba).
+    fn anotar_pista(&self, escucha: &Escucha, obra: i64) -> Result<()> {
+        self.conn
+            .prepare_cached(
+                "INSERT INTO pistas (video_id, obra_id, titulo, artista, album, thumb, duracion) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(video_id) DO UPDATE SET \
+                 obra_id = COALESCE(obra_id, excluded.obra_id), titulo = COALESCE(titulo, excluded.titulo), \
+                 artista = COALESCE(artista, excluded.artista), \
+                 album = CASE WHEN album = '' THEN excluded.album ELSE album END, \
+                 thumb = CASE WHEN thumb = '' THEN excluded.thumb ELSE thumb END, \
+                 duracion = CASE WHEN duracion <= 0 THEN excluded.duracion ELSE duracion END",
+            )
+            .and_then(|mut c| {
+                c.execute(params![
+                    escucha.video_id, obra, escucha.titulo, escucha.artista, escucha.album, escucha.thumb, escucha.duracion
+                ])
+            })
+            .map(|_| ())
+            .map_err(sql)
+    }
+
+    /// Rellena la carátula, el álbum y la duración que le falten con los de su pista.
+    fn completar_con_ficha(&self, escucha: &mut Escucha) -> Result<()> {
+        if escucha.video_id.is_empty() || !(escucha.thumb.is_empty() || escucha.album.is_empty() || escucha.duracion <= 0.0) {
+            return Ok(());
+        }
+        let ficha: Option<(String, String, f64)> = self
+            .conn
+            .prepare_cached("SELECT album, thumb, duracion FROM pistas WHERE video_id = ?1")
+            .and_then(|mut c| c.query_row([&escucha.video_id], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?))).optional())
+            .map_err(sql)?;
+        let Some((album, thumb, duracion)) = ficha else { return Ok(()) };
+        if escucha.album.is_empty() {
+            escucha.album = album;
+        }
+        if escucha.thumb.is_empty() {
+            escucha.thumb = thumb;
+        }
+        if escucha.duracion <= 0.0 {
+            escucha.duracion = duracion;
+        }
+        Ok(())
+    }
+
+    /// Canciones sin carátula (hasta `maximo`), las más escuchadas primero, y cuántas hay en total.
+    pub fn sin_ficha(&self, maximo: usize) -> Result<(Vec<String>, usize)> {
+        let total: i64 = self
+            .conn
+            .query_row("SELECT COUNT(DISTINCT video_id) FROM escuchas WHERE thumb = '' AND video_id <> ''", [], |f| f.get(0))
+            .map_err(sql)?;
+        let ids = self
+            .conn
+            .prepare_cached(
+                "SELECT video_id FROM escuchas WHERE thumb = '' AND video_id <> '' \
+                 GROUP BY video_id ORDER BY COUNT(*) DESC, video_id LIMIT ?1",
+            )
+            .and_then(|mut c| c.query_map([maximo as i64], |f| f.get(0))?.collect())
+            .map_err(sql)?;
+        Ok((ids, total as usize))
+    }
+
+    /// Guarda unas fichas en el diario (llegan así a los demás equipos) y completa sus escuchas.
+    pub fn completar(&mut self, fichas: Vec<Ficha>) -> Result<()> {
+        let registros: Vec<Registro> = fichas.into_iter().map(Registro::Pista).collect();
+        self.anotar(&registros)?;
+        self.conn.execute_batch("BEGIN").map_err(sql)?;
+        for registro in &registros {
+            let Registro::Pista(ficha) = registro else { continue };
+            if let Err(error) = self.aplicar_ficha(ficha) {
+                self.cerrar_lote(false)?;
+                return Err(error);
+            }
+        }
+        self.cerrar_lote(true)
+    }
+
+    /// Completa una pista y sus escuchas; lo que ya tenían no se toca.
+    fn aplicar_ficha(&mut self, ficha: &Ficha) -> Result<()> {
+        if ficha.video_id.is_empty() {
+            return Ok(());
+        }
+        // Puede llegar antes que la escucha (en el diario de otro equipo): queda sin obra.
+        self.conn
+            .prepare_cached(
+                "INSERT INTO pistas (video_id, album, thumb, duracion) VALUES (?1, ?2, ?3, ?4) \
+                 ON CONFLICT(video_id) DO UPDATE SET \
+                 album = CASE WHEN album = '' THEN excluded.album ELSE album END, \
+                 thumb = CASE WHEN thumb = '' THEN excluded.thumb ELSE thumb END, \
+                 duracion = CASE WHEN duracion <= 0 THEN excluded.duracion ELSE duracion END",
+            )
+            .and_then(|mut c| c.execute(params![ficha.video_id, ficha.album, ficha.thumb, ficha.duracion]))
+            .map_err(sql)?;
+        let incompletas: Vec<Escucha> = self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT {COLUMNAS} FROM escuchas WHERE video_id = ?1 AND (thumb = '' OR album = '' OR duracion <= 0)"
+            ))
+            .and_then(|mut c| c.query_map([&ficha.video_id], escucha_de_fila)?.collect())
+            .map_err(sql)?;
+        for mut escucha in incompletas {
+            self.completar_con_ficha(&mut escucha)?;
+            self.conn
+                .prepare_cached("UPDATE escuchas SET thumb = ?1, album = ?2, duracion = ?3, segundos_ef = ?4 WHERE id = ?5")
+                .and_then(|mut c| {
+                    c.execute(params![
+                        escucha.thumb, escucha.album, escucha.duracion, escucha.segundos_efectivos() as i64, escucha.id
+                    ])
+                })
+                .map_err(sql)?;
+            self.tocadas.insert(tiempo::local(escucha.inicio, escucha.desfase).fecha.iso());
+        }
+        Ok(())
+    }
+
     /// Obra de una escucha: la de su pista si ya se conoce; si no, la de su clave (o una nueva).
     fn obra_de(&self, escucha: &Escucha) -> Result<i64> {
         if !escucha.video_id.is_empty() {
             let conocida: Option<i64> = self
                 .conn
-                .prepare_cached("SELECT obra_id FROM pistas WHERE video_id = ?1")
+                .prepare_cached("SELECT obra_id FROM pistas WHERE video_id = ?1 AND obra_id IS NOT NULL")
                 .and_then(|mut c| c.query_row([&escucha.video_id], |f| f.get(0)).optional())
                 .map_err(sql)?;
             if let Some(obra) = conocida {
@@ -675,17 +804,7 @@ impl Almacen {
             }
         };
         if !escucha.video_id.is_empty() {
-            self.conn
-                .prepare_cached(
-                    "INSERT OR IGNORE INTO pistas (video_id, obra_id, titulo, artista, album, thumb, duracion) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                )
-                .and_then(|mut c| {
-                    c.execute(params![
-                        escucha.video_id, obra, escucha.titulo, escucha.artista, escucha.album, escucha.thumb, escucha.duracion
-                    ])
-                })
-                .map_err(sql)?;
+            self.anotar_pista(escucha, obra)?;
         }
         Ok(obra)
     }
@@ -758,6 +877,8 @@ impl Almacen {
             }
             None => cruda.clone(),
         };
+        let mut escucha = escucha;
+        self.completar_con_ficha(&mut escucha)?;
         let obra = if fusionada {
             self.conn
                 .query_row("SELECT obra_id FROM escuchas WHERE id = ?1", [escucha.id], |f| f.get::<_, i64>(0))
@@ -767,17 +888,7 @@ impl Almacen {
         };
         // Una pista con `videoId` que llega por la fusión también queda en la tabla de pistas.
         if fusionada && !escucha.video_id.is_empty() {
-            self.conn
-                .prepare_cached(
-                    "INSERT OR IGNORE INTO pistas (video_id, obra_id, titulo, artista, album, thumb, duracion) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                )
-                .and_then(|mut c| {
-                    c.execute(params![
-                        escucha.video_id, obra, escucha.titulo, escucha.artista, escucha.album, escucha.thumb, escucha.duracion
-                    ])
-                })
-                .map_err(sql)?;
+            self.anotar_pista(&escucha, obra)?;
         }
         let hora = tiempo::local(escucha.inicio, escucha.desfase);
         let fecha = hora.fecha.iso();
@@ -962,6 +1073,7 @@ impl Almacen {
                         }
                     }
                     Registro::Nota { clave, texto, ts } => self.poner_nota(&clave, &texto, ts).map(|_| ()),
+                    Registro::Pista(ficha) => self.aplicar_ficha(&ficha),
                     Registro::Borrar { .. } => Ok(()),
                 };
                 if let Err(fallo) = resultado {
@@ -1891,5 +2003,50 @@ pub mod tests {
         assert!(mac.poner_al_dia().unwrap());
         assert_eq!(mac.total_escuchas(), 2);
         assert!(!mac.poner_al_dia().unwrap());
+    }
+
+    #[test]
+    fn las_fichas_completan_lo_importado_y_viajan_en_el_diario() {
+        let raiz = TemporalTarget::new("fichas");
+        let drive = raiz.0.join("drive");
+        fs::create_dir_all(&drive).unwrap();
+        let mut mac = abrir_equipo(&raiz.0.join("mac"), "mac-aaaaaa", "mac");
+        let mut win = abrir_equipo(&raiz.0.join("win"), "windows-bbbbbb", "windows");
+        mac.set_carpeta_compartida(Some(drive.clone()));
+        win.set_carpeta_compartida(Some(drive.clone()));
+        let t = tiempo::parse_iso("2026-03-10T12:00:00Z").unwrap();
+        let importada = |uid: &str, inicio: i64| {
+            let mut e = cruda(fusion::T, uid, inicio, "Lemon", "Kenshi Yonezu", "v1");
+            e.album.clear();
+            e.thumb.clear();
+            e.duracion = 0.0;
+            e
+        };
+        mac.importar(vec![importada("T:1", t), importada("T:2", t + 90_000)]).unwrap();
+        assert_eq!(mac.sin_ficha(10).unwrap(), (vec!["v1".to_owned()], 1));
+        mac.completar(vec![Ficha { video_id: "v1".into(), album: "Lemon".into(), thumb: "p.jpg".into(), duracion: 256.0 }]).unwrap();
+        assert_eq!(mac.sin_ficha(10).unwrap(), (vec![], 0));
+        // Una importada después ya sale completa, y también en el otro equipo y al reconstruir.
+        mac.importar(vec![importada("T:3", t + 200_000)]).unwrap();
+        let foto = |a: &Almacen| -> (i64, i64, i64) {
+            a.conn
+                .query_row(
+                    "SELECT COUNT(*), SUM(segundos_ef), (SELECT SUM(segundos) FROM dias) FROM escuchas \
+                     WHERE thumb = 'p.jpg' AND album = 'Lemon'",
+                    [],
+                    |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)),
+                )
+                .unwrap()
+        };
+        assert_eq!(foto(&mac), (3, 768, 768));
+        mac.sincronizar_carpeta().unwrap();
+        win.sincronizar_carpeta().unwrap();
+        assert_eq!(foto(&win), (3, 768, 768));
+        mac.reconstruir().unwrap();
+        assert_eq!(foto(&mac), (3, 768, 768));
+        // La ficha puede llegar antes que su escucha.
+        win.completar(vec![Ficha { video_id: "v9".into(), album: "X".into(), thumb: "x.jpg".into(), duracion: 100.0 }]).unwrap();
+        win.registrar(cruda(fusion::T, "T:9", t + 400_000, "Nueva", "Eve", "v9")).unwrap();
+        assert_eq!(win.total_escuchas(), 4);
     }
 }
