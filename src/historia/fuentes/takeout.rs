@@ -211,11 +211,18 @@ pub fn video_de_url(url: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Título sin el prefijo de la actividad («Has visto …», «Watched …»).
+/// Título sin el texto de la actividad: delante en español e inglés («Has visto …», «Watched …»),
+/// detrás en japonés («… を視聴しました»).
 pub fn limpiar_titulo(titulo: &str) -> String {
     const PREFIJOS: [&str; 6] = ["Has visto ", "Has escuchado ", "Viste ", "Escuchaste ", "Watched ", "Listened to "];
+    const SUFIJO: &str = " を視聴しました";
     let titulo = titulo.trim();
-    PREFIJOS.iter().find_map(|prefijo| titulo.strip_prefix(prefijo)).unwrap_or(titulo).trim().to_owned()
+    // Con sufijo, lo de delante ya es el título: una canción puede empezar por «Watched ».
+    let limpio = titulo
+        .strip_suffix(SUFIJO)
+        .or_else(|| PREFIJOS.iter().find_map(|prefijo| titulo.strip_prefix(prefijo)))
+        .unwrap_or(titulo);
+    limpio.trim().to_owned()
 }
 
 /// Artista sin el « - Topic» de los canales automáticos.
@@ -457,6 +464,21 @@ mod tests {
     }
 
     #[test]
+    fn takeout_en_japones() {
+        let entrada = |titulo: &str, id: &str| {
+            serde_json::json!({
+                "header": "YouTube Music", "title": titulo, "titleUrl": format!("https://music.youtube.com/watch?v={id}"),
+                "subtitles": [{"name": "Houkago Teatime - Topic", "url": "x"}], "time": "2024-11-27T22:40:01.116Z",
+                "products": ["YouTube"], "activityControls": ["YouTube の再生履歴"]
+            })
+        };
+        let escucha = desde_takeout(&entrada("Genius…!? を視聴しました", "AmjG1ZOOBNc")).unwrap();
+        assert_eq!((escucha.titulo.as_str(), escucha.artista.as_str()), ("Genius…!?", "Houkago Teatime"));
+        // Un vídeo borrado también lleva el sufijo detrás de su URL.
+        assert!(desde_takeout(&entrada("https://music.youtube.com/watch?v=borrado を視聴しました", "borrado")).is_none());
+    }
+
+    #[test]
     fn listenbrainz_y_lastfm() {
         let dir = Temporal::new("exportaciones");
         let lb = concat!(
@@ -495,6 +517,8 @@ mod tests {
     fn limpieza() {
         assert_eq!(limpiar_titulo("Watched Lemon"), "Lemon");
         assert_eq!(limpiar_titulo("Has visto 夜に駆ける"), "夜に駆ける");
+        assert_eq!(limpiar_titulo("おはよう、またあした を視聴しました"), "おはよう、またあした");
+        assert_eq!(limpiar_titulo("Watched Lemon を視聴しました"), "Watched Lemon");
         assert_eq!(limpiar_artista("Ado - Topic"), "Ado");
         assert_eq!(video_de_url("https://music.youtube.com/watch?v=abc_-1&list=x"), "abc_-1");
         assert_eq!(campos_csv(r#"a,"b, c","d ""e""""#), ["a", "b, c", "d \"e\""]);

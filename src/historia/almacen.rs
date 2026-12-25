@@ -163,6 +163,11 @@ CREATE TABLE IF NOT EXISTS notas (clave TEXT PRIMARY KEY, texto TEXT, actualizad
 CREATE TABLE IF NOT EXISTS sync_estado (clave TEXT PRIMARY KEY, valor TEXT);
 ";
 
+/// Versión de las reglas de fusión con que se hizo el índice (`indice:version`). Súbela cuando un
+/// cambio de reglas deba aplicarse también a lo ya indexado (`Almacen::poner_al_dia`).
+const VERSION_INDICE: i64 = 2;
+const CLAVE_VERSION: &str = "indice:version";
+
 /// Columnas de `escuchas` en el orden de `escucha_de_fila`.
 pub const COLUMNAS: &str = "id, inicio, inicio_min, inicio_max, desfase, precision, fuentes, fuente_hora, \
     fuente_nombre, fuente_video, video_id, titulo, artista, album, thumb, duracion, segundos, completada, saltada, \
@@ -453,7 +458,6 @@ impl Almacen {
                 continue;
             }
             self.conn.execute_batch("BEGIN").map_err(sql)?;
-            let mut y_usadas = HashSet::new();
             let mut fallo: Option<String> = None;
             let mut nuevas_archivo = 0usize;
             let mut fusionadas_archivo = 0usize;
@@ -465,7 +469,7 @@ impl Almacen {
                         if escucha.uid.is_empty() || self.ya_indexada(&escucha.uid).unwrap_or(false) {
                             Ok(())
                         } else {
-                            self.indexar_con_y(&escucha, if es_propio { None } else { Some(&mut y_usadas) }).map(|(_, fusionada)| {
+                            self.indexar(&escucha).map(|(_, fusionada)| {
                                 if fusionada {
                                     fusionadas_archivo += 1;
                                 } else {
@@ -686,92 +690,73 @@ impl Almacen {
         Ok(obra)
     }
 
-    /// Indexa una cruda: la une a la escucha que ya estaba o crea una. Devuelve `(id, fusionada)`.
-    fn indexar(&mut self, cruda: &Escucha) -> Result<(i64, bool)> {
-        self.indexar_con_y(cruda, None)
-    }
-
-    /// Busca una escucha ya indexada con fuente `Y` que represente la misma entrada de YouTube
-    /// Music observada desde otro equipo (dos equipos consultan el mismo historial con distinto
-    /// `consulta` en el `uid`).
-    fn buscar_y_duplicada(&self, nueva: &Escucha, excluir: &HashSet<i64>) -> Result<Option<Escucha>> {
-        if nueva.fuentes != fusion::Y {
+    /// Busca una escucha con fuente `Y` que sea **la misma entrada** del historial de YouTube Music
+    /// vista en otra consulta: la de otro equipo, o un segundo relleno de este.
+    ///
+    /// Dos entradas de una misma consulta son dos escuchas. Y una consulta anterior a la escucha no
+    /// pudo verla: por eso solo vale una fila vista por alguna consulta posterior a `inicio_min`
+    /// (el margen cubre los 5 min de solape de `ytm_sync::aplicar` y los 3 de sus anclas exactas).
+    fn buscar_y_duplicada(&self, nueva: &Escucha) -> Result<Option<Escucha>> {
+        const MARGEN: i64 = 8 * 60;
+        if nueva.fuentes != fusion::Y || nueva.video_id.is_empty() {
             return Ok(None);
         }
-        if !nueva.feedback_token.is_empty() {
-            let mut consulta = self
+        let Some(consulta) = consulta_de_uid(&nueva.uid) else { return Ok(None) };
+        let filas: Vec<Escucha> = self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT {COLUMNAS} FROM escuchas WHERE video_id = ?1 AND (fuentes & 2) != 0 \
+                 AND inicio_min <= ?3 AND inicio_max >= ?2"
+            ))
+            .and_then(|mut c| {
+                c.query_map(params![nueva.video_id, nueva.inicio_min - 180, nueva.inicio_max + 180], escucha_de_fila)?.collect()
+            })
+            .map_err(sql)?;
+        let mut mejor: Option<((i64, i64), Escucha)> = None;
+        for fila in filas {
+            let consultas: Vec<i64> = self
                 .conn
-                .prepare_cached(&format!(
-                    "SELECT {COLUMNAS} FROM escuchas WHERE feedback_token = ?1 AND (fuentes & 2) != 0"
-                ))
-                .map_err(sql)?;
-            let filas = consulta.query_map([&nueva.feedback_token], escucha_de_fila).map_err(sql)?;
-            for fila in filas {
-                let fila = fila.map_err(sql)?;
-                if !excluir.contains(&fila.id) {
-                    return Ok(Some(fila));
-                }
+                .prepare_cached("SELECT uid FROM crudas WHERE escucha_id = ?1")
+                .and_then(|mut c| c.query_map([fila.id], |f| f.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>())
+                .map_err(sql)?
+                .iter()
+                .filter_map(|uid| consulta_de_uid(uid))
+                .collect();
+            if consultas.contains(&consulta) || !consultas.iter().any(|c| *c > nueva.inicio_min + MARGEN) {
+                continue;
+            }
+            let cercania = (fusion::distancia(nueva, &fila), (nueva.inicio - fila.inicio).abs());
+            if mejor.as_ref().is_none_or(|(otra, _)| cercania < *otra) {
+                mejor = Some((cercania, fila));
             }
         }
-        if !nueva.video_id.is_empty() {
-            let bajo = nueva.inicio_min - 180;
-            let alto = nueva.inicio_max + 180;
-            let mut consulta = self
-                .conn
-                .prepare_cached(&format!(
-                    "SELECT {COLUMNAS} FROM escuchas WHERE video_id = ?1 AND (fuentes & 2) != 0 \
-                     AND inicio_min <= ?3 AND inicio_max >= ?2"
-                ))
-                .map_err(sql)?;
-            let filas = consulta.query_map(params![nueva.video_id, bajo, alto], escucha_de_fila).map_err(sql)?;
-            let mut mejor: Option<(i64, i64, Escucha)> = None;
-            for fila in filas {
-                let fila = fila.map_err(sql)?;
-                if excluir.contains(&fila.id) {
-                    continue;
-                }
-                let dist = fusion::distancia(nueva, &fila);
-                let delta = (nueva.inicio - fila.inicio).abs();
-                if mejor.as_ref().is_none_or(|(d, dt, _)| (dist, delta) < (*d, *dt)) {
-                    mejor = Some((dist, delta, fila));
-                }
-            }
-            if let Some((_, _, escucha)) = mejor {
-                return Ok(Some(escucha));
-            }
-        }
-        Ok(None)
+        Ok(mejor.map(|(_, escucha)| escucha))
     }
 
-    /// Indexa una cruda; con `y_excluir = Some(...)` (cruda `Y` llegada de otro equipo), evita
-    /// duplicar la misma escucha de YouTube Music ya consultada por este equipo.
-    fn indexar_con_y(&mut self, cruda: &Escucha, y_excluir: Option<&mut HashSet<i64>>) -> Result<(i64, bool)> {
+    /// Indexa una cruda: la une a la escucha que ya estaba o crea una. Devuelve `(id, fusionada)`.
+    fn indexar(&mut self, cruda: &Escucha) -> Result<(i64, bool)> {
         let mut cruda = cruda.clone();
         cruda.marcar_origen();
-        let candidatas = self.candidatas(&cruda)?;
-        let (escucha, fusionada) = match fusion::elegir(&cruda, &candidatas) {
-            Some(i) => {
-                let mut vieja = candidatas[i].clone();
-                let fecha_vieja = tiempo::local(vieja.inicio, vieja.desfase).fecha.iso();
-                self.tocadas.insert(fecha_vieja);
-                fusion::fusionar(&mut vieja, &cruda);
-                (vieja, true)
-            }
+        if cruda.fuentes == fusion::Y && cruda.precision == Precision::Semana {
+            // La semana de YouTube Music empieza en domingo y `intervalo_de_grupo` cuenta desde el
+            // lunes. Se amplía aquí para que valga también para los diarios ya escritos.
+            cruda.inicio_min -= 86_400;
+        }
+        let vieja = match self.buscar_y_duplicada(&cruda)? {
+            Some(vieja) => Some(vieja),
             None => {
-                if let Some(excluir) = y_excluir {
-                    if let Some(mut vieja) = self.buscar_y_duplicada(&cruda, excluir)? {
-                        let fecha_vieja = tiempo::local(vieja.inicio, vieja.desfase).fecha.iso();
-                        self.tocadas.insert(fecha_vieja);
-                        fusion::fusionar(&mut vieja, &cruda);
-                        excluir.insert(vieja.id);
-                        (vieja, true)
-                    } else {
-                        (cruda.clone(), false)
-                    }
-                } else {
-                    (cruda.clone(), false)
-                }
+                let mut candidatas = self.candidatas(&cruda)?;
+                fusion::elegir(&cruda, &candidatas).map(|i| candidatas.swap_remove(i))
             }
+        };
+        let fusionada = vieja.is_some();
+        let escucha = match vieja {
+            Some(mut vieja) => {
+                self.tocadas.insert(tiempo::local(vieja.inicio, vieja.desfase).fecha.iso());
+                fusion::fusionar(&mut vieja, &cruda);
+                vieja
+            }
+            None => cruda.clone(),
         };
         let obra = if fusionada {
             self.conn
@@ -900,6 +885,38 @@ impl Almacen {
     // -----------------------------------------------------------------------------------------
     // Reconstruir, borrar, notas y estado
 
+    /// Rehace el índice una vez si se hizo con reglas de fusión anteriores. Devuelve si lo rehízo.
+    /// Espera a otra ocasión si falta o no se puede leer entero algún diario ya indexado (la
+    /// carpeta compartida sin conexión): rehacerlo sin él quitaría las escuchas de ese equipo.
+    pub fn poner_al_dia(&mut self) -> Result<bool> {
+        if self.estado_i64(CLAVE_VERSION) >= VERSION_INDICE {
+            return Ok(false);
+        }
+        let hay_crudas: bool =
+            self.conn.query_row("SELECT EXISTS(SELECT 1 FROM crudas)", [], |f| f.get(0)).map_err(sql)?;
+        if hay_crudas {
+            let legibles: HashMap<String, u64> = self
+                .diarios()
+                .iter()
+                .filter_map(|ruta| Some((ruta.file_name()?.to_string_lossy().into_owned(), offset_lineas_completas(ruta).ok()?)))
+                .collect();
+            let indexados: Vec<(String, String)> = self
+                .conn
+                .prepare("SELECT substr(clave, 15), valor FROM sync_estado WHERE clave LIKE 'diario_offset:%'")
+                .and_then(|mut c| c.query_map([], |f| Ok((f.get(0)?, f.get(1)?)))?.collect())
+                .map_err(sql)?;
+            let falta = |(nombre, offset): &(String, String)| {
+                legibles.get(nombre).is_none_or(|tamano| *tamano < offset.parse().unwrap_or(0))
+            };
+            if legibles.is_empty() || indexados.iter().any(falta) {
+                return Ok(false);
+            }
+            self.reconstruir()?;
+        }
+        self.poner_estado(CLAVE_VERSION, &VERSION_INDICE.to_string())?;
+        Ok(hay_crudas)
+    }
+
     /// Vacía el índice y lo rehace desde todos los diarios (locales y de la carpeta compartida si
     /// está disponible). Devuelve cuántas crudas se leyeron. Los cursores de fuentes en red
     /// (`sync_estado`) se conservan y los offsets de diarios compartidos se actualizan.
@@ -923,13 +940,8 @@ impl Almacen {
             .map_err(sql)?;
         let mut leidas = 0;
         let mut error = None;
-        // Qué equipos ya aportaron una cruda `Y` a cada escucha, para deduplicar `Y` entre
-        // equipos distintos sin colapsar dos reescuchas reales del mismo equipo.
-        let mut y_por_equipo: HashMap<String, HashSet<i64>> = HashMap::new();
         for ruta in &diarios {
             let nombre = ruta.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let equipo = parsear_nombre_diario(&nombre).map(|(e, _)| e.to_owned()).unwrap_or_default();
-            let y_equipo = y_por_equipo.entry(equipo).or_default();
             // Registro a registro, sin guardar el diario en memoria.
             leer_diario(ruta, |registro| {
                 if error.is_some() {
@@ -946,12 +958,7 @@ impl Almacen {
                         if self.ya_indexada(&escucha.uid).unwrap_or(false) {
                             Ok(())
                         } else {
-                            let es_y = escucha.fuentes == fusion::Y;
-                            self.indexar_con_y(&escucha, if es_y { Some(y_equipo) } else { None }).map(|(id, _)| {
-                                if es_y {
-                                    y_equipo.insert(id);
-                                }
-                            })
+                            self.indexar(&escucha).map(|_| ())
                         }
                     }
                     Registro::Nota { clave, texto, ts } => self.poner_nota(&clave, &texto, ts).map(|_| ()),
@@ -1333,6 +1340,11 @@ fn offset_lineas_completas(ruta: &Path) -> io::Result<u64> {
         pos += n as u64;
     }
     Ok(pos)
+}
+
+/// Instante de la consulta de una cruda `Y` (`Y:<consulta>:<posición>:<vídeo>`).
+fn consulta_de_uid(uid: &str) -> Option<i64> {
+    uid.strip_prefix("Y:")?.split(':').next()?.parse().ok()
 }
 
 /// Lee un diario línea a línea; las líneas ilegibles (p. ej. una escritura cortada) se saltan.
@@ -1808,5 +1820,76 @@ pub mod tests {
         // Tras reconstruir, el offset del diario de Windows ya quedó apuntado: la siguiente sync no relee nada.
         let r = mac.sincronizar_carpeta().unwrap();
         assert_eq!((r.nuevas, r.fusionadas, r.borradas, r.notas), (0, 0, 0, 0));
+    }
+
+    /// Cruda `Y` de una consulta, con su ventana.
+    fn y_de(consulta: i64, puesto: usize, desde: i64, hasta: i64, video: &str) -> Escucha {
+        let mut e = cruda(Y, &format!("Y:{consulta}:{puesto}:{video}"), desde + (hasta - desde) / 2, video, "Eve", video);
+        e.inicio_min = desde;
+        e.inicio_max = hasta;
+        e.precision = Precision::Intervalo;
+        e
+    }
+
+    #[test]
+    fn consultas_propias_no_repiten_lo_visto_en_otra() {
+        let raiz = TemporalTarget::new("y-propias");
+        let drive = raiz.0.join("drive");
+        fs::create_dir_all(&drive).unwrap();
+        let mut mac = abrir_equipo(&raiz.0.join("mac"), "mac-aaaaaa", "mac");
+        let mut win = abrir_equipo(&raiz.0.join("win"), "windows-bbbbbb", "windows");
+        mac.set_carpeta_compartida(Some(drive.clone()));
+        win.set_carpeta_compartida(Some(drive.clone()));
+        let t = tiempo::parse_iso("2026-12-10T12:00:00Z").unwrap();
+        // Windows consulta primero y su diario llega al Mac antes de que el Mac consulte.
+        win.importar(vec![y_de(t + 3600, 0, t, t + 3600, "va")]).unwrap();
+        win.sincronizar_carpeta().unwrap();
+        mac.sincronizar_carpeta().unwrap();
+        mac.importar(vec![y_de(t + 5400, 0, t + 1800, t + 5400, "vb"), y_de(t + 5400, 1, t, t + 5400, "va")]).unwrap();
+        assert_eq!(mac.total_escuchas(), 2);
+        // Un segundo relleno del Mac vuelve a ver las dos: no añade nada.
+        mac.importar(vec![y_de(t + 9000, 0, t - 86_400, t + 9000, "vb"), y_de(t + 9000, 1, t - 86_400, t + 9000, "va")]).unwrap();
+        assert_eq!(mac.total_escuchas(), 2);
+        // Una reescucha posterior a todas esas consultas sí es otra, y dos de la misma consulta, dos.
+        mac.importar(vec![y_de(t + 20_000, 0, t + 8700, t + 20_000, "va"), y_de(t + 20_000, 1, t + 8700, t + 20_000, "va")]).unwrap();
+        assert_eq!(mac.total_escuchas(), 4);
+        mac.sincronizar_carpeta().unwrap();
+        win.sincronizar_carpeta().unwrap();
+        assert_eq!(win.total_escuchas(), 4);
+        mac.reconstruir().unwrap();
+        assert_eq!(mac.total_escuchas(), 4);
+    }
+
+    #[test]
+    fn pone_al_dia_el_indice_solo_con_todos_los_diarios() {
+        let raiz = TemporalTarget::new("y-version");
+        let drive = raiz.0.join("drive");
+        fs::create_dir_all(&drive).unwrap();
+        let mut mac = abrir_equipo(&raiz.0.join("mac"), "mac-aaaaaa", "mac");
+        assert!(!mac.poner_al_dia().unwrap(), "una historia vacía no se rehace");
+        let mut win = abrir_equipo(&raiz.0.join("win"), "windows-bbbbbb", "windows");
+        mac.set_carpeta_compartida(Some(drive.clone()));
+        win.set_carpeta_compartida(Some(drive.clone()));
+        let t = tiempo::parse_iso("2026-12-10T12:00:00Z").unwrap();
+        mac.registrar(escucha_en_equipo("mac-aaaaaa", "mac", t, "Lemon", "Kenshi Yonezu", "v1", 200, false, "album")).unwrap();
+        win.registrar(escucha_en_equipo("windows-bbbbbb", "windows", t + 900, "Drama", "Eve", "v2", 200, false, "album")).unwrap();
+        win.sincronizar_carpeta().unwrap();
+        mac.sincronizar_carpeta().unwrap();
+        // Un índice de antes, con una fila repetida.
+        mac.conn
+            .execute_batch(
+                "DELETE FROM sync_estado WHERE clave = 'indice:version'; \
+                 CREATE TEMP TABLE copia AS SELECT * FROM escuchas LIMIT 1; UPDATE copia SET id = 99; \
+                 INSERT INTO escuchas SELECT * FROM copia; DROP TABLE copia;",
+            )
+            .unwrap();
+        let fuera = raiz.0.join("sin-conexion");
+        fs::rename(&drive, &fuera).unwrap();
+        assert!(!mac.poner_al_dia().unwrap());
+        assert_eq!(mac.total_escuchas(), 3);
+        fs::rename(&fuera, &drive).unwrap();
+        assert!(mac.poner_al_dia().unwrap());
+        assert_eq!(mac.total_escuchas(), 2);
+        assert!(!mac.poner_al_dia().unwrap());
     }
 }

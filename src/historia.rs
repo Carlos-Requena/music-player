@@ -421,6 +421,12 @@ impl Motor {
                         eprintln!("historia: sincronizar carpeta compartida al abrir: {error}");
                     }
                 }
+                // Si falla, la historia se abre con el índice que hay y se reintenta otro día.
+                match almacen.poner_al_dia() {
+                    Ok(true) => eprintln!("historia: índice rehecho con las reglas de fusión de ahora"),
+                    Ok(false) => {}
+                    Err(error) => eprintln!("historia: poner al día el índice: {error}"),
+                }
             }
             self.almacen = Some(almacen);
         }

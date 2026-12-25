@@ -121,6 +121,9 @@ a pantalla completa.
    lote) e indexan: buscan candidatas por tiempo, vídeo y artista (`candidatas`, con índices),
    eligen con `fusion::elegir` y unen con `fusion::fusionar`, o crean una escucha nueva. Al cerrar
    el lote rehacen `dias` de las fechas tocadas y borran las recopilaciones guardadas afectadas.
+   Una cruda `Y` busca antes la misma entrada vista en otra consulta (`buscar_y_duplicada`), sea de
+   otro equipo o de un segundo relleno. Al abrir, `poner_al_dia` rehace una vez el índice si cambió
+   `VERSION_INDICE`, y solo si puede leer todos los diarios ya indexados.
 3. **YouTube Music (F2).** `ytm::history_page` (con `utcOffsetMinutes` y `timeZone`) y
    `ytm_sync`: diferencia con la instantánea anterior (`ancla`), intervalo
    `[consulta anterior − 5 min, ahora]` ∩ grupo (`intervalo_de_grupo`), estrechado con las
@@ -130,7 +133,10 @@ a pantalla completa.
    elemento cada vez; `zip.rs` descomprime con `flate2` sin copiar el ZIP) y entrega lotes de 2000;
    el hilo lector espera a que se indexe cada lote. Admite Takeout (JSON o ZIP), exportación de
    ListenBrainz (ZIP con `listens/…jsonl`, JSON o JSONL), Last.fm (CSV o JSON de
-   `getRecentTracks`) y el propio formato (exportación JSON o diarios).
+   `getRecentTracks`) y el propio formato (exportación JSON o diarios). `limpiar_titulo` quita el
+   texto de la actividad de Takeout, que va en el idioma de la cuenta: delante en español e inglés,
+   detrás en japonés (« を視聴しました»). Takeout puede traer solo la última escucha de cada canción
+   por día UTC, así que no decide qué sobra: solo añade y precisa.
 5. **Last.fm y ListenBrainz (F4, F5).** Lectura incremental con cursor en `sync_estado`
    (`lastfm:ultimo_uts`, `listenbrainz:ultimo_ts`); se indexan antes que YouTube Music para que
    sus horas exactas anclen los intervalos. «Year in music» de ListenBrainz, una vez por semana.
@@ -464,7 +470,7 @@ puede abrir: {`error`, `activa`, `incognito`}.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, Hoy, fichas, carrera, sellos, mezclas, comparar y la Travesía, con `--demo-historia` y con una historia de prueba con canciones reales; el 2026-12-23, río en perspectiva con carátulas en las crestas, abanico del día y estela, sin destello; `obras` en `lineaJson`; capturas con `--demo-historia` y medidas ([historial](../history/verificacion/historia.md)).
+- **Última verificación:** 2026-12-25, un Takeout real exportado en japonés y las escuchas `Y` repetidas entre equipos, con copias de los diarios reales de Mac y Windows; el 2026-12-24, Hoy, fichas, carrera, sellos, mezclas, comparar y la Travesía, con `--demo-historia` y con una historia de prueba con canciones reales; el 2026-12-23, río en perspectiva con carátulas en las crestas, abanico del día y estela, sin destello; `obras` en `lineaJson`; capturas con `--demo-historia` y medidas ([historial](../history/verificacion/historia.md)).
 - **Pruebas:** `mod tests` de `src/historia.rs`, `analitica/memoria.rs`, `almacen.rs` (incluye sincronización Mac/Windows,
   fusión con `Y` de ambos equipos, notas y borrados, línea incompleta sin `\n`, carpeta offline y
   `reconstruir()`), `analitica.rs`, `demo.rs`, `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`,
@@ -473,7 +479,7 @@ puede abrir: {`error`, `activa`, `incognito`}.
 - **Sin verificar:** sincronización real sobre Google Drive para escritorio en macOS y en Windows
   (y compilación/ejecución real en Windows); con sesión real: `FEmusic_history` y sus
   continuaciones (si colapsa las reescuchas, si `utcOffsetMinutes`/`timeZone` cambian el corte de
-  «Hoy»), `remove_history`; un Takeout real (el `header` y el prefijo del título en español);
+  «Hoy»), `remove_history`; un Takeout real en español o en inglés (el prefijo del título);
   Last.fm y ListenBrainz con cuentas reales (el orden de `max_ts` y la ruta de «year in music»);
   carátulas reales en la sonda `dayProbe`, reproducción real vía `tracksReady`, ficha M2 en
   `ArtistHero` con escuchas reales, exportación de tarjeta PNG y diálogos nativos de archivo y
@@ -481,9 +487,6 @@ puede abrir: {`error`, `activa`, `incognito`}.
 - **Historial:** [docs/history/verificacion/historia.md](../history/verificacion/historia.md).
 
 ## Pendiente
-
-- Los textos que escribe Rust (frases de la ficha, sellos, mezclas) solo están en español, como el resto de la Historia.
-- Una mezcla de canciones importadas sin `videoId` no puede sonar entera: hay que abrirla y pulsar una.
 
 - Excluir contextos (P5), unir o separar obras a mano (I8), resumen semanal y estacional (R20,
   R21) y el resto de la propuesta ([ROADMAP](../ROADMAP.md)).

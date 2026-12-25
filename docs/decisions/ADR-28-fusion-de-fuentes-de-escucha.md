@@ -27,6 +27,10 @@ une a una escucha existente si es la misma, por estas reglas, de más a menos fu
    alfabetos distintos —japonés y romaji— y duración parecida) a menos de
    `max(duración, 4 min)`.
 4. **Nunca** se unen dos escuchas que compartan una fuente: dos escuchas reales seguidas son dos.
+   Única excepción, `Y`: dos **consultas** distintas del historial (de dos equipos, o un segundo
+   relleno) pueden traer la misma entrada. Se unen si coinciden el vídeo y la ventana y alguna
+   consulta que ya la vio es posterior al inicio de la nueva; dos entradas de una misma consulta
+   siguen siendo dos (`Almacen::buscar_y_duplicada`).
 
 Al unir, cada campo lo da su mejor fuente (`fusion::fusionar`): la hora, la más precisa (esta app
 > ListenBrainz ≈ Last.fm > Takeout > YouTube Music, y el intervalo más estrecho); el nombre, esta

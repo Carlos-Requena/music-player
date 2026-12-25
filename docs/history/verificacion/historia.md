@@ -5,6 +5,29 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/h
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-25 · Escuchas de YouTube Music repetidas entre equipos
+
+- **Cambio:** `Almacen::buscar_y_duplicada` compara toda cruda `Y` con lo visto en otras consultas (antes, solo las que
+  llegaban de otro equipo); la semana de YouTube Music se cuenta desde el domingo; `poner_al_dia` rehace el índice una vez.
+- **Cómo:** pruebas `consultas_propias_no_repiten_lo_visto_en_otra` y `pone_al_dia_el_indice_solo_con_todos_los_diarios`;
+  con copias de los diarios reales, el índice del Mac pasa de 1 354 a 895 escuchas y el de Windows, reconstruido, da el
+  mismo total. Contra Takeout, los pares a menos de 2 min bajan de 198 a 19 y las escuchas con fila propia, de 554 a 549
+  de 734. Importar después el Takeout entero deja 17 726 escuchas en 2026.
+- **Se pierden al rehacer:** cinco escuchas saltadas a los 11–13 s que estaban en el índice y no en ningún diario.
+- **Sin verificar:** la reparación en el equipo Windows real y con Google Drive sin conexión real.
+
+## 2026-12-25 · Takeout real en japonés
+
+- **Cambio:** `limpiar_titulo` quita el sufijo « を視聴しました»; pruebas `takeout_en_japones` y `limpieza`.
+- **Cómo:** la exportación del propietario (123 989 entradas, 51 MB, `履歴/watch-history.json`, `header` «YouTube Music»)
+  importada con `takeout::importar_archivo` y `Almacen::importar` en una copia de su historia: 27 509 aceptadas,
+  26 755 nuevas y 754 unidas, 7 s en depuración; ningún título con el sufijo ni escucha sin artista; repetirla
+  no añade nada.
+- **Hallazgos:** este Takeout trae como mucho una escucha por canción y día UTC, la última (27 540 de 27 540), así que
+  no sirve para decidir qué escuchas `Y` sobran. El 2026-12-04 a las 22:14 el Mac volvió a apuntar el historial
+  entero (189 entradas), y las consultas propias no se comparan con las `Y` ya llegadas de otro equipo.
+- **Sin verificar:** el diálogo de importar de la app con este archivo; el ZIP real (se probó la carpeta ya extraída).
+
 ## 2026-12-24 · Hoy, fichas, carrera, sellos, mezclas, comparar y la Travesía (ADR-40)
 
 - **Cambio:** `analitica/memoria.rs` y once componentes de QML; «Tu año» deja las diapositivas. «Tal día como hoy» y la
