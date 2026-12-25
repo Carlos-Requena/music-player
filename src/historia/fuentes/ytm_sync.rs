@@ -59,6 +59,11 @@ pub struct Descarga {
     pub plan: Plan,
 }
 
+/// ¿Está YouTube en pausa tras un bloqueo?
+pub fn en_pausa(almacen: &Almacen, ahora: i64) -> bool {
+    ahora < almacen.estado_i64(CLAVE_PAUSA)
+}
+
 /// ¿Se puede consultar ya? Devuelve el plan o el motivo para esperar.
 pub fn preparar(almacen: &Almacen, ahora: i64) -> Result<Plan, String> {
     let pausa = almacen.estado_i64(CLAVE_PAUSA);

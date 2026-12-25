@@ -1333,6 +1333,68 @@ pub fn queue_more(continuation: &str) -> Result<(Vec<Track>, Option<String>)> {
     Ok(panels.first().map(|panel| panel_tracks(panel)).unwrap_or_default())
 }
 
+/// Canciones por petición de `track_details`.
+pub const DETAILS_PER_REQUEST: usize = 100;
+
+/// Carátula, álbum y duración de unas canciones conocidas solo por su `videoId`, en el orden
+/// pedido (hasta `DETAILS_PER_REQUEST`). Sin la cuenta: no hace falta. Las que ya no están
+/// disponibles vuelven con la miniatura de su vídeo, y sin álbum ni duración.
+pub fn track_details(video_ids: &[String]) -> Result<Vec<Track>> {
+    let page = post_as("music/get_queue", json!({ "videoIds": video_ids }), false)?;
+    queue_details(&page, video_ids)
+}
+
+fn queue_details(page: &Value, video_ids: &[String]) -> Result<Vec<Track>> {
+    let rows = page.get("queueDatas").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    // Una canción reeditada vuelve con otro `videoId`: solo la posición dice cuál es.
+    if rows.len() != video_ids.len() {
+        return Err(format!("YouTube Music devolvió {} fichas de {}", rows.len(), video_ids.len()));
+    }
+    Ok(rows
+        .iter()
+        .zip(video_ids)
+        .map(|(row, id)| {
+            let renderer = row.get("content").and_then(panel_renderer);
+            let mut track = renderer.map(panel_track).unwrap_or_default();
+            if track.thumb.is_empty() || track.thumb.contains("//s.ytimg.com/") {
+                // Las pistas de álbum (`ATV`) tienen siempre la grande, con la portada en el centro;
+                // de los demás vídeos solo es segura la mediana.
+                let album_track = renderer
+                    .and_then(|r| find(r, "musicVideoType"))
+                    .is_some_and(|kind| kind.as_str() == Some("MUSIC_VIDEO_TYPE_ATV"));
+                let size = if album_track { "maxresdefault" } else { "mqdefault" };
+                track.thumb = format!("https://i.ytimg.com/vi/{id}/{size}.jpg");
+            }
+            track.video_id = id.clone();
+            track
+        })
+        .collect())
+}
+
+/// La pista de un elemento de la cola, suelta o en un envoltorio con su versión en vídeo.
+fn panel_renderer(entry: &Value) -> Option<&Value> {
+    entry
+        .get("playlistPanelVideoRenderer")
+        .or_else(|| entry.pointer("/playlistPanelVideoWrapperRenderer/primaryRenderer/playlistPanelVideoRenderer"))
+}
+
+fn panel_track(renderer: &Value) -> Track {
+    Track {
+        title: text(renderer.get("title")),
+        artist: renderer
+            .pointer("/longBylineText/runs/0/text")
+            .or_else(|| renderer.pointer("/shortBylineText/runs/0/text"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        album: panel_track_album(renderer),
+        thumb: thumb(renderer),
+        video_id: string(renderer.get("videoId")),
+        duration: seconds(&text(renderer.get("lengthText"))),
+        ..Track::default()
+    }
+}
+
 /// Pistas de un panel de cola (`playlistPanelRenderer` o su continuación) y su continuación.
 fn panel_tracks(panel: &Value) -> (Vec<Track>, Option<String>) {
     // Cada elemento es una pista o un envoltorio con la pista (`primaryRenderer`) y su
@@ -1342,25 +1404,8 @@ fn panel_tracks(panel: &Value) -> (Vec<Track>, Option<String>) {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(|entry| {
-            entry.get("playlistPanelVideoRenderer").or_else(|| {
-                entry.pointer("/playlistPanelVideoWrapperRenderer/primaryRenderer/playlistPanelVideoRenderer")
-            })
-        })
-        .map(|renderer| Track {
-            title: text(renderer.get("title")),
-            artist: renderer
-                .pointer("/longBylineText/runs/0/text")
-                .or_else(|| renderer.pointer("/shortBylineText/runs/0/text"))
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned(),
-            album: panel_track_album(renderer),
-            thumb: thumb(renderer),
-            video_id: string(renderer.get("videoId")),
-            duration: seconds(&text(renderer.get("lengthText"))),
-            ..Track::default()
-        })
+        .filter_map(panel_renderer)
+        .map(panel_track)
         .filter(|track| !track.video_id.is_empty())
         .collect();
     let continuation = panel
@@ -1395,6 +1440,29 @@ fn panel_track_album(renderer: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fichas_por_posicion_y_con_miniatura_de_reserva() {
+        let ids: Vec<String> = ["pedida", "bloqueada", "clip"].map(str::to_owned).to_vec();
+        let vacia = |id: &str, tipo: &str| {
+            json!({ "content": { "playlistPanelVideoRenderer": {
+                "videoId": id, "thumbnail": { "thumbnails": [{ "url": "https://s.ytimg.com/yts/img/meh_mini.png" }] },
+                "navigationEndpoint": { "watchEndpoint": { "musicVideoType": tipo } } } } })
+        };
+        let page = json!({ "queueDatas": [
+            { "content": { "playlistPanelVideoRenderer": {
+                "videoId": "reeditada", "title": { "runs": [{ "text": "Lemon" }] }, "lengthText": { "runs": [{ "text": "4:16" }] },
+                "thumbnail": { "thumbnails": [{ "url": "https://yt3.googleusercontent.com/abc=w60-h60-l90-rj" }] } } } },
+            vacia("bloqueada", "MUSIC_VIDEO_TYPE_ATV"),
+            vacia("clip", "MUSIC_VIDEO_TYPE_UGC"),
+        ] });
+        let fichas = queue_details(&page, &ids).unwrap();
+        assert_eq!((fichas[0].video_id.as_str(), fichas[0].duration), ("pedida", 256.0));
+        assert_eq!(fichas[0].thumb, "https://yt3.googleusercontent.com/abc=w544-h544-l90-rj");
+        assert_eq!(fichas[1].thumb, "https://i.ytimg.com/vi/bloqueada/maxresdefault.jpg");
+        assert_eq!(fichas[2].thumb, "https://i.ytimg.com/vi/clip/mqdefault.jpg");
+        assert!(queue_details(&page, &ids[..2]).is_err());
+    }
 
     #[test]
     fn peticiones_de_playlists() {

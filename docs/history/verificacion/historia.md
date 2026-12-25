@@ -5,6 +5,14 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/h
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-25 · Carátulas de lo importado de Takeout
+
+- **Cambio:** `completar_fichas`, `ytm::track_details` (`music/get_queue`), `Registro::Pista`, `Almacen::completar`.
+- **Cómo:** pruebas `las_fichas_completan_lo_importado_y_viajan_en_el_diario` y `fichas_por_posicion_y_con_miniatura_de_reserva`;
+  la app en release con una copia de la historia real completa las 6 618 canciones que no tenían carátula; captura.
+- **Sin verificar:** un corte de red o un bloqueo de YouTube a mitad; el equipo Windows real; que la 1.3.0 se salte los
+  registros `pista` del diario se dedujo del código, no se probó.
+
 ## 2026-12-25 · Escuchas de YouTube Music repetidas entre equipos
 
 - **Cambio:** `Almacen::buscar_y_duplicada` compara toda cruda `Y` con lo visto en otras consultas (antes, solo las que

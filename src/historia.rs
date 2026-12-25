@@ -619,6 +619,7 @@ pub fn programar_sincronizacion() {
     let _ = thread::Builder::new().name("historia-reloj".to_owned()).stack_size(64 * 1024).spawn(|| {
         thread::sleep(PRIMERA_SINCRONIZACION);
         sincronizar(false);
+        completar_fichas();
         loop {
             thread::sleep(CADA_SINCRONIZACION);
             if !REPRODUCIENDO.load(Ordering::Relaxed) {
@@ -628,6 +629,61 @@ pub fn programar_sincronizacion() {
             }
         }
     });
+}
+
+static COMPLETANDO: AtomicBool = AtomicBool::new(false);
+
+/// Pide a YouTube Music la carátula, el álbum y la duración de las canciones importadas que no los
+/// traen (Takeout): lotes de 100, uno cada 2 s y sin la cuenta. No hace nada si no falta ninguna.
+/// Lo que quede a medias (sin red, al cerrar) sigue la próxima vez.
+fn completar_fichas() {
+    if demo_activa() || !activa() || COMPLETANDO.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let arranque = thread::Builder::new().name("historia-fichas".to_owned()).spawn(|| {
+        loop {
+            let (listo, esperar) = mpsc::channel();
+            enviar(move |motor| {
+                let _ = listo.send(motor.almacen().and_then(|almacen| {
+                    if ytm_sync::en_pausa(almacen, tiempo::ahora()) {
+                        return Ok((Vec::new(), 0));
+                    }
+                    almacen.sin_ficha(crate::ytm::DETAILS_PER_REQUEST)
+                }));
+            });
+            let Ok(Ok((ids, faltan))) = esperar.recv() else { break };
+            if ids.is_empty() {
+                break;
+            }
+            fuentes::esperar_turno("youtube-fichas", Duration::from_secs(2));
+            let fichas = match crate::ytm::track_details(&ids) {
+                Ok(pistas) => pistas
+                    .into_iter()
+                    .map(|p| almacen::Ficha { video_id: p.video_id, album: p.album, thumb: p.thumb, duracion: p.duration })
+                    .collect::<Vec<_>>(),
+                Err(error) => {
+                    eprintln!("historia: carátulas de lo importado: {error} (faltan {faltan})");
+                    break;
+                }
+            };
+            let (listo, esperar) = mpsc::channel();
+            enviar(move |motor| {
+                let resultado = motor.almacen().and_then(|almacen| almacen.completar(fichas));
+                if let Err(error) = &resultado {
+                    eprintln!("historia: guardar las carátulas: {error}");
+                }
+                motor.publicar_estado();
+                let _ = listo.send(resultado.is_ok());
+            });
+            if !esperar.recv().unwrap_or(false) {
+                break;
+            }
+        }
+        COMPLETANDO.store(false, Ordering::Relaxed);
+    });
+    if arranque.is_err() {
+        COMPLETANDO.store(false, Ordering::Relaxed);
+    }
 }
 
 /// Comprobación rápida de la carpeta compartida en disco (sin red ni YouTube): solo publica
@@ -949,6 +1005,7 @@ fn importar(ruta: PathBuf) {
                 Err(error) => avisar(error, true),
             }
             motor.publicar_estado();
+            completar_fichas();
         });
     });
 }
