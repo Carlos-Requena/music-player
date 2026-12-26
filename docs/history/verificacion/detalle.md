@@ -5,6 +5,19 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · una lista larga se recorre, y la fila señalada no se mueve (rama `feature/letra-viva`)
+
+- «El scroll en las playlists se siente lento» (el propietario). Medido con una playlist de 280 canciones: 8 ms entre fotogramas, sin tirones. Lo lento era el recorrido: 120 px por muesca, unas 73 muescas de punta a punta. Ahora la rueda acelera (`WheelScroll`) y hay barra (`Recorrido`).
+- Antes, la fila señalada crecía entera (la duración se iba 8 px) y apartaba a las de su columna, que quedaba descuadrada con la otra.
+- Capturas: álbum, playlist, artista arriba y bajando, Escenario focal, categoría de álbumes, «Relacionado» y 1120×720.
+- **No se verificó:** con un trackpad ni con una rueda de verdad; arrastrar la barra a mano.
+
+## 2026-12-26 · sugerencias al pie y listas con reglas (rama `feature/letra-viva`)
+
+- Lista corta (botón «Ver canciones») y de 60 (al bajar); añadir dos, un fallo de YouTube Music (la fila vuelve) y «Otras».
+- La rueda con muescas movía muy poco la lista del detalle: no llevaba `WheelScroll`. Ahora sí.
+- **No se verificó:** con una playlist real.
+
 ## 2026-12-24 · las canciones ya no pasan por detrás de la franja
 
 - **Fallo:** la lista empezaba 24 px por encima del borde de abajo de la franja de filtrar (reservaba el hueco

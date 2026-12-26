@@ -1,10 +1,11 @@
 //! Lector mínimo de ZIP (solo lectura, `stored` y `deflate`, con ZIP64) para los Takeout de Google
 //! y las exportaciones de ListenBrainz. Lee el directorio central y descomprime cada entrada en
-//! streaming con `flate2` (que ya usa la app): no copia el ZIP ni lo carga en memoria.
+//! streaming con `flate2` (que ya usa la app): no copia el ZIP ni lo carga en memoria. `Escritor` hace el
+//! camino contrario, para la copia de los ajustes (`src/copia.rs`).
 
 use std::{
     fs::File,
-    io::{Read, Seek, SeekFrom},
+    io::{Read, Seek, SeekFrom, Write},
 };
 
 /// Una entrada del ZIP.
@@ -110,9 +111,82 @@ pub fn abrir<'a>(archivo: &'a mut File, entrada: &Entrada) -> Result<Box<dyn Rea
     }
 }
 
+/// Escribe un ZIP entrada a entrada, comprimiendo solo el texto (las imágenes ya vienen comprimidas). Hasta
+/// 4 GB y 65 535 entradas: sin ZIP64.
+pub struct Escritor<W: Write> {
+    salida: W,
+    escrito: u32,
+    central: Vec<u8>,
+    entradas: u16,
+}
+
+impl<W: Write> Escritor<W> {
+    pub fn new(salida: W) -> Self {
+        Self { salida, escrito: 0, central: Vec::new(), entradas: 0 }
+    }
+
+    pub fn mete(&mut self, nombre: &str, datos: &[u8]) -> std::io::Result<()> {
+        let grande = || std::io::Error::other("la copia no cabe en un ZIP");
+        let mut crc = flate2::Crc::new();
+        crc.update(datos);
+        let comprime = nombre.ends_with(".json");
+        let cuerpo = if comprime {
+            let mut codificador = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+            codificador.write_all(datos)?;
+            codificador.finish()?
+        } else {
+            datos.to_vec()
+        };
+        // Lo común a la cabecera de la entrada y a la del índice: versión, UTF-8 en los nombres, método,
+        // 1 de enero de 1980, suma y tamaños.
+        let mut campos = Vec::new();
+        campos.extend(20u16.to_le_bytes());
+        campos.extend(0x0800u16.to_le_bytes());
+        campos.extend(if comprime { 8u16 } else { 0 }.to_le_bytes());
+        campos.extend(0u16.to_le_bytes());
+        campos.extend(0x0021u16.to_le_bytes());
+        campos.extend(crc.sum().to_le_bytes());
+        campos.extend(u32::try_from(cuerpo.len()).map_err(|_| grande())?.to_le_bytes());
+        campos.extend(u32::try_from(datos.len()).map_err(|_| grande())?.to_le_bytes());
+        campos.extend(u16::try_from(nombre.len()).map_err(|_| grande())?.to_le_bytes());
+        campos.extend(0u16.to_le_bytes());
+
+        self.central.extend(0x0201_4b50u32.to_le_bytes());
+        self.central.extend(20u16.to_le_bytes());
+        self.central.extend(&campos);
+        self.central.extend([0; 10]);
+        self.central.extend(self.escrito.to_le_bytes());
+        self.central.extend(nombre.as_bytes());
+
+        self.salida.write_all(&0x0403_4b50u32.to_le_bytes())?;
+        self.salida.write_all(&campos)?;
+        self.salida.write_all(nombre.as_bytes())?;
+        self.salida.write_all(&cuerpo)?;
+        let largo = u32::try_from(4 + campos.len() + nombre.len() + cuerpo.len()).map_err(|_| grande())?;
+        self.escrito = self.escrito.checked_add(largo).ok_or_else(grande)?;
+        self.entradas = self.entradas.checked_add(1).ok_or_else(grande)?;
+        Ok(())
+    }
+
+    /// Escribe el índice y devuelve la salida.
+    pub fn acaba(mut self) -> std::io::Result<W> {
+        let mut fin = std::mem::take(&mut self.central);
+        let largo = fin.len() as u32;
+        fin.extend(0x0605_4b50u32.to_le_bytes());
+        fin.extend([0; 4]);
+        fin.extend(self.entradas.to_le_bytes());
+        fin.extend(self.entradas.to_le_bytes());
+        fin.extend(largo.to_le_bytes());
+        fin.extend(self.escrito.to_le_bytes());
+        fin.extend([0, 0]);
+        self.salida.write_all(&fin)?;
+        self.salida.flush()?;
+        Ok(self.salida)
+    }
+}
+
 #[cfg(test)]
 pub mod tests {
-    use std::io::Write;
 
     /// ZIP de prueba (sin CRC: el lector no lo comprueba).
     pub fn crear_zip(entradas: &[(&str, &[u8], bool)]) -> Vec<u8> {
@@ -177,5 +251,24 @@ pub mod tests {
         assert_eq!(texto, "hola");
     }
 
-    use std::io::Read;
+    #[test]
+    fn lo_que_escribe_se_vuelve_a_leer() {
+        let dir = crate::historia::almacen::tests::Temporal::new("zip-escribe");
+        let ruta = dir.0.join("propio.zip");
+        let mut zip = super::Escritor::new(std::fs::File::create(&ruta).unwrap());
+        zip.mete("a.json", "{\"ñ\": 1}".repeat(50).as_bytes()).unwrap();
+        zip.mete("mía/foto.png", &[0, 1, 2]).unwrap();
+        zip.acaba().unwrap();
+        let mut archivo = std::fs::File::open(&ruta).unwrap();
+        let entradas = super::entradas(&mut archivo).unwrap();
+        assert_eq!(entradas.iter().map(|e| e.nombre.as_str()).collect::<Vec<_>>(), ["a.json", "mía/foto.png"]);
+        let mut datos = Vec::new();
+        super::abrir(&mut archivo, &entradas[0]).unwrap().read_to_end(&mut datos).unwrap();
+        assert_eq!(datos, "{\"ñ\": 1}".repeat(50).as_bytes());
+        let mut datos = Vec::new();
+        super::abrir(&mut archivo, &entradas[1]).unwrap().read_to_end(&mut datos).unwrap();
+        assert_eq!(datos, [0, 1, 2]);
+    }
+
+    use std::io::{Read, Write};
 }

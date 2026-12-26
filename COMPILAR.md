@@ -277,7 +277,7 @@ La app ya incluye el Application ID de su aplicación de Discord: se conecta sol
 Discord está abierto, sin configurar nada. Para usar otra aplicación de Discord (otro nombre
 tras «Escuchando»), créala en
 [discord.com/developers/applications](https://discord.com/developers/applications) y compila
-con su ID, o pégalo en Opciones › Plugins › Discord:
+con su ID, o pégalo en Opciones › Cuenta › Discord:
 
 ```bash
 MUSICPLAYER_DISCORD_ID=123456789012345678 scripts/crear-app-macos.sh
@@ -305,5 +305,5 @@ compila más rápido pero la app va más lenta.
 | Falla al enlazar con `QtQuick` o `QtQml` | Falta `qtdeclarative` (macOS) o `qt6-declarative` (Arch). |
 | `error: linker cc not found` (Linux) | `sudo pacman -S base-devel`. |
 | La app arranca pero dice «No se pudo iniciar el motor de audio (mpv)» | Instala `mpv`. En Windows, `cargo build` usa el mpv de la app instalada (`%LOCALAPPDATA%\Programs\Reproductor`); si no la tienes, deja `mpv.exe` junto a `target\debug\musicplayer.exe` o en el `PATH`. |
-| Ninguna canción suena | YouTube cambia a menudo: Opciones › Reproducción › «Actualizar yt-dlp» (o `brew upgrade yt-dlp`, `sudo pacman -Syu yt-dlp`). Comprueba que `yt-dlp` y `deno` estén instalados. |
+| Ninguna canción suena | YouTube cambia a menudo: Opciones › La app › «Actualizar yt-dlp» (o `brew upgrade yt-dlp`, `sudo pacman -Syu yt-dlp`). Comprueba que `yt-dlp` y `deno` estén instalados. |
 | (Linux, Wayland) la ventana sale sin desenfoque o borrosa | Instala `qt6-wayland`. |

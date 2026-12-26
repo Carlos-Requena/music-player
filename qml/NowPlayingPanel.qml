@@ -5,6 +5,11 @@ import app.musicplayer
 Glass {
     id: root
 
+    // Color de la carátula, para la cuenta atrás de la letra.
+    property color tint: Theme.text
+    // La onda del final sin letra necesita el nivel de la música (`LyricsView.measuring`).
+    readonly property bool lyricsMeasuring: lyricsLoader.item !== null && lyricsLoader.item.measuring
+
     property string tab: "letra"
     readonly property real pad: 16
 
@@ -44,12 +49,39 @@ Glass {
             elide: Text.ElideRight
         }
 
-        // Formato real del audio, informado por mpv.
-        SectionLabel {
-            visible: Player.calidad !== ""
-            topPadding: 4
-            text: Player.calidad
-            color: Theme.textFaint
+        // Formato real del audio, informado por mpv, y la velocidad y el tono si no son los normales. Al pulsarlo,
+        // el camino del sonido (`HojaSonido`).
+        Item {
+            id: calidad
+            visible: Player.calidad !== "" || Catalog.ritmo !== ""
+            width: Math.min(parent.width, etiqueta.implicitWidth)
+            height: etiqueta.implicitHeight
+            activeFocusOnTab: visible
+            Accessible.role: Accessible.Button
+            Accessible.name: Theme.tf("Ver qué le pasa al sonido: {0}", etiqueta.text)
+            Accessible.onPressAction: abre()
+            Keys.onReturnPressed: abre()
+            Keys.onSpacePressed: abre()
+            function abre() {
+                root.Window.window.abreSonido()
+            }
+            SectionLabel {
+                id: etiqueta
+                width: parent.width
+                topPadding: 4
+                text: [Player.calidad, Catalog.ritmo].filter(x => x !== "").join(" · ")
+                color: sobreCalidad.hovered || calidad.activeFocus ? Theme.text : Catalog.ritmo !== "" ? Theme.accent : Theme.textFaint
+                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+            }
+            // Con sitio de sobra para acertar.
+            Item {
+                anchors.centerIn: parent
+                width: parent.width + 24
+                height: Theme.hit - 12
+                HoverHandler { id: sobreCalidad; cursorShape: Qt.PointingHandCursor }
+                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: calidad.abre() }
+            }
+            FocusRing { shown: calidad.activeFocus; corner: Theme.radiusS }
         }
     }
 
@@ -74,10 +106,18 @@ Glass {
     }
 
     // Con su pie discreto de retraso (`LyricsTiming`), como en «Sonando». Solo existe mientras se
-    // ve: una letra con tiempos por sílaba son miles de objetos, y el panel arranca oculto. Se
-    // crea poco a poco (`asynchronous`) para no trabar la animación al abrir el panel.
+    // ve, y un rato más por si se vuelve a abrir (`reciente`): crearla cada vez alargaba el primer
+    // fotograma. Se crea poco a poco (`asynchronous`).
+    property bool reciente: false
+    onVisibleChanged: {
+        reciente = !visible && lyricsLoader.item !== null
+        if (reciente)
+            olvida.restart()
+    }
+    Timer { id: olvida; interval: 20000; onTriggered: root.reciente = false }
     Loader {
-        active: root.visible && root.tab === "letra"
+        id: lyricsLoader
+        active: (root.visible || root.reciente) && root.tab === "letra"
         asynchronous: true
         anchors.top: tabs.bottom
         anchors.topMargin: 12
@@ -85,7 +125,7 @@ Glass {
         anchors.bottomMargin: 6
         x: root.pad
         width: root.width - 2 * root.pad
-        sourceComponent: LyricsView {}
+        sourceComponent: LyricsView { tint: root.tint }
     }
 
     // S13: con la cola corta (menos de media lista), el decorado (zona «panel») asoma desde el
@@ -134,7 +174,7 @@ Glass {
             width: parent.width
             topPadding: 18
             icon: Theme.iconTemporal
-            text: Theme.t("Haz clic derecho en una canción, un álbum o una playlist y elige «Añadir a la lista temporal» para escucharlas juntas en bucle.")
+            text: Theme.t("Haz clic derecho en una canción, un álbum o una playlist y elige «Guardar en…» › «Añadir a la lista temporal» para escucharlas juntas en bucle.")
         }
 
         Row {

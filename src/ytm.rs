@@ -47,6 +47,9 @@ pub struct Item {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Zone {
+    /// Lo que distingue a la fila de las demás de Inicio (`clave_de_fila`); vacía en las otras páginas.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub clave: String,
     pub titulo: String,
     pub items: Vec<Item>,
 }
@@ -65,6 +68,26 @@ pub struct Track {
     /// veces). Vacío en lo demás.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub set_video_id: String,
+    /// Tramo de la cola al que pertenece («2024-11», un mes; «2026-12-21», la semana de ese día): lleva su
+    /// etiqueta encima. Vacío en lo demás.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub seccion: String,
+    /// La ha metido el DJ (`dj.rs`), y por qué.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub invitada: Option<crate::dj::Invitada>,
+    /// El `videoId` que se eligió, si suena la edición de aquí en su lugar (`ediciones.rs`). Vacío en lo demás.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub edicion_de: String,
+}
+
+impl Track {
+    /// Suena con otra edición (`ediciones.rs`): conserva su título y recuerda la que se eligió.
+    pub fn pasa_a(&mut self, video_id: &str) {
+        let elegida = if self.edicion_de.is_empty() { self.video_id.clone() } else { std::mem::take(&mut self.edicion_de) };
+        // Volver a la elegida no es una sustitución.
+        self.edicion_de = if elegida == video_id { String::new() } else { elegida };
+        self.video_id = video_id.to_owned();
+    }
 }
 
 /// Dónde se piden las cosas. Depuración: `MUSICPLAYER_DEBUG_API=http://127.0.0.1:puerto` usa un
@@ -118,7 +141,8 @@ fn post_client(endpoint: &str, mut body: Value, session: bool, extra: Value) -> 
             eprintln!("ytm/{endpoint}: {error} (sesión caducada)");
             "Tu sesión de YouTube Music ha caducado. Vuelve a iniciar sesión en Opciones › Cuenta.".to_owned()
         } else {
-            format!("YouTube Music no responde: {error}")
+            eprintln!("ytm/{endpoint}: {error}");
+            crate::i18n::t("YouTube Music no responde. Prueba otra vez en un momento.")
         }
     })?;
     let json: Value = response
@@ -126,7 +150,10 @@ fn post_client(endpoint: &str, mut body: Value, session: bool, extra: Value) -> 
         .with_config()
         .limit(32 * 1024 * 1024)
         .read_json()
-        .map_err(|error| format!("Respuesta de YouTube Music ilegible: {error}"))?;
+        .map_err(|error| {
+            eprintln!("ytm/{endpoint}: respuesta ilegible: {error}");
+            crate::i18n::t("YouTube Music no responde. Prueba otra vez en un momento.")
+        })?;
     if signed && matches!(json.pointer("/error/code").and_then(Value::as_i64), Some(401 | 403)) {
         return Err("Tu sesión de YouTube Music ha caducado. Vuelve a iniciar sesión en Opciones › Cuenta.".to_owned());
     }
@@ -558,7 +585,9 @@ fn zones(root: &Value) -> Vec<Zone> {
         let section = section
             .pointer("/itemSectionRenderer/contents/0")
             .unwrap_or(section);
+        let mut clave = String::new();
         let (entries, title) = if let Some(shelf) = section.get("musicCarouselShelfRenderer") {
+            clave = clave_de_fila(shelf.get("header").unwrap_or(&Value::Null));
             (shelf.get("contents"), find(shelf.get("header").unwrap_or(&Value::Null), "title"))
         } else if let Some(grid) = section.get("gridRenderer") {
             (grid.get("items"), find(grid.get("header").unwrap_or(&Value::Null), "title"))
@@ -576,10 +605,64 @@ fn zones(root: &Value) -> Vec<Zone> {
             .filter_map(item)
             .collect();
         if !items.is_empty() {
-            out.push(Zone { titulo: text(title), items });
+            out.push(Zone { clave, titulo: text(title), items });
         }
     }
     out
+}
+
+/// Lo más estable que identifica una fila de Inicio, que el rótulo no es (cambia con el idioma y cuando YouTube
+/// quiere): la página que abre su «Más» o, en las de «Reproducir todo», el número que YouTube da a esa clase de
+/// fila. `shelfId` no vale: es distinto en cada petición. Vacía si no trae ninguna de las dos.
+fn clave_de_fila(header: &Value) -> String {
+    let pagina = find(header, "browseEndpoint").map(|e| string(e.get("browseId"))).unwrap_or_default();
+    if !pagina.is_empty() {
+        return format!("p:{pagina}");
+    }
+    let boton = find(header, "moreContentButton").and_then(|b| find(b, "clickTrackingParams")).and_then(Value::as_str);
+    boton.and_then(clase_de_fila).map_or(String::new(), |clase| format!("n:{clase}"))
+}
+
+/// El campo 19.8 de un `clickTrackingParams` (protobuf en base64).
+fn clase_de_fila(params: &str) -> Option<u64> {
+    use base64::Engine;
+    let limpio = params.replace("%3D", "=").replace('-', "+").replace('_', "/");
+    let datos = base64::engine::general_purpose::STANDARD_NO_PAD.decode(limpio.trim_end_matches('=')).ok()?;
+    let mensaje = campo(&datos, 19)?.1?;
+    Some(campo(mensaje, 8)?.0)
+}
+
+/// El campo `cual` de un mensaje protobuf: su número o, si es de los que llevan largo, sus bytes.
+fn campo(mut datos: &[u8], cual: u64) -> Option<(u64, Option<&[u8]>)> {
+    fn numero(datos: &mut &[u8]) -> Option<u64> {
+        let mut out = 0;
+        for i in 0..10 {
+            let (byte, resto) = datos.split_first()?;
+            *datos = resto;
+            out |= u64::from(byte & 0x7f) << (7 * i);
+            if byte & 0x80 == 0 {
+                return Some(out);
+            }
+        }
+        None
+    }
+    while !datos.is_empty() {
+        let etiqueta = numero(&mut datos)?;
+        let (valor, bytes) = match etiqueta & 7 {
+            0 => (numero(&mut datos)?, None),
+            tipo @ (1 | 2 | 5) => {
+                let largo = match tipo { 1 => 8, 5 => 4, _ => usize::try_from(numero(&mut datos)?).ok()? };
+                let bytes = datos.get(..largo)?;
+                datos = &datos[largo..];
+                (largo as u64, Some(bytes))
+            }
+            _ => return None,
+        };
+        if etiqueta >> 3 == cual {
+            return Some((valor, bytes));
+        }
+    }
+    None
 }
 
 /// Pestaña «Relacionado» de una canción, como en YouTube Music: «También te puede interesar»
@@ -663,7 +746,7 @@ pub fn recomendados() -> Result<Zone> {
         .filter_map(item)
         .filter(|item| item.kind == "song" && seen.insert(item.video_id.clone()))
         .collect();
-    Ok(Zone { titulo: RECOMENDADOS.to_owned(), items })
+    Ok(Zone { clave: String::new(), titulo: RECOMENDADOS.to_owned(), items })
 }
 
 /// Nombre de la cuenta con sesión; vacío si YouTube no reconoce la sesión.
@@ -786,6 +869,9 @@ pub struct Detail {
     /// De un artista: el canal con el que se le sigue (no es su `browseId`) y si ya se le sigue.
     pub canal: String,
     pub seguido: bool,
+    /// De una playlist propia: cómo pedir lo que YouTube Music sugiere para ella.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub sugerencias: String,
 }
 
 /// Detalle de `item`: las canciones de un álbum o playlist, o las de un artista y su
@@ -818,6 +904,7 @@ pub fn detail(target: &Item) -> Result<Detail> {
             out.propia = true;
             out.descripcion = own.description;
             out.privacidad = own.privacy;
+            out.sugerencias = page.suggestions.unwrap_or_default();
         }
         return Ok(out);
     }
@@ -968,7 +1055,7 @@ pub fn album_info(browse_id: &str) -> Result<(Item, Option<Item>)> {
 /// Une las zonas de una página de biblioteca en una sola con título.
 fn titled(zones: Vec<Zone>, titulo: &str) -> Result<Vec<Zone>> {
     let items: Vec<Item> = zones.into_iter().flat_map(|zone| zone.items).collect();
-    Ok(if items.is_empty() { Vec::new() } else { vec![Zone { titulo: titulo.to_owned(), items }] })
+    Ok(if items.is_empty() { Vec::new() } else { vec![Zone { clave: String::new(), titulo: titulo.to_owned(), items }] })
 }
 
 /// Zonas de una página de exploración (`FEmusic_home`, `FEmusic_explore`…).
@@ -1087,7 +1174,7 @@ pub fn mood_playlists(categories: usize) -> Result<Vec<Zone>> {
             .filter(|item| item.kind == "playlist")
             .collect();
         if !items.is_empty() {
-            out.push(Zone { titulo: text(button.get("buttonText")), items });
+            out.push(Zone { clave: String::new(), titulo: text(button.get("buttonText")), items });
         }
         if out.len() == categories {
             break;
@@ -1119,7 +1206,7 @@ pub fn search(query: &str) -> Result<Vec<Zone>> {
     for ((titulo, _), page) in kinds.iter().zip(pages) {
         let items: Vec<Item> = zones(&page?).into_iter().flat_map(|zone| zone.items).collect();
         if !items.is_empty() {
-            out.push(Zone { titulo: (*titulo).to_owned(), items });
+            out.push(Zone { clave: String::new(), titulo: (*titulo).to_owned(), items });
         }
     }
     Ok(out)
@@ -1139,12 +1226,122 @@ pub fn search_artists(query: &str) -> Result<Vec<Item>> {
     Ok(zones(&page).into_iter().flat_map(|zone| zone.items).collect())
 }
 
-/// Canciones de una búsqueda hecha sin la cuenta: lo que YouTube Music da a cualquiera desde
-/// esta red. Con la sesión, la cuenta puede devolver ediciones de otra región (p. ej. la
-/// japonesa de un single) que aquí no se pueden escuchar; esta búsqueda da la que sí.
-pub fn search_songs_anonymous(query: &str) -> Result<Vec<Track>> {
+/// Canciones de una búsqueda hecha sin la cuenta, con el `browseId` de su disco: lo que YouTube Music da a
+/// cualquiera desde esta red, que es lo que aquí se puede escuchar.
+pub fn busca_canciones(query: &str) -> Result<Vec<(Track, String)>> {
     let page = post_as("search", json!({ "query": query, "params": SEARCH_SONGS }), false)?;
-    Ok(zones(&page).into_iter().flat_map(|zone| zone.items).filter(|item| !item.video_id.is_empty()).map(item_track).collect())
+    let mut filas = Vec::new();
+    find_all(&page, "musicResponsiveListItemRenderer", &mut filas);
+    let canciones = filas.into_iter().filter_map(|fila| {
+        let pista = item_track(item(&json!({ "musicResponsiveListItemRenderer": fila }))?);
+        Some((pista, enlaces_de(fila.get("flexColumns")?).album.map(|disco| disco.browse_id).unwrap_or_default()))
+    });
+    Ok(canciones.filter(|(pista, _)| !pista.video_id.is_empty()).collect())
+}
+
+/// Álbum y artista de todos los `runs` que haya dentro de `nodo`.
+fn enlaces_de(nodo: &Value) -> Links {
+    let mut textos = Vec::new();
+    find_all(nodo, "runs", &mut textos);
+    let mut links = Links::default();
+    textos.into_iter().for_each(|runs| collect_links(Some(runs), &mut links));
+    links
+}
+
+/// Una canción según su ficha en la cola: también la dan de lo que no se puede escuchar aquí.
+#[derive(Clone, Debug, Default)]
+pub struct Ficha {
+    pub pista: Track,
+    /// `browseId` del artista principal y de su disco (vacíos si no los trae).
+    pub artista: String,
+    pub disco: String,
+    pub titulo_disco: String,
+    pub ano: String,
+}
+
+/// Ficha de `video_id`, sin la cuenta.
+pub fn ficha(video_id: &str) -> Result<Ficha> {
+    let page = post_as("next", json!({ "videoId": video_id, "isAudioOnly": true }), false)?;
+    let mut renderers = Vec::new();
+    find_all(&page, "playlistPanelVideoRenderer", &mut renderers);
+    let renderer = renderers.into_iter().find(|renderer| string(renderer.get("videoId")) == video_id).ok_or("YouTube no da su ficha")?;
+    Ok(ficha_de(renderer))
+}
+
+fn ficha_de(renderer: &Value) -> Ficha {
+    let autoria = text(renderer.get("longBylineText"));
+    let links = renderer.get("longBylineText").map(enlaces_de).unwrap_or_default();
+    let mut pista = panel_track(renderer);
+    // «HOYO-MiX y Cécilia Cara • Disco • 2023»: los artistas, enteros.
+    pista.artist = autoria.split(" • ").next().unwrap_or_default().trim().to_owned();
+    let (disco, titulo_disco) = links.album.map(|disco| (disco.browse_id, disco.title)).unwrap_or_default();
+    Ficha {
+        pista,
+        artista: links.artist.map(|artista| artista.browse_id).unwrap_or_default(),
+        disco,
+        titulo_disco,
+        ano: autoria.rsplit(" • ").map(str::trim).find(|parte| es_ano(parte)).unwrap_or_default().to_owned(),
+    }
+}
+
+fn es_ano(parte: &str) -> bool {
+    parte.len() == 4 && parte.chars().all(|letra| letra.is_ascii_digit())
+}
+
+/// La lista de un disco, lo justo para compararlo con otro.
+#[derive(Clone, Debug, Default)]
+pub struct Disco {
+    pub titulo: String,
+    pub filas: Vec<Fila>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Fila {
+    pub video_id: String,
+    pub duracion: f64,
+    /// YouTube la pinta en gris: no se puede escuchar aquí.
+    pub gris: bool,
+}
+
+/// El disco `browse_id` (`MPREb_…`), sin la cuenta.
+pub fn disco(browse_id: &str) -> Result<Disco> {
+    Ok(disco_de(&post_as("browse", json!({ "browseId": browse_id }), false)?))
+}
+
+fn disco_de(page: &Value) -> Disco {
+    let mut filas = Vec::new();
+    find_all(find(page, "musicShelfRenderer").unwrap_or(&Value::Null), "musicResponsiveListItemRenderer", &mut filas);
+    let fila = |fila: &Value| Fila {
+        video_id: string(fila.pointer("/playlistItemData/videoId")),
+        duracion: seconds(&text(fila.pointer("/fixedColumns/0/musicResponsiveListItemFixedColumnRenderer/text"))),
+        gris: string(fila.get("musicItemRendererDisplayPolicy")).ends_with("GREY_OUT"),
+    };
+    Disco {
+        titulo: find(page, "musicResponsiveHeaderRenderer").map(|cabecera| text(cabecera.get("title"))).unwrap_or_default(),
+        filas: filas.into_iter().map(fila).collect(),
+    }
+}
+
+/// Los discos y los singles de un artista (su subtítulo dice el año), sin la cuenta.
+pub fn discografia(artista: &str) -> Result<Vec<Item>> {
+    if artista.is_empty() {
+        return Ok(Vec::new());
+    }
+    // Las dos listas de «Ver todo» de su página: álbumes, y singles y EP.
+    let pide = |params: &str| {
+        let page = post_as("browse", json!({ "browseId": format!("MPAD{artista}"), "params": params }), false)?;
+        Ok::<_, String>(zones(&page).into_iter().flat_map(|zone| zone.items).filter(|item| item.kind == "album").collect::<Vec<_>>())
+    };
+    let (discos, singles) = std::thread::scope(|hilos| {
+        let singles = hilos.spawn(|| pide("ggMIegYIAhoCAQI%3D"));
+        (pide("ggMIegYIARoCAQI%3D"), singles.join().unwrap_or_else(|_| Ok(Vec::new())))
+    });
+    let todos: Vec<Item> = discos.unwrap_or_default().into_iter().chain(singles.unwrap_or_default()).collect();
+    if !todos.is_empty() {
+        return Ok(todos);
+    }
+    // Con pocos discos no hay «Ver todo»: están en su página.
+    Ok(own_releases(zones(&post_as("browse", json!({ "browseId": artista }), false)?)))
 }
 
 fn seconds(clock: &str) -> f64 {
@@ -1174,6 +1371,8 @@ pub struct ListPage {
     pub tracks: Vec<Track>,
     /// Solo de las playlists propias, que se pueden editar.
     pub own: Option<Own>,
+    /// Continuación con la que se piden las canciones que YouTube Music sugiere bajo una lista propia.
+    pub suggestions: Option<String>,
 }
 
 /// Lo que se puede editar de una playlist propia.
@@ -1253,7 +1452,33 @@ pub fn playlist_page(playlist_id: &str) -> Result<ListPage> {
         thumb: album_thumb,
         tracks,
         own: own_playlist(&page),
+        suggestions: suggestions_token(&page),
     })
+}
+
+/// La continuación de lo que va debajo de la lista principal (las sugerencias, solo en las propias).
+fn suggestions_token(page: &Value) -> Option<String> {
+    page.pointer("/contents/twoColumnBrowseResultsRenderer/secondaryContents/sectionListRenderer/continuations/0/nextContinuationData/continuation")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
+/// Canciones que YouTube Music sugiere para una playlist propia, a partir de su continuación
+/// (`ListPage::suggestions`), y la que trae otras. Vacío si no da ninguna.
+pub fn suggestions(continuation: &str) -> Result<(Vec<Track>, Option<String>)> {
+    Ok(suggested(&post("browse", json!({ "continuation": continuation }))?))
+}
+
+fn suggested(page: &Value) -> (Vec<Track>, Option<String>) {
+    // La primera vez, una estantería dentro de la continuación de la página; al recargar, ella sola.
+    let Some(shelf) = find(page, "musicShelfRenderer").or_else(|| find(page, "musicShelfContinuation")) else { return Default::default() };
+    let rows = shelf.get("contents").and_then(Value::as_array).into_iter().flatten();
+    let tracks = rows.filter_map(|entry| track_row(entry.get("musicResponsiveListItemRenderer")?, "", "", "")).collect();
+    let more = ["reloadContinuationData", "nextContinuationData"]
+        .iter()
+        .find_map(|kind| shelf.pointer(&format!("/continuations/0/{kind}/continuation")))
+        .and_then(Value::as_str);
+    (tracks, more.map(str::to_owned))
 }
 
 /// Una fila (`musicResponsiveListItemRenderer`) de un álbum o playlist como pista.
@@ -1295,18 +1520,30 @@ fn track_row(row: &Value, album_artist: &str, album_thumb: &str, album_title: &s
         video_id,
         duration: seconds(&text(row.pointer("/fixedColumns/0/musicResponsiveListItemFixedColumnRenderer/text"))),
         set_video_id: string(row.pointer("/playlistItemData/playlistSetVideoId")),
+        seccion: String::new(),
+        invitada: None,
+        edicion_de: String::new(),
     })
 }
 
 /// Cola de reproducción: la radio de una canción o las pistas de un álbum o playlist.
 pub fn queue(video_id: &str, playlist_id: &str) -> Result<Vec<Track>> {
-    queue_page(video_id, playlist_id).map(|(tracks, _)| tracks)
+    queue_page(video_id, playlist_id).map(|page| page.tracks)
 }
 
-/// Como `queue`, con la continuación de la radio (`nextRadioContinuationData`) si la hay: con
-/// ella, `queue_more` trae las siguientes canciones, como hace YouTube Music al acercarse al
-/// final de la cola.
-pub fn queue_page(video_id: &str, playlist_id: &str) -> Result<(Vec<Track>, Option<String>)> {
+/// Una página de la cola que da YouTube Music.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct QueuePage {
+    pub tracks: Vec<Track>,
+    /// Cómo seguir una radio, que no se acaba (`nextRadioContinuationData`).
+    pub radio: Option<String>,
+    /// Cómo traer el resto de una lista, si no cabe en la página (`nextContinuationData`).
+    pub rest: Option<String>,
+}
+
+/// Como `queue`, con la continuación si la hay: con ella, `queue_more` trae las siguientes canciones,
+/// como hace YouTube Music al acercarse al final de la cola.
+pub fn queue_page(video_id: &str, playlist_id: &str) -> Result<QueuePage> {
     let mut body = json!({ "isAudioOnly": true, "enablePersistentPlaylistPanel": true });
     if !video_id.is_empty() {
         body["videoId"] = json!(video_id);
@@ -1322,8 +1559,8 @@ pub fn queue_page(video_id: &str, playlist_id: &str) -> Result<(Vec<Track>, Opti
     Ok(panels.first().map(|panel| panel_tracks(panel)).unwrap_or_default())
 }
 
-/// Las siguientes canciones de una radio a partir de su continuación, y la continuación nueva.
-pub fn queue_more(continuation: &str) -> Result<(Vec<Track>, Option<String>)> {
+/// Las siguientes canciones de una radio o de una lista a partir de su continuación, con la nueva.
+pub fn queue_more(continuation: &str) -> Result<QueuePage> {
     let page = post(
         "next",
         json!({ "continuation": continuation, "isAudioOnly": true, "enablePersistentPlaylistPanel": true }),
@@ -1396,7 +1633,7 @@ fn panel_track(renderer: &Value) -> Track {
 }
 
 /// Pistas de un panel de cola (`playlistPanelRenderer` o su continuación) y su continuación.
-fn panel_tracks(panel: &Value) -> (Vec<Track>, Option<String>) {
+fn panel_tracks(panel: &Value) -> QueuePage {
     // Cada elemento es una pista o un envoltorio con la pista (`primaryRenderer`) y su
     // versión en vídeo (`counterpart`): solo cuenta la principal, o saldría duplicada.
     let tracks = panel
@@ -1408,11 +1645,9 @@ fn panel_tracks(panel: &Value) -> (Vec<Track>, Option<String>) {
         .map(panel_track)
         .filter(|track| !track.video_id.is_empty())
         .collect();
-    let continuation = panel
-        .pointer("/continuations/0/nextRadioContinuationData/continuation")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    (tracks, continuation)
+    let continuation =
+        |kind: &str| panel.pointer(&format!("/continuations/0/{kind}/continuation")).and_then(Value::as_str).map(str::to_owned);
+    QueuePage { tracks, radio: continuation("nextRadioContinuationData"), rest: continuation("nextContinuationData") }
 }
 
 /// Álbum en el `longBylineText` de una pista del panel de cola (`playlistPanelVideoRenderer`).
@@ -1497,7 +1732,7 @@ mod tests {
         assert_eq!((artist.title.as_str(), artist.browse_id.as_str()), ("LiSA", "UC123"));
         assert!(followed_artist(&json!({})).is_none());
         let item = |kind: &str, subtitle: &str| Item { kind: kind.into(), subtitle: subtitle.into(), ..Item::default() };
-        let zone = Zone { titulo: "Singles".into(), items: vec![item("album", "Single • 2026"), item("song", "2026"), item("album", "Rick Astley")] };
+        let zone = Zone { clave: String::new(), titulo: "Singles".into(), items: vec![item("album", "Single • 2026"), item("song", "2026"), item("album", "Rick Astley")] };
         assert_eq!(own_releases(vec![zone]).len(), 1);
     }
 
@@ -1549,7 +1784,7 @@ mod tests {
                 }
             }]
         });
-        let (tracks, _) = panel_tracks(&panel);
+        let tracks = panel_tracks(&panel).tracks;
         assert_eq!(tracks.len(), 1);
         assert_eq!(tracks[0].album, "THE BOOK 3");
         assert!(!all_songs(&[Item { kind: "album".into(), ..Item::default() }]));
@@ -1706,15 +1941,90 @@ mod tests {
             ],
             "continuations": [{ "nextRadioContinuationData": { "continuation": "CONT_RADIO_1" } }]
         });
-        let (tracks, more) = panel_tracks(&panel);
+        let QueuePage { tracks, radio, rest } = panel_tracks(&panel);
         assert_eq!(tracks.len(), 1);
         assert_eq!((tracks[0].video_id.as_str(), tracks[0].artist.as_str(), tracks[0].album.as_str()), ("vid1", "LiSA", "LEO-NiNE"));
-        assert_eq!(more.as_deref(), Some("CONT_RADIO_1"));
+        assert_eq!((radio.as_deref(), rest), (Some("CONT_RADIO_1"), None));
+        // La de una lista es otra: no es una radio, es lo que falta de ella.
+        let lista = json!({ "contents": [], "continuations": [{ "nextContinuationData": { "continuation": "RESTO" } }] });
+        assert_eq!(panel_tracks(&lista), QueuePage { rest: Some("RESTO".into()), ..Default::default() });
 
         let mut links = Links::default();
         collect_links(panel.pointer("/contents/0/playlistPanelVideoWrapperRenderer/primaryRenderer/playlistPanelVideoRenderer/longBylineText/runs"), &mut links);
         assert_eq!(links.artist.as_ref().map(|a| a.browse_id.as_str()), Some("UC_lisa"));
         assert_eq!(links.album.as_ref().map(|a| a.browse_id.as_str()), Some("MPREb_leo"));
+    }
+
+    #[test]
+    fn sugerencias_de_una_lista_propia() {
+        let fila = |id: &str, titulo: &str| {
+            let columna = |texto: &str| json!({ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": texto }] } } });
+            json!({ "musicResponsiveListItemRenderer": {
+                "playlistItemData": { "videoId": id }, "flexColumns": [columna(titulo), columna("Artista"), columna("Álbum")] } })
+        };
+        // La página de la lista solo trae con qué pedirlas.
+        let pagina = json!({ "contents": { "twoColumnBrowseResultsRenderer": { "secondaryContents": { "sectionListRenderer": {
+            "contents": [{ "musicPlaylistShelfRenderer": { "contents": [fila("mia", "Mía")] } }],
+            "continuations": [{ "nextContinuationData": { "continuation": "ABAJO" } }] } } } } });
+        assert_eq!(suggestions_token(&pagina).as_deref(), Some("ABAJO"));
+        assert_eq!(suggestions_token(&json!({ "contents": {} })), None);
+        let primera = json!({ "continuationContents": { "sectionListContinuation": { "contents": [{ "musicShelfRenderer": {
+            "contents": [fila("a", "Una"), { "otraCosa": {} }, fila("b", "Otra")],
+            "continuations": [{ "reloadContinuationData": { "continuation": "OTRAS" } }] } }] } } });
+        let (pistas, mas) = suggested(&primera);
+        assert_eq!(pistas.iter().map(|t| (t.video_id.as_str(), t.artist.as_str())).collect::<Vec<_>>(), [("a", "Artista"), ("b", "Artista")]);
+        assert_eq!(mas.as_deref(), Some("OTRAS"));
+        let recarga = json!({ "continuationContents": { "musicShelfContinuation": { "contents": [fila("c", "Tercera")] } } });
+        assert_eq!((suggested(&recarga).0.len(), suggested(&recarga).1), (1, None));
+        assert_eq!(suggested(&json!({})), (vec![], None));
+    }
+
+    #[test]
+    fn cada_fila_de_inicio_se_reconoce_sin_su_rotulo() {
+        let boton = |params: &str| json!({ "x": { "title": { "runs": [{ "text": "Da igual" }] }, "moreContentButton": { "buttonRenderer": {
+            "navigationEndpoint": { "clickTrackingParams": params, "watchEndpoint": { "videoId": "a" } } } } } });
+        // De respuestas de verdad: la misma fila en español, en inglés y en japonés, y otra.
+        for params in ["COQIEI_wCiITCN2x8veC8JgDFTMz8QUd63YonJoBA0D5BcoBBKMO50Y=", "CMoIEI_wCiITCJSMlviC8JgDFX1QTwQdYd4W05oBA0D5BcoBBNctTpA=",
+                       "CK0IEI_wCiITCKGGtPiC8JgDFQIC8QUdJHoCEZoBA0D5BcoBBDwfnzE="] {
+            assert_eq!(clave_de_fila(&boton(params)), "n:761");
+        }
+        assert_eq!(clave_de_fila(&boton("CMsCEI_wCiITCN2x8veC8JgDFTMz8QUd63YonJoBA0D6CMoBBKMO50Y=")), "n:1146");
+        let pagina = json!({ "x": { "title": { "runs": [{ "navigationEndpoint": { "browseEndpoint": { "browseId": "FEmusic_new_releases_albums" } } }] } } });
+        assert_eq!(clave_de_fila(&pagina), "p:FEmusic_new_releases_albums");
+        for raro in ["", "%%%", "mgE", "CMsC", "//////////////////"] {
+            assert_eq!(clave_de_fila(&boton(raro)), "");
+        }
+    }
+
+    #[test]
+    fn pasar_a_otra_edicion_y_volver() {
+        let mut pista = Track { title: "フォンテーヌ".into(), video_id: "japonesa".into(), ..Track::default() };
+        pista.pasa_a("de_aqui");
+        assert_eq!((pista.video_id.as_str(), pista.edicion_de.as_str(), pista.title.as_str()), ("de_aqui", "japonesa", "フォンテーヌ"));
+        pista.pasa_a("otra");
+        assert_eq!((pista.video_id.as_str(), pista.edicion_de.as_str()), ("otra", "japonesa"));
+        pista.pasa_a("japonesa");
+        assert_eq!((pista.video_id.as_str(), pista.edicion_de.as_str()), ("japonesa", ""));
+    }
+
+    #[test]
+    fn ficha_y_disco_de_otro_pais() {
+        let enlace = |texto: &str, id: &str, tipo: &str| json!({ "text": texto, "navigationEndpoint": { "browseEndpoint": { "browseId": id,
+            "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": { "pageType": tipo } } } } });
+        let ficha = ficha_de(&json!({ "videoId": "x", "title": { "runs": [{ "text": "さざ波 La vaguelette" }] }, "lengthText": { "runs": [{ "text": "2:30" }] },
+            "longBylineText": { "runs": [enlace("HOYO-MiX", "UC1", "MUSIC_PAGE_TYPE_ARTIST"), { "text": " y " }, { "text": "Cécilia Cara" }, { "text": " • " },
+                enlace("原神-さざ波 La vaguelette", "MPREb_1", "MUSIC_PAGE_TYPE_ALBUM"), { "text": " • " }, { "text": "2023" }] } }));
+        assert_eq!((ficha.pista.artist.as_str(), ficha.pista.duration), ("HOYO-MiX y Cécilia Cara", 150.0));
+        assert_eq!((ficha.artista.as_str(), ficha.disco.as_str(), ficha.ano.as_str()), ("UC1", "MPREb_1", "2023"));
+        let fila = |id: &str, dura: &str, gris: bool| {
+            let mut fila = json!({ "playlistItemData": { "videoId": id }, "fixedColumns": [{ "musicResponsiveListItemFixedColumnRenderer": { "text": { "runs": [{ "text": dura }] } } }] });
+            if gris {
+                fila["musicItemRendererDisplayPolicy"] = json!("MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT");
+            }
+            json!({ "musicResponsiveListItemRenderer": fila })
+        };
+        let disco = disco_de(&json!({ "contents": { "musicShelfRenderer": { "contents": [fila("a", "1:57", true), fila("b", "5:06", false)] } } }));
+        assert_eq!(disco.filas, [Fila { video_id: "a".into(), duracion: 117.0, gris: true }, Fila { video_id: "b".into(), duracion: 306.0, gris: false }]);
     }
 
     #[test]

@@ -88,7 +88,7 @@ pub fn dispositivo_etiqueta(dispositivo: &str) -> (&'static str, &'static str) {
 }
 
 impl Equipo {
-    fn cargar(dir: &Path) -> Self {
+    pub fn cargar(dir: &Path) -> Self {
         let ruta = dir.join("equipo.json");
         if let Some(equipo) = fs::read_to_string(&ruta).ok().and_then(|texto| serde_json::from_str(&texto).ok()) {
             return equipo;

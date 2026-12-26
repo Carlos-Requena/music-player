@@ -6,11 +6,22 @@
 //! Las skins son archivos JSON: las incluidas (`skins/` del repositorio, dentro del
 //! binario) y las del usuario en `<config>/musicplayer/skins/*.json`.
 
-use std::{collections::BTreeMap, fs, path::PathBuf, pin::Pin, process::Command};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fs,
+    path::PathBuf,
+    pin::Pin,
+    process::Command,
+};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use serde::{Deserialize, Serialize};
+
+use crate::{
+    audio::Profile,
+    copia::{self, Ajustes},
+};
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -55,6 +66,16 @@ pub mod qobject {
         #[qproperty(bool, ytdlp_propio)]
         #[qproperty(QString, ytdlp_estado)]
         #[qproperty(bool, ytdlp_ocupado)]
+        // Buscador de auriculares (`autoeq.rs`): los modelos hallados (JSON de `[autoeq::Modelo]`; vacío,
+        // sin buscar), el motivo si algo falla y si está trabajando.
+        #[qproperty(QString, auriculares_hallados)]
+        #[qproperty(QString, auriculares_estado)]
+        #[qproperty(bool, auriculares_ocupado)]
+        // Llevarse los ajustes (`copia.rs`): las copias de otros equipos en la carpeta compartida (JSON de
+        // `[copia::Copia]`), si se está leyendo o escribiendo una y si la última traída se puede deshacer.
+        #[qproperty(QString, copias)]
+        #[qproperty(bool, copia_ocupada)]
+        #[qproperty(bool, copia_deshacer)]
         type AppSettings = super::AppSettingsRust;
 
         /// Valor de una opción de disposición ("" si no se ha elegido).
@@ -155,6 +176,40 @@ pub mod qobject {
         /// Hay un yt-dlp nuevo en uso.
         #[qsignal]
         fn ytdlp_cambiado(self: Pin<&mut AppSettings>);
+
+        /// Busca un modelo de auriculares en AutoEq; vacío, olvida la búsqueda. Termina con
+        /// `auriculares_hallados`.
+        #[qinvokable]
+        fn buscar_auriculares(self: Pin<&mut AppSettings>, texto: &QString);
+
+        /// Baja la corrección de una medición (su `ruta`). Termina con `correccion_lista`.
+        #[qinvokable]
+        fn bajar_correccion(self: Pin<&mut AppSettings>, ruta: &QString);
+
+        /// Busca copias de otros equipos en la carpeta compartida (`copias`).
+        #[qinvokable]
+        fn mirar_copias(self: Pin<&mut AppSettings>);
+
+        /// Guarda una copia de los ajustes en `destino` o, si está vacío, en la carpeta compartida. Termina
+        /// con `copia_hecha`.
+        #[qinvokable]
+        fn guardar_copia(self: Pin<&mut AppSettings>, destino: &QString);
+
+        /// Aplica la copia de la ruta `origen`. Termina con `copia_hecha`.
+        #[qinvokable]
+        fn traer_copia(self: Pin<&mut AppSettings>, origen: &QString);
+
+        /// Deja los ajustes como estaban antes de `traer_copia`.
+        #[qinvokable]
+        fn deshacer_copia(self: Pin<&mut AppSettings>);
+
+        /// Resultado: el aviso, si es un error, si los ajustes han cambiado y si es por una copia traída.
+        #[qsignal]
+        fn copia_hecha(self: Pin<&mut AppSettings>, mensaje: QString, error: bool, cambiados: bool, traida: bool);
+
+        /// La corrección pedida (JSON de `autoeq::Correccion`).
+        #[qsignal]
+        fn correccion_lista(self: Pin<&mut AppSettings>, ruta: QString, correccion: QString);
     }
 
     impl cxx_qt::Threading for AppSettings {}
@@ -520,6 +575,14 @@ pub struct AppSettingsRust {
     ytdlp_propio: bool,
     ytdlp_estado: QString,
     ytdlp_ocupado: bool,
+    auriculares_hallados: QString,
+    auriculares_estado: QString,
+    auriculares_ocupado: bool,
+    /// Cambia con cada búsqueda o descarga de una corrección; descarta las respuestas viejas.
+    auriculares_token: u64,
+    copias: QString,
+    copia_ocupada: bool,
+    copia_deshacer: bool,
     vistas: BTreeMap<String, String>,
     /// Sobrescrituras en memoria solo para pruebas (`--set-vista`); no se guardan ni pisan disco.
     vistas_sesion: BTreeMap<String, String>,
@@ -529,20 +592,13 @@ pub struct AppSettingsRust {
 impl Default for AppSettingsRust {
     fn default() -> Self {
         let stored = load();
-        crate::daemon::set_enabled(stored.opciones.get("ytdlp").map(String::as_str) != Some("no"));
-        crate::resolver::set_premium(stored.opciones.get("calidad").map(String::as_str) == Some("premium"));
-        crate::history::set_enabled(stored.opciones.get("historial").map(String::as_str) != Some("no"));
-        crate::historia::set_activa(stored.opciones.get("historia").map(String::as_str) != Some("no"));
         crate::historia::set_carpeta_compartida(
             stored.opciones.get("historiaCarpeta").map(String::as_str).unwrap_or(""),
             false,
         );
-        crate::library::set_explorar_youtube(stored.opciones.get("explorarFuente").map(String::as_str) == Some("youtube"));
-        crate::audio::set_normalize(stored.opciones.get("normalizar").map(String::as_str) != Some("no"));
-        crate::audio::set_crossfade(stored.opciones.get("fundido").map(String::as_str).unwrap_or(""));
-        crate::reanudar::set_modo(stored.opciones.get("reanudar").map(String::as_str).unwrap_or(""));
-        crate::i18n::set_lang(stored.opciones.get("idioma").map(String::as_str).unwrap_or("es"));
-        apply_effects(&stored.opciones);
+        crate::oidas::set_tope(stored.opciones.get("guardarOido").map(String::as_str).unwrap_or(""), false);
+        apply_output(&stored.opciones);
+        apply_engine(&stored.opciones);
         crate::tintes::precargar();
         let skins = all_skins();
         let mascots = all_mascots();
@@ -570,6 +626,13 @@ impl Default for AppSettingsRust {
             ytdlp_propio: false,
             ytdlp_estado: QString::default(),
             ytdlp_ocupado: false,
+            auriculares_hallados: QString::default(),
+            auriculares_estado: QString::default(),
+            auriculares_ocupado: false,
+            auriculares_token: 0,
+            copias: QString::default(),
+            copia_ocupada: false,
+            copia_deshacer: false,
             vistas: stored.vistas,
             vistas_sesion: BTreeMap::new(),
             opciones: stored.opciones,
@@ -761,6 +824,13 @@ impl qobject::AppSettings {
             "normalizar" => crate::audio::set_normalize(valor_str != "no"),
             "fundido" => crate::audio::set_crossfade(&valor_str),
             "reanudar" => crate::reanudar::set_modo(&valor_str),
+            "alAcabar" => crate::player::set_seguir(&valor_str),
+            "dj" => crate::dj::set_manera(&valor_str),
+            "djCada" => crate::dj::set_cada(&valor_str),
+            "guardarOido" => {
+                let valor = valor_str.clone();
+                std::thread::spawn(move || crate::oidas::set_tope(&valor, true));
+            }
             "idioma" => crate::i18n::set_lang(&valor_str),
             _ => {}
         }
@@ -771,12 +841,184 @@ impl qobject::AppSettings {
         } else {
             self.as_mut().rust_mut().opciones.insert(clave_str.clone(), valor_str);
         }
-        if matches!(clave_str.as_str(), "ecualizador" | "ecualizadorBandas" | "amplificador") {
+        if matches!(clave_str.as_str(), "ecualizador" | "ecualizadorBandas" | "amplificador" | "auriculares")
+            || clave_str.starts_with(OUTPUT_EFFECTS)
+        {
             apply_effects(&self.opciones);
+        }
+        if matches!(clave_str.as_str(), "salida" | "salidaNombre") {
+            apply_output(&self.opciones);
         }
         let revision = *self.revision() + 1;
         self.as_mut().set_revision(revision);
         self.save();
+    }
+
+    fn buscar_auriculares(mut self: Pin<&mut Self>, texto: &QString) {
+        let token = self.auriculares_token + 1;
+        self.as_mut().rust_mut().auriculares_token = token;
+        self.as_mut().set_auriculares_estado(QString::default());
+        let texto = texto.to_string();
+        if texto.trim().is_empty() {
+            self.as_mut().set_auriculares_hallados(QString::default());
+            self.set_auriculares_ocupado(false);
+            return;
+        }
+        self.as_mut().set_auriculares_ocupado(true);
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let hallados = crate::autoeq::indice().map(|indice| crate::autoeq::busca(&indice, &texto));
+            let _ = qt.queue(move |mut settings| {
+                if settings.auriculares_token != token {
+                    return;
+                }
+                settings.as_mut().set_auriculares_ocupado(false);
+                let (json, estado) = match hallados {
+                    Ok(hallados) => (serde_json::to_string(&hallados).unwrap_or_default(), String::new()),
+                    Err(error) => (String::new(), error),
+                };
+                settings.as_mut().set_auriculares_hallados(QString::from(&json));
+                settings.set_auriculares_estado(QString::from(&estado));
+            });
+        });
+    }
+
+    fn bajar_correccion(mut self: Pin<&mut Self>, ruta: &QString) {
+        let token = self.auriculares_token + 1;
+        self.as_mut().rust_mut().auriculares_token = token;
+        self.as_mut().set_auriculares_estado(QString::default());
+        self.as_mut().set_auriculares_ocupado(true);
+        let ruta = ruta.to_string();
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let bajada = crate::autoeq::baja(&ruta);
+            let _ = qt.queue(move |mut settings| {
+                if settings.auriculares_token != token {
+                    return;
+                }
+                settings.as_mut().set_auriculares_ocupado(false);
+                match bajada {
+                    Ok(correccion) => {
+                        let json = serde_json::to_string(&correccion).unwrap_or_default();
+                        settings.correccion_lista(QString::from(&ruta), QString::from(&json));
+                    }
+                    Err(error) => settings.set_auriculares_estado(QString::from(&error)),
+                }
+            });
+        });
+    }
+
+    /// Los ajustes de ahora, para una copia. Lo que no viaja lo quita `copia`.
+    fn ajustes(&self) -> Ajustes {
+        Ajustes {
+            skin: self.skin().to_string(),
+            mascota: self.mascota().to_string(),
+            decorado: self.decorado().to_string(),
+            vistas: self.vistas.clone(),
+            opciones: self.opciones.clone(),
+            ..Default::default()
+        }
+    }
+
+    /// Pone unos ajustes que vienen de una copia y deja como están los propios de este equipo.
+    fn pon_ajustes(mut self: Pin<&mut Self>, nuevos: Ajustes) {
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.opciones.retain(|clave, _| !copia::viaja(clave));
+            rust.opciones.extend(nuevos.opciones);
+            rust.vistas = nuevos.vistas;
+        }
+        apply_engine(&self.opciones);
+        self.as_mut().set_skin(QString::from(if nuevos.skin.is_empty() { "vidrio" } else { &nuevos.skin }));
+        self.as_mut().set_mascota(QString::from(&nuevos.mascota));
+        self.as_mut().set_decorado(QString::from(&nuevos.decorado));
+        self.as_mut().recargar_skins();
+        let revision = *self.revision() + 1;
+        self.as_mut().set_revision(revision);
+        self.save();
+    }
+
+    fn mirar_copias(self: Pin<&mut Self>) {
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let copias = crate::historia::carpeta_compartida_actual()
+                .zip(crate::historia::este_equipo())
+                .map(|(carpeta, equipo)| copia::lista(&carpeta, &equipo.id))
+                .unwrap_or_default();
+            let json = serde_json::to_string(&copias).unwrap_or_default();
+            let deshacer = config_root().is_some_and(|raiz| copia::se_puede_deshacer(&raiz));
+            let _ = qt.queue(move |mut settings| {
+                settings.as_mut().set_copias(QString::from(&json));
+                settings.set_copia_deshacer(deshacer);
+            });
+        });
+    }
+
+    /// Hace algo con una copia en un hilo: `trabajo` da el aviso y, si cambian, los ajustes por poner.
+    fn con_copia(mut self: Pin<&mut Self>, traer: bool, trabajo: impl FnOnce(&std::path::Path) -> Result<(String, Option<Ajustes>), String> + Send + 'static) {
+        if *self.copia_ocupada() {
+            return;
+        }
+        self.as_mut().set_copia_ocupada(true);
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let resultado = config_root().ok_or_else(String::new).and_then(|raiz| trabajo(&raiz));
+            let _ = qt.queue(move |mut settings| {
+                settings.as_mut().set_copia_ocupada(false);
+                match resultado {
+                    Ok((mensaje, ajustes)) => {
+                        let cambiados = ajustes.is_some();
+                        if let Some(ajustes) = ajustes {
+                            settings.as_mut().pon_ajustes(ajustes);
+                        }
+                        settings.as_mut().copia_hecha(QString::from(&mensaje), false, cambiados, traer);
+                        settings.mirar_copias();
+                    }
+                    Err(error) => settings.copia_hecha(QString::from(&error), true, false, traer),
+                }
+            });
+        });
+    }
+
+    fn guardar_copia(self: Pin<&mut Self>, destino: &QString) {
+        let destino = destino.to_string();
+        let mut ajustes = self.ajustes();
+        self.con_copia(false, move |raiz| {
+            let sin_carpeta = || crate::i18n::t("No se ha podido escribir la copia. Comprueba la carpeta y el espacio.");
+            let equipo = crate::historia::este_equipo().ok_or_else(sin_carpeta)?;
+            let ruta = if destino.is_empty() {
+                let carpeta = crate::historia::carpeta_compartida_actual().filter(|dir| dir.is_dir()).ok_or_else(sin_carpeta)?;
+                carpeta.join(copia::nombre_de(&equipo.id))
+            } else {
+                PathBuf::from(crate::historia::normalizar_ruta(&destino)).with_extension("zip")
+            };
+            (ajustes.equipo, ajustes.tipo) = (equipo.id, equipo.tipo);
+            ajustes.mio = crate::mias::todo();
+            copia::guarda(&ruta, raiz, ajustes)?;
+            Ok((crate::i18n::t("Copia de los ajustes guardada"), None))
+        });
+    }
+
+    fn traer_copia(self: Pin<&mut Self>, origen: &QString) {
+        let ruta = crate::historia::normalizar_ruta(&origen.to_string());
+        let antes = self.ajustes();
+        self.con_copia(true, move |raiz| {
+            let lo_de_aqui = antes.opciones.clone();
+            let mut ajustes = copia::trae(std::path::Path::new(&ruta), raiz, antes)?;
+            copia::respeta_lo_suyo(&mut ajustes.opciones, &lo_de_aqui);
+            // Las etiquetas y las listas se suman: nunca sustituyen a las de aquí.
+            copia::apunta_mio(raiz, crate::mias::fusiona(std::mem::take(&mut ajustes.mio)));
+            Ok((crate::i18n::t("Ajustes traídos"), Some(ajustes)))
+        });
+    }
+
+    fn deshacer_copia(self: Pin<&mut Self>) {
+        self.con_copia(false, |raiz| {
+            let (mut ajustes, entero) = copia::deshace(raiz)?;
+            crate::mias::quita(&std::mem::take(&mut ajustes.mio));
+            let mensaje = if entero { crate::i18n::t("Todo como estaba") } else { crate::i18n::t("Algo no se ha podido devolver: sigue guardado. Vuelve a pulsar «Deshacer».") };
+            Ok((mensaje, Some(ajustes)))
+        });
     }
 
     fn elegir_skin(mut self: Pin<&mut Self>, id: &QString) {
@@ -844,10 +1086,60 @@ impl qobject::AppSettings {
     }
 }
 
-/// Pasa al motor de audio el ecualizador y el amplificador elegidos (los aplica `Player`).
+/// Pasa a cada pieza de Rust las opciones que le tocan y que pueden venir de otro equipo.
+fn apply_engine(opciones: &BTreeMap<String, String>) {
+    let get = |key: &str| opciones.get(key).map(String::as_str).unwrap_or("");
+    crate::daemon::set_enabled(get("ytdlp") != "no");
+    crate::resolver::set_premium(get("calidad") == "premium");
+    crate::history::set_enabled(get("historial") != "no");
+    crate::historia::set_activa(get("historia") != "no");
+    crate::library::set_explorar_youtube(get("explorarFuente") == "youtube");
+    crate::audio::set_normalize(get("normalizar") != "no");
+    crate::audio::set_crossfade(get("fundido"));
+    crate::reanudar::set_modo(get("reanudar"));
+    crate::i18n::set_lang(opciones.get("idioma").map(String::as_str).unwrap_or("es"));
+    crate::player::set_seguir(get("alAcabar"));
+    crate::dj::set_manera(get("dj"));
+    crate::dj::set_cada(get("djCada"));
+    apply_effects(opciones);
+}
+
+/// Carpeta de la configuración (`<config>/musicplayer`).
+fn config_root() -> Option<PathBuf> {
+    dirs::config_dir().map(|dir| dir.join("musicplayer"))
+}
+
+/// Prefijo de la opción con el ecualizador propio de una salida (detrás, su id de mpv): JSON con `usa` y
+/// las mismas claves que el general.
+const OUTPUT_EFFECTS: &str = "ecualizadorSalida:";
+
+/// Pasa al motor de audio los ecualizadores elegidos, el general y los de cada salida (los aplica
+/// `Player`).
 fn apply_effects(opciones: &BTreeMap<String, String>) {
     let get = |key: &str| opciones.get(key).map(String::as_str).unwrap_or("");
-    crate::audio::configure(get("ecualizador") == "si", get("ecualizadorBandas"), get("amplificador"));
+    let general = Profile::new(get("ecualizador"), get("ecualizadorBandas"), get("amplificador"), get("auriculares"));
+    crate::audio::configure(general, output_profiles(opciones));
+}
+
+/// Los ecualizadores propios de las salidas que lo usan.
+fn output_profiles(opciones: &BTreeMap<String, String>) -> HashMap<String, Profile> {
+    opciones
+        .iter()
+        .filter_map(|(clave, valor)| {
+            let salida = clave.strip_prefix(OUTPUT_EFFECTS)?;
+            let suyo: serde_json::Value = serde_json::from_str(valor).ok()?;
+            let get = |key: &str| suyo.get(key).and_then(serde_json::Value::as_str).unwrap_or("");
+            (suyo.get("usa")?.as_bool()?).then(|| {
+                (salida.to_owned(), Profile::new(get("ecualizador"), get("ecualizadorBandas"), get("amplificador"), get("auriculares")))
+            })
+        })
+        .collect()
+}
+
+/// La salida elegida (`salida`, con su nombre en `salidaNombre`). La aplica `Player.aplicaSalida`.
+fn apply_output(opciones: &BTreeMap<String, String>) {
+    let get = |key: &str| opciones.get(key).map(String::as_str).unwrap_or("");
+    crate::salidas::elige(get("salida"), get("salidaNombre"));
 }
 
 /// Primera línea de versión de una herramienta auxiliar (mpv, yt-dlp, ffmpeg), sin rutas privadas.
@@ -874,6 +1166,19 @@ fn tool_version(program: &str, args: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn el_ecualizador_de_una_salida_solo_si_lo_usa() {
+        let opciones = BTreeMap::from([
+            ("ecualizadorSalida:coreaudio/B".to_owned(), r#"{"usa":true,"ecualizador":"si","ecualizadorBandas":"3"}"#.to_owned()),
+            ("ecualizadorSalida:auto".to_owned(), r#"{"usa":false,"ecualizador":"si","ecualizadorBandas":"5"}"#.to_owned()),
+            ("ecualizadorSalida:roto".to_owned(), "x".to_owned()),
+            ("ecualizadorBandas".to_owned(), "1".to_owned()),
+        ]);
+        let perfiles = output_profiles(&opciones);
+        assert_eq!(perfiles.len(), 1);
+        assert_eq!(perfiles["coreaudio/B"].gains, [3.0]);
+    }
 
     #[test]
     fn miniatura_de_skins_y_mascotas() {

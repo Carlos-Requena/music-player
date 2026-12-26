@@ -21,8 +21,11 @@ Window {
         prevSection = section
         elegidas.limpia()
         eligeTodas = false
+        Library.refresca(false)
         if (section === "albumes")
             Library.verNovedades()
+        if (section === "megusta")
+            Library.loadMegustaTodas()
         if (section === "historial") {
             historiaVisited = true
             triggerHistoriaEnter()
@@ -43,6 +46,13 @@ Window {
     // Los filtros de audio llevan la ganancia de normalizar.
     readonly property string normalizar: AppSettings.opcion("normalizar", AppSettings.revision)
     onNormalizarChanged: Player.applyEffects()
+    // Por dónde suena y qué pasa al acabar la cola: Rust ya tiene el valor, falta aplicarlo a lo que suena.
+    readonly property string salida: AppSettings.opcion("salida", AppSettings.revision)
+    onSalidaChanged: Player.aplicaSalida()
+    readonly property string alAcabar: AppSettings.opcion("alAcabar", AppSettings.revision)
+    onAlAcabarChanged: Player.aplicaAlAcabar()
+    readonly property string dj: Dj.manera + ":" + Dj.cada
+    onDjChanged: Player.aplicaDj()
     property bool settingsOpen: false
     property bool inspecting: false
     property bool tuAnoOpen: false
@@ -56,13 +66,43 @@ Window {
     property bool nowOpen: args.indexOf("--now") >= 0
 
     // En ventanas estrechas el panel se oculta para que quepa la navegación.
-    readonly property bool showPanel: lyricsOn && width >= 1280
+    readonly property bool cabePanel: width >= 1280
+    readonly property bool showPanel: lyricsOn && cabePanel
+    // El botón de la letra fuera de «Sonando»: abre el panel o, donde no cabe, «Sonando» con la letra.
+    function alternaLetra() {
+        if (cabePanel || nowOpen) {
+            lyricsOn = !lyricsOn
+            return
+        }
+        if (Player.title === "")
+            return
+        nowPlayingView.tab = "letra"
+        lyricsOn = true
+        nowOpen = true
+    }
     readonly property real panelWidth: 344
-    // Opciones › Disposición: el panel de letra a la derecha (por defecto) o a la izquierda.
+    // Opciones › Pantallas: el panel de letra a la derecha (por defecto) o a la izquierda.
     readonly property bool panelLeft: AppSettings.opcion("panel", AppSettings.revision) === "izquierda"
-    readonly property real panelX: panelLeft ? Theme.gap : width - panelWidth - Theme.gap
-    readonly property real stageX: showPanel && panelLeft ? panelWidth + 2 * Theme.gap : 0
-    readonly property real stageWidth: showPanel ? width - panelWidth - 2 * Theme.gap : width
+    // Un solo movimiento para todo: el panel entra desde su borde y el escenario se encoge a la vez que él
+    // (`panelShown`). Cada uno por su lado, el contenido saltaba de golpe y lo demás llegaba después.
+    // Tapado por «Sonando» no se recoloca nada hasta que se cierra, y entonces de una vez.
+    readonly property real panelRoom: panelWidth + 2 * Theme.gap
+    property bool panelPuesto: false
+    Binding {
+        target: win
+        property: "panelPuesto"
+        value: win.showPanel
+        when: !nowPlayingView.covering
+        restoreMode: Binding.RestoreNone
+    }
+    property real panelShown: panelPuesto ? 1 : 0
+    Behavior on panelShown {
+        enabled: !Theme.reducedMotion && nowPlayingView.shown <= 0
+        NumberAnimation { duration: Theme.animSheet; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSheetCurve }
+    }
+    readonly property real panelX: panelLeft ? Theme.gap - (1 - panelShown) * panelRoom : width + Theme.gap - panelShown * panelRoom
+    readonly property real stageX: panelLeft ? panelShown * panelRoom : 0
+    readonly property real stageWidth: width - panelShown * panelRoom
     readonly property real barHeight: Theme.barHeight
     // Alto reservado abajo: la barra y su margen, o la cápsula (ADR-33). Con ella el contenido llega
     // al borde de la ventana y pasa por debajo.
@@ -70,7 +110,7 @@ Window {
     readonly property Capsula capsula: capsulaLoader.item
     // El nivel del audio lo piden Zen (respiración) y «Horizonte» (silueta): mpv solo lo manda
     // mientras lo quiera alguno.
-    readonly property bool midiendo: nowPlayingView.measuring || (capsula !== null && capsula.midiendo)
+    readonly property bool midiendo: nowPlayingView.measuring || nowPlayingView.lyricsMeasuring || panel.lyricsMeasuring || (capsula !== null && capsula.midiendo)
     onMidiendoChanged: Player.medirNivel(midiendo)
 
     // Avisos breves: dentro de la cápsula si caben; los errores y los largos, en la pila de siempre.
@@ -140,6 +180,15 @@ Window {
             return
         if (mascotLoader.item && item.kind !== "song")
             mascotLoader.item.browsed()
+        // Una lista con reglas se calcula ahora.
+        if (item.kind === "regla") {
+            calcula(item.regla, "abrir")
+            return
+        }
+        if (item.kind === "mezcla") {
+            abreMezcla(item.mezcla)
+            return
+        }
         // Una categoría de Explorar se abre como detalle con sus elementos.
         if (item.kind === "zona") {
             Library.openZona(JSON.stringify(item.zona))
@@ -148,7 +197,7 @@ Window {
         // Desde Descargas suena toda la lista, a partir de la elegida: nada de lo que sigue pide red. Y
         // desde «Me gusta» filtrada u ordenada, lo que se ve y en ese orden.
         const lista = item.kind !== "song" || detailOpen ? null
-                    : section === "descargas" ? Catalog.descargasVista
+                    : section === "descargas" ? (Catalog.descargadas[item.videoId] ? Catalog.descargasVista : Catalog.oidasVista)
                     : section === "megusta" && Catalog.megustaArreglada ? Catalog.megustaVista : null
         const at = lista ? lista.findIndex(d => d.videoId === item.videoId) : -1
         if (at >= 0) {
@@ -211,6 +260,101 @@ Window {
         hojaPlaylist.crea({ kind: "varias", title: mezcla.titulo, pistas: mezcla.pistas.filter(p => p.videoId) }, mezcla.titulo)
     }
 
+    function mezclaArtistas(nombre) {
+        hojaMezcla.abre(nombre)
+    }
+
+    // ---- Mezclas de la Historia fijadas en Inicio, y el orden de sus filas ----
+    // La mezcla que se va a abrir en cuanto lleguen: salen de la historia de ahora.
+    property string mezclaPedida: ""
+    function abreMezcla(id) {
+        mezclaPedida = id
+        Historia.loadMezclas()
+    }
+    Connections {
+        target: Historia
+        enabled: win.mezclaPedida !== ""
+        function onMezclasJsonChanged() {
+            const id = win.mezclaPedida
+            win.mezclaPedida = ""
+            const mezcla = (Catalog.lee(Historia.mezclasJson).lista || []).find(m => m.id === id)
+            if (mezcla)
+                Library.openLista(JSON.stringify(Catalog.detalleDeMezcla(mezcla)))
+            else
+                win.avisa(Theme.t("Ahora mismo no hay canciones para esa mezcla"), "historia", true)
+        }
+    }
+    // `cual`: su sitio en `Catalog.filasInicio`.
+    function hazConFila(cual, que) {
+        const fila = Catalog.filasInicio[cual]
+        if (!Catalog.cambiaFila(cual, que))
+            avisa(Theme.t("El orden guardado de Inicio no se puede leer: no se cambia nada."), "inicio", true)
+        else if (que === "oculta")
+            toastStack.show(Theme.t("Fila oculta: está en Opciones › Pantallas"), "inicio", false, Theme.t("Deshacer"),
+                            () => Catalog.cambiaFila(Catalog.filasInicio.findIndex(f => f.oculta && f.titulo === fila.titulo), "muestra"))
+    }
+    function menuDeFila(zona, donde) {
+        const vistas = Catalog.filasInicio.map((f, i) => i).filter(i => !Catalog.filasInicio[i].oculta), cual = vistas[zona]
+        if (cual === undefined)
+            return
+        const opciones = []
+        if (zona > 0)
+            opciones.push({ id: "sube", label: Theme.t("Subir"), icon: Theme.iconUp })
+        if (zona < vistas.length - 1)
+            opciones.push({ id: "baja", label: Theme.t("Bajar"), icon: Theme.iconDown })
+        if (vistas.length > 1)
+            opciones.push({ id: "oculta", label: Theme.t("Ocultar"), icon: Theme.iconClose })
+        if (opciones.length)
+            openMenu({ kind: "elige", title: Catalog.filasInicio[cual].titulo, opciones: opciones, elige: id => hazConFila(cual, id) }, donde)
+    }
+
+    // ---- Listas que se hacen solas (`Mias`, `Reglas`) ----
+    // Calcula la lista `id` para abrirla, ponerla, añadirla o guardarla: sigue en `onListaHecha`.
+    function calcula(id, para) {
+        const lista = Catalog.listas.find(l => l.id === id)
+        if (lista)
+            Historia.loadLista(JSON.stringify(lista), para)
+    }
+    function haceConRegla(id, que) {
+        const lista = Catalog.listas.find(l => l.id === id)
+        if (!lista)
+            return
+        if (que === "editar")
+            hojaReglas.abre(lista)
+        else if (que === "borrar") {
+            Mias.borrarLista(id)
+            avisa(Theme.tf("Lista «{0}» borrada", lista.nombre), "regla", false)
+        } else
+            calcula(id, que)
+    }
+    Connections {
+        target: Historia
+        function onListaHecha(listaJson, pistasJson, total, para) {
+            const lista = Catalog.lee(listaJson), pistas = Catalog.parse(pistasJson)
+            if (para === "abrir") {
+                Library.openLista(JSON.stringify({ title: lista.nombre, subtitle: Reglas.resumen(lista), thumb: pistas.length ? pistas[0].thumb : "",
+                                                   kind: "regla", playlistId: "regla:" + lista.id, tracks: pistas }))
+                return
+            }
+            if (!pistas.length) {
+                win.avisa(Theme.t("Ninguna canción cumple todo eso ahora"), "regla", true)
+                return
+            }
+            if (para === "play")
+                Player.playTracks(pistasJson, 0, false)
+            else if (para === "temporal")
+                Player.addTracksToTemporal(pistasJson)
+            else if (para === "guardar")
+                win.guardaMezcla({ titulo: lista.nombre, pistas: pistas })
+            else
+                Player.enqueueTracks(pistasJson, para === "siguiente")
+            if (para === "siguiente" || para === "cola")
+                win.avisa(Theme.tf(para === "siguiente" ? "{0} canciones sonarán a continuación" : "{0} canciones añadidas a la cola", pistas.length), "regla", false)
+            else if (para === "temporal")
+                win.avisa(Theme.tf("{0} canciones añadidas a la lista temporal", pistas.length), "regla", false)
+        }
+    }
+
     // La carátula pulsada viaja hasta la grande del detalle y, al cerrarlo, vuelve a su sitio.
     property Item origenDetalle: null
     function vuelaAlDetalle(item, sale) {
@@ -238,7 +382,7 @@ Window {
 
     // Clic derecho en una canción, álbum o playlist (`point` en coordenadas de la ventana).
     function openMenu(item, point) {
-        if (!item || item.kind === "artist")
+        if (!item)
             return
         // Una canción de la playlist propia abierta se puede quitar de ella.
         const d = Catalog.detalle
@@ -420,7 +564,7 @@ Window {
 
     Connections {
         target: Player
-        function onAviso(mensaje) { win.avisa(mensaje, "calidad", false) }
+        function onAviso(mensaje, mal) { win.avisa(mensaje, "calidad", mal) }
     }
 
     Connections {
@@ -471,6 +615,11 @@ Window {
     }
 
     function inspect(item) {
+        // Una lista con reglas o una mezcla no tienen caja: se abren.
+        if (item && (item.kind === "regla" || item.kind === "mezcla")) {
+            choose(item)
+            return
+        }
         // Una categoría de Explorar no es una caja que se pueda girar.
         if (item && item.kind === "zona")
             item = null
@@ -516,6 +665,25 @@ Window {
         sectionView.forceActiveFocus()
     }
 
+    // Pide otra vez las secciones: a mano (⌘R, F5 o la pestaña en la que ya estás) o sola, al volver a la app o
+    // cambiar de sección si hace media hora que no se piden (`Library.refresca`).
+    property bool refrescando: false
+    function refresca() {
+        if (section === "descargas" || section === "historial" || section === "buscar")
+            return
+        refrescando = Library.refresca(true) || refrescando
+    }
+    Connections {
+        target: Library
+        function onLoadingChanged() {
+            if (Library.loading || !win.refrescando)
+                return
+            win.refrescando = false
+            win.avisa(Library.error !== "" ? Library.error : Theme.t("Al día"), "refresco", Library.error !== "")
+        }
+    }
+    onActiveChanged: if (active) Library.refresca(false)
+
     // Al volver de oculta o minimizada, recrea los iconos (ver `Theme.renderEpoch`).
     property bool wasAway: false
     onVisibilityChanged: state => {
@@ -538,6 +706,7 @@ Window {
     Component.onCompleted: {
         Library.load()
         Descargas.cargar()
+        Mias.cargar()
         Plugins.start()
         Player.warmUp()
         Account.verify()
@@ -581,12 +750,15 @@ Window {
         // (minutos, con decimales, o «cancion»).
         if (arg("--enlace") !== "")
             abreEnlace(arg("--enlace"))
+        // `--ritmo velocidad,tono`.
+        if (arg("--ritmo") !== "")
+            Player.ponRitmo(parseFloat(arg("--ritmo").split(",")[0]), parseInt(arg("--ritmo").split(",")[1]) || 0)
         if (arg("--temporizador") !== "")
             Player.ponerTemporizador(arg("--temporizador"))
         settingsOpen = args.indexOf("--settings") >= 0 || args.indexOf("--settings-end") >= 0
-            || args.indexOf("--settings-at") >= 0 || args.indexOf("--settings-cat") >= 0
+            || args.indexOf("--settings-at") >= 0
         if (arg("--settings-cat") !== "")
-            settingsSheet.category = arg("--settings-cat")
+            abreOpciones(arg("--settings-cat"))
         // Con un retraso: la hoja recoloca su contenido al hacerse visible.
         if (args.indexOf("--settings-end") >= 0)
             settingsScroll.start()
@@ -682,21 +854,35 @@ Window {
     }
 
     // Escribiendo en el buscador: los atajos de una letra no cuentan.
-    readonly property bool escribiendo: searchField.editing || paletaLoader.active || hojaPlaylist.abierta || ficha.abierta || franja.editing || detailView.filtrando
-    Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
-    Shortcut { sequence: "M"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
-    Shortcut { sequence: "Shift+M"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing; onActivated: Player.alternarMudo() }
+    readonly property bool escribiendo: searchField.editing || paletaLoader.active || hojaPlaylist.abierta || hojaEtiquetas.abierta || hojaMezcla.abierta || hojaReglas.abierta || hojaRitmo.abierta || hojaSonido.abierta || ficha.abierta || franja.editing || detailView.filtrando
+    Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !ajustesAqui.abierto && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
+    Shortcut { sequence: "M"; enabled: !win.settingsOpen && !ajustesAqui.abierto && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
+    Shortcut { sequence: "Shift+M"; enabled: !win.settingsOpen && !ajustesAqui.abierto && !win.escribiendo && !win.historiaEditing; onActivated: Player.alternarMudo() }
     Shortcut {
         sequences: [StandardKey.Paste]
         enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition"))
         onActivated: win.pega()
     }
+    // El menú del clic derecho, con el teclado: el de lo elegido.
+    Shortcut {
+        sequences: ["Menu", "Shift+F10"]
+        enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !contextMenu.opened
+        onActivated: {
+            if (win.nowOpen)
+                win.openPlayingMenu(Qt.point(win.width / 2, win.height / 3))
+            else if (win.detailOpen)
+                detailView.menuDeLaElegida()
+            else if (win.section !== "historial" && sectionView.currentItem)
+                win.openMenu(sectionView.currentItem, Qt.point(win.width / 2, win.height / 3))
+        }
+    }
     Shortcut { sequence: "Ctrl+Shift+F"; enabled: !win.settingsOpen && !win.nowOpen; onActivated: win.detailOpen ? detailView.edita() : cabecera.visible && cabecera.conFranja && franja.edita() }
     Shortcut { sequence: "I"; enabled: !win.settingsOpen && !win.detailOpen && !win.escribiendo && win.section !== "historial" && !win.tuAnoOpen; onActivated: win.inspect(sectionView.currentItem) }
     Shortcut { sequences: [StandardKey.Find]; enabled: !win.settingsOpen && !win.tuAnoOpen; onActivated: searchField.edit() }
+    Shortcut { sequences: [StandardKey.Refresh]; enabled: !win.settingsOpen && !win.tuAnoOpen; onActivated: win.refresca() }
     Shortcut { sequences: [StandardKey.Preferences]; onActivated: win.settingsOpen = true }
     Shortcut { sequence: "Escape"; enabled: win.settingsOpen; onActivated: settingsSheet.handleEscape() }
-    Shortcut { sequence: "Escape"; enabled: win.capsula !== null && win.capsula.cola && !win.settingsOpen && !win.nowOpen; onActivated: win.capsula.cola = false }
+    Shortcut { sequence: "Escape"; enabled: win.capsula !== null && win.capsula.cola && !win.settingsOpen && !ajustesAqui.abierto && !win.nowOpen; onActivated: win.capsula.cola = false }
     Shortcut { sequence: "Escape"; enabled: win.tuAnoOpen && !win.settingsOpen; onActivated: win.tuAnoOpen = false }
     // En Zen, Esc sale primero de Zen; la siguiente pulsación cierra «Sonando».
     Shortcut {
@@ -746,8 +932,9 @@ Window {
                 intensity: Theme.ambient
                 stageTint: stageProbe.tint
                 playingTint: playingProbe.tint
-                stageCenter: win.stageX + win.stageWidth / 2
-                playingCenter: win.showPanel ? win.panelX + win.panelWidth / 2 : win.width * 0.9
+                // Adonde va el escenario: el foco ya llega con su propia animación.
+                stageCenter: win.width / 2 + (win.panelPuesto ? (win.panelLeft ? 0.5 : -0.5) * win.panelRoom : 0)
+                playingCenter: win.panelShown * (win.panelX + win.panelWidth / 2) + (1 - win.panelShown) * win.width * 0.9
                 // Con «Sonando» abierta se mueve el suyo; este, tapado, se queda quieto.
                 moving: Theme.ambientMotion === "siempre" && !win.nowOpen
                 thumb: stageProbe.thumb
@@ -786,7 +973,7 @@ Window {
             scale: Theme.reducedMotion ? 1 : 1 - 0.035 * detailView.shown
             opacity: Theme.reducedMotion ? (win.detailOpen ? 0 : 1) : 1 - 0.35 * detailView.shown
 
-        // Decorado (Opciones › Apariencia). Cuando la sección no tiene nada que enseñar (vacía,
+        // Decorado (Opciones › Aspecto). Cuando la sección no tiene nada que enseñar (vacía,
         // cargando al arrancar, sin sesión, sin red, búsqueda sin texto o sin resultados), entero
         // en la mitad derecha (o el lado elegido sin mascota), lejos del aviso y de la mascota.
         // Al llegar el contenido se retira: muy tenue detrás de él (zona «fondo») o fuera. Debajo
@@ -835,6 +1022,7 @@ Window {
 
             onActivated: item => win.choose(item)
             onHinted: (item, on) => on ? win.hint(item) : win.unhint(item)
+            onFilaPulsada: (zona, donde) => win.menuDeFila(zona, donde)
 
             onCurrentItemChanged: {
                 win.hint(currentItem)
@@ -1032,17 +1220,17 @@ Window {
             text: needsLogin
                 ? Theme.tf("Inicia sesión para ver {0}.", Catalog.ownLabel(win.section))
                 : win.section === "playlists" && Catalog.categoria !== "" && Catalog.playlists.length > 0
-                ? Theme.tf("«{0}» está vacía. En «Todas», haz clic derecho en una playlist y elige «Añadir a {0}».", Catalog.categoria)
-                : Catalog.filtro === "" && win.section !== "descargas" && (Library.loading || Library.searching) ? Theme.t("Cargando…")
-                : Catalog.filtro === "" && win.section !== "descargas" && Library.error !== "" ? Library.error
+                ? Theme.tf("«{0}» está vacía. En «Todas», haz clic derecho en una playlist › «Cambiar…» › «Categorías» y marca «{0}».", Catalog.categoria)
+                : !Catalog.filtrando && win.section !== "descargas" && (Library.loading || Library.searching) ? Theme.t("Cargando…")
+                : !Catalog.filtrando && win.section !== "descargas" && Library.error !== "" ? Library.error
                 : Catalog.filtro !== "" ? Theme.tf("Ninguna canción coincide con «{0}».", Catalog.filtro)
+                : Catalog.filtroEtiqueta !== "" ? Theme.tf("Ninguna canción de esta lista lleva «{0}».", Catalog.filtroEtiqueta)
                 : win.section === "descargas" ? Theme.t("Aún no has descargado nada. Haz clic derecho en una canción, un álbum o una playlist y elige «Descargar».")
                 : Theme.t("No hay nada que mostrar aquí.")
             action: needsLogin ? Theme.t("Iniciar sesión") : ""
             actionIcon: Theme.iconAccount
             onTriggered: {
-                settingsSheet.category = "cuenta"
-                win.settingsOpen = true
+                win.abreOpciones("cuenta")
             }
         }
         } // fin stageContent
@@ -1091,7 +1279,11 @@ Window {
         x: win.stageX + (win.stageWidth - width) / 2
         y: 16
         current: win.section
+        onOtraVez: if (!volviendo) win.refresca()
+        // Con algo abierto encima, la pestaña vuelve a la sección: aún no se refresca.
+        property bool volviendo: false
         onSelected: section => {
+            volviendo = win.detailOpen || win.nowOpen
             // Desde un álbum o playlist abierto, cambiar de sección lo cierra.
             if (win.detailOpen)
                 win.closeDetail()
@@ -1099,8 +1291,6 @@ Window {
             win.section = section
             sectionView.forceActiveFocus()
         }
-
-        Behavior on x { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
     }
 
     // Categorías de playlists (OST, Gym…), bajo la navegación y solo en Playlists.
@@ -1108,19 +1298,18 @@ Window {
         id: categoryBar
         x: win.stageX + (win.stageWidth - width) / 2
         y: nav.y + nav.height + 8
-        visible: win.section === "playlists" && Account.signedIn && !win.detailOpen && !win.nowOpen
+        visible: win.section === "playlists" && !win.detailOpen && !win.nowOpen
         onDone: sectionView.forceActiveFocus()
         onPlaylistRequested: hojaPlaylist.crea(null)
-
-        Behavior on x { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
+        onRuleRequested: hojaReglas.abre(null)
     }
 
     // Bajo la navegación, en Descargas y «Me gusta»: lo que hay guardado y la franja de filtrar y ordenar.
     Row {
         id: cabecera
         readonly property bool enDescargas: win.section === "descargas"
-        readonly property bool conBarra: enDescargas && (Catalog.descargas.length > 0 || Catalog.colaDescargas.length > 0)
-        readonly property bool conFranja: enDescargas ? Catalog.descargas.length > 1
+        readonly property bool conBarra: enDescargas && (Catalog.descargas.length > 0 || Catalog.colaDescargas.length > 0 || Catalog.oidas.length > 0)
+        readonly property bool conFranja: enDescargas ? Catalog.descargas.length + Catalog.oidas.length > 1
                                                       : win.section === "megusta" && Account.signedIn && Catalog.megusta.length > 0
         readonly property bool conAlgo: conBarra || conFranja
         x: win.stageX + (win.stageWidth - width) / 2
@@ -1140,13 +1329,44 @@ Window {
             clave: cabecera.enDescargas || win.section === "megusta" ? win.section : ""
             deSerie: Theme.t("Más recientes")
             seleccion: elegidas
-            total: cabecera.enDescargas ? Catalog.descargas.length : Catalog.megustaTodas.length
-            visibles: cabecera.enDescargas ? Catalog.descargasVista.length : Catalog.megustaVista.length
+            total: cabecera.enDescargas ? Catalog.descargas.length + Catalog.oidas.length : Catalog.megustaTodas.length
+            visibles: cabecera.enDescargas ? Catalog.descargasVista.length + Catalog.oidasVista.length : Catalog.megustaVista.length
             cargando: !cabecera.enDescargas && Library.megustaLoading
             onPreparar: if (win.section === "megusta") Library.loadMegustaTodas()
             onDone: sectionView.forceActiveFocus()
         }
         Binding { target: Catalog; property: "filtro"; value: cabecera.conFranja ? franja.texto.trim() : "" }
+        Binding { target: Catalog; property: "filtroEtiqueta"; value: cabecera.conFranja ? franja.conEtiqueta : "" }
+    }
+
+    // Lo guardado al oírlo solo se lee con la sección a la vista: pueden ser cientos.
+    readonly property bool mirandoOidas: section === "descargas"
+    onMirandoOidasChanged: Descargas.mirarOidas(mirandoOidas)
+
+    // ---- La cola: guardarla y vaciarla (`QueueList` y el menú) ----
+    function guardaCola() {
+        if (!Account.signedIn) {
+            avisa(Theme.t("Hace falta iniciar sesión para crear una playlist."), "playlist", true)
+            return
+        }
+        hojaPlaylist.crea({ title: Theme.tf("{0} canciones", Catalog.queue.length), pistas: Catalog.queue })
+    }
+    function vaciaCola() {
+        Player.vaciarCola()
+        toastStack.show(Theme.t("Cola vaciada"), "cola", false, Theme.t("Deshacer"), () => Player.deshacerVaciado())
+    }
+    Connections {
+        target: AppSettings
+        function onCopiaHecha(mensaje, error, cambiados, traida) {
+            // Pueden haber llegado etiquetas y listas (o haberse quitado).
+            Mias.cargar()
+            if (cambiados)
+                Player.applyEffects()
+            if (cambiados && traida)
+                toastStack.show(mensaje, "copia", false, Theme.t("Deshacer"), () => AppSettings.deshacerCopia())
+            else
+                toastStack.show(mensaje, "copia", error)
+        }
     }
 
     // «Descargar» del menú: la carátula vuela a su pestaña.
@@ -1222,7 +1442,7 @@ Window {
         }
     }
 
-    // Cuenta: abre las opciones; relleno cuando hay sesión.
+    // Cuenta: abre las opciones en «Cuenta»; relleno cuando hay sesión.
     IconButton {
         id: accountButton
         x: win.stageX + win.stageWidth - Theme.margin - width
@@ -1231,7 +1451,7 @@ Window {
         label: Account.signedIn ? Theme.tf("Cuenta: {0}", Account.name) : Theme.t("Iniciar sesión")
         solid: true
         active: Account.signedIn
-        onClicked: win.settingsOpen = true
+        onClicked: win.abreOpciones("cuenta")
 
         Behavior on x { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
     }
@@ -1265,18 +1485,17 @@ Window {
 
     NowPlayingPanel {
         id: panel
+        tint: Theme.glow(playingProbe.tint)
         // Depuración: `--tab temporal` abre esa pestaña.
         tab: win.arg("--tab") !== "" ? win.arg("--tab") : "letra"
         x: win.panelX
         y: Theme.gap
         width: win.panelWidth
         height: win.height - win.bottomReserve - Theme.gap
-        opacity: win.showPanel ? 1 : 0
+        opacity: Math.min(1, win.panelShown * 3)
         // Tapado por «Sonando» tampoco se pinta (con su letra en marcha costaba tanto como la de
         // «Sonando»).
         visible: opacity > 0 && !nowPlayingView.covering && !tuAnoView.covering
-
-        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
     }
 
     NowPlayingView {
@@ -1301,7 +1520,7 @@ Window {
     // Modo Zen: la barra y la mascota se apagan con él (solo queda la carátula).
     readonly property real zenChrome: 1 - nowPlayingView.zenShown
 
-    // Mascota (Opciones › Mascota), asomada sobre el borde izquierdo de la barra. Con las
+    // Mascota (Opciones › Aspecto › Mascota), asomada sobre el borde izquierdo de la barra. Con las
     // opciones abiertas se pasa a la esquina inferior izquierda de su panel, bajo las
     // categorías (la misma mascota: no pierde lo que estaba haciendo). Sobre la barra, la capa
     // recorta por el borde de esta: cuando se agacha para no tapar el contenido
@@ -1331,6 +1550,51 @@ Window {
                     enabled: Theme.capsule
                     function onVueltaChanged() { mascota.salta() }
                 }
+            }
+        }
+    }
+
+    // La mascota cuenta por qué suena una canción que ha metido el DJ, mientras tiene su pose. No si nadie la ve ni
+    // donde taparía algo que se está leyendo.
+    Connections {
+        target: Player
+        function onPincha(json) {
+            const mascota = mascotLoader.item
+            if (!mascota || !win.visible || !win.active || win.settingsOpen || win.zenChrome < 1 || win.tuAnoOpen || win.inspecting)
+                return
+            mascota.react("dj")
+            globo.texto = Dj.frase(Catalog.lee(json))
+        }
+    }
+    GloboDj {
+        id: globo
+        z: mascotLayer.z
+        readonly property Item mascota: mascotLoader.item
+        readonly property Item barra: win.capsula ? win.capsula.cuerpo : null
+        // A la izquierda de la cápsula si cabe; si no, por encima de las dos.
+        readonly property real hueco: barra ? barra.x - 20 : 0
+        readonly property bool alLado: hueco >= 220
+        readonly property real cabeza: mascotLoader.y + (mascota ? mascota.sink : 0)
+        readonly property bool estorba: (win.showPanel && win.panelLeft && !win.nowOpen) || (!alLado && win.capsula !== null && win.capsula.cola)
+        maximo: alLado ? Math.min(300, hueco) : 300
+        x: alLado ? Math.max(8, Math.min(mascotLoader.x, barra.x - 12 - width)) : Math.max(8, mascotLoader.x)
+        y: Math.min(cabeza, alLado || !barra ? win.height : barra.y) - height - 10
+        pico: mascotLoader.x + mascotLoader.width / 2 - x
+        dentro: mascota !== null && mascota.flash === "dj" && texto !== "" && !estorba && !win.settingsOpen && win.zenChrome === 1
+    }
+
+    // Botones de la barra de tareas de Windows (`src/barra_tareas.rs`), con su «Me gusta» al día.
+    Loader {
+        active: Qt.platform.os === "windows"
+        sourceComponent: MeGusta {
+            id: gustarBarra
+            // Todo lo que cambia un botón: con cualquiera, se dicen otra vez.
+            readonly property var estado: [Player.title, Player.playing, liked, Account.signedIn, Catalog.currentVideoId, Theme.lang, win.visible]
+            onEstadoChanged: Player.barraDeTareas(liked, Account.signedIn && Catalog.currentVideoId !== "")
+            Component.onCompleted: Player.barraDeTareas(liked, Account.signedIn && Catalog.currentVideoId !== "")
+            Connections {
+                target: Player
+                function onGustarPedido() { gustarBarra.like() }
             }
         }
     }
@@ -1381,7 +1645,7 @@ Window {
         visible: opacity > 0.01
         sourceComponent: Capsula {
             tint: playingProbe.tint
-            lyricsOn: win.lyricsOn
+            lyricsOn: win.showPanel || win.nowOpen && win.lyricsOn
             sonando: win.nowOpen
             // Depuración: `--cola` arranca con la cola abierta.
             Component.onCompleted: cola = win.args.indexOf("--cola") >= 0
@@ -1398,7 +1662,7 @@ Window {
                     nowPlayingView.tab = "letra"
                     return
                 }
-                win.lyricsOn = !win.lyricsOn
+                win.alternaLetra()
             }
             onMiniRequested: win.showMini()
         }
@@ -1425,9 +1689,9 @@ Window {
         // Cromático no obligue a recalcular el desenfoque de vidrio de la barra.
         backdrop: win.nowOpen ? nowPlayingView.backdrop : stageBackdrop
         tint: playingProbe.tint
-        lyricsOn: win.lyricsOn
+        lyricsOn: win.showPanel || win.nowOpen && win.lyricsOn
         onExpandRequested: win.nowOpen = !win.nowOpen
-        onLyricsToggled: win.lyricsOn = !win.lyricsOn
+        onLyricsToggled: win.alternaLetra()
         onMiniRequested: win.showMini()
     }
 
@@ -1443,7 +1707,7 @@ Window {
         focus: open && !suppressed
         onClosed: win.closeDetail()
         onInspect: win.inspect(null)
-        onEditRequested: win.editPlaylist({ kind: "playlist", title: Catalog.detalle.title, playlistId: Catalog.detalle.playlistId })
+        onEditRequested: Catalog.detalle.kind === "regla" ? win.haceConRegla(Catalog.detalle.playlistId.slice(6), "editar") : win.editPlaylist({ kind: "playlist", title: Catalog.detalle.title, playlistId: Catalog.detalle.playlistId })
         onOpened: item => win.choose(item)
         tint: stageProbe.tint
     }
@@ -1520,7 +1784,11 @@ Window {
     ContextMenu {
         id: contextMenu
         anchors.fill: parent
-        z: 9
+        // Sobre las hojas: las fichas de una frase abren el suyo.
+        z: 11
+        onMixRequested: nombre => hojaMezcla.abre(nombre)
+        onTagsRequested: pistas => hojaEtiquetas.abre(pistas)
+        onRuleRequested: (item, que) => win.haceConRegla(item.regla, que)
         backdrop: stage
         onNewCategoryRequested: playlistId => {
             win.section = "playlists"
@@ -1557,12 +1825,85 @@ Window {
         onClosed: win.nowOpen ? nowPlayingView.forceActiveFocus() : win.detailOpen ? detailView.forceActiveFocus() : win.section === "historial" ? historiaLoader.forceActiveFocus() : sectionView.forceActiveFocus()
     }
 
+    function dejaHoja() {
+        nowOpen ? nowPlayingView.forceActiveFocus() : detailOpen ? detailView.forceActiveFocus() : section === "historial" ? historiaLoader.forceActiveFocus() : sectionView.forceActiveFocus()
+    }
+    HojaEtiquetas {
+        id: hojaEtiquetas
+        tapada: contextMenu.opened
+        anchors.fill: parent
+        z: 9
+        onClosed: win.dejaHoja()
+    }
+    HojaMezcla {
+        id: hojaMezcla
+        tapada: contextMenu.opened
+        anchors.fill: parent
+        z: 9
+        onClosed: win.dejaHoja()
+        onLista: pistas => Player.playTracks(pistas, 0, false)
+    }
+    HojaReglas {
+        id: hojaReglas
+        tapada: contextMenu.opened
+        anchors.fill: parent
+        z: 9
+        onClosed: win.dejaHoja()
+        // Recién creada o cambiada, se abre; borrada, se cierra la que estuviera abierta.
+        onGuardada: lista => {
+            if (lista)
+                win.calcula(lista.id, "abrir")
+            else if (win.detailOpen && Catalog.detalle.kind === "regla")
+                win.closeDetail()
+        }
+    }
+
+    function abreRitmo() {
+        hojaRitmo.abierta = true
+    }
+    function abreSonido() {
+        hojaSonido.abre()
+    }
+    Hoja {
+        id: hojaRitmo
+        titulo: Theme.t("Velocidad y tono")
+        ancho: 480
+        anchors.fill: parent
+        z: 9
+        onAbiertaChanged: if (abierta) ritmo.enfoca()
+        onClosed: win.dejaHoja()
+        Ritmo { id: ritmo; width: parent.width }
+    }
+    HojaSonido {
+        id: hojaSonido
+        anchors.fill: parent
+        z: 9
+        onClosed: win.dejaHoja()
+        // Cada paso lleva a su sitio.
+        onOpcion: cual => {
+            cierra()
+            if (cual === "ritmo") {
+                win.abreRitmo()
+                return
+            }
+            win.abreOpciones(cual)
+        }
+    }
+
     HojaPlaylist {
         id: hojaPlaylist
         anchors.fill: parent
         z: 9
         onClosed: win.detailOpen ? detailView.forceActiveFocus() : sectionView.forceActiveFocus()
         onNotified: (text, id, error) => win.avisa(text, id, error)
+    }
+
+    // Qué hace cada botón de icono, al dejar el ratón encima.
+    readonly property Rotulo rotulo: rotuloBotones
+    Rotulo {
+        id: rotuloBotones
+        z: 20
+        anchors.fill: parent
     }
 
     // Pila compacta de avisos breves sobre la barra de reproducción (hasta 3 a la vista).
@@ -1592,6 +1933,36 @@ Window {
         focus: win.settingsOpen
         backdrop: stage
         onClosed: win.closeSettings()
-        onUpdateRequested: win.actualiza()
+    }
+
+    // Los ajustes de «Sonando», de la letra y de Álbumes y Playlists, desde su botón.
+    function ajustaAqui(que, boton, sinTapar) {
+        ajustesAqui.abre(que, boton, sinTapar)
+    }
+    // Opciones, en una sección (`Ajustes.secciones`) o en una opción, ya desplegada.
+    function abreOpciones(que) {
+        settingsSheet.abre(que)
+        settingsOpen = true
+    }
+    AjustesAqui {
+        id: ajustesAqui
+        anchors.fill: parent
+        z: 9
+        onTodas: seccion => win.abreOpciones(seccion)
+        onCerrado: win.dejaHoja()
+    }
+    // Arriba a la derecha en Álbumes y Playlists, también con uno abierto.
+    IconButton {
+        id: ajustesColecciones
+        readonly property string abierto: win.detailOpen && Catalog.detalle ? Catalog.detalle.kind || "" : ""
+        anchors.right: parent.right
+        anchors.rightMargin: win.width - win.stageX - win.stageWidth + Theme.margin
+        y: nav.y + nav.height + 12
+        visible: !win.nowOpen && (win.detailOpen ? abierto === "album" || abierto === "playlist" : win.section === "albumes" || win.section === "playlists")
+        icon: Theme.iconSettings
+        iconSize: 18
+        foreground: Theme.textMuted
+        label: Theme.t("Ajustes de Álbumes y Playlists")
+        onClicked: win.ajustaAqui("colecciones", this)
     }
 }

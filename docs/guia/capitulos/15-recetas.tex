@@ -22,14 +22,13 @@ es el procedimiento vigente; esta guía lo explica con ejemplos.
 \emph{no toca Rust}.
 
 \begin{enumerate}
-  \item \textbf{La fila.} En \archivo{qml/SettingsSheet.qml}, añade un objeto a
-  \cod{optionRows}. \cod{cat} es la categoría de la barra lateral (\cod{reproduccion},
-  \cod{apariencia} o \cod{vistas}); \cod{fallback} es el valor por defecto.
+  \item \textbf{La entrada.} En \archivo{qml/Ajustes.qml}, añade un objeto a \cod{lista}. \cod{cat} es
+  la sección (\cod{sonido}, \cod{aspecto}, \cod{pantallas}\dots); \cod{fallback} es el valor por defecto.
 \begin{qml}
-{ cat: "vistas", key: "segundos", label: "Mostrar segundos", fallback: "si",
+{ cat: "pantallas", key: "segundos", label: "Mostrar segundos", fallback: "si",
   options: [{ id: "si", label: "Sí" }, { id: "no", label: "No" }] },
 \end{qml}
-  Con eso la fila aparece y se guarda sola en \cod{settings.json}.
+  Con eso la línea aparece y se guarda sola en \cod{settings.json}.
   \item \textbf{Leerla.} Donde la uses, con \cod{AppSettings.revision} como segundo argumento:
   así el enlace se vuelve a evaluar al cambiar la opción.
 \begin{qml}
@@ -39,8 +38,8 @@ readonly property bool segundos: AppSettings.opcion("segundos", AppSettings.revi
   \item \textbf{Documentarla.} Añade la clave al \cod{opciones:} de la ficha de su área y
   explica su efecto. \cod{docs.py check} \emph{falla} si una clave del código no está en
   ninguna ficha.
-  \item \textbf{Comprobar.} Una captura de la categoría
-  (\cod{--shot ruta.png --settings-cat vistas}) y otra con la opción puesta (un
+  \item \textbf{Comprobar.} Una captura de la opción
+  (\cod{--shot ruta.png --settings-cat segundos}) y otra con la opción puesta (un
   \cod{settings.json} de prueba en el \cod{HOME} temporal).
 \end{enumerate}
 

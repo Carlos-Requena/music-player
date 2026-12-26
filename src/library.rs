@@ -35,12 +35,20 @@ pub mod qobject {
         /// JSON de `ytm::Detail` del álbum, playlist o artista abierto; vacío si no hay.
         #[qproperty(QString, detalle)]
         #[qproperty(bool, detalle_loading)]
+        /// Canciones que encajarían en la playlist propia abierta (JSON de `[ytm::Track]`; vacío, sin pedir) y si
+        /// se están pidiendo (`load_sugerencias`).
+        #[qproperty(QString, sugerencias)]
+        #[qproperty(bool, sugerencias_loading)]
+        /// Artistas que ha encontrado `buscar_artistas` (JSON de `[ytm::Item]`).
+        #[qproperty(QString, artistas)]
         #[qproperty(bool, loading)]
         #[qproperty(bool, searching)]
         #[qproperty(QString, error)]
         /// Todas las canciones de «Me gusta» (JSON de `[ytm::Track]`): la sección solo trae las
-        /// primeras. Vacío hasta que las pide `load_megusta_todas` (al filtrar u ordenar).
+        /// primeras. Vacío hasta que las pide `load_megusta_todas` (al entrar en la sección).
         #[qproperty(QString, megusta_todas)]
+        /// Los `videoId` de todas, separados por espacios: el corazón los mira sin tener la lista en memoria.
+        #[qproperty(QString, megusta_ids)]
         #[qproperty(bool, megusta_loading)]
         /// Discos nuevos de los artistas que sigues (JSON de `[ytm::Item]`) y si hay alguno sin ver.
         #[qproperty(QString, novedades)]
@@ -52,6 +60,11 @@ pub mod qobject {
         /// Descarga las cuatro secciones; cada una aparece en cuanto llega.
         #[qinvokable]
         fn load(self: Pin<&mut Library>);
+
+        /// Vuelve a pedir las secciones: siempre si lo pide el usuario (`ya`) y, si no, solo si hace media hora
+        /// que no se piden. Lo que hay se queda a la vista hasta que llega lo nuevo.
+        #[qinvokable]
+        fn refresca(self: Pin<&mut Library>, ya: bool) -> bool;
 
         /// Vuelve a pedir solo el historial de escucha (al abrir su sección: cambia al escuchar).
         #[qinvokable]
@@ -77,6 +90,40 @@ pub mod qobject {
         /// cuadrícula. No pide nada a la red.
         #[qinvokable]
         fn open_zona(self: Pin<&mut Library>, zona: &QString);
+
+        /// Pide canciones que encajarían en la playlist propia abierta, y otras cada vez que se repite.
+        #[qinvokable]
+        fn load_sugerencias(self: Pin<&mut Library>);
+
+        /// Vuelve a pedir el detalle abierto sin quitarlo de la vista (tras añadirle canciones).
+        #[qinvokable]
+        fn refresca_detalle(self: Pin<&mut Library>);
+
+        /// Busca artistas por su nombre y los deja en `artistas`; vacío, los quita.
+        #[qinvokable]
+        fn buscar_artistas(self: Pin<&mut Library>, texto: &QString);
+
+        /// Monta una cola con los artistas `elegidos` (JSON de `[mezclas::Elegido]`) y los que se les
+        /// parecen. Termina con `mezcla_hecha`.
+        #[qinvokable]
+        fn mezclar_artistas(self: Pin<&mut Library>, elegidos: &QString);
+
+        /// Las pistas de la mezcla (JSON de `[ytm::Track]`) o, si no hay, por qué.
+        #[qsignal]
+        fn mezcla_hecha(self: Pin<&mut Library>, pistas: QString, error: QString);
+
+        /// Abre como detalle una lista que ya está hecha (JSON de `ytm::Detail`). No pide nada a la red.
+        #[qinvokable]
+        fn open_lista(self: Pin<&mut Library>, detalle: &QString);
+
+        /// Las filas de Inicio (JSON de `[inicio::Fila]`) en el orden guardado (opción `inicioFilas`).
+        #[qinvokable]
+        fn ordena_filas(self: &Library, filas: &QString, guardado: &QString) -> QString;
+
+        /// Lo que hay que guardar en `inicioFilas` tras subir, bajar, ocultar o mostrar la de sitio `cual` de
+        /// `ordena_filas`; vacío si lo guardado no se entiende.
+        #[qinvokable]
+        fn cambia_filas(self: &Library, filas: &QString, guardado: &QString, cual: i32, que: &QString) -> QString;
 
         /// Cierra el detalle.
         #[qinvokable]
@@ -228,8 +275,19 @@ pub struct LibraryRust {
     search_request: u64,
     /// Cambia con cada carga; descarta resultados de cargas anteriores (p. ej. sin sesión).
     load_generation: u64,
+    /// Cuándo se pidieron las secciones por última vez.
+    cargada: Option<std::time::SystemTime>,
     detalle: QString,
     detalle_loading: bool,
+    sugerencias: QString,
+    sugerencias_loading: bool,
+    /// Descarta las sugerencias de otra lista, y cuántas veces se han pedido para esta.
+    sugerencias_request: u64,
+    sugerencias_vuelta: usize,
+    /// Con qué se piden a YouTube Music las siguientes.
+    sugerencias_mas: Option<String>,
+    artistas: QString,
+    artistas_request: u64,
     megusta: QString,
     historial: QString,
     /// Descarta historiales que llegan después de pedir otro.
@@ -237,6 +295,7 @@ pub struct LibraryRust {
     /// Descarta detalles que llegan después de abrir otro.
     detail_request: u64,
     megusta_todas: QString,
+    megusta_ids: QString,
     megusta_loading: bool,
     novedades: QString,
     novedades_sin_ver: bool,
@@ -262,7 +321,7 @@ impl Cambio {
                     return;
                 }
                 if zones.is_empty() {
-                    zones.push(Zone { titulo: "Tus playlists".to_owned(), items: Vec::new() });
+                    zones.push(Zone { clave: String::new(), titulo: "Tus playlists".to_owned(), items: Vec::new() });
                 }
                 zones[0].items.insert(0, item.clone());
             }
@@ -375,6 +434,50 @@ pub mod cache {
             }
         }
     }
+}
+
+/// Lo que valen las secciones con la app abierta: pasado este tiempo, se piden otra vez al volver a ella.
+const CADUCAN: std::time::Duration = std::time::Duration::from_secs(1800);
+/// Copia de la lista entera de «Me gusta» (la de la sección son las primeras).
+const MEGUSTA_TODAS: &str = "megusta-todas";
+
+/// Publica y guarda la lista entera de «Me gusta» si ha cambiado.
+fn guarda_todas(qt: &cxx_qt::CxxQtThread<qobject::Library>, generation: u64, tracks: &[ytm::Track]) {
+    let json = serde_json::to_string(tracks).unwrap_or_default();
+    cache::write(MEGUSTA_TODAS, true, &json);
+    let ids = ids_de(tracks);
+    let _ = qt.queue(move |mut library| {
+        if library.load_generation == generation {
+            library.as_mut().set_megusta_ids(QString::from(&ids));
+            // Solo quien ya ha entrado en la sección la tiene en memoria.
+            if !library.megusta_todas().is_empty() {
+                library.set_megusta_todas(QString::from(&json));
+            }
+        }
+    });
+}
+
+fn todas_guardadas() -> Vec<ytm::Track> {
+    cache::read(MEGUSTA_TODAS, true).and_then(|json| serde_json::from_str(&json).ok()).unwrap_or_default()
+}
+
+fn ids_de(tracks: &[ytm::Track]) -> String {
+    tracks.iter().map(|track| track.video_id.as_str()).filter(|id| !id.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// `todas` sin las `quitadas` y con las `primeras` que le falten delante, en su orden.
+fn megusta_al_dia(mut todas: Vec<ytm::Track>, primeras: &[Zone], quitadas: &[String]) -> Vec<ytm::Track> {
+    todas.retain(|track| !quitadas.contains(&track.video_id));
+    let ya: std::collections::HashSet<String> = todas.iter().map(|track| track.video_id.clone()).collect();
+    let nuevas = primeras
+        .iter()
+        .flat_map(|zone| &zone.items)
+        // YouTube Music puede tardar en reflejar lo que se acaba de quitar.
+        .filter(|item| !item.video_id.is_empty() && !ya.contains(&item.video_id) && !quitadas.contains(&item.video_id))
+        .map(|item| ytm::item_track(item.clone()))
+        .collect::<Vec<_>>();
+    todas.splice(0..0, nuevas);
+    todas
 }
 
 /// Biblioteca de la cuenta; si falla (sesión caducada) se sigue con lo público.
@@ -499,7 +602,7 @@ fn seeded_from_likes() -> Option<Zone> {
             break;
         }
     }
-    (!items.is_empty()).then_some(Zone { titulo: "Según tus «Me gusta»".to_owned(), items })
+    (!items.is_empty()).then_some(Zone { clave: String::new(), titulo: "Según tus «Me gusta»".to_owned(), items })
 }
 
 /// Historial de escucha de la cuenta; sin sesión, vacío.
@@ -513,6 +616,8 @@ const ZONE_LIMIT: usize = 60;
 /// Una zona recortada a `ZONE_LIMIT` elementos, sin copiarlos: solo se escribe como JSON.
 #[derive(serde::Serialize)]
 struct ZoneView<'a> {
+    #[serde(skip_serializing_if = "str::is_empty")]
+    clave: &'a str,
     titulo: &'a str,
     items: &'a [ytm::Item],
 }
@@ -520,22 +625,37 @@ struct ZoneView<'a> {
 fn to_json(zones: &[Zone]) -> String {
     let trimmed: Vec<ZoneView> = zones
         .iter()
-        .map(|zone| ZoneView { titulo: &zone.titulo, items: &zone.items[..zone.items.len().min(ZONE_LIMIT)] })
+        .map(|zone| ZoneView { clave: &zone.clave, titulo: &zone.titulo, items: &zone.items[..zone.items.len().min(ZONE_LIMIT)] })
         .collect();
     serde_json::to_string(&trimmed).unwrap_or_default()
 }
 
 impl qobject::Library {
-    fn load(mut self: Pin<&mut Self>) {
+    fn load(self: Pin<&mut Self>) {
+        self.carga(true);
+    }
+
+    fn refresca(self: Pin<&mut Self>, ya: bool) -> bool {
+        let reciente = self.cargada.is_some_and(|cuando| cuando.elapsed().is_ok_and(|hace| hace < CADUCAN));
+        if *self.loading() || (!ya && reciente) {
+            return false;
+        }
+        self.carga(false);
+        true
+    }
+
+    /// `copia`: enseña primero lo guardado la última vez (al arrancar y al cambiar de cuenta).
+    fn carga(mut self: Pin<&mut Self>, copia: bool) {
         let generation = {
             use cxx_qt::CxxQtType;
             let generation = self.load_generation + 1;
-            self.as_mut().rust_mut().load_generation = generation;
+            let mut rust = self.as_mut().rust_mut();
+            rust.load_generation = generation;
+            rust.cargada = Some(std::time::SystemTime::now());
             generation
         };
         self.as_mut().set_loading(true);
         self.as_mut().set_error(QString::default());
-        self.as_mut().set_megusta_todas(QString::default());
 
         let sections: [(&str, fn() -> ytm::Result<Vec<Zone>>, Setter); 5] = [
             ("inicio", || ytm::browse("FEmusic_home"), |library, json| library.set_inicio(json)),
@@ -548,16 +668,21 @@ impl qobject::Library {
                 |library, json| library.set_playlists(json),
             ),
             // Secciones solo con sesión; sin ella quedan vacías y la interfaz lo explica.
-            ("megusta", || Ok(if signed_in() { personal(ytm::liked_songs()) } else { Vec::new() }), |library, json| library.set_megusta(json)),
-            ("historial", || Ok(personal(history())), |library, json| library.set_historial(json)),
+            // Si falla la red, como las demás: se queda la copia.
+            ("megusta", || if signed_in() { ytm::liked_songs() } else { Ok(Vec::new()) }, |library, json| library.set_megusta(json)),
+            ("historial", history, |library, json| library.set_historial(json)),
         ];
 
         // Lo guardado la última vez se muestra ya; la red lo sustituye al llegar.
         let account = signed_in();
-        for (name, _, set) in &sections {
-            if let Some(json) = cache::read(name, account) {
-                set(self.as_mut(), QString::from(&json));
+        if copia {
+            for (name, _, set) in &sections {
+                if let Some(json) = cache::read(name, account) {
+                    set(self.as_mut(), QString::from(&json));
+                }
             }
+            self.as_mut().set_megusta_todas(QString::default());
+            self.as_mut().set_megusta_ids(QString::default());
         }
 
         self.as_mut().load_explorar(generation);
@@ -566,6 +691,15 @@ impl qobject::Library {
 
         let qt = self.qt_thread();
         thread::spawn(move || {
+            if copia && account {
+                let todas = todas_guardadas();
+                let ids = QString::from(&ids_de(&todas));
+                let _ = qt.queue(move |library| {
+                    if library.load_generation == generation {
+                        library.set_megusta_ids(ids);
+                    }
+                });
+            }
             for (name, fetch, set) in sections {
                 let result = fetch();
                 let json = result.as_ref().ok().map(|zones| to_json(zones));
@@ -588,6 +722,13 @@ impl qobject::Library {
                     library.set_loading(false);
                 }
             });
+            // Todos tus «Me gusta»: sin ellos, el corazón de lo que te gustó hace tiempo saldría vacío.
+            if account {
+                match ytm::playlist_tracks("LM") {
+                    Ok(tracks) => guarda_todas(&qt, generation, &tracks),
+                    Err(error) => eprintln!("me gusta, entera: {error}"),
+                }
+            }
         });
     }
 
@@ -812,6 +953,7 @@ impl qobject::Library {
         let Ok(item) = serde_json::from_str::<ytm::Item>(&item.to_string()) else { return };
         let request = self.detail_request + 1;
         self.as_mut().rust_mut().detail_request = request;
+        self.as_mut().olvida_sugerencias();
         // Se muestra al momento lo que ya se sabe; las canciones llegan después.
         let preview = ytm::Detail {
             title: item.title.clone(),
@@ -872,6 +1014,7 @@ impl qobject::Library {
         }
         let request = self.detail_request + 1;
         self.as_mut().rust_mut().detail_request = request;
+        self.as_mut().olvida_sugerencias();
         let preview = ytm::Detail {
             title: if artist_wanted { known_artist } else { String::new() },
             kind: if artist_wanted { "artist".to_owned() } else { "album".to_owned() },
@@ -934,6 +1077,7 @@ impl qobject::Library {
         use cxx_qt::CxxQtType;
         let request = self.detail_request + 1;
         self.as_mut().rust_mut().detail_request = request;
+        self.as_mut().olvida_sugerencias();
         let heading = if artist.is_empty() { format!("Como «{title}»") } else { format!("Como «{title}» · {artist}") };
         let preview = ytm::Detail {
             title: "Relacionado".to_owned(),
@@ -979,6 +1123,7 @@ impl qobject::Library {
         let detalle = serde_json::from_str::<serde_json::Value>(&texto).ok().and_then(|z| z["detalle"].as_str().map(str::to_owned));
         // Anula lo que estuviera llegando de un detalle anterior.
         self.as_mut().rust_mut().detail_request += 1;
+        self.as_mut().olvida_sugerencias();
         let mut detail = ytm::Detail {
             title: zona.titulo.clone(),
             subtitle: detalle.unwrap_or_else(|| "Explorar".to_owned()),
@@ -1005,9 +1150,143 @@ impl qobject::Library {
         self.as_mut().set_detalle(QString::from(&serde_json::to_string(&detail).unwrap_or_default()));
     }
 
+    fn load_sugerencias(mut self: Pin<&mut Self>) {
+        use cxx_qt::CxxQtType;
+        let Ok(detail) = serde_json::from_str::<ytm::Detail>(&self.detalle().to_string()) else { return };
+        if !detail.propia || detail.tracks.is_empty() || self.sugerencias_loading {
+            return;
+        }
+        let request = self.sugerencias_request + 1;
+        let vuelta = self.sugerencias_vuelta;
+        let primera = Some(detail.sugerencias).filter(|token| vuelta == 0 && !token.is_empty());
+        let continuacion = self.sugerencias_mas.clone().or(primera);
+        self.as_mut().rust_mut().sugerencias_request = request;
+        self.as_mut().rust_mut().sugerencias_vuelta = vuelta + 1;
+        self.as_mut().set_sugerencias_loading(true);
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let resultado = crate::mezclas::sugerencias(&detail.tracks, continuacion.as_deref(), vuelta);
+            let _ = qt.queue(move |mut library| {
+                if library.sugerencias_request != request {
+                    return;
+                }
+                library.as_mut().set_sugerencias_loading(false);
+                // Sin sugerencias no hay nada que enseñar, y tampoco es un error que contar.
+                let (pistas, mas) = resultado.inspect_err(|error| eprintln!("sugerencias: {error}")).unwrap_or_default();
+                library.as_mut().rust_mut().sugerencias_mas = mas;
+                library.set_sugerencias(QString::from(&serde_json::to_string(&pistas).unwrap_or_default()));
+            });
+        });
+    }
+
+    fn open_lista(mut self: Pin<&mut Self>, detalle: &QString) {
+        use cxx_qt::CxxQtType;
+        let Ok(detail) = serde_json::from_str::<ytm::Detail>(&detalle.to_string()) else { return };
+        // Anula lo que estuviera llegando de un detalle anterior.
+        self.as_mut().rust_mut().detail_request += 1;
+        self.as_mut().olvida_sugerencias();
+        self.as_mut().set_detalle_loading(false);
+        self.set_detalle(QString::from(&serde_json::to_string(&detail).unwrap_or_default()));
+    }
+
+    /// Se abre otro detalle: lo sugerido para el anterior no vale.
+    fn olvida_sugerencias(mut self: Pin<&mut Self>) {
+        use cxx_qt::CxxQtType;
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.sugerencias_request += 1;
+            rust.sugerencias_vuelta = 0;
+            rust.sugerencias_mas = None;
+        }
+        self.as_mut().set_sugerencias_loading(false);
+        self.set_sugerencias(QString::default());
+    }
+
+    fn refresca_detalle(self: Pin<&mut Self>) {
+        let Ok(detail) = serde_json::from_str::<ytm::Detail>(&self.detalle().to_string()) else { return };
+        if detail.playlist_id.is_empty() {
+            return;
+        }
+        let request = self.detail_request;
+        let item = ytm::Item {
+            title: detail.title,
+            subtitle: detail.subtitle,
+            thumb: detail.thumb,
+            kind: detail.kind,
+            playlist_id: detail.playlist_id,
+            ..ytm::Item::default()
+        };
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let Ok(detail) = ytm::detail(&item).inspect_err(|error| eprintln!("detalle: {error}")) else { return };
+            let _ = qt.queue(move |library| {
+                if library.detail_request == request {
+                    library.set_detalle(QString::from(&serde_json::to_string(&detail).unwrap_or_default()));
+                }
+            });
+        });
+    }
+
+    fn buscar_artistas(mut self: Pin<&mut Self>, texto: &QString) {
+        use cxx_qt::CxxQtType;
+        let request = self.artistas_request + 1;
+        self.as_mut().rust_mut().artistas_request = request;
+        let texto = texto.to_string().trim().to_owned();
+        if texto.is_empty() {
+            self.set_artistas(QString::default());
+            return;
+        }
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let hallados = ytm::search_artists(&texto).inspect_err(|error| eprintln!("buscar artistas: {error}")).unwrap_or_default();
+            let hallados: Vec<ytm::Item> = hallados.into_iter().filter(|item| item.kind == "artist").take(8).collect();
+            let _ = qt.queue(move |library| {
+                if library.artistas_request == request {
+                    library.set_artistas(QString::from(&serde_json::to_string(&hallados).unwrap_or_default()));
+                }
+            });
+        });
+    }
+
+    fn mezclar_artistas(mut self: Pin<&mut Self>, elegidos: &QString) {
+        use cxx_qt::CxxQtType;
+        let Ok(elegidos) = serde_json::from_str::<Vec<crate::mezclas::Elegido>>(&elegidos.to_string()) else { return };
+        if elegidos.is_empty() || elegidos.len() > 5 {
+            return;
+        }
+        // Comparte contador con la búsqueda de artistas: las dos son de la misma hoja.
+        let request = self.artistas_request + 1;
+        self.as_mut().rust_mut().artistas_request = request;
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let mezcla = crate::mezclas::de_artistas(&elegidos);
+            let _ = qt.queue(move |library| {
+                if library.artistas_request != request {
+                    return;
+                }
+                let (pistas, error) = match mezcla {
+                    Ok(pistas) => (serde_json::to_string(&pistas).unwrap_or_default(), String::new()),
+                    Err(error) if error.is_empty() => (String::new(), crate::i18n::t("No hay canciones suyas en YouTube Music.")),
+                    Err(error) => (String::new(), error),
+                };
+                library.mezcla_hecha(QString::from(&pistas), QString::from(&error));
+            });
+        });
+    }
+
+    fn ordena_filas(&self, filas: &QString, guardado: &QString) -> QString {
+        QString::from(&crate::inicio::ordena(&filas.to_string(), &guardado.to_string()))
+    }
+
+    fn cambia_filas(&self, filas: &QString, guardado: &QString, cual: i32, que: &QString) -> QString {
+        let Ok(cual) = usize::try_from(cual) else { return QString::default() };
+        QString::from(&crate::inicio::cambia(&filas.to_string(), &guardado.to_string(), cual, &que.to_string()))
+    }
+
     fn close_detail(mut self: Pin<&mut Self>) {
         use cxx_qt::CxxQtType;
         self.as_mut().rust_mut().detail_request += 1;
+        self.as_mut().olvida_sugerencias();
         self.as_mut().set_detalle_loading(false);
         self.set_detalle(QString::default());
     }
@@ -1087,16 +1366,19 @@ impl qobject::Library {
             if result.is_err() {
                 return;
             }
-            // La sección «Me gusta» ya no está completa: se pide otra vez.
-            let Ok(zones) = ytm::liked_songs() else { return };
-            let json = to_json(&zones);
-            cache::write("megusta", true, &json);
+            // Las primeras se piden otra vez; la lista entera, si estaba, se pone al día con ellas.
+            let zones = ytm::liked_songs();
             let _ = qt.queue(move |mut library| {
-                if library.load_generation == generation {
-                    library.as_mut().set_megusta(QString::from(&json));
-                    // La lista entera, si estaba, se vuelve a pedir cuando haga falta.
-                    library.set_megusta_todas(QString::default());
+                if library.load_generation != generation {
+                    return;
                 }
+                if let Ok(zones) = &zones {
+                    let json = to_json(zones);
+                    cache::write("megusta", true, &json);
+                    library.as_mut().set_megusta(QString::from(&json));
+                }
+                let quitadas = if gusta { Vec::new() } else { vec![video_id] };
+                library.pon_al_dia_todas(zones.unwrap_or_default(), quitadas);
             });
         });
     }
@@ -1134,6 +1416,18 @@ impl qobject::Library {
         });
     }
 
+    /// La lista entera de «Me gusta» tras dar o quitar alguno, sin volver a pedirla.
+    fn pon_al_dia_todas(self: Pin<&mut Self>, primeras: Vec<Zone>, quitadas: Vec<String>) {
+        let generation = self.load_generation;
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let todas = todas_guardadas();
+            if !todas.is_empty() {
+                guarda_todas(&qt, generation, &megusta_al_dia(todas, &primeras, &quitadas));
+            }
+        });
+    }
+
     fn load_megusta_todas(mut self: Pin<&mut Self>) {
         if *self.megusta_loading() || !self.megusta_todas().is_empty() || !signed_in() {
             return;
@@ -1142,14 +1436,21 @@ impl qobject::Library {
         let generation = self.load_generation;
         let qt = self.qt_thread();
         thread::spawn(move || {
-            let result = ytm::playlist_tracks("LM");
+            // La copia se pone al día en cada carga: entrar en la sección no pide nada a la red.
+            let guardadas = todas_guardadas();
+            let result = if guardadas.is_empty() { ytm::playlist_tracks("LM") } else { Ok(guardadas) };
             let _ = qt.queue(move |mut library| {
                 library.as_mut().set_megusta_loading(false);
                 if library.load_generation != generation {
                     return;
                 }
                 match result {
-                    Ok(tracks) => library.set_megusta_todas(QString::from(&serde_json::to_string(&tracks).unwrap_or_default())),
+                    Ok(tracks) => {
+                        let json = serde_json::to_string(&tracks).unwrap_or_default();
+                        cache::write(MEGUSTA_TODAS, true, &json);
+                        library.as_mut().set_megusta_ids(QString::from(&ids_de(&tracks)));
+                        library.set_megusta_todas(QString::from(&json));
+                    }
                     Err(error) => {
                         eprintln!("me gusta, entera: {error}");
                         library.aviso(QString::from(&crate::i18n::t("No se pudieron cargar todas tus canciones de «Me gusta»")));
@@ -1324,7 +1625,8 @@ impl qobject::Library {
                     let json = to_json(&zones);
                     cache::write("megusta", true, &json);
                     library.as_mut().set_megusta(QString::from(&json));
-                    library.as_mut().set_megusta_todas(QString::default());
+                    let fuera: Vec<String> = tracks[..quitadas].iter().map(|track| track.video_id.clone()).collect();
+                    library.as_mut().pon_al_dia_todas(zones, fuera);
                 }
                 if fallo.is_empty() {
                     let mensaje = crate::i18n::tf("{0} canciones fuera de tus «Me gusta»", &[&quitadas.to_string()]);
@@ -1505,9 +1807,22 @@ mod tests {
     }
 
     #[test]
+    fn la_lista_entera_de_me_gusta_se_pone_al_dia() {
+        let pista = |id: &str| ytm::Track { video_id: id.into(), title: id.into(), ..Default::default() };
+        let ids = |tracks: Vec<ytm::Track>| tracks.into_iter().map(|t| t.video_id).collect::<Vec<_>>();
+        let primeras = [Zone { clave: String::new(), titulo: "Me gusta".into(), items: vec![song("nueva", "A"), song("a", "B")] }];
+        let todas = || vec![pista("a"), pista("b"), pista("c")];
+        assert_eq!(ids(megusta_al_dia(todas(), &primeras, &[])), ["nueva", "a", "b", "c"]);
+        // La que se acaba de quitar no vuelve aunque YouTube Music aún la traiga.
+        assert_eq!(ids(megusta_al_dia(todas(), &primeras, &["a".into(), "nueva".into()])), ["b", "c"]);
+        // Sin red se queda lo que había.
+        assert_eq!(ids(megusta_al_dia(todas(), &[], &[])), ["a", "b", "c"]);
+    }
+
+    #[test]
     fn recomendados_delante_y_respaldos() {
-        let rec = Zone { titulo: "Recomendados".into(), items: vec![song("r1", "A")] };
-        let other = Zone { titulo: "Más".into(), items: vec![song("o1", "B")] };
+        let rec = Zone { clave: String::new(), titulo: "Recomendados".into(), items: vec![song("r1", "A")] };
+        let other = Zone { clave: String::new(), titulo: "Más".into(), items: vec![song("o1", "B")] };
         let both = with_recomendados(Ok(rec.clone()), Ok(vec![other.clone()])).unwrap();
         assert_eq!(both.len(), 2);
         assert_eq!(both[0].titulo, "Recomendados");
@@ -1525,7 +1840,7 @@ mod tests {
     fn los_cambios_de_playlists_se_ven_al_momento() {
         let lista = |id: &str| ytm::Item { title: id.into(), kind: "playlist".into(), playlist_id: id.into(), ..ytm::Item::default() };
         let ids = |zones: &[Zone]| zones.iter().flat_map(|z| &z.items).map(|i| i.playlist_id.clone()).collect::<Vec<_>>();
-        let mut zones = vec![Zone { titulo: "Tus playlists".into(), items: vec![lista("a"), lista("b")] }];
+        let mut zones = vec![Zone { clave: String::new(), titulo: "Tus playlists".into(), items: vec![lista("a"), lista("b")] }];
         Cambio::Creada(lista("c")).aplica(&mut zones);
         // Si YouTube Music ya la trae, no sale dos veces.
         Cambio::Creada(lista("c")).aplica(&mut zones);
@@ -1557,11 +1872,12 @@ mod tests {
     #[test]
     fn recorta_zonas_al_limite_y_semillas_variadas() {
         let many: Vec<ytm::Item> = (0..80).map(|i| song(&format!("v{i}"), "Artista")).collect();
-        let json = to_json(&[Zone { titulo: "Grande".into(), items: many }]);
+        let json = to_json(&[Zone { clave: String::new(), titulo: "Grande".into(), items: many }]);
         let parsed: Vec<Zone> = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed[0].items.len(), ZONE_LIMIT);
 
         let liked = vec![Zone {
+            clave: String::new(),
             titulo: "Me gusta".into(),
             items: vec![song("v1", "YOASOBI"), song("v2", "YOASOBI"), song("v3", "Ado"), song("v4", "LiSA"), song("v5", "Eve")],
         }];

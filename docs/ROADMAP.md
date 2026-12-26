@@ -38,7 +38,7 @@ Lo marcado **(decidir)** necesita una decisión del propietario antes de empezar
 
 - Sistema unificado de internacionalización ([ADR-31](decisions/ADR-31-internacionalizacion-unificada.md)):
   `src/i18n.rs`, `i18n/en.json` e `i18n/ja.json` con pruebas automáticas de paridad, marcadores y
-  cobertura en `cargo test`; opción `idioma` (`Español | English | 日本語`) en Opciones › Apariencia
+  cobertura en `cargo test`; opción `idioma` (`Español | English | 日本語`) en Opciones › La app
   con cambio en caliente; traducción de la interfaz QML y avisos de Rust; y romaji + traducción de
   letra desde NetEase (`tv=1`, `rv=1`) y Kugou (`[language:…]`) en `LyricsView.qml` estrictamente
   visibles solo en español (`letraTraduccion`).
@@ -64,6 +64,8 @@ Hitos separados para no bloquear la salida de `v1.0.0`. En `v1.1.0`: la interfaz
 
 - **Versión para la TV (webOS)**: extraer el núcleo sin Qt a un crate aparte, servidor HTTP local,
   app web y empaquetado `.ipk` ([EN-CURSO.md](EN-CURSO.md)).
+- **Probar en Windows y con la cuenta** las 19 funciones de esta tanda: la lista, en [EN-CURSO.md](EN-CURSO.md); lo de Windows, paso a paso,
+  en [probar-windows](runbooks/probar-windows.md).
 - **Editor de disposición** **(decidir)**: arrastrar, ocultar y redimensionar paneles (letra, cola,
   barra, navegación) sobre la propia ventana, guardando en `opciones`
   ([personalizacion](areas/personalizacion.md)).

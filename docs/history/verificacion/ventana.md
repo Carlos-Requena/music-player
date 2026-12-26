@@ -5,6 +5,67 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · abrir y cerrar la letra, sin tirones (rama `feature/letra-viva`)
+
+- «Al abrir la letra y cerrarla tanto en sonando se laguea» (el propietario). No faltaban fotogramas (8 ms, gráfica 1–4 ms): era el movimiento. En «Sonando», con `easeInOutCurve`, la carátula avanzaba 14 px en 130 ms y luego 130 px en 60 ms. Fuera, el contenido saltaba en un fotograma mientras el panel tardaba 160 ms y la navegación 320.
+- Ahora: `easeSheetCurve` en «Sonando» y un solo avance (`panelShown`) para panel, escenario y navegación. La letra y la cola asoman cuando la carátula ya ha dejado sitio (`sideOpacity`).
+- El primer fotograma tardaba 15–20 ms: se creaba la letra y, en «Sonando», se recolocaba la sección tapada. La sección espera (`panelPuesto`) y la letra se queda creada mientras «Sonando» siga abierta, o 20 s en el panel (`reciente`).
+- Trabajo por fotograma al recolocar (M4 Pro, release, 1440×900): 0–7 ms, con picos de 10 en Álbumes. Memoria en «Sonando»: 402–410 MB, igual que antes (399–410).
+- Crear la letra de antemano se probó y se quitó: 5–14 MB aunque no se abriera.
+- **No se verificó:** a ojo, en la pantalla del propietario; Windows y Linux.
+
+## 2026-12-26 · «Guardar en…» a su medida (rama `feature/letra-viva`)
+
+- Con 24 playlists el menú tapaba la ventana de arriba abajo. Ahora enseña unas ocho filas, con su carátula, y delante las últimas usadas (`listasUsadas`).
+- A 1120×720, el botón de la letra se encendía sin abrir nada: ahora abre «Sonando».
+- Sin letra, «Sonando» Grande no enseña la pestaña suelta «Cola». La búsqueda rápida solo llama «tu biblioteca» a lo tuyo, y «Ver todos» no queda cortado.
+- **Sigue igual, sin arreglar:** en la Clásica, las pestañas tapan el botón de ajustes y pisan «Zen».
+
+## 2026-12-26 · el clic derecho, con los botones arriba (rama `feature/letra-viva`)
+
+- **Motivo:** «siento que el click derecho ha escalado demasiado» (el propietario). Con sesión daba 17 entradas en la que suena
+  (793 px de alto: no cabía en la ventana mínima), 16 en una de la cola, 15 en una canción, 12 en una playlist suya y 10 en un
+  álbum. De tres propuestas probó «Lo de siempre y Más» y se quedó con **«Botones arriba»**: cuatro o cinco iconos y tres o cuatro líneas.
+- **Se quitaron** «Reproducir» en la que suena y «Vaciar la cola» (sigue sobre la cola).
+- **Capturas** a 1120×720 con un servidor de pruebas y sesión inventada: canción de Inicio (también sin sesión), la que suena, una de la
+  cola, álbum, playlist propia, canción de una playlist propia y lista con reglas; y las páginas «Guardar en…», «Ir a…», «Cambiar…» y
+  «Sonido», abiertas con las flechas. Con el ratón: el nombre del icono en el título, un clic en un icono y otro en una línea de una
+  página, encima de la cápsula, sin que la atraviesen. Inglés y japonés, sin cortes.
+- **Comparado por programa** con el menú de antes y el de la versión publicada, en diecisiete sitios, con y sin sesión: solo faltaba «Copiar
+  enlace» en un artista (se perdió al añadir «Mezclar con…»), ya devuelto, además de lo quitado a propósito.
+- **De paso:** «Reproducir» relleno en las listas con reglas, y los puntos de `iconMore`, más gordos.
+- **No se verificó:** con la cuenta del propietario, con ventana de verdad (capturas sin ella), Windows ni Linux.
+
+## 2026-12-26 · las 19 funciones juntas (rama `feature/letra-viva`)
+
+- **Compilación y pruebas:** `cargo build --release` sin avisos, `cargo test` en verde y `docs.py check` limpio con todo dentro.
+- **YouTube real, sin sesión:** «Never Gonna Give You Up» a 1,25×, con volumen igualado y fundido de 6 s: arranca en 351 ms, la cola
+  sigue con 49 parecidas, se guarda en `oidas/` y el panel del sonido lo cuenta bien (Opus 119 kbps, −1 dB, tres cambios).
+- **Medida, alternando la versión de antes y la de ahora, dos veces** (1440×900 Retina, servidor de pruebas, M4 Pro): Inicio 217 y
+  210 MB antes, 226 y 216 ahora, con 0,04 s de CPU en 12 s las dos; sonando, 316 y 319 MB antes, 324 y 331 ahora, con 0,20–0,22 s.
+- **Fundido:** pausar antes, pausar en medio, saltar con el segundo motor abierto y saltar en medio; en los cuatro queda un solo
+  motor, con su volumen.
+- **No se verificó:** con sesión, de oído, Windows ni Linux.
+
+## 2026-12-26 · botones de la barra de tareas de Windows (rama `feature/letra-viva`)
+
+- `cargo check` y `cargo clippy` para `x86_64-pc-windows-msvc`, sin avisos, en un crate suelto que incluye
+  `src/barra_tareas.rs`. Los trazos (iguales a los de `Theme.qml`), su dibujo a varios tamaños y el estado de cada botón, con
+  pruebas de Rust.
+- **No se verificó:** nada en Windows, ni que la app entera compile allí.
+
+## 2026-12-26 · menú de artista y teclado (rama `feature/letra-viva`)
+
+- Clic derecho en un artista de la búsqueda y en su página; `Mayús+F10` en el detalle y en Playlists, con flechas e `Intro`.
+- **No se verificó:** la tecla Menú, Windows ni Linux.
+
+## 2026-12-25 · la letra de «Sonando» entre canciones (rama `feature/letra-viva`)
+
+- **Cambio:** `hasLyrics` de `NowPlayingView.qml` espera 3 s antes de dar una letra por perdida: al cambiar
+  de canción ya no pasa a «Cola» y vuelve a «Letra». El resto, en el [historial de letra](letra.md).
+- **Cambio:** `countBeat`: latido leve de la carátula con cada punto de la cuenta atrás de la letra.
+- **Cómo:** `--now --panel` y clic en «siguiente» con `MUSICPLAYER_DEBUG_CLICK`; captura con «Letra» elegida.
+
 ## 2026-12-24 · cerrar sin parar, bandeja, instancia única y enlaces
 
 - **Cómo:** `--play ID --cerrar 3000 --despierta 2000` (se oculta con `bandeja true`, vuelve y sigue

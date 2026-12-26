@@ -5,6 +5,20 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/h
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · una sola racha, y la Historia en los tres idiomas (rama `feature/letra-viva`)
+
+- Las rachas se contradecían: «Hoy» decía 503 días y Patrones, 401 (miraba 400 días atrás) con récord de 360 (solo el año). Las dos salen ya de toda la historia.
+- Fechas, mezclas, sellos, hitos, avisos y Patrones llegaban en español en cualquier idioma: ahora pasan por `i18n`. Los hitos se guardan en español y se traducen al enseñarlos (`traduce_hito`); el resumen de un mes guarda su idioma. La prueba de claves mira también las subcarpetas de `src/`.
+- El mosaico de cada mes repetía la carátula de un mismo disco (`mosaico`), y el del mes abierto no la cargaba nunca.
+- **No se verificó:** los textos en japonés, con alguien que lo hable.
+
+## 2026-12-26 · «De entonces a hoy» (rama `feature/letra-viva`)
+
+- Con la demostración y `videoId` inventados: 38 canciones de noviembre de 2025 a diciembre de 2026, en orden y sin repetir, con la época
+  en la cola. Por semanas, solo con la prueba de Rust.
+- **Medida:** mezclas, 301 ms con 87 844 escuchas (241 sin el viaje).
+- **No se verificó:** con la historia real.
+
 ## 2026-12-25 · Carátulas de lo importado de Takeout
 
 - **Cambio:** `completar_fichas`, `ytm::track_details` (`music/get_queue`), `Registro::Pista`, `Almacen::completar`.

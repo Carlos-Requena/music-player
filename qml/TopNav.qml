@@ -8,6 +8,8 @@ Glass {
 
     property string current: "inicio"
     signal selected(string section)
+    // Pulsada la sección en la que ya estás: se pone al día.
+    signal otraVez()
 
     function boton(id) { return tabs.boton(id) }
 
@@ -51,7 +53,12 @@ Glass {
             navigate: true
             tabs: Catalog.sections.map(section => ({ id: section.id, label: Theme.t(section.label) }))
             current: root.current
-            onPicked: id => root.selected(id)
+            onPicked: id => {
+                const aqui = id === root.current
+                root.selected(id)
+                if (aqui)
+                    root.otraVez()
+            }
         }
 
         // Indicador discreto de modo incógnito (pulsable para desactivarlo).

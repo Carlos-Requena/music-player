@@ -4,7 +4,7 @@ import app.musicplayer
 // Fila de canción, la misma en el detalle, la cola (panel y «Sonando») y la temporal (ADR-23).
 // Solo dibuja: los gestos los pone quien la usa (la cola, por ejemplo, arrastra para reordenar;
 // qué hace un clic lo decide la opción `clic`, ver `Theme.singleClick`). A la izquierda va el
-// número (`number` > 0) o la miniatura; la que suena lleva el título en acento y ▸.
+// número (`number` > 0) o la miniatura; la que suena lleva el título en acento y un ▶ dibujado.
 Item {
     id: root
 
@@ -16,6 +16,8 @@ Item {
     // Duración en segundos (0: sin duración) o un texto en su lugar.
     property real duration: 0
     property string trailing: ""
+    // Una marca pequeña junto a la duración: las que ha metido el DJ.
+    property string marca: ""
     property bool showArtist: true
     property bool playing: false
     // Elegida con el clic o el teclado: vidrio claro (regla de dos).
@@ -31,7 +33,7 @@ Item {
     implicitHeight: Theme.rowHeight
 
     Accessible.role: Accessible.Button
-    Accessible.name: title + (artist !== "" ? ", " + artist : "")
+    Accessible.name: title + (artist !== "" ? ", " + artist : "") + (marca !== "" ? ", " + marca : "")
 
     Rectangle {
         anchors.fill: parent
@@ -51,10 +53,20 @@ Item {
         width: 28
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignRight
-        text: root.playing ? (Theme.prismOn ? "" : "▸") : root.number
+        text: root.playing ? "" : root.number
         color: root.playing ? Theme.accent : Theme.textMuted
         font.pixelSize: Theme.fontSmall
         font.features: ({ "tnum": 1 })
+    }
+
+    Icon {
+        visible: root.number > 0 && root.playing && !Theme.prismOn
+        anchors.right: numberText.right
+        anchors.verticalCenter: parent.verticalCenter
+        path: Theme.iconPlay
+        filled: true
+        size: 12
+        color: Theme.accent
     }
 
     Cover {
@@ -110,7 +122,7 @@ Item {
     Column {
         x: root.number > 0 ? 50 : 8 + Theme.rowCover + 12
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - x - (end.visible ? end.implicitWidth + 24 : 12) - root.rightInset
+        width: parent.width - x - (end.visible ? end.implicitWidth + 24 : 12) - (sello.active ? sello.width + 12 : 0) - root.rightInset
         spacing: 2
 
         Text {
@@ -129,6 +141,23 @@ Item {
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
             elide: Text.ElideRight
+        }
+    }
+
+    Loader {
+        id: sello
+        active: root.marca !== ""
+        anchors.right: end.visible ? end.left : parent.right
+        anchors.rightMargin: 12 + (end.visible ? 0 : root.rightInset)
+        anchors.verticalCenter: parent.verticalCenter
+        sourceComponent: Row {
+            spacing: 5
+            Icon { anchors.verticalCenter: parent.verticalCenter; path: Theme.iconDj; size: 12; color: Theme.accent }
+            Text {
+                text: root.marca
+                color: Theme.accent
+                font.pixelSize: Theme.fontMini
+            }
         }
     }
 

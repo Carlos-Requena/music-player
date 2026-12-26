@@ -2,14 +2,14 @@
 area: plugins
 titulo: Plugins (Discord, Last.fm y ListenBrainz)
 resumen: Discord Rich Presence («Escuchando…»), scrobbling a Last.fm y escuchas en ListenBrainz, alimentados por los eventos del reproductor en un hilo propio.
-archivos: [src/plugins.rs, src/plugins/discord.rs, src/plugins/lastfm.rs, src/plugins/listenbrainz.rs]
+archivos: [src/plugins.rs, src/plugins/discord.rs, src/plugins/lastfm.rs, src/plugins/listenbrainz.rs, qml/AjustesConexion.qml]
 opciones: []
-adr: [ADR-15, ADR-19, ADR-24]
+adr: [ADR-15, ADR-19, ADR-24, ADR-49]
 ---
 
 # Plugins (Discord, Last.fm y ListenBrainz)
 
-Opciones › Plugins. Los controles del sistema (souvlaki) se activan aquí pero viven en
+Opciones › Cuenta. Los controles del sistema (souvlaki) se activan aquí pero viven en
 [reproduccion](reproduccion.md), porque en macOS van en el hilo principal.
 
 ## Qué hace
@@ -85,7 +85,7 @@ Opciones › Plugins. Los controles del sistema (souvlaki) se activan aquí pero
 - **La usan:** [reproduccion](reproduccion.md) (`plugins::emit`), [catalogo](catalogo.md)
   (`plugins::listenbrainz_user`), [historia](historia.md) (`Event`, `Track`, `lastfm_lectura`,
   `listenbrainz_user`), [ventana](ventana.md) y
-  [personalizacion](personalizacion.md) (la pestaña Plugins).
+  [personalizacion](personalizacion.md) (Cuenta › Conexiones, en Opciones).
 
 ## Estado actual
 
@@ -101,5 +101,5 @@ Opciones › Plugins. Los controles del sistema (souvlaki) se activan aquí pero
 ## Pendiente
 
 - Más plugins: letras de otras fuentes, notificaciones ([ROADMAP](../ROADMAP.md)). El ecualizador y
-  el amplificador están en la pestaña Plugins, pero viven en [reproduccion](reproduccion.md): son
+  el amplificador están en Opciones › Sonido y viven en [reproduccion](reproduccion.md): son
   filtros de mpv, no escuchan eventos.

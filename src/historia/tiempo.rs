@@ -1,5 +1,5 @@
 //! Fechas y horas sin crates de calendario: días civiles (algoritmo de Howard Hinnant), ISO 8601,
-//! nombres en español y el desfase de la hora local, que da SQLite (`localtime`, con el horario
+//! nombres en el idioma de la interfaz y el desfase de la hora local, que da SQLite (`localtime`, con el horario
 //! de verano de cada fecha).
 //!
 //! Cada escucha guarda su instante en UTC y el desfase local **de cuando sonó**: las agrupaciones
@@ -9,6 +9,8 @@ use std::{
     cell::RefCell,
     time::{SystemTime, UNIX_EPOCH},
 };
+
+use crate::i18n::{current, Lang};
 
 pub const MESES: [&str; 12] = [
     "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre",
@@ -185,27 +187,130 @@ pub fn iso_utc(ts: i64) -> String {
     format!("{}T{}:{:02}Z", l.fecha.iso(), l.hhmm(), ts.rem_euclid(60))
 }
 
-/// «martes, 3 de noviembre de 2026».
-pub fn fecha_larga(fecha: Fecha) -> String {
-    format!("{}, {}", DIAS[fecha.dia_semana() as usize], fecha_media(fecha))
+const MESES_CORTOS: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const MONTHS: [&str; 12] = [
+    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+    "December",
+];
+const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const YOBI: [&str; 7] = ["月", "火", "水", "木", "金", "土", "日"];
+
+fn mes_de(mes: u32) -> usize {
+    (mes.clamp(1, 12) - 1) as usize
 }
 
-/// «3 de noviembre de 2026».
-pub fn fecha_media(fecha: Fecha) -> String {
-    format!("{} de {} de {}", fecha.dia, MESES[fecha.mes as usize - 1], fecha.anio)
+/// «martes», «Tuesday», «火曜日».
+pub fn dia_nombre(fecha: Fecha) -> String {
+    let dia = fecha.dia_semana() as usize;
+    match current() {
+        Lang::Es => DIAS[dia].to_owned(),
+        Lang::En => WEEKDAYS[dia].to_owned(),
+        Lang::Ja => format!("{}曜日", YOBI[dia]),
+    }
 }
 
-/// «Noviembre de 2026».
-pub fn mes_titulo(anio: i32, mes: u32) -> String {
-    let nombre = MESES[(mes.clamp(1, 12) - 1) as usize];
+/// La inicial del día, para una columna estrecha: «X», «W», «水».
+pub fn dia_inicial(fecha: Fecha) -> String {
+    let dia = fecha.dia_semana() as usize;
+    match current() {
+        Lang::Es => ["L", "M", "X", "J", "V", "S", "D"][dia].to_owned(),
+        Lang::En => WEEKDAYS[dia][..1].to_owned(),
+        Lang::Ja => YOBI[dia].to_owned(),
+    }
+}
+
+/// «noviembre», «November», «11月».
+pub fn mes_nombre(mes: u32) -> String {
+    match current() {
+        Lang::Es => MESES[mes_de(mes)].to_owned(),
+        Lang::En => MONTHS[mes_de(mes)].to_owned(),
+        Lang::Ja => format!("{mes}月"),
+    }
+}
+
+/// «nov», «Nov», «11月».
+pub fn mes_corto(mes: u32) -> String {
+    match current() {
+        Lang::Es => MESES_CORTOS[mes_de(mes)].to_owned(),
+        Lang::En => MONTHS[mes_de(mes)][..3].to_owned(),
+        Lang::Ja => format!("{mes}月"),
+    }
+}
+
+/// «Noviembre», para un titular.
+pub fn mes_solo(mes: u32) -> String {
+    let nombre = mes_nombre(mes);
     let mut letras = nombre.chars();
-    let inicial = letras.next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
-    format!("{inicial}{} de {anio}", letras.as_str())
+    letras.next().map(|c| c.to_uppercase().chain(letras).collect()).unwrap_or_default()
+}
+
+/// «nov 2026», «Nov 2026», «2026年11月».
+pub fn mes_y_ano(fecha: Fecha) -> String {
+    if current() == Lang::Ja { mes_titulo(fecha.anio, fecha.mes) } else { format!("{} {}", mes_corto(fecha.mes), fecha.anio) }
+}
+
+/// «3 nov», «Nov 3», «11月3日».
+pub fn dia_y_mes(fecha: Fecha) -> String {
+    match current() {
+        Lang::Es => format!("{} {}", fecha.dia, mes_corto(fecha.mes)),
+        Lang::En => format!("{} {}", mes_corto(fecha.mes), fecha.dia),
+        Lang::Ja => format!("{}月{}日", fecha.mes, fecha.dia),
+    }
+}
+
+/// «martes, 3 de noviembre de 2026», «Tuesday, November 3, 2026», «2026年11月3日（火）».
+pub fn fecha_larga(fecha: Fecha) -> String {
+    match current() {
+        Lang::Ja => format!("{}（{}）", fecha_media(fecha), YOBI[fecha.dia_semana() as usize]),
+        _ => format!("{}, {}", dia_nombre(fecha), fecha_media(fecha)),
+    }
+}
+
+/// «3 de noviembre de 2026», «November 3, 2026», «2026年11月3日».
+pub fn fecha_media(fecha: Fecha) -> String {
+    match current() {
+        Lang::Es => fecha_media_es(fecha),
+        Lang::En => format!("{} {}, {}", mes_nombre(fecha.mes), fecha.dia, fecha.anio),
+        Lang::Ja => format!("{}年{}月{}日", fecha.anio, fecha.mes, fecha.dia),
+    }
+}
+
+/// La de siempre en español, para lo que se guarda en disco: se traduce al enseñarlo.
+pub fn fecha_media_es(fecha: Fecha) -> String {
+    format!("{} de {} de {}", fecha.dia, MESES[mes_de(fecha.mes)], fecha.anio)
+}
+
+/// Lo contrario de `fecha_media_es`.
+pub fn parse_media_es(texto: &str) -> Option<Fecha> {
+    let mut partes = texto.split(" de ");
+    let (dia, mes, anio) = (partes.next()?.parse().ok()?, partes.next()?, partes.next()?.parse().ok()?);
+    Some(Fecha::new(anio, MESES.iter().position(|m| *m == mes)? as u32 + 1, dia))
+}
+
+/// «Noviembre de 2026», «November 2026», «2026年11月».
+pub fn mes_titulo(anio: i32, mes: u32) -> String {
+    match current() {
+        Lang::Es => {
+            let mut letras = MESES[mes_de(mes)].chars();
+            let inicial = letras.next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
+            format!("{inicial}{} de {anio}", letras.as_str())
+        }
+        Lang::En => format!("{} {anio}", mes_nombre(mes)),
+        Lang::Ja => format!("{anio}年{mes}月"),
+    }
 }
 
 /// «6 h 12 min», «45 min», «30 s».
 pub fn duracion_texto(segundos: i64) -> String {
     let (h, m) = (segundos / 3600, (segundos % 3600) / 60);
+    if current() == Lang::Ja {
+        return match (h, m) {
+            (0, 0) => format!("{}秒", segundos.max(0)),
+            (0, m) => format!("{m}分"),
+            (h, 0) => format!("{h}時間"),
+            (h, m) => format!("{h}時間{m}分"),
+        };
+    }
     match (h, m) {
         (0, 0) => format!("{} s", segundos.max(0)),
         (0, m) => format!("{m} min"),

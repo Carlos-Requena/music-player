@@ -33,18 +33,7 @@ Item {
         return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F")
     }
 
-    function formatHoras(segundos) {
-        const s = Math.max(0, Math.round(Number(segundos) || 0))
-        const h = Math.floor(s / 3600)
-        const m = Math.floor((s % 3600) / 60)
-        if (h > 0 && m > 0)
-            return h + " h " + m + " min"
-        if (h > 0)
-            return h + " h"
-        if (m > 0)
-            return m + " min"
-        return s > 0 ? "< 1 min" : "0 min"
-    }
+    function formatHoras(segundos) { return Theme.dura(segundos) }
 
     function iconFor(key) {
         switch (key) {
@@ -82,19 +71,10 @@ Item {
     function shortMonthLabel(ym) {
         if (!ym || ym.length < 7)
             return ym || ""
-        const meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-        const m = parseInt(ym.slice(5, 7)) - 1
-        return meses[m] || ym.slice(5, 7)
+        return Theme.mesCorto(parseInt(ym.slice(5, 7)))
     }
 
-    function shortDate(iso) {
-        if (!iso || iso.length < 10)
-            return iso || ""
-        const meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-        const m = parseInt(iso.slice(5, 7)) - 1
-        const d = parseInt(iso.slice(8, 10))
-        return d + " " + (meses[m] || "") + " " + iso.slice(0, 4)
-    }
+    function shortDate(iso) { return Theme.diaCorto(iso, true) }
 
     readonly property var patrones: parseObj(Historia.patronesJson)
     readonly property var hitosData: parseObj(Historia.hitosJson)
@@ -189,7 +169,7 @@ Item {
                     SectionLabel {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Estratos de artistas en el tiempo"
+                        text: Theme.t("Estratos de artistas en el tiempo")
                     }
 
                     Text {
@@ -197,7 +177,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !!(root.patrones.totales && root.patrones.totales.escuchas > 0)
                         text: root.patrones.totales
-                              ? (root.patrones.totales.horasTexto + "  ·  " + root.formatNumber(root.patrones.totales.escuchas) + " escuchas")
+                              ? (root.patrones.totales.horasTexto + "  ·  " + Theme.tf("{0} escuchas", root.formatNumber(root.patrones.totales.escuchas)))
                               : ""
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
@@ -398,14 +378,14 @@ Item {
                     SectionLabel {
                         x: 20
                         y: 16
-                        text: "Reloj circadiano 24 h"
+                        text: Theme.t("Reloj circadiano 24 h")
                     }
 
                     Text {
                         anchors.right: parent.right
                         anchors.rightMargin: 20
                         y: 16
-                        text: "Hora local"
+                        text: Theme.t("Hora local")
                         color: Theme.textFaint
                         font.pixelSize: Theme.fontMini
                     }
@@ -485,7 +465,7 @@ Item {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: "PICO"
+                                text: Theme.t("Pico").toUpperCase()
                                 color: Theme.textFaint
                                 font.pixelSize: Theme.fontMini
                                 font.letterSpacing: Theme.labelSpacing
@@ -521,14 +501,14 @@ Item {
                     SectionLabel {
                         x: 20
                         y: 16
-                        text: "Mapa de calor · Día × Hora"
+                        text: Theme.t("Mapa de calor · Día × Hora")
                     }
 
                     Text {
                         anchors.right: parent.right
                         anchors.rightMargin: 20
                         y: 16
-                        text: "Lunes a domingo · 0–23 h"
+                        text: Theme.t("Lunes a domingo · 0–23 h")
                         color: Theme.textFaint
                         font.pixelSize: Theme.fontMini
                         font.features: ({ "tnum": 1 })
@@ -558,7 +538,7 @@ Item {
                             const rows = 7
                             const cellW = Math.max(6, (width - leftPad - gap * (cols - 1)) / cols)
                             const cellH = Math.max(10, Math.min(26, (height - topPad - gap * (rows - 1)) / rows))
-                            const days = ["L", "M", "X", "J", "V", "S", "D"]
+                            const days = [0, 1, 2, 3, 4, 5, 6].map(n => Theme.diaInicial(n))
 
                             ctx.font = Theme.fontMini + "px sans-serif"
                             ctx.textAlign = "center"
@@ -624,7 +604,7 @@ Item {
                             }
                             SectionLabel {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Rachas y fidelidad"
+                                text: Theme.t("Rachas y fidelidad")
                             }
                         }
 
@@ -643,13 +623,13 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 2
                                     Text {
-                                        text: "ACTUAL"
+                                        text: Theme.t("Actual").toUpperCase()
                                         color: Theme.textFaint
                                         font.pixelSize: Theme.fontMini
                                         font.letterSpacing: Theme.labelSpacing
                                     }
                                     Text {
-                                        text: (patronesFlick.rachas.actual || 0) + " días"
+                                        text: Theme.tf("{0} días", root.formatNumber(patronesFlick.rachas.actual || 0))
                                         color: Theme.accent
                                         font.pixelSize: Theme.fontHeading
                                         font.weight: Font.Bold
@@ -669,13 +649,13 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 2
                                     Text {
-                                        text: "RÉCORD"
+                                        text: Theme.t("Récord").toUpperCase()
                                         color: Theme.textFaint
                                         font.pixelSize: Theme.fontMini
                                         font.letterSpacing: Theme.labelSpacing
                                     }
                                     Text {
-                                        text: (patronesFlick.rachas.maxima || 0) + " días"
+                                        text: Theme.tf("{0} días", root.formatNumber(patronesFlick.rachas.maxima || 0))
                                         color: Theme.text
                                         font.pixelSize: Theme.fontHeading
                                         font.weight: Font.Bold
@@ -696,7 +676,7 @@ Item {
                                     width: parent.width - 24
                                     spacing: 2
                                     Text {
-                                        text: "CONCENTRACIÓN TOP 10"
+                                        text: Theme.t("Concentración top 10").toUpperCase()
                                         color: Theme.textFaint
                                         font.pixelSize: Theme.fontMini
                                         elide: Text.ElideRight
@@ -717,7 +697,7 @@ Item {
                             visible: !!(patronesFlick.rachas.artista && patronesFlick.rachas.artista.artist)
                             width: parent.width
                             text: patronesFlick.rachas.artista
-                                  ? ("Racha de artista: " + patronesFlick.rachas.artista.artist + " durante " + patronesFlick.rachas.artista.dias + " días seguidos.")
+                                  ? Theme.tf("Racha de artista: {0} durante {1} días seguidos.", patronesFlick.rachas.artista.artist, patronesFlick.rachas.artista.dias)
                                   : ""
                             color: Theme.textMuted
                             font.pixelSize: Theme.fontSmall
@@ -731,7 +711,7 @@ Item {
                             visible: (patronesFlick.fidelidad.artistas || []).length > 0
 
                             Text {
-                                text: "Artistas más constantes"
+                                text: Theme.t("Artistas más constantes")
                                 color: Theme.textFaint
                                 font.pixelSize: Theme.fontMini
                             }
@@ -755,7 +735,7 @@ Item {
                                     Text {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: modelData.meses + (modelData.meses === 1 ? " mes seguido" : " meses seguidos")
+                                        text: modelData.meses === 1 ? Theme.t("1 mes seguido") : Theme.tf("{0} meses seguidos", modelData.meses)
                                         color: Theme.textMuted
                                         font.pixelSize: Theme.fontSmall
                                         font.features: ({ "tnum": 1 })
@@ -787,13 +767,13 @@ Item {
                             SectionLabel {
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Saltos por contexto"
+                                text: Theme.t("Saltos por contexto")
                             }
 
                             Text {
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Global: " + Math.round((patronesFlick.saltos.total || 0) * 100) + " % (" + root.formatNumber(patronesFlick.saltos.escuchasMedidas) + " medidas)"
+                                text: Theme.tf("Global: {0} % ({1} medidas)", Math.round((patronesFlick.saltos.total || 0) * 100), root.formatNumber(patronesFlick.saltos.escuchasMedidas))
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontMini
                                 font.features: ({ "tnum": 1 })
@@ -860,7 +840,7 @@ Item {
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "Más saltada:"
+                                    text: Theme.t("Más saltada:")
                                     color: Theme.textFaint
                                     font.pixelSize: Theme.fontMini
                                 }
@@ -917,7 +897,7 @@ Item {
                             SectionLabel {
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Diversidad e idiomas"
+                                text: Theme.t("Diversidad e idiomas")
                             }
 
                             Rectangle {
@@ -933,7 +913,7 @@ Item {
                                 Text {
                                     id: profLbl
                                     anchors.centerIn: parent
-                                    text: patronesFlick.diversidad.perfil || "Equilibrado"
+                                    text: patronesFlick.diversidad.perfil || Theme.t("Equilibrado")
                                     color: Theme.accent
                                     font.pixelSize: Theme.fontMini
                                     font.weight: Font.DemiBold
@@ -950,7 +930,7 @@ Item {
                                 width: (parent.width - 16) / 2
                                 spacing: 4
                                 Text {
-                                    text: "Entropía musical · " + Math.round((patronesFlick.diversidad.entropiaNorm || 0) * 100) + " %"
+                                    text: Theme.tf("Entropía musical · {0} %", Math.round((patronesFlick.diversidad.entropiaNorm || 0) * 100))
                                     color: Theme.textMuted
                                     font.pixelSize: Theme.fontMini
                                     font.features: ({ "tnum": 1 })
@@ -973,7 +953,7 @@ Item {
                                 width: (parent.width - 16) / 2
                                 spacing: 4
                                 Text {
-                                    text: "Nuevas " + Math.round((patronesFlick.diversidad.nuevas || 0) * 100) + " %  ·  Conocidas " + Math.round((patronesFlick.diversidad.conocidas || 0) * 100) + " %"
+                                    text: Theme.tf("Nuevas {0} %  ·  Conocidas {1} %", Math.round((patronesFlick.diversidad.nuevas || 0) * 100), Math.round((patronesFlick.diversidad.conocidas || 0) * 100))
                                     color: Theme.textMuted
                                     font.pixelSize: Theme.fontMini
                                     font.features: ({ "tnum": 1 })
@@ -1009,7 +989,8 @@ Item {
 
                                 Text {
                                     x: 0
-                                    width: 112
+                                    width: 150
+                                    elide: Text.ElideRight
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: modelData.etiqueta || modelData.escritura
                                     color: Theme.text
@@ -1017,9 +998,9 @@ Item {
                                 }
 
                                 Rectangle {
-                                    x: 120
+                                    x: 158
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - 120 - 82
+                                    width: parent.width - 158 - 82
                                     height: 6
                                     radius: height / 2
                                     color: Theme.well
@@ -1059,7 +1040,7 @@ Item {
                         width: parent.width - 40
                         spacing: 12
 
-                        SectionLabel { text: "Dispositivos" }
+                        SectionLabel { text: Theme.t("Dispositivos") }
 
                         Repeater {
                             model: patronesFlick.dispositivos
@@ -1186,7 +1167,7 @@ Item {
                     width: (featuredHito.art ? parent.width * 0.6 : parent.width) - 48
                     spacing: 8
 
-                    SectionLabel { text: "Hito destacado" }
+                    SectionLabel { text: Theme.t("Hito destacado") }
 
                     Text {
                         width: parent.width
@@ -1244,13 +1225,13 @@ Item {
                     SectionLabel {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Muro de hitos"
+                        text: Theme.t("Muro de hitos")
                     }
 
                     Text {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: hitosFlick.hitosList.length + " logros registrados"
+                        text: Theme.tf("{0} logros registrados", hitosFlick.hitosList.length)
                         color: Theme.textFaint
                         font.pixelSize: Theme.fontMini
                         font.features: ({ "tnum": 1 })
@@ -1360,7 +1341,7 @@ Item {
                 spacing: 12
                 visible: hitosFlick.capsulaList.length > 0
 
-                SectionLabel { text: "Cápsula del tiempo · ¿La recuerdas?" }
+                SectionLabel { text: Theme.t("Cápsula del tiempo · ¿La recuerdas?") }
 
                 Grid {
                     id: capGrid
@@ -1450,7 +1431,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: capCard.modelData.texto || (capCard.modelData.escuchasEntonces + " escuchas entonces")
+                                    text: capCard.modelData.texto || (Theme.tf("{0} escuchas entonces", capCard.modelData.escuchasEntonces))
                                     color: Theme.textFaint
                                     font.pixelSize: Theme.fontMini
                                     font.features: ({ "tnum": 1 })

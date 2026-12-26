@@ -2,7 +2,7 @@
 area: detalle
 titulo: Detalle e inspeccionar
 resumen: Detalle de un álbum, playlist o artista con Reproducir y Aleatorio, y el modo inspeccionar que gira la caja, la abre y saca el disco.
-archivos: [qml/DetailView.qml, qml/ArtistHero.qml, qml/AlbumFocalHero.qml, qml/InspectView.qml, qml/PistaFila.qml]
+archivos: [qml/DetailView.qml, qml/ArtistHero.qml, qml/AlbumFocalHero.qml, qml/InspectView.qml, qml/PistaFila.qml, qml/Sugerencias.qml]
 opciones: [detalleAlbum, fichasAlbum, fichasPlaylist, cancionesDetalle]
 adr: [ADR-23, ADR-26, ADR-33]
 ---
@@ -25,7 +25,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   más escuchadas con jerarquía orbital, estado «sonando ahora» y micro-inclinación 2.5D en GPU; al
   bajar, los tres planos (foto, anillo y tarjetas) hacen paralaje ligado al scroll hacia la lista de
   canciones y la discografía.
-- **Álbum en dos disposiciones a elegir en Opciones › Vistas** (opción `detalleAlbum`, sin selector
+- **Álbum en dos disposiciones a elegir en Opciones › Pantallas** (opción `detalleAlbum`, sin selector
   rápido sobre el álbum):
   - **Clásica** (por defecto): la carátula y su información a la izquierda y la cuadrícula de
     canciones a la derecha (la misma que en playlists).
@@ -40,9 +40,9 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   ratón, el brillo del Muro (opción `brillo`). Flechas en las cuatro direcciones.
 - **Canciones en lista** (opción `cancionesDetalle`: **Lista**, por defecto, o **Fichas**; [ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): en un
   álbum, una playlist, «Relacionado» o una categoría, filas (`PistaFila`) en dos columnas, o en una si
-  no caben; con el número en un álbum y con su carátula en lo demás. La lista está quieta: solo la
-  fila bajo el ratón sale un poco hacia ti y las de su columna se apartan (`apartada`), con un único
-  fondo que va de una a otra (`Resalte`). En una playlist, la carátula grande pasa a ser la de la
+  no caben; con el número en un álbum y con su carátula en lo demás. La lista está quieta: bajo el
+  ratón solo crece un poco la carátula o el número, con un único fondo que va de una fila a otra (`Resalte`).
+  Con más de tres pantallas, una barra al borde (`Recorrido`) dice por dónde vas y lleva a cualquier parte. En una playlist, la carátula grande pasa a ser la de la
   canción señalada (`portadaThumb`). En un álbum, el disco asoma por detrás de la carátula.
 - **Fichas de álbumes y playlists** (con «Fichas»), cada uno con su opción, a elegir por el propietario:
   - En álbumes (`fichasAlbum`): **Número** (por defecto: número de pista en grande sobre el color
@@ -75,6 +75,10 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   Inicio (`MuroView` con medio margen, para que el aro de la elegida no se corte, a la derecha de su carátula, sin repetir el nombre de la
   zona): un clic elige (aro, brillo, nombre abajo) y el doble lo abre, o lo que diga la opción
   `clic`. Lo pidió el propietario.
+- **«Encajarían aquí»** (`Sugerencias`), al pie de una playlist propia sin filtrar: siete canciones, con «+» (la añade y su
+  fila se va; si falla, vuelve) y «Otras». Se piden al llegar abajo desplazándose; si la lista cabe entera, con «Ver canciones».
+  Nunca al abrir. Las da [catalogo](catalogo.md).
+- **Lista que se hace sola** ([mias](mias.md)): sus reglas como subtítulo, «Cambiar las reglas» y «Guardar como playlist».
 - **Playlist abierta:** la franja de filtrar y ordenar ([catalogo](catalogo.md)) sobre sus canciones; las
   numeradas conservan su número. Con canciones marcadas, la franja ofrece qué hacer con ellas. En una propia
   se ordena arrastrando o con Alt+↑/↓. En una propia, el lápiz la edita y el clic derecho en una canción la
@@ -105,6 +109,8 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   el título de un álbum es `Theme.fontTitle`; el nombre del artista, `fontDisplay`; las etiquetas
   («Canciones», carruseles), `SectionLabel`. El botón de volver y la columna de la carátula van en
   `Theme.margin`. El velo que separa el detalle del escenario está en `Main.qml`.
+- **Los botones de la columna caben siempre:** en una ventana baja, la carátula encoge (`portadaSide`) para que
+  «Descargar» e «Inspeccionar» no queden tras la cápsula. En un artista, los suyos quedan por encima del velo.
 - **Al llegar las canciones se resuelven las seis primeras** ([resolucion](resolucion.md)): la que
   elijas suena al momento.
 - **La señalada o elegida también se resuelve** (`apunta`, `elige`): con doble clic, el primero ya la pide.
@@ -120,6 +126,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 
 | Situación | Medida | Fecha y máquina |
 |---|---|---|
+| Recorrer una playlist de 280 canciones con la rueda (1440×900 Retina, 120 Hz) | 8 ms entre fotogramas (mediana y p90); p99 15–19 ms | 2026-12-26, M4 Pro, release |
 | Artista abierto (Daddy Yankee, 1440×900 Retina), con la cabecera «Órbita» / sin ella | 290 / 287–290 MB (dentro del ruido) | 2026-11-18, M4 Pro, release |
 
 ## Archivos
@@ -131,6 +138,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 | `qml/AlbumFocalHero.qml` | Cabecera «Escenario focal» de un álbum: carátula central sobre anillo polar GPU y satélites Anterior/Siguiente 2.5D |
 | `qml/InspectView.qml` | Caja 3D: girar, abrir, sacar el disco |
 | `shaders/orbita.frag` (+ `.qsb`) | Sombreador polar de 168 rayas, abanico, halo y onda de latido; se compila con `scripts/shaders.sh` |
+| `qml/Sugerencias.qml` | «Encajarían aquí» |
 | `qml/PistaFila.qml` | Fila de canción de la disposición «Lista» |
 
 ### Dónde está cada cosa
@@ -150,7 +158,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 | Girar la caja | [`turn`](../../qml/InspectView.qml) |
 | Abrir la tapa | [`toggleOpen`](../../qml/InspectView.qml) |
 | Sacar el disco | [`toggleDisc`](../../qml/InspectView.qml) |
-| Lista de canciones, filas que se apartan y carátula grande | [`listTracks`](../../qml/DetailView.qml), [`apartada`](../../qml/DetailView.qml), [`portadaThumb`](../../qml/DetailView.qml) |
+| Lista de canciones y carátula grande | [`listTracks`](../../qml/DetailView.qml), [`portadaThumb`](../../qml/DetailView.qml) |
 
 ## Dependencias
 
@@ -167,7 +175,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 - **La usan:** [ventana](ventana.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, lista bajada con la franja encima; marcar varias, ordenar arrastrando, «Seguir», filtrar, editar y quitar; capturas con `--open --filtro` ([historial](../history/verificacion/detalle.md)).
+- **Última verificación:** 2026-12-26, lista de 280 canciones con la rueda y su barra, fila señalada, artista, Escenario focal con «Descargar todo», «Relacionado» y ventana de 1120×720 ([historial](../history/verificacion/detalle.md)); antes, 2026-12-26, sugerencias al pie (pedir, añadir, fallar, otras) y una lista con reglas; la rueda baja 120 px por muesca; antes, 2026-12-24, lista bajada con la franja encima; marcar varias, ordenar arrastrando, «Seguir», filtrar, editar y quitar; capturas con `--open --filtro` ([historial](../history/verificacion/detalle.md)).
 - **Pruebas:** capturas con `--autoplay --open`, `--related ID`, `--shuffle`, `--detail-at y` e `--inspect flip|open|disc`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** la cuadrícula de canciones con el teclado de verdad y en una ventana

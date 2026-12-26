@@ -495,10 +495,12 @@ FocusScope {
 
                 function select() {
                     Onda.lanzar(card)
-                    if (at === root.index)
+                    if (at === root.index) {
+                        // Al abrir, esta vista puede dejar de existir.
                         root.abre()
-                    else
-                        root.index = at
+                        return
+                    }
+                    root.index = at
                     root.forceActiveFocus()
                 }
 
@@ -675,7 +677,10 @@ FocusScope {
             text: Theme.t("Reproducir")
             onClicked: {
                 Onda.lanzar(root.elegidaCara, 1.2)
-                Player.playItem(JSON.stringify(root.currentItem))
+                if (root.currentItem.kind === "regla")
+                    root.Window.window.haceConRegla(root.currentItem.regla, "play")
+                else
+                    Player.playItem(JSON.stringify(root.currentItem))
             }
         }
         PillButton {

@@ -17,7 +17,7 @@ FocusScope {
     // Todas las canciones y las que se ven: en una playlist, las que deja la franja, en su orden. Es lo
     // que suena al pulsar «Reproducir».
     readonly property var todas: detail ? (detail.tracks || []) : []
-    readonly property var tracks: conFranja ? Catalog.arregla(todas, franja.texto, franja.orden) : todas
+    readonly property var tracks: conFranja ? Catalog.arregla(todas, franja.texto, franja.orden, franja.conEtiqueta, Mias.etiquetas) : todas
     readonly property bool conFranja: detail !== null && !fullWidth && todas.length > 1 && !wall
     readonly property bool filtrando: franja.editing
     // Al llegar las canciones se resuelven las primeras: así la que elijas suena al momento,
@@ -83,7 +83,7 @@ FocusScope {
     readonly property real inset: Math.max(glowRoom, fullWidth ? Theme.margin : 0)
 
     // Cuadrícula de fichas pequeñas (`SongTile`): tantas columnas de ~110 px como quepan.
-    readonly property real tileTarget: 110
+    readonly property real tileTarget: artist ? 142 : 110
     // Lo que sobresale la ficha elegida (escala, aro blanco y prisma) en la más grande posible, y
     // lo que crece la de al lado bajo el ratón: el hueco entre fichas y entre filas no deja que se
     // toquen nunca.
@@ -98,12 +98,9 @@ FocusScope {
     readonly property real rowGap: 14
     readonly property int rowColumns: list.width - 2 * inset >= 640 ? 2 : 1
     readonly property real rowWidth: Math.floor((list.width - 2 * inset - (rowColumns - 1) * rowGap) / rowColumns)
-    // Fila bajo el ratón (-1: ninguna) y lo que aparta a las de su columna.
+    // Fila bajo el ratón (-1: ninguna).
     property int senalada: -1
-    property int ultima: 0
     onSenaladaChanged: {
-        if (senalada >= 0)
-            ultima = senalada
         portadaTimer.restart()
         apunta(senalada)
     }
@@ -120,14 +117,6 @@ FocusScope {
         forceActiveFocus()
         if (k >= 0 && k < tracks.length)
             Player.prefetchItem(JSON.stringify(tracks[k]))
-    }
-    property real empuje: senalada >= 0 && !Theme.reducedMotion ? 1 : 0
-    Behavior on empuje { SmoothedAnimation { velocity: -1; duration: 240 } }
-    function apartada(k) {
-        if (empuje < 0.001 || k === senalada || k % rowColumns !== ultima % rowColumns)
-            return 0
-        const d = Math.floor(k / rowColumns) - Math.floor(ultima / rowColumns)
-        return empuje * Math.sign(d) * Math.exp(-(Math.abs(d) - 1) / 1.1) * 4
     }
     // En «Escenario focal» o estilo «Píldoras», rejilla compacta de píldoras de pista.
     readonly property real focalGap: 10
@@ -148,6 +137,8 @@ FocusScope {
     // álbum usa «Número» por defecto (`fichasAlbum`); una playlist usa «Automático»
     // (`fichasPlaylist`). Un artista, «Relacionado» o una categoría no llevan número.
     readonly property bool numbered: detail !== null && !artist && !related && !zona
+    // Lista que se hace sola: se cambia en la frase, y no hay caja que inspeccionar.
+    readonly property bool regla: detail !== null && detail.kind === "regla"
     readonly property string fichasMode: {
         if (!numbered)
             return "caratula"
@@ -407,7 +398,7 @@ FocusScope {
         } else if (event.key === Qt.Key_S && event.modifiers === Qt.NoModifier) {
             play(0, true)
             event.accepted = true
-        } else if (event.key === Qt.Key_I && !root.artist && !root.related && !root.zona) {
+        } else if (event.key === Qt.Key_I && !root.artist && !root.related && !root.zona && !root.regla) {
             root.inspect()
             event.accepted = true
         }
@@ -419,6 +410,8 @@ FocusScope {
     TapHandler { acceptedButtons: Qt.AllButtons; gesturePolicy: TapHandler.ReleaseWithinBounds }
 
     readonly property real coverSide: Math.min(384, (height - bottomInset) * 0.54, width * 0.3)
+    // En una ventana baja, la carátula deja sitio a los botones: que no queden tras la cápsula.
+    readonly property real portadaSide: Math.min(coverSide, height - bottomInset - 84 - (coverSide < 376 ? 238 : 210))
     // La carátula grande, a la que llega volando la que se pulsó (`Main`), y si aún no ha llegado.
     readonly property Item portada: fullWidth ? null : portadaCara
     property bool esperaPortada: false
@@ -449,6 +442,8 @@ FocusScope {
         icon: Theme.iconBack
         label: Theme.t("Volver")
         solid: true
+        // Con la lista por debajo (un artista, el Escenario focal), un fondo que la tape.
+        background: root.fullWidth && list.contentY > list.originY + 60 ? Qt.tint(Theme.ground, Theme.controlActive) : Theme.control
         onClicked: root.closed()
     }
 
@@ -461,8 +456,8 @@ FocusScope {
         spacing: 14
 
         Item {
-            width: root.coverSide
-            height: root.coverSide
+            width: root.portadaSide
+            height: root.portadaSide
             opacity: root.esperaPortada ? 0 : 1
 
             // En un álbum, el disco asoma por detrás; con el ratón encima sale más y gira.
@@ -471,8 +466,8 @@ FocusScope {
                 Behavior on sale { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.002 } }
                 visible: sale > 0.01
                 anchors.verticalCenter: parent.verticalCenter
-                x: root.coverSide * (0.025 + sale)
-                width: root.coverSide * 0.95
+                x: root.portadaSide * (0.025 + sale)
+                width: root.portadaSide * 0.95
                 height: width
                 tint: root.tint
                 gira: sobrePortada.hovered
@@ -521,20 +516,29 @@ FocusScope {
             elide: Text.ElideRight
         }
 
-        Text {
+        // Qué es y de quién; debajo, cuánto dura.
+        Column {
             width: parent.width
-            text: {
-                const parts = []
-                if (root.detail && root.detail.subtitle)
-                    parts.push(root.detail.subtitle)
-                if (root.todas.length)
-                    parts.push((root.todas.length === 1 ? Theme.tf("{0} canción", root.todas.length) : Theme.tf("{0} canciones", root.todas.length))
-                               + (root.totalSeconds > 0 ? " · " + Theme.tf("{0} min", Math.round(root.totalSeconds / 60)) : ""))
-                return parts.join(" · ")
+            spacing: 2
+            Text {
+                width: parent.width
+                visible: text !== ""
+                text: Catalog.sinCuenta(root.detail ? root.detail.subtitle : "", root.todas.length > 0)
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
             }
-            color: Theme.textMuted
-            font.pixelSize: Theme.fontSmall
-            wrapMode: Text.WordWrap
+            Text {
+                width: parent.width
+                visible: root.todas.length > 0
+                text: (root.todas.length === 1 ? Theme.tf("{0} canción", root.todas.length) : Theme.tf("{0} canciones", root.todas.length))
+                      + (root.totalSeconds > 0 ? " · " + Theme.dura(root.totalSeconds) : "")
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                elide: Text.ElideRight
+            }
         }
 
         Flow {
@@ -545,6 +549,8 @@ FocusScope {
                 text: Theme.t("Reproducir")
                 icon: Theme.iconPlay
                 primary: true
+                // Una categoría de discos o listas no suena: se abre uno.
+                visible: !root.wall
                 enabled: root.tracks.length > 0
                 onClicked: root.play(0, false)
             }
@@ -552,6 +558,7 @@ FocusScope {
             PillButton {
                 text: Theme.t("Aleatorio")
                 icon: Theme.iconShuffle
+                visible: !root.wall
                 enabled: root.tracks.length > 0
                 onClicked: root.play(0, true)
             }
@@ -566,7 +573,7 @@ FocusScope {
             }
 
             IconButton {
-                visible: !root.artist && !root.related && !root.zona
+                visible: !root.artist && !root.related && !root.zona && !root.regla
                 icon: Theme.iconInspect
                 label: Theme.t("Inspeccionar")
                 solid: true
@@ -574,12 +581,21 @@ FocusScope {
             }
 
             IconButton {
-                visible: root.detail !== null && root.detail.propia === true
+                visible: root.detail !== null && (root.detail.propia === true || root.regla)
                 icon: Theme.iconEdit
                 iconSize: 18
-                label: Theme.t("Editar playlist")
+                label: root.regla ? Theme.t("Cambiar las reglas") : Theme.t("Editar playlist")
                 solid: true
                 onClicked: root.editRequested()
+            }
+
+            IconButton {
+                visible: root.regla && Account.signedIn && root.todas.length > 0
+                icon: Theme.iconSaveList
+                iconSize: 18
+                label: Theme.t("Guardar como playlist")
+                solid: true
+                onClicked: root.Window.window.guardaMezcla({ titulo: root.detail.title, pistas: root.todas })
             }
         }
     }
@@ -598,7 +614,7 @@ FocusScope {
     // ---- Ordenar una playlist propia arrastrando ----
     // Solo en su orden y entera: con un filtro u otro orden no se sabría dónde cae.
     readonly property bool ordenable: listTracks && detail !== null && detail.propia === true && todas.length > 1
-                                      && franja.texto.trim() === "" && franja.orden === ""
+                                      && franja.texto.trim() === "" && franja.orden === "" && franja.conEtiqueta === ""
     // Lo que se arrastra (sus `setVideoId`), delante de qué fila caería y dónde está el puntero.
     property var llevadas: []
     property int destino: -1
@@ -721,7 +737,7 @@ FocusScope {
         x: list.x + root.inset
         y: 84
         width: Math.min(560, list.width - 2 * root.inset)
-        clave: root.detail && (root.detail.kind === "playlist" || root.detail.kind === "album") ? root.detail.playlistId || "" : ""
+        clave: root.detail && (root.detail.kind === "playlist" || root.detail.kind === "album" || root.regla) ? root.detail.playlistId || "" : ""
         deSerie: root.album ? Theme.t("Orden del disco") : Theme.t("Orden de la lista")
         seleccion: elegidas
         total: root.todas.length
@@ -730,20 +746,30 @@ FocusScope {
     }
     // Depuración: `--filtro texto`.
     function filtra(texto) { franja.escribe(texto) }
+    // El menú de la canción elegida (o de las marcadas), con el teclado.
+    function menuDeLaElegida() {
+        const pista = tracks[current]
+        if (elegidas.hay)
+            root.Window.window.openMenu(elegidas.paraMenu(), Qt.point(list.x + 120, list.y + 60))
+        else if (pista)
+            root.Window.window.openMenu(Object.assign({ kind: "song" }, pista), Qt.point(list.x + 120, list.y + 60))
+    }
     function edita() {
         if (conFranja)
             franja.edita()
     }
 
     EmptyState {
-        visible: root.conFranja && root.tracks.length === 0 && !Library.detalleLoading
+        readonly property bool sinNada: root.regla && root.todas.length === 0
+        visible: (root.conFranja && root.tracks.length === 0 || sinNada) && !Library.detalleLoading
         x: list.x + (list.width - width) / 2
         y: 220
         width: Math.min(420, list.width - 2 * Theme.margin)
-        icon: Theme.iconFilter
-        text: Theme.tf("Ninguna canción coincide con «{0}».", franja.texto.trim())
-        action: Theme.t("Quitar el filtro")
-        onTriggered: franja.limpia()
+        icon: sinNada ? "" : Theme.iconFilter
+        text: sinNada ? Theme.t("Ninguna canción cumple todo eso ahora") : franja.texto.trim() !== "" ? Theme.tf("Ninguna canción coincide con «{0}».", franja.texto.trim())
+            : Theme.tf("Ninguna canción de esta lista lleva «{0}».", franja.conEtiqueta)
+        action: sinNada ? Theme.t("Cambiar las reglas") : Theme.t("Quitar el filtro")
+        onTriggered: sinNada ? root.editRequested() : franja.limpia()
     }
 
     // Categoría de Explorar sin canciones (álbumes, listas): el mismo Muro que Inicio, con el
@@ -788,6 +814,7 @@ FocusScope {
         currentIndex: Math.floor(root.current / root.activeColumns)
         spacing: root.listTracks ? 6 : root.pillTracks ? root.focalGap : root.tileGap
         cacheBuffer: Math.max(0, Math.round(root.tileSide * 3))
+        WheelScroll { view: list }
 
         Resalte {
             id: resalte
@@ -798,11 +825,14 @@ FocusScope {
 
         header: Column {
             width: list.width
+            // Crece al llegar las canciones (su etiqueta): si aún no se ha bajado, que siga a la vista.
+            onHeightChanged: if (!list.moving && list.contentY - list.originY <= height + 1) Qt.callLater(list.positionViewAtBeginning)
 
             // Solo existe con un artista: así un álbum no paga su anillo ni sus tarjetas.
             Loader {
                 width: list.width
-                height: active ? Math.max(560, list.height - 40 - root.bottomInset * 0.6) : 0
+                // Los botones, por encima del velo y con las canciones asomando debajo.
+                height: active ? Math.max(480, list.height - root.bottomInset - 84) : 0
                 active: root.artist
                 sourceComponent: ArtistHero {
                     detail: root.detail
@@ -831,13 +861,17 @@ FocusScope {
                     }
                     onPlay: (index, shuffle) => root.play(index, shuffle)
                     onInspect: root.inspect()
+                    descargada: root.descargadoTodo
+                    bajando: root.bajando
+                    onDescarga: root.descarga()
                 }
             }
 
             SectionLabel {
                 x: root.inset + 8
                 visible: (root.artist || root.related || root.focalAlbum) && root.tracks.length > 0
-                height: visible ? 44 : 0
+                height: visible ? (root.related ? 56 : 44) : 0
+                topPadding: root.related ? 16 : 0
                 text: root.related ? Theme.t("También te puede interesar") : root.focalAlbum ? Theme.t("Todas las pistas") : Theme.t("Canciones")
             }
 
@@ -889,7 +923,6 @@ FocusScope {
                         conArtista: !root.album || !root.detail || (root.detail.subtitle || "").indexOf(modelData.artist || "") < 0
                         chosen: trackIndex === root.current && root.activeFocus && !encima
                         playing: Player.queue !== "" && Player.title === modelData.title && Player.artist === modelData.artist
-                        aparta: root.arrastrando ? 0 : root.apartada(trackIndex)
                         marcada: elegidas.marcada(modelData, elegidas.marcas)
                         levantada: root.arrastrando && root.llevadas.indexOf(modelData.setVideoId) >= 0
                         conTeclas: teclas => elegidas.toca(trackIndex, teclas)
@@ -1017,12 +1050,30 @@ FocusScope {
             bottomPadding: root.artist ? 40 : 0
             spacing: 22
 
+            // Solo en una playlist propia y entera: con un filtro, el final no es el suyo.
+            Loader {
+                active: root.detail !== null && root.detail.propia === true && root.tracks.length > 0 && root.tracks.length === root.todas.length
+                width: parent.width
+                visible: active
+                sourceComponent: Sugerencias {
+                    detail: root.detail
+                    onEnfocado: item => {
+                        const y = item.mapToItem(list, 0, 0).y, abajo = list.height - root.bottomInset - Theme.rowHeight
+                        if (y > abajo || y < 0)
+                            list.contentY += y > abajo ? y - abajo : y
+                    }
+                    // Abajo del todo y habiéndola desplazado: al abrir una lista corta no se pide nada.
+                    alFinal: root.open && list.contentY > list.originY + 40
+                             && list.contentY + list.height > list.originY + list.contentHeight - 260
+                }
+            }
+
             // S9 · Colofón: al final de las canciones de un álbum o una playlist, un pie con un
             // hilo prismático, el recuento y la llama del decorado (zona «detalle») a la derecha.
             // No sale si la columna libre (S10) ya enseña la figura.
             Item {
                 readonly property bool active: !root.artist && !root.zona && !root.related && root.tracks.length > 0
-                                               && !freeColumn.roomy && root.tracks.length === root.todas.length
+                                               && !freeColumn.roomy && root.detail.propia !== true && root.tracks.length === root.todas.length
                 width: parent.width
                 height: active ? 160 : 0
                 visible: active
@@ -1042,7 +1093,7 @@ FocusScope {
                     width: parent.width * 0.6
                     text: (root.detail && root.detail.kind === "album" ? Theme.t("Fin del álbum") : Theme.t("Fin de la lista"))
                           + " · " + (root.tracks.length === 1 ? Theme.tf("{0} canción", root.tracks.length) : Theme.tf("{0} canciones", root.tracks.length))
-                          + (root.totalSeconds > 0 ? " · " + Theme.tf("{0} min", Math.round(root.totalSeconds / 60)) : "")
+                          + (root.totalSeconds > 0 ? " · " + Theme.dura(root.totalSeconds) : "")
                     color: Theme.textFaint
                     font.pixelSize: Theme.fontSmall
                     elide: Text.ElideRight
@@ -1115,6 +1166,16 @@ FocusScope {
                 }
             }
         }
+    }
+
+    Recorrido {
+        view: list
+        visible: larga && !root.wall
+        anchors.right: parent.right
+        y: list.y
+        height: list.height
+        arriba: 12
+        abajo: root.bottomInset + 12
     }
 
     // S10 · Columna libre: un sencillo o EP (6 canciones o menos) deja medio escenario vacío bajo
@@ -1214,12 +1275,14 @@ FocusScope {
             Text {
                 anchors.centerIn: parent
                 visible: !(pill.playing && Theme.prismOn)
-                text: pill.playing ? "▸" : pill.number
+                text: pill.playing ? "" : pill.number
                 color: pill.playing ? Theme.accent : pill.chosen ? Theme.text : Theme.textFaint
                 font.pixelSize: Theme.fontSmall
                 font.weight: pill.playing || pill.chosen ? Font.Bold : Font.DemiBold
                 font.features: ({ "tnum": 1 })
             }
+
+            Icon { anchors.centerIn: parent; visible: pill.playing && !Theme.prismOn; path: Theme.iconPlay; filled: true; size: 12; color: Theme.accent }
 
             Row {
                 anchors.centerIn: parent

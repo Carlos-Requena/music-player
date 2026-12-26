@@ -10,6 +10,45 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
+## Comprobar la 1.4.0 en los equipos del propietario
+
+La 1.4.0 (19 funciones, letra viva, clic derecho corto, Opciones en portada, repaso de la app y cápsula «Compacta») está unida en
+`master`. Lo que solo se puede probar con su cuenta, su música y sus equipos:
+
+  - **De oído, con música de verdad:**
+    - [ ] Seguir con algo parecido al acabar un disco, y el fundido «Según la canción».
+    - [ ] La corrección de sus auriculares y un ecualizador solo para una salida.
+    - [ ] Desenchufar los auriculares con música: sigue por los altavoces y vuelve al enchufarlos.
+    - [ ] Velocidad a 0,75× y 1,5×, y el tono; moverlos mientras suena.
+    - [ ] La silueta de Horizonte con canciones suyas.
+  - **Con su cuenta:**
+    - [ ] «Encajarían aquí» al pie de una playlist suya: que salgan, añadir una y «Otras».
+    - [ ] Guardar la cola y una lista que se hace sola como playlist.
+    - [ ] Premium: lo que vas oyendo guardado y sustituido por la Premium; el relevo con una canción del DJ y a otra velocidad.
+    - [ ] Inicio con sus filas («Vuelve a escucharlo»…): ordenarlas, ocultar alguna y ver al día siguiente que sigue igual.
+  - **Con su historia:**
+    - [ ] «De entonces a hoy», las listas con reglas (que los números cuadren) y el DJ en «Tu historia».
+  - **En la app:**
+    - [ ] El DJ con su mascota: no tiene pose `dj` y usa la sustituta. También con el mini abierto.
+    - [ ] El panel del sonido con una canción Premium y su salida de verdad (con una normal de internet, ya visto).
+    - [ ] Discord y el Centro de control a otra velocidad: que el tiempo cuadre.
+    - [ ] «Salida de audio» en el menú de la bandeja, y el selector de archivos al guardar y traer los ajustes.
+    - [ ] Lo que vas oyendo en incógnito (no se guarda) y con el disco lleno.
+    - [ ] Los textos en japonés, con alguien que lo hable: la frase de las listas, el DJ y el panel del sonido.
+  - **Entre sus dos equipos:** [ ] traer los ajustes del Mac en el PC, con etiquetas, listas y lo fijado en Inicio.
+  - **En Windows:** [ ] los doce pasos de [probar-windows](runbooks/probar-windows.md). La app entera no se ha compilado allí con
+    los cambios de la 1.4.0.
+  - **En Linux:** [ ] nada de la 1.4.0 se ha probado; lo primero, que `mpv` tenga `rubberband` y la lista de salidas.
+  - **Lo último:**
+    - [ ] Su playlist guardada en japonés: que suene, que siga con la siguiente y que pase a Premium; y lo que tarda la primera.
+    - [ ] El corazón de una canción antigua y el refresco solo, a la media hora.
+    - [ ] La rueda que acelera, arrastrar la barra de una lista larga y la de volumen, sobre el altavoz.
+    - [ ] Abrir y cerrar la letra, a ojo, en su pantalla.
+    - [ ] En Opciones: conectar Last.fm o ListenBrainz, la carpeta compartida y guardar una copia.
+- **Pendiente, sin elegir por el propietario:** sin red, el detalle se abre en blanco y las carátulas no se guardan en disco; en «Sonando»
+  Clásica, las pestañas tapan el botón de ajustes; y Álbumes, con muchos discos, no tiene rótulos.
+- **El manual:** `docs/guia/capitulos/` está al día; `docs/guia/guia.pdf` hay que volver a generarlo (hace falta LaTeX).
+
 ## Versión para la TV (webOS · posterior a 1.0) · rama `feature/webos` (sin crear)
 
 - **Objetivo:** «una versión de webOS (lo que utilizo para mi LG)» (el propietario, 2026-12-04).

@@ -3,10 +3,14 @@
 
 mod account;
 mod actualizar;
+mod analisis;
 mod animada;
 mod audio;
+mod autoeq;
+mod copia;
 mod daemon;
 mod descargas;
+mod ediciones;
 mod enlaces;
 mod historia;
 mod history;
@@ -14,12 +18,20 @@ mod i18n;
 mod library;
 mod listenbrainz;
 mod lyrics;
+mod barra_tareas;
+mod dj;
+mod sonido;
+mod inicio;
+mod mezclas;
+mod mias;
 mod novedades;
+mod oidas;
 mod player;
 mod plugins;
 mod reanudar;
 mod rechazadas;
 mod resolver;
+mod salidas;
 mod settings;
 mod stream;
 mod tintes;
@@ -82,6 +94,25 @@ fn probe(args: &[String]) -> bool {
                     }
                 }
                 Err(error) => eprintln!("{error}"),
+            }
+            return true;
+        }
+        // La edición de aquí de cada canción (`id1,id2,…`) que solo hay en la de otro país.
+        "edicion" => {
+            for id in argument.split(',').filter(|id| !id.is_empty()) {
+                let start = std::time::Instant::now();
+                match ytm::ficha(id) {
+                    Ok(ficha) => println!("{id}: «{}» de {} · {} ({}) · {} s", ficha.pista.title, ficha.pista.artist, ficha.titulo_disco, ficha.ano, ficha.pista.duration),
+                    Err(error) => println!("{id}: {error}"),
+                }
+                match resolver::alternative(id, "", "", 0.0) {
+                    Ok((otra, _)) => println!(
+                        "  → {otra} «{}», en {} ms",
+                        ytm::ficha(&otra).map(|ficha| ficha.pista.title).unwrap_or_default(),
+                        start.elapsed().as_millis()
+                    ),
+                    Err(error) => println!("  → pareja {:?}; {}, en {} ms", ediciones::de(id), resolver::user_error(&error, false), start.elapsed().as_millis()),
+                }
             }
             return true;
         }
@@ -222,7 +253,7 @@ fn probe(args: &[String]) -> bool {
             let mut page = ytm::queue_page(argument, "");
             for n in 0..=pages {
                 match page {
-                    Ok((tracks, more)) => {
+                    Ok(ytm::QueuePage { tracks, radio: more, .. }) => {
                         let new = tracks.iter().filter(|t| seen.insert(t.video_id.clone())).count();
                         let first = tracks.first().map(|t| format!("{} — {}", t.title, t.artist)).unwrap_or_default();
                         println!("página {n}: {} pistas ({new} nuevas), primera: {first}", tracks.len());
@@ -235,6 +266,11 @@ fn probe(args: &[String]) -> bool {
                     }
                 }
             }
+            return true;
+        }
+        "analisis" => {
+            // `--probe analisis <archivo> [otro]`: la forma de un audio y, con dos, cómo se fundirían.
+            analisis::sonda(&args[(at + 2).min(args.len())..]);
             return true;
         }
         "historia" => {

@@ -5,6 +5,61 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · Opciones, sin nada detrás del texto (rama `feature/letra-viva`)
+
+- Con el desenfoque de verdad, las carátulas de detrás se leían a través de la hoja y el decorado quedaba debajo de los valores. La hoja es casi opaca y el decorado solo sale en la portada.
+- El botón de la cuenta abre «Cuenta» y no la portada.
+- En una skin clara, los colores del prisma van más llenos: en Papel, el progreso casi no se veía.
+
+## 2026-12-26 · Opciones, en portada y a una línea por opción (rama `feature/letra-viva`)
+
+- **Motivo:** «da hasta cosa entrar de lo cargado que esta» (el propietario). La hoja tenía 61 opciones, 162 botones y unas 1.300 palabras de
+  explicación. De tres propuestas eligió **Portada**, con ajustes en cada pantalla.
+- **Nada perdido:** comparado por programa con la hoja anterior, las sesenta claves con todos sus valores y su valor de fábrica, y ninguna
+  llamada a `AppSettings`, `Account`, `Plugins`, `Player`, `Catalog` o `Historia` de menos. Sin textos sin traducir.
+- **Capturas** a 1440×900 y 1120×720, con la mascota y el decorado del propietario copiados a otro `HOME`: la portada, las siete secciones, «Lo
+  tuyo», la búsqueda, las líneas de skin, decorado, zonas, ecualizador y cuenta abiertas, y los ajustes de «Sonando», de la letra y de
+  Álbumes (también con uno abierto). La portada en inglés y japonés.
+- **Con teclado y ratón simulados:** entrar, recorrer, abrir, cambiar un interruptor (guardado en `settings.json`) y `Esc` hasta cerrar.
+- **Memoria**, alternando la versión de antes y la de ahora, dos veces, sin ventana: cerradas, 93 y 93 MB antes y 94 y 93 ahora; abiertas, 93 y
+  100 antes (Reproducción) y 93–97 ahora (portada y Aspecto). Sin CPU en reposo.
+- **De paso:** el ecualizador, la corrección de auriculares y el amplificador dejan de estar en «Plugins», y la corrección se ve sin
+  encender antes el ecualizador.
+- **No se verificó:** con ventana de verdad (el desenfoque), conectar Last.fm o ListenBrainz ni importar la sesión del navegador desde la hoja
+  nueva (el código es el mismo, movido), los selectores de archivo y carpeta, Windows ni Linux.
+
+## 2026-12-26 · lo de Inicio en la copia (rama `feature/letra-viva`)
+
+- Una copia sin lo fijado, o con un valor ilegible, no lo borra (prueba de Rust). Entre dos equipos de prueba: con uno fijado llegan los
+  ocho del otro, y deshacer vuelve a dejar el suyo.
+
+## 2026-12-26 · etiquetas y listas en la copia (rama `feature/letra-viva`)
+
+- Copia entre dos equipos de prueba y su deshacer: el detalle, en [mias](mias.md).
+
+## 2026-12-26 · traer ajustes no pierde nunca un original (rama `feature/letra-viva`)
+
+- **Fallo:** traer una segunda copia borraba `antes-de-traer/`, donde podía estar el único original de una skin; y al deshacer
+  se borraba aunque algo no se hubiera podido devolver.
+- **Cómo:** pruebas de traer tres veces y deshacer hasta el original, de una devolución que falla (carpeta sin permiso) y se
+  completa al segundo intento, y de lo traído y editado, que se conserva. Nombres reservados de Windows, rechazados.
+- **Sin verificar:** con un archivo abierto en Windows de verdad.
+
+## 2026-12-26 · los ajustes, a otro equipo (rama `feature/letra-viva`)
+
+- **Cómo:** dos carpetas de usuario de prueba con la misma carpeta compartida, una como «Windows». La copia llevó la skin y las
+  opciones, y no la salida de audio, la carpeta ni `plugins.json`. Traerla cambió la skin y las esquinas al momento, y
+  deshacer lo devolvió todo y quitó la skin.
+- **Pruebas:** ida y vuelta, doce copias con trampas (rutas fuera, extensiones, JSON roto, imágenes de internet) y ninguna
+  opción del código sin clasificar.
+- **Sin verificar:** entre dos equipos de verdad y el selector de archivos.
+
+## 2026-12-26 · filas de elección en columna (`ChoiceRow`)
+
+- **Cómo:** capturas de Reproducción con las salidas desplegadas y de Plugins con modelos de auriculares y sus
+  mediciones, con clics simulados. El detalle, en el [historial de reproduccion](reproduccion.md).
+- También la ficha del ecualizador con Papel y en modo Compacta (sin resultados de búsqueda a la vista).
+
 ## 2026-12-24 · la app se actualiza sola (ADR-38)
 
 - **Cómo:** un GitHub falso local (`MUSICPLAYER_DEBUG_RELEASES`) y una app 1.1.0 instalada en una carpeta

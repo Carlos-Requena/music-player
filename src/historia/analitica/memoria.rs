@@ -12,7 +12,6 @@ const MAX_MEZCLA: usize = 40;
 /// Puestos que se ven a la vez en la carrera y artistas que pueden pasar por ellos.
 const PUESTOS_CARRERA: usize = 6;
 const MAX_CARRERA: usize = 14;
-const INICIALES: [&str; 7] = ["L", "M", "X", "J", "V", "S", "D"];
 
 fn filas<T>(conn: &Connection, consulta: &str, valores: Vec<Sql>, lee: impl FnMut(&rusqlite::Row) -> rusqlite::Result<T>) -> Result<Vec<T>> {
     let mut consulta = conn.prepare_cached(consulta).map_err(sql)?;
@@ -54,7 +53,7 @@ fn cancion_json(p: &Puesto) -> Value {
     valor
 }
 
-fn primera_fecha(conn: &Connection) -> Result<Option<Fecha>> {
+pub(super) fn primera_fecha(conn: &Connection) -> Result<Option<Fecha>> {
     let primera: Option<String> = conn.query_row("SELECT MIN(fecha) FROM dias", [], |f| f.get(0)).map_err(sql)?;
     Ok(primera.and_then(|f| Fecha::parse(&f)))
 }
@@ -143,26 +142,27 @@ pub fn ficha(conn: &Connection, que: &str, video_id: &str, artista: &str, titulo
 
     let mut frases = Vec::new();
     if record.1 > 1 {
-        frases.push(format!("Tu récord: {} veces el {}", record.1, tiempo::fecha_media(record.0)));
+        frases.push(i18n::tf("Tu récord: {0} veces el {1}", &[&record.1.to_string(), &tiempo::fecha_media(record.0)]));
     }
     let suma: i64 = horas.iter().sum();
-    let franjas = [("de madrugada", 0..6), ("por la mañana", 6..12), ("por la tarde", 12..20), ("de noche", 20..24)];
+    let franjas = [(i18n::t("de madrugada"), 0..6), (i18n::t("por la mañana"), 6..12), (i18n::t("por la tarde"), 12..20), (i18n::t("de noche"), 20..24)];
     let dominante = franjas.into_iter().map(|(nombre, h)| (nombre, horas[h].iter().sum::<i64>())).max_by_key(|f| f.1);
     if let Some((nombre, n)) = dominante.filter(|f| suma >= 5 && f.1 * 2 >= suma) {
-        frases.push(format!("{} {nombre}", if n * 4 >= suma * 3 { "Casi siempre" } else { "Sobre todo" }));
+        frases.push(if n * 4 >= suma * 3 { i18n::tf("Casi siempre {0}", &[&nombre]) } else { i18n::tf("Sobre todo {0}", &[&nombre]) });
     }
     if racha >= 3 {
-        frases.push(format!("{racha} días seguidos sin faltar"));
+        frases.push(i18n::tf("{0} días seguidos sin faltar", &[&racha.to_string()]));
     }
     if !de_artista && medidas >= 5 {
         frases.push(match saltadas {
-            0 => "Nunca la has saltado".to_owned(),
-            n => format!("La has saltado {n} {} de {medidas}", if n == 1 { "vez" } else { "veces" }),
+            0 => i18n::t("Nunca la has saltado"),
+            1 => i18n::tf("La has saltado 1 vez de {0}", &[&medidas.to_string()]),
+            n => i18n::tf("La has saltado {0} veces de {1}", &[&n.to_string(), &medidas.to_string()]),
         });
     }
     let ausencia = hoy.dias() - ultima.dias();
     if ausencia >= 30 {
-        frases.push(format!("No suena desde hace {ausencia} días"));
+        frases.push(i18n::tf("No suena desde hace {0} días", &[&ausencia.to_string()]));
     }
 
     let top = if de_artista {
@@ -239,7 +239,7 @@ pub fn carrera(conn: &Connection, anio: i32, hoy: Fecha) -> Result<Value> {
     let fecha_paso = |i: usize| rango.desde.sumar_dias(i as i64 * 7 + 6).min(ultimo);
     Ok(json!({
         "anio": anio, "puestos": PUESTOS_CARRERA,
-        "pasos": (0..pasos).map(|i| { let f = fecha_paso(i); json!({ "fecha": f.iso(), "etiqueta": format!("{} {}", f.dia, MESES_CORTOS[f.mes as usize - 1]) }) }).collect::<Vec<_>>(),
+        "pasos": (0..pasos).map(|i| { let f = fecha_paso(i); json!({ "fecha": f.iso(), "etiqueta": tiempo::dia_y_mes(f) }) }).collect::<Vec<_>>(),
         "artistas": quedan.into_iter().map(|(artist, thumb, acumulado)| json!({ "artist": artist, "thumb": thumb, "acumulado": acumulado })).collect::<Vec<_>>(),
     }))
 }
@@ -276,6 +276,7 @@ impl Familia {
     }
 
     fn cifra(&self, umbral: i64) -> String {
+        // En japonés también «h»: «5000時間» no cabe en el sello.
         format!("{}{}", tiempo::miles(umbral), if self.unidad == "h" { " h" } else { "" })
     }
 }
@@ -369,11 +370,11 @@ pub fn sellos(conn: &Connection, hoy: Fecha) -> Result<Value> {
     let mut siguientes = Vec::new();
     for f in familias.iter().chain([&anos]) {
         let cifra = |umbral: i64| match (f.unidad, umbral) {
-            ("anos", 1) => "1 año".to_owned(),
-            ("anos", n) => format!("{n} años"),
+            ("anos", 1) => i18n::t("1 año"),
+            ("anos", n) => i18n::tf("{0} años", &[&n.to_string()]),
             _ => f.cifra(umbral),
         };
-        let base = |umbral: i64| json!({ "familia": f.id, "cifra": cifra(umbral), "texto": f.texto, "icono": f.icono });
+        let base = |umbral: i64| json!({ "familia": f.id, "cifra": cifra(umbral), "texto": i18n::t(f.texto), "icono": f.icono });
         for (umbral, fecha, detalle) in &f.ganados {
             let mut sello = base(*umbral);
             sello["fecha"] = json!(fecha.iso());
@@ -389,16 +390,14 @@ pub fn sellos(conn: &Connection, hoy: Fecha) -> Result<Value> {
         };
         let falta = (meta - lleva).max(1);
         sello["progreso"] = json!((lleva as f64 / meta.max(1) as f64).clamp(0.0, 1.0));
-        sello["falta"] = json!(format!(
-            "{} {}{}",
-            if falta == 1 { "Falta" } else { "Faltan" },
-            tiempo::miles(falta),
-            match f.id {
-                "anos" | "racha" => if falta == 1 { " día" } else { " días" },
-                _ if f.unidad == "h" => " h",
-                _ => "",
-            }
-        ));
+        sello["falta"] = json!(match f.id {
+            "anos" | "racha" if falta == 1 => i18n::t("Falta 1 día"),
+            "anos" | "racha" => i18n::tf("Faltan {0} días", &[&tiempo::miles(falta)]),
+            _ if f.unidad == "h" && falta == 1 => i18n::t("Falta 1 h"),
+            _ if f.unidad == "h" => i18n::tf("Faltan {0} h", &[&tiempo::miles(falta)]),
+            _ if falta == 1 => i18n::t("Falta 1"),
+            _ => i18n::tf("Faltan {0}", &[&tiempo::miles(falta)]),
+        });
         siguientes.push(sello);
     }
     ganados.sort_by(|a, b| b["fecha"].as_str().cmp(&a["fecha"].as_str()));
@@ -408,6 +407,164 @@ pub fn sellos(conn: &Connection, hoy: Fecha) -> Result<Value> {
 
 // ---------------------------------------------------------------------------------------------
 // Mezclas
+
+/// Los artistas más escuchados, cada uno con sus canciones que más han sonado y se pueden reproducir.
+pub fn artistas(conn: &Connection) -> Result<Value> {
+    const ARTISTAS: usize = 24;
+    const CANCIONES: usize = 15;
+    let orden: Vec<(String, String)> = filas(
+        conn,
+        "SELECT artista_n, MAX(artista) FROM escuchas WHERE artista_n <> '' GROUP BY artista_n ORDER BY COUNT(*) DESC LIMIT ?1",
+        vec![Sql::Integer(ARTISTAS as i64)],
+        |f| Ok((f.get(0)?, f.get(1)?)),
+    )?;
+    let mut suyas: HashMap<String, Vec<Value>> = HashMap::new();
+    for p in puestos(conn, "WHERE artista_n <> '' GROUP BY obra_id ORDER BY COUNT(*) DESC LIMIT 3000", vec![])? {
+        let lista = suyas.entry(p.artista_n.clone()).or_default();
+        if lista.len() < CANCIONES && !p.video_id.is_empty() {
+            lista.push(cancion_json(&p));
+        }
+    }
+    let lista: Vec<Value> = orden
+        .into_iter()
+        .map(|(clave, nombre)| {
+            let pistas = suyas.remove(&clave).unwrap_or_default();
+            json!({ "nombre": crate::listenbrainz::main_artist(&nombre), "thumb": pistas.first().map_or(json!(""), |p| p["thumb"].clone()), "pistas": pistas })
+        })
+        .collect();
+    Ok(json!({ "lista": lista }))
+}
+
+/// Una canción que se oía: el mes en que más sonó y los que hace que no suena.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Recuerdo {
+    pub pista: crate::ytm::Track,
+    /// `2026-03`.
+    pub mes: String,
+    pub meses: u32,
+}
+
+/// Las que más sonaron y hace meses que no, para el DJ.
+pub fn olvidadas(conn: &Connection, hoy: Fecha) -> Result<Vec<Recuerdo>> {
+    let cola = format!("GROUP BY obra_id HAVING COUNT(*) >= {MINIMO_MEZCLA} AND MAX(fecha) < ?1 ORDER BY COUNT(*) DESC LIMIT 200");
+    recuerdos(conn, puestos(conn, &cola, vec![texto(hoy.sumar_dias(-OLVIDO_DIAS).iso())])?, hoy)
+}
+
+/// Las de un artista que más han sonado.
+pub fn del_artista(conn: &Connection, artista: &str, hoy: Fecha) -> Result<Vec<Recuerdo>> {
+    let suyas = puestos(conn, "WHERE artista_n = ?1 GROUP BY obra_id ORDER BY COUNT(*) DESC LIMIT 60", vec![texto(fusion::artista_normal(artista))])?;
+    recuerdos(conn, suyas, hoy)
+}
+
+fn recuerdos(conn: &Connection, canciones: Vec<Puesto>, hoy: Fecha) -> Result<Vec<Recuerdo>> {
+    let mut consulta = conn.prepare_cached("SELECT mes, COUNT(*), MAX(fecha) FROM escuchas WHERE obra_id = ?1 GROUP BY mes ORDER BY COUNT(*) DESC, mes DESC").map_err(sql)?;
+    let mut out = Vec::new();
+    for p in canciones.into_iter().filter(|p| !p.video_id.is_empty()) {
+        let meses = consulta
+            .query_map([p.obra], |f| Ok((f.get::<_, String>(0)?, f.get::<_, String>(2)?)))
+            .and_then(Iterator::collect::<rusqlite::Result<Vec<_>>>)
+            .map_err(sql)?;
+        let Some(ultima) = meses.iter().filter_map(|(_, fecha)| Fecha::parse(fecha)).max() else { continue };
+        out.push(Recuerdo {
+            mes: meses[0].0.clone(),
+            meses: ((hoy.dias() - ultima.dias()).max(0) / 30) as u32,
+            pista: crate::ytm::Track {
+                title: p.titulo,
+                artist: p.artista,
+                album: p.album,
+                thumb: p.thumb,
+                video_id: p.video_id,
+                duration: p.duracion,
+                ..Default::default()
+            },
+        });
+    }
+    Ok(out)
+}
+
+/// Canciones del viaje «De entonces a hoy» y épocas en las que se reparte, como mucho; con menos épocas o
+/// menos canciones no hay viaje.
+const VIAJE: usize = 60;
+const EPOCAS: usize = 20;
+const EPOCAS_MINIMO: usize = 3;
+const VIAJE_MINIMO: usize = 12;
+
+/// De lo primero que sonó a lo de esta semana, en orden: unas canciones de cada época, con más papeletas
+/// cuanto más sonaron en ella. Por meses o, con poca historia, por semanas (`seccion`). `semilla` cambia lo
+/// que sale.
+fn viaje(conn: &Connection, semilla: u64) -> Result<Vec<Value>> {
+    for clave in ["mes", "date(fecha, '-6 days', 'weekday 1')"] {
+        let sonaron: Vec<(String, i64, i64)> = filas(
+            conn,
+            &format!("SELECT {clave} AS epoca, obra_id, COUNT(*) FROM escuchas GROUP BY epoca, obra_id HAVING MAX(video_id) <> '' ORDER BY epoca, obra_id"),
+            vec![],
+            |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)),
+        )?;
+        let elegidas = reparte_viaje(&sonaron, semilla);
+        if elegidas.len() < VIAJE_MINIMO {
+            continue;
+        }
+        let mut canciones: HashMap<i64, Puesto> = puestos(conn, "GROUP BY obra_id", vec![])?.into_iter().map(|p| (p.obra, p)).collect();
+        return Ok(elegidas
+            .into_iter()
+            .filter_map(|(epoca, obra)| {
+                let mut cancion = cancion_json(&canciones.remove(&obra)?);
+                cancion["seccion"] = json!(epoca);
+                Some(cancion)
+            })
+            .collect());
+    }
+    Ok(Vec::new())
+}
+
+/// Reparte las canciones del viaje entre las épocas de `sonaron` (`(época, obra, veces)`, en orden). Cada
+/// obra sale una vez.
+fn reparte_viaje(sonaron: &[(String, i64, i64)], semilla: u64) -> Vec<(String, i64)> {
+    let mut epocas: Vec<(&str, Vec<(i64, i64)>)> = Vec::new();
+    for (epoca, obra, veces) in sonaron {
+        match epocas.last_mut() {
+            Some((ultima, obras)) if ultima == epoca => obras.push((*obra, *veces)),
+            _ => epocas.push((epoca, vec![(*obra, *veces)])),
+        }
+    }
+    if epocas.len() < EPOCAS_MINIMO {
+        return Vec::new();
+    }
+    // Con muchas, unas cuantas a la misma distancia, siempre con la primera y la última.
+    if epocas.len() > EPOCAS {
+        let n = epocas.len();
+        epocas = (0..EPOCAS).map(|i| std::mem::take(&mut epocas[i * (n - 1) / (EPOCAS - 1)])).collect();
+    }
+    // La raíz: un mes con el triple de escuchas no se lleva el triple del viaje.
+    let peso = |obras: &[(i64, i64)]| (obras.iter().map(|(_, veces)| *veces).sum::<i64>() as f64).sqrt();
+    let total: f64 = epocas.iter().map(|(_, obras)| peso(obras)).sum();
+    let mut azar = semilla | 1;
+    let mut sortea = || {
+        azar ^= azar >> 12;
+        azar ^= azar << 25;
+        azar ^= azar >> 27;
+        (azar.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let mut usadas = HashSet::new();
+    let mut out = Vec::new();
+    // Los dos extremos eligen primero: el viaje empieza al principio y llega hasta hoy aunque se repitan las
+    // mismas canciones.
+    let ultima = epocas.len() - 1;
+    for i in [0, ultima].into_iter().chain(1..ultima) {
+        let (epoca, obras) = &epocas[i];
+        let cuantas = ((VIAJE as f64 * peso(obras) / total).round() as usize).max(1);
+        // Sorteo con peso y sin repetir: a cada una, su número elevado a 1/veces, y las más altas.
+        let mut numeros: Vec<(f64, i64)> =
+            obras.iter().map(|(obra, veces)| (sortea().powf(1.0 / *veces as f64), *obra)).filter(|(_, obra)| !usadas.contains(obra)).collect();
+        numeros.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, obra) in numeros.into_iter().take(cuantas) {
+            usadas.insert(obra);
+            out.push(((*epoca).to_owned(), obra));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
 
 /// Listas que salen solas de la historia. Solo las que juntan suficientes canciones.
 pub fn mezclas(conn: &Connection, hoy: Fecha, hora: u32) -> Result<Value> {
@@ -421,8 +578,8 @@ pub fn mezclas(conn: &Connection, hoy: Fecha, hora: u32) -> Result<Value> {
     let mut todas = vec![
         (
             "hora",
-            format!("Las de las {hora} h"),
-            "Lo que pones a esta hora",
+            i18n::tf("Las de las {0} h", &[&hora.to_string()]),
+            i18n::t("Lo que pones a esta hora"),
             puestos(
                 conn,
                 &format!("WHERE precision <= 1 AND hora IN (?1, ?2, ?3) {por_escuchas} {limite}"),
@@ -431,8 +588,8 @@ pub fn mezclas(conn: &Connection, hoy: Fecha, hora: u32) -> Result<Value> {
         ),
         (
             "olvidadas",
-            "Las olvidadas".to_owned(),
-            "Sonaron mucho y hace meses que no",
+            i18n::t("Las olvidadas"),
+            i18n::t("Sonaron mucho y hace meses que no"),
             puestos(
                 conn,
                 &format!("GROUP BY obra_id HAVING COUNT(*) >= {MINIMO_MEZCLA} AND MAX(fecha) < ?1 ORDER BY COUNT(*) DESC {limite}"),
@@ -441,14 +598,14 @@ pub fn mezclas(conn: &Connection, hoy: Fecha, hora: u32) -> Result<Value> {
         ),
         (
             "verano",
-            format!("Tu verano de {verano}"),
-            "Del 21 de junio al 22 de septiembre",
+            i18n::tf("Tu verano de {0}", &[&verano.to_string()]),
+            i18n::t("Del 21 de junio al 22 de septiembre"),
             puestos(conn, &format!("WHERE fecha BETWEEN ?1 AND ?2 {por_escuchas} {limite}"), entre(Fecha::new(verano, 6, 21), Fecha::new(verano, 9, 22)))?,
         ),
         (
             "siempre",
-            "Las de siempre".to_owned(),
-            "Suenan casi todos los meses",
+            i18n::t("Las de siempre"),
+            i18n::t("Suenan casi todos los meses"),
             puestos(
                 conn,
                 &format!("GROUP BY obra_id HAVING COUNT(DISTINCT mes) >= 4 ORDER BY COUNT(DISTINCT mes) DESC, COUNT(*) DESC {limite}"),
@@ -457,14 +614,14 @@ pub fn mezclas(conn: &Connection, hoy: Fecha, hora: u32) -> Result<Value> {
         ),
         (
             "madrugada",
-            "De madrugada".to_owned(),
-            "Lo que suena entre las 0 y las 6",
+            i18n::t("De madrugada"),
+            i18n::t("Lo que suena entre las 0 y las 6"),
             puestos(conn, &format!("WHERE precision <= 1 AND hora < 6 {por_escuchas} {limite}"), vec![])?,
         ),
         (
             "hace-un-ano",
-            "Hace un año".to_owned(),
-            "Lo de estas mismas semanas",
+            i18n::t("Hace un año"),
+            i18n::t("Lo de estas mismas semanas"),
             puestos(conn, &format!("WHERE fecha BETWEEN ?1 AND ?2 {por_escuchas} {limite}"), entre(hace.sumar_dias(-15), hace.sumar_dias(15)))?,
         ),
     ];
@@ -473,19 +630,23 @@ pub fn mezclas(conn: &Connection, hoy: Fecha, hora: u32) -> Result<Value> {
             2,
             (
                 "nuevas",
-                "Recién llegadas".to_owned(),
-                "Las descubriste en los últimos dos meses",
+                i18n::t("Recién llegadas"),
+                i18n::t("Las descubriste en los últimos dos meses"),
                 puestos(conn, &format!("GROUP BY obra_id HAVING MIN(fecha) >= ?1 ORDER BY COUNT(*) DESC {limite}"), vec![texto(nuevas.iso())])?,
             ),
         );
     }
-    let lista: Vec<Value> = todas
+    let semilla = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+    let viaje = viaje(conn, semilla)?;
+    let del_viaje = (!viaje.is_empty())
+        .then(|| json!({ "id": "viaje", "titulo": i18n::t("De entonces a hoy"), "detalle": i18n::t("De lo primero que oías a lo de esta semana, en orden"), "pistas": viaje }));
+    let las_demas = todas
         .into_iter()
         .filter(|(.., canciones)| canciones.len() >= MINIMO_MEZCLA)
         .map(|(id, titulo, detalle, canciones)| {
             json!({ "id": id, "titulo": titulo, "detalle": detalle, "pistas": canciones.iter().map(cancion_json).collect::<Vec<_>>() })
-        })
-        .collect();
+        });
+    let lista: Vec<Value> = del_viaje.into_iter().chain(las_demas).collect();
     Ok(json!({ "lista": lista }))
 }
 
@@ -523,7 +684,7 @@ pub fn portada(conn: &Connection, hoy: Fecha) -> Result<Value> {
         .map(|i| {
             let f = hoy.sumar_dias(i - 6);
             let (segundos, thumb) = de_la_semana.get(&f.iso()).cloned().unwrap_or_default();
-            json!({ "fecha": f.iso(), "dia": INICIALES[f.dia_semana() as usize], "segundos": segundos, "thumb": thumb })
+            json!({ "fecha": f.iso(), "dia": tiempo::dia_inicial(f), "segundos": segundos, "thumb": thumb })
         })
         .collect();
     let recientes = puestos(conn, "GROUP BY obra_id ORDER BY MAX(inicio) DESC LIMIT 8", vec![])?;
@@ -617,7 +778,7 @@ pub fn comparar(conn: &Connection, a: &str, b: &str, hoy: Fecha) -> Result<Value
         "suben": quien(cambios.iter().filter(|c| c.1 > 0.005).take(3).collect()),
         "bajan": quien(cambios.iter().rev().filter(|c| c.1 < -0.005).take(3).collect()),
         "enComun": comunes.len(), "comunes": comunes.iter().take(5).map(cancion_json).collect::<Vec<_>>(),
-        "meses": meses.iter().filter_map(|m| Fecha::parse(m)).map(|f| json!({ "id": f.clave_mes(), "label": format!("{} {}", MESES_CORTOS[f.mes as usize - 1], f.anio) })).collect::<Vec<_>>(),
+        "meses": meses.iter().filter_map(|m| Fecha::parse(m)).map(|f| json!({ "id": f.clave_mes(), "label": tiempo::mes_y_ano(f) })).collect::<Vec<_>>(),
         "anios": anios,
     }))
 }
@@ -633,7 +794,7 @@ pub(super) fn cauce(conn: &Connection, anio: i32) -> Result<Vec<Value>> {
             let t = totales(conn, rango, &Filtro::default())?;
             let obras = if t.escuchas > 0 { top_obras(conn, rango, &Filtro::default(), 4)? } else { Vec::new() };
             Ok(json!({
-                "clave": rango.desde.clave_mes(), "nombre": MESES_CORTOS[mes as usize - 1], "titulo": tiempo::mes_titulo(anio, mes),
+                "clave": rango.desde.clave_mes(), "nombre": tiempo::mes_corto(mes), "titulo": tiempo::mes_titulo(anio, mes),
                 "escuchas": t.escuchas, "segundos": t.segundos, "horasTexto": tiempo::duracion_texto(t.segundos),
                 "obras": obras.iter().map(cancion_json).collect::<Vec<_>>(),
             }))
@@ -718,10 +879,9 @@ pub(super) fn paradas(conn: &Connection, anio: i32, hoy: Fecha, t: &Totales, top
                 Ok((f.get(0)?, f.get(1)?))
             })
             .map_err(sql)?;
-        let nombre = tiempo::mes_titulo(f.anio, f.mes);
         paradas.push((mitad(mes), json!({
-            "tipo": "mes", "clave": mes, "nombre": nombre.split(' ').next().unwrap_or_default(), "minutos": segundos / 60,
-            "texto": format!("minutos en un mes. El día {}, {} de música.", Fecha::parse(&dia.0).map_or(1, |f| f.dia), tiempo::duracion_texto(dia.1)),
+            "tipo": "mes", "clave": mes, "nombre": tiempo::mes_solo(f.mes), "minutos": segundos / 60,
+            "texto": i18n::tf("minutos en un mes. El día {0}, {1} de música.", &[&Fecha::parse(&dia.0).map_or(1, |f| f.dia).to_string(), &tiempo::duracion_texto(dia.1)]),
             "fecha": dia.0, "cancion": otra(&mut usadas, top_obras(conn, del_mes, &sin, 8)?),
         })));
     }
@@ -757,7 +917,7 @@ pub(super) fn paradas(conn: &Connection, anio: i32, hoy: Fecha, t: &Totales, top
 
     if let Some(&(largo, desde, hasta)) = rachas(&fechas).iter().max_by_key(|r| r.0).filter(|r| r.0 >= 3) {
         paradas.push((en_el_rio(Fecha::de_dias((desde.dias() + hasta.dias()) / 2)), json!({
-            "tipo": "racha", "dias": largo, "texto": format!("Del {} al {}", tiempo::fecha_media(desde), tiempo::fecha_media(hasta)),
+            "tipo": "racha", "dias": largo, "texto": i18n::tf("Del {0} al {1}", &[&tiempo::fecha_media(desde), &tiempo::fecha_media(hasta)]),
             "artista": rachas_json(conn, rango, hoy)?["artista"],
             "cancion": otra(&mut usadas, top_obras(conn, Rango { desde, hasta }, &sin, 8)?),
         })));
@@ -769,7 +929,7 @@ pub(super) fn paradas(conn: &Connection, anio: i32, hoy: Fecha, t: &Totales, top
     let primera = extremo("ASC")?;
     lista.push((en_el_rio(primer_dia), json!({
         "tipo": "portada", "anio": anio, "canciones": t.canciones, "artistas": t.artistas,
-        "texto": if rango.hasta > hoy { format!("Hasta el {}", tiempo::fecha_media(hoy)) } else { "El año completo".to_owned() },
+        "texto": if rango.hasta > hoy { i18n::tf("Hasta el {0}", &[&tiempo::fecha_media(hoy)]) } else { i18n::t("El año completo") },
         "fechaTexto": tiempo::fecha_media(primer_dia), "cancion": primera.first().map(cancion_json),
     })));
     lista.append(&mut paradas);
@@ -783,7 +943,10 @@ pub(super) fn paradas(conn: &Connection, anio: i32, hoy: Fecha, t: &Totales, top
         "tipo": "cierre", "minutos": t.segundos / 60, "escuchas": t.escuchas, "dias": t.dias, "canciones": t.canciones, "artistas": t.artistas,
         "comparacion": if anterior.segundos > 0 {
             let cambio = (t.segundos - anterior.segundos) as f64 / anterior.segundos as f64 * 100.0;
-            format!("Un {:.0} % {} que en {}", cambio.abs(), if cambio >= 0.0 { "más" } else { "menos" }, anio - 1)
+            {
+                let args = [&format!("{:.0}", cambio.abs()) as &str, &(anio - 1).to_string()];
+                if cambio >= 0.0 { i18n::tf("Un {0} % más que en {1}", &args) } else { i18n::tf("Un {0} % menos que en {1}", &args) }
+            }
         } else { String::new() },
         "ultima": extremo("DESC")?.first().map(cancion_json),
     })));
@@ -889,6 +1052,83 @@ mod tests {
         assert!(otro["suben"].as_array().unwrap().iter().any(|a| a["artist"] == "Eve"));
         assert!(comparar(conn, "2025", "2026", demo::HOY).unwrap()["b"]["totales"]["escuchas"].as_i64().unwrap() > 0);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn de_entonces_a_hoy_va_en_orden_y_no_repite() {
+        let (dir, almacen) = demostracion("viaje");
+        // La demostración no trae vídeos, y sin ellos no hay viaje.
+        assert!(viaje(&almacen.conn, 7).unwrap().is_empty());
+        almacen.conn.execute("UPDATE escuchas SET video_id = 'v' || obra_id", []).unwrap();
+        let pistas = viaje(&almacen.conn, 7).unwrap();
+        assert!((30..=80).contains(&pistas.len()), "{}", pistas.len());
+        let secciones: Vec<&str> = pistas.iter().map(|p| p["seccion"].as_str().unwrap()).collect();
+        assert!(secciones.is_sorted() && secciones[0] < *secciones.last().unwrap());
+        assert_eq!(*secciones.last().unwrap(), demo::HOY.clave_mes());
+        let ids: HashSet<&str> = pistas.iter().map(|p| p["videoId"].as_str().unwrap()).collect();
+        assert!(ids.len() == pistas.len() && !ids.contains(""));
+        // Distinta cada vez, y con sus artistas.
+        assert_ne!(viaje(&almacen.conn, 99).unwrap(), pistas);
+        let artistas = artistas(&almacen.conn).unwrap();
+        let artistas = artistas["lista"].as_array().unwrap();
+        assert!(artistas.len() > 5 && artistas.iter().all(|a| a["pistas"].as_array().unwrap().len() <= 15));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn con_poca_historia_el_viaje_va_por_semanas() {
+        let (dir, almacen) = demostracion("viaje-semanas");
+        let conn = &almacen.conn;
+        conn.execute("UPDATE escuchas SET video_id = 'v' || obra_id", []).unwrap();
+        // Un mes y medio: dos meses naturales no bastan, seis semanas sí.
+        conn.execute("DELETE FROM escuchas WHERE fecha < '2026-11-02' OR fecha > '2026-12-04'", []).unwrap();
+        let pistas = viaje(conn, 5).unwrap();
+        let semanas: HashSet<&str> = pistas.iter().map(|p| p["seccion"].as_str().unwrap()).collect();
+        assert!(pistas.len() >= VIAJE_MINIMO && semanas.len() >= EPOCAS_MINIMO, "{semanas:?}");
+        assert!(semanas.iter().all(|s| Fecha::parse(s).unwrap().dia_semana() == 0), "{semanas:?}");
+        // Con unas pocas canciones, no sale.
+        conn.execute("DELETE FROM escuchas WHERE obra_id NOT IN (SELECT DISTINCT obra_id FROM escuchas LIMIT 5)", []).unwrap();
+        assert!(viaje(conn, 5).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn recuerdos_para_el_dj() {
+        let (dir, almacen) = demostracion("recuerdos");
+        let conn = &almacen.conn;
+        conn.execute("UPDATE escuchas SET video_id = 'v' || obra_id", []).unwrap();
+        let suyas = del_artista(conn, "yoasobi", demo::HOY).unwrap();
+        assert!(suyas.len() > 2 && suyas.iter().all(|r| fusion::artista_normal(&r.pista.artist) == fusion::artista_normal("YOASOBI")));
+        // El mes es el que más sonó, y sin escuchas recientes ya cuenta como olvidada.
+        let mas: String = conn
+            .query_row("SELECT mes FROM escuchas WHERE video_id = ?1 GROUP BY mes ORDER BY COUNT(*) DESC, mes DESC LIMIT 1", [&suyas[0].pista.video_id], |f| f.get(0))
+            .unwrap();
+        assert_eq!(suyas[0].mes, mas);
+        let dentro_de_un_ano = demo::HOY.sumar_dias(365);
+        let olvidadas = olvidadas(conn, dentro_de_un_ano).unwrap();
+        assert!(!olvidadas.is_empty() && olvidadas.iter().all(|r| r.meses >= 4 && !r.pista.video_id.is_empty()));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn el_viaje_reparte_por_epocas() {
+        let caso = |epocas: usize, obras: i64| -> Vec<(String, i64, i64)> {
+            (0..epocas).flat_map(|e| (0..obras).map(move |o| (format!("{e:03}"), e as i64 * 1000 + o, 1 + o % 7))).collect()
+        };
+        assert!(reparte_viaje(&caso(2, 50), 1).is_empty());
+        let largo = reparte_viaje(&caso(100, 30), 1);
+        let epocas: HashSet<&str> = largo.iter().map(|(e, _)| e.as_str()).collect();
+        assert!(epocas.len() == EPOCAS && epocas.contains("000") && epocas.contains("099"));
+        assert!((50..=70).contains(&largo.len()));
+        // Lo que más sonó sale mucho más a menudo.
+        let sonaron = [("a".to_owned(), 1, 40), ("a".to_owned(), 2, 1), ("b".to_owned(), 3, 1), ("c".to_owned(), 4, 1)];
+        let mut desigual: Vec<_> = sonaron.to_vec();
+        desigual.extend((10..200).map(|o| ("d".to_owned(), o, 1)));
+        let veces = |obra| (1..200u64).filter(|s| reparte_viaje(&desigual, s * 7919).iter().any(|(_, o)| *o == obra)).count();
+        assert!(veces(1) > 150, "{}", veces(1));
+        // Una obra de dos épocas sale solo en una.
+        let repetida: Vec<_> = ["a", "b", "c"].iter().map(|e| ((*e).to_owned(), 1, 5)).collect();
+        assert_eq!(reparte_viaje(&repetida, 3).len(), 1);
     }
 
     #[test]

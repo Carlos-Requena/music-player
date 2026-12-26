@@ -9,23 +9,19 @@ Item {
 
     property var likeOverride: ({ id: "", gusta: false })
     readonly property bool liked: {
-        const id = Catalog.currentVideoId
+        const id = Catalog.currentLikeId
         if (id === "")
             return false
         if (id === likeOverride.id)
             return likeOverride.gusta
-        for (const zona of Catalog.megusta)
-            for (const item of zona.items)
-                if (item.videoId === id)
-                    return true
-        return false
+        return Catalog.enMegusta[id] === true
     }
 
     // Darlo o quitarlo en la cuenta. Mientras va la petición no se aceptan más clics: dos peticiones
     // a la vez podrían llegar en desorden y dejar la cuenta al revés que el corazón.
     property string likePending: ""
     function like() {
-        const id = Catalog.currentVideoId
+        const id = Catalog.currentLikeId
         if (id === "" || likePending === id)
             return
         const gusta = !liked

@@ -2,14 +2,14 @@
 area: mascotas
 titulo: Mascotas
 resumen: Una imagen que cambia de pose según lo que pasa en el reproductor, reacciona unos segundos a lo que haces (pincharla, pasar canción, guardar en una playlist) y puede dar «Me gusta»; carpetas del usuario con PNG por pose.
-archivos: [qml/Mascot.qml]
+archivos: [qml/Mascot.qml, qml/GloboDj.qml]
 opciones: [mascotaContenido]
-adr: [ADR-26, ADR-33]
+adr: [ADR-26, ADR-33, ADR-47]
 ---
 
 # Mascotas
 
-Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas/<id>/` (un
+Opciones › Aspecto › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas/<id>/` (un
 `mascota.json` y los PNG de las poses). El formato, para quien usa la app:
 [README](../../README.md#mascotas).
 
@@ -25,18 +25,21 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
   - `saltada` cuando el usuario pasa a la siguiente canción (`Player.saltada`: botón, mini
     reproductor o teclas multimedia; no cuando una pista termina sola).
   - `playlist` al guardar algo en una playlist (`Library.guardado` sin error).
+- **Cuenta por qué suena una canción del DJ** ([reproduccion](reproduccion.md)): al empezar una suya, pose `dj` (o `nueva`) 4,5 s y un globo
+  con el motivo. No sale con la ventana inactiva, el mini, Zen, Opciones, «Tu año» ni inspeccionando, ni si taparía el panel de la letra a
+  la izquierda o la cola abierta. Agachada, el globo sale sobre la cabeza.
 - **En Opciones** se muda a la esquina inferior izquierda del panel, bajo las categorías, y vuelve a
   la barra al cerrarlas (`Main.qml`, `mascotLoader`). Es la misma instancia: no pierde lo que
   estaba haciendo.
 - **Con la cápsula** ([ADR-33](../decisions/ADR-33-interfaz-vuelo.md)) está de pie a su izquierda, más pequeña (`factor`); mira hacia el lado en
   que está el ratón (`mira`) y da un saltito con cada clic en una carátula (`salta`).
-- **No tapa el contenido** (opción `mascotaContenido`, Opciones › Apariencia): con **Se aparta**
+- **No tapa el contenido** (opción `mascotaContenido`, Opciones › Aspecto): con **Se aparta**
   (por defecto) se agacha tras la barra en cuanto el ratón entra en su sitio y solo asoma la
   cabeza (un tercio de su alto, 44 px como mínimo), que se sigue pudiendo pinchar; se levanta
   0,9 s después de irse el ratón. **Asomada**: siempre agachada. **De pie**: siempre entera.
   En Opciones va siempre de pie (allí no tapa nada).
 - Si una pose no existe en la carpeta se usa la que la sustituye (tabla `fallback`).
-- **En Opciones › Apariencia** cada mascota sale en su recuadro con la pose `reposo`
+- **En Opciones › Aspecto** cada mascota sale en su recuadro con la pose `reposo`
   ([personalizacion](personalizacion.md)).
 
 ## Reglas y decisiones
@@ -74,6 +77,7 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
 | Archivo | Contenido |
 |---|---|
 | `qml/Mascot.qml` | Poses, prioridad, reacciones breves, «Me gusta» al pincharla y saltito |
+| `qml/GloboDj.qml` | El globo; dónde y cuándo, en `qml/Main.qml` |
 
 ### Dónde está cada cosa
 
@@ -100,7 +104,7 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-23, a la izquierda de la cápsula, mirando hacia el ratón; capturas ([historial](../history/verificacion/mascotas.md)).
+- **Última verificación:** 2026-12-26, el globo del DJ en 1440×900 y 1120×720, en «Sonando» y en los tres idiomas; antes, 2026-12-23, a la izquierda de la cápsula, mirando hacia el ratón; capturas ([historial](../history/verificacion/mascotas.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el «Me gusta» de verdad (con sesión y música sonando), la reacción a
   «Guardar en una playlist», pinchar la cabeza agachada con un ratón real, la animación de bajar y

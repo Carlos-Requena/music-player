@@ -13,6 +13,8 @@ mod discord;
 mod lastfm;
 mod listenbrainz;
 
+pub use lastfm::should_scrobble;
+
 use std::{
     fs,
     path::PathBuf,
@@ -122,6 +124,8 @@ pub enum Event {
     /// Reanuda (`true`) o pausa, con la posición en segundos.
     Playing(bool, f64),
     Position(f64),
+    /// Otra velocidad de reproducción, con la posición en segundos.
+    Speed(f64, f64),
     /// La pista anunciada deja de sonar: `saltada` si la pasó el usuario (no terminó sola), con
     /// los segundos escuchados de verdad. Llega antes del `Track` siguiente o del `Stopped`.
     Ended { saltada: bool, segundos_escuchados: u32 },
@@ -265,6 +269,7 @@ fn worker(events: mpsc::Receiver<Event>, qt: CxxQtThread<qobject::Plugins>) {
     let mut current: Option<Track> = None;
     let mut playing = false;
     let mut position = 0.0;
+    let mut speed = 1.0;
     // Último intento de conectar con Discord sin éxito, para reintentar cada cierto tiempo
     // (Discord puede abrirse con la canción ya sonando).
     let mut last_attempt: Option<std::time::Instant> = None;
@@ -334,23 +339,30 @@ fn worker(events: mpsc::Receiver<Event>, qt: CxxQtThread<qobject::Plugins>) {
                         Err(error) => error,
                     });
                 }
-                discord_update = Some(Some(discord::activity(&track, 0.0)));
+                discord_update = Some(Some(discord::activity(&track, 0.0, speed)));
                 current = Some(track);
             }
             Event::Playing(now_playing, at) => {
                 playing = now_playing;
                 position = at;
                 discord_update = Some(match (&current, playing) {
-                    (Some(track), true) => Some(discord::activity(track, position)),
+                    (Some(track), true) => Some(discord::activity(track, position, speed)),
                     _ => None,
                 });
+            }
+            Event::Speed(now, at) => {
+                speed = now;
+                position = at;
+                if let Some(track) = current.as_ref().filter(|_| playing) {
+                    discord_update = Some(Some(discord::activity(track, position, speed)));
+                }
             }
             Event::Position(at) => {
                 position = at;
                 let retry = last_attempt.is_some_and(|at| at.elapsed() >= std::time::Duration::from_secs(20));
                 if retry && playing && discord.as_ref().is_some_and(|d| !d.connected()) {
                     if let Some(track) = &current {
-                        discord_update = Some(Some(discord::activity(track, position)));
+                        discord_update = Some(Some(discord::activity(track, position, speed)));
                     }
                 }
                 if let Some(scrobbler) = scrobbler.as_mut() {
@@ -383,7 +395,7 @@ fn worker(events: mpsc::Receiver<Event>, qt: CxxQtThread<qobject::Plugins>) {
             }
             Event::Reload => {
                 discord_update = Some(match (&current, playing) {
-                    (Some(track), true) => Some(discord::activity(track, position)),
+                    (Some(track), true) => Some(discord::activity(track, position, speed)),
                     _ => None,
                 });
             }

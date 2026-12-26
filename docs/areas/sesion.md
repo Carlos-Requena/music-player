@@ -2,7 +2,7 @@
 area: sesion
 titulo: Sesión de YouTube Music
 resumen: Iniciar sesión (ventana propia o cookies del navegador), guardar solo las cookies de youtube.com y firmar las peticiones con SAPISIDHASH.
-archivos: [src/account.rs, src/login_mac.mm, login/src/main.rs, login/src/login_linux.cpp, login/src/login_windows.rs]
+archivos: [src/account.rs, src/login_mac.mm, login/src/main.rs, login/src/login_linux.cpp, login/src/login_windows.rs, qml/AjustesCuenta.qml]
 opciones: []
 adr: [ADR-07, ADR-24]
 ---
@@ -113,7 +113,7 @@ Music, una vez. Si otra ventana usa la carpeta de datos con otras opciones, se u
 - **[reproduccion](reproduccion.md)** (`audio::which`, reinicio de mpv): encontrar yt-dlp y
   reiniciar el motor con las opciones nuevas.
 - **La usan:** [catalogo](catalogo.md), [resolucion](resolucion.md), [historial](historial.md),
-  [personalizacion](personalizacion.md) (la pestaña Cuenta de Opciones).
+  [personalizacion](personalizacion.md) (la sección Cuenta de Opciones).
 
 ## Estado actual
 

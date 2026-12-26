@@ -28,6 +28,10 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
 
 ## Qt Quick y QML
 
+- **`visible: a.visible || b.visible` en el padre de `a` y `b`** no se enciende nunca: `visible` leído es el efectivo, y el de un
+  hijo de algo oculto es falso. Pregunta por la condición, no por el hijo.
+- **En macOS el tabulador solo pasa por los campos de texto** (ajuste del sistema): `QStyleHints::setTabFocusBehavior(Qt::TabFocusAllControls)`,
+  en `src/window.cpp`. Y se sale de una hoja abierta a lo de detrás: `CercoFoco`.
 - **Un menú que cambia de entradas al abrirse** tiene aún el alto anterior al colocarlo, y
   `Qt.callLater` no siempre basta: recoloca en `onHeightChanged` (`ContextMenu.anchorPoint`).
 
@@ -36,6 +40,14 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   AppSettings.opcion("clic") }` no se volvía a evaluar y las opciones solo se aplicaban al
   reiniciar. La dependencia tiene que ser un valor usado: `AppSettings.opcion("clic",
   AppSettings.revision)`. Se ve en el C++ generado (`target/release/build/musicplayer-*/out/qmlcachegen/`).
+- **Una `NumberAnimation` relanzada a medio camino arranca desde parada:** si el destino cambia antes de
+  llegar (la letra en una canción rápida), se ve un frenazo cada vez. Un muelle que conserve la velocidad
+  (`mueve` de `LyricsView.qml`).
+- **Un `Repeater` dentro de un `Loader` asíncrono crea sus elementos en varios fotogramas:** lo que se
+  coloque o se enseñe antes de tenerlos todos se ve recolocarse. Comprueba `itemAt` de todos (`complete`
+  de `LyricsView.qml`) y repite en `onItemAdded`.
+- **Las animaciones se paran con la ventana tapada, pero los avisos de mpv siguen:** lo que se acumule
+  por recorrer sale de golpe al volver.
 - **Texto borroso dentro de una `Matrix4x4` propia:** si la fila de z es todo ceros el determinante es
   0, y Qt lo usa para la nitidez de las letras. Deja un 1 en z (`Theme.plane`).
 - **Texto en japonés o chino que cambia a menudo** (el verso en la cápsula): la caché de glifos crece
@@ -90,6 +102,10 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   caja se usa un pliegue plano (`Scale` en X).
 - **Máscaras de `MultiEffect`:** sin `maskThresholdMin: 0.5` y `maskSpreadAtMin: 1` la máscara
   recorta en seco en vez de seguir el degradado.
+- **«Va a tirones» sin que falte ni un fotograma:** mira el recorrido antes que el rendimiento. Una curva de entrada y salida (`easeInOutCurve`) como
+  respuesta a un clic se queda quieta y luego salta; y cosas que cambian juntas con duraciones distintas parecen un fallo.
+- **`thumb: url` dentro de una `Cover`** no lee la `url` del padre sino la suya (vacía): la carátula no llega nunca y no hay
+  ningún error. Con el nombre de una propiedad del propio componente, `parent.url` o un id.
 - **`TintProbe` debajo de una `Cover` redondeada** asoma por la esquina (un cuadradito de 8 px):
   céntrala (`anchors.centerIn`), como en `CategoriasView`.
 - **`TintProbe` (Canvas):** cada lienzo debe llamar a `loadImage` aunque otro ya tenga la imagen, y
@@ -122,7 +138,7 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   capa se rehace en cada fotograma. Un `ShaderEffect` propio sobre la textura (`redondeo.frag`).
 - **Letra en japonés o chino:** partir la línea por espacios deja una sola «palabra» enorme que se
   encoge en vez de pasar al renglón siguiente, y unir las sílabas con espacios separa los
-  caracteres. Cada sílaba lleva `join` y los renglones se parten entre caracteres CJK (`rows` de
+  caracteres. Cada sílaba lleva `join` y los renglones se parten entre caracteres CJK (`layout` de
   `LyricsView`).
 
 - **Bucle de tamaño con texto que se recorta** («Binding loop detected for property "implicitWidth"»): el ancho
@@ -131,6 +147,9 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
 
 ## YouTube, yt-dlp y mpv
 
+- **`rubberband` delante de un `lavfi` con otra velocidad:** mpv avisa «speed changing filters before libavfilter… can cause
+  desyncs». El filtro del tono va el último de `af` (`audio::full_chain`). Y el `rubberband` de `lavfi` no está en el ffmpeg de
+  Homebrew: con él no abre ninguna canción.
 - **No castigues a YouTube:** muchas peticiones seguidas y rechaza la IP un rato («Requested format
   is not available», 403, «Sign in to confirm you're not a bot»). Espera y compruébalo con `yt-dlp`
   directamente antes de culparte.
@@ -161,8 +180,13 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   `seek` cae donde quiere y tarda en llenar.
 - **yt-dlp reescribe el archivo de `--cookies`** al terminar: nunca le pases el `cookies.txt`
   original, usa `account::cookies_copy`.
+- **La cola de una playlist llega por páginas** de ~50: la continuación es `nextContinuationData`, y la de una radio,
+  `nextRadioContinuationData`. Mirando solo la segunda, una lista larga parece acabarse en la canción 50.
 - **`loadfile` con opciones cambió de posición** entre versiones de mpv (0.38 metió un índice delante):
   manda la orden con nombres (`{"name": "loadfile", "url": …, "options": {…}}`), que vale en todas.
+- **Una `audio-device` que no existe acaba la canción** («audio output initialization failed», `end-file` con
+  error) y se pierde el punto. `--audio-fallback-to-null=yes` la deja seguir en silencio, pero mpv no vuelve a
+  probar solo: hay que cambiar `audio-device` o mandar `ao-reload`.
 - **mpv solo avisa de la pausa cuando cambia:** al empezar una pista se aplica la última conocida
   (`mpv_paused`); si no, «sonando» se queda desfasado.
 - **Historial de YouTube Music:** los avisos de escucha necesitan `c=WEB_REMIX`; sin él la canción
@@ -173,6 +197,11 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   página de un álbum encuentra antes el carrusel lateral («otras versiones») que la cabecera, y en
   la cabecera `straplineThumbnail` (la foto del artista) antes que `thumbnail`. Busca dentro del
   nodo que toca (`header_thumb`, la cabecera de `album_info`), no en toda la página.
+- **`gl` y `hl` no cambian de país lo que se puede escuchar:** con `gl=JP`, `/player` da el mismo `UNPLAYABLE`; cuenta la dirección
+  de red. Lo que sí contestan `next` y `browse` de una canción o un disco bloqueados: título, duraciones y orden, en gris
+  (`musicItemRendererDisplayPolicy: …GREY_OUT`).
+- **Tras unas decenas de `/player` sin sesión, YouTube contesta `LOGIN_REQUIRED` a todo**, también a lo que sonaba: no
+  es la canción. Con el buscador, un 403 a todo.
 - **La sesión cambia el `videoId` de una canción:** con la cuenta, YouTube Music puede dar la
   edición de otra región (p. ej. la japonesa de un single), que solo suena con yt-dlp y las
   cookies; la vía rápida (sin cuenta) responde `UNPLAYABLE`. Sin sesión, la misma fila trae la

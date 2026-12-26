@@ -5,6 +5,118 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · la cápsula, «Compacta» (rama `feature/letra-viva`)
+
+- El nombre centrado en su hueco flotaba, y más en «Sonando», donde la carátula se plegaba. El propietario eligió la F de `propuestas/isla-simetrica.html`: 776 px (antes 880), simétrica, y el disco en «Sonando».
+- La luna enseña los minutos en su sitio: antes crecía hacia la izquierda.
+- Capturas: Inicio, «Sonando» Grande y Clásica, cola, 1120×720, Papel; la rueda sobre el altavoz (80 → 92), el temporizador a 15 y un nombre de 64 caracteres recorriéndose.
+- **No se verificó:** arrastrar la barra de volumen con un ratón de verdad; «Líquida»; Windows y Linux.
+
+## 2026-12-26 · el DJ entra al pulsarlo (rama `feature/letra-viva`)
+
+- «Muchas veces clicko el dj y no aparecen las canciones en la cola» (el propietario). Causas: en el tramo de lo parecido no ponía nada; con menos de 35 s por sonar, tampoco; pulsar la manera ya puesta no hacía nada; en la radio de una canción, su primera página es la propia cola; y un fallo de red se apuntaba como «aquí no hay nada». Todo, sin decirlo.
+- Probado con `--set dj` y con clics en su menú: seis casos, con su línea `dj:` en la terminal y la marca en la cola.
+- La letra se pide también al recuperar la sesión en pausa: antes, «Sonando» no la tenía hasta reproducir.
+- **No se verificó:** con la cuenta y Premium; la manera «Tu historia» recién encendida.
+
+## 2026-12-26 · velocidad, tono y panel del sonido (rama `feature/letra-viva`)
+
+- **Cadena:** con velocidad 1 y tono 0, la orden `loadfile` es la de antes, letra por letra (prueba de Rust).
+- **mpv a un archivo**, con un seno de 440 Hz y 6 s: +2 semitonos da 494 Hz y 6,09 s; a 1,5× y +2, 494 Hz y 4,08 s; a 0,75×,
+  440 Hz y 8,0 s. El tono tarda 35 ms en arrancar.
+- **En la app, con canciones de 75 s y fundido de 3 s:** a 1× empieza en el segundo 72,1 y la historia apunta 72 s; a 2×, en el
+  69,0 (6 de canción, 3 de reloj) y apunta 69 s; las dos, completas. Con canciones de 14 s a 2× y −2 semitonos, empalmes seguidos sin
+  aviso de mpv, que sí se quejaba con el filtro del tono delante: ahora va el último.
+- **Panel del sonido:** pruebas de Rust con Premium, guardada, descargada, ecualizador de una salida, fundido según la canción,
+  conversión de frecuencia, mpv sin contestar y una cadena que no es la esperada. En la app, una descarga (en tres idiomas) y un
+  archivo de prueba con auriculares, amplificador, velocidad, tono y fundido, e ir a la opción del fundido.
+- **Mover los dos deslizadores con música** y «Volver a lo normal»: sigue sonando, sin errores ni avisos de mpv.
+- **No se verificó:** de oído; el panel con una canción de internet (la única prueba con YouTube dio con una que pide cuenta), con
+  volumen igualado ni con salida de verdad (va con `--ao=null`); el relevo a Premium a otra velocidad; Discord y el Centro de control a la vista; Windows ni Linux.
+
+## 2026-12-26 · DJ invitado (rama `feature/letra-viva`)
+
+- **Pruebas puras** por caso: lo parecido, la radio que crece, barajar, repetir, vaciar y deshacer, reabrir con una vetada, y cerca del final.
+- **En la app**, con un servidor de pruebas y canciones de 14 s: las tres maneras; «Tu historia» sin red (tres olvidadas); barajar quita las
+  suyas y conserva las diez; repetir una cola de tres trae otras dos a la vuelta; quitar una y reabrir (el hueco sigue vetado); apagarlo desde
+  el menú; entrar en una suya con empalme y con fundido de 3 s; épocas en la cola a la vez.
+- **Arreglado de paso:** `mezclas::intercala` dejaba fuera las canciones sin artista, y al cambiar de edición la que suena
+  (`replace_video_id`) no se apuntaba como oída.
+- **Con YouTube de verdad, sin sesión** (lo probó el agente que revisa): cola de cinco con «gemela» cada una; metió 三原色,
+  Crossing Field, ルル y 怪物, cada una tras la suya, y saltar a una de ellas arrancó en 125 ms.
+- **No se verificó:** el relevo a Premium con una suya, Windows ni Linux.
+
+## 2026-12-26 · tramos de la cola (rama `feature/letra-viva`)
+
+- Una cola con tres tramos, dos meses y una semana: se enseñan, sobreviven a cerrar la app, una canción arrastrada toma el de su sitio
+  nuevo y barajar los quita.
+
+## 2026-12-26 · análisis, silueta y fundido según la canción (rama `feature/letra-viva`)
+
+- **Análisis:** audio sintético (silencio de 2 s, 40 s con bajada desde el 34 y silencio de 3 s): suena de 2,0 a 42,0. Una
+  canción real de 53 s, en 0,11 s; 499 bytes cada una.
+- **Con YouTube:** la primera quedó guardada y analizada a los 14,5 s; la siguiente, a mitad de la actual, y sonó desde su
+  archivo (`lsof`). Al saltar la primera a los 19 s, su audio se borró y el análisis quedó.
+- **Fundidos en la app**, sin red: seca con 3 s de silencio → con 1,5 s de silencio delante, 0,5 s en el 40,1 y la otra
+  desde el 1,0; la que se apaga → entrada suave, 4,8 s en el 37,2 de 45; seca → seca, empalme; con «6 s», 6,0 s en el 39,0.
+- **Silueta:** capturas con el ratón encima, con análisis (entera, lo que falta más tenue) y sin él (solo lo oído).
+- **Medidas:** apagar el nivel en directo ahorra poco: 0,02 s de CPU de la app en 14 s. Con las dos pruebas por
+  `MUSICPLAYER_DEBUG_AUDIO` mpv gasta lo mismo; compararla con una descarga engaña (190 MB frente a 95 con el mismo
+  archivo, sin averiguar por qué).
+- **De paso:** mpv abría la carátula que está junto a cada canción guardada; ya no (`--cover-art-auto=no`).
+- **Sin verificar:** de oído, Windows, Linux y ver crecer la silueta si el análisis llega con el ratón encima.
+
+## 2026-12-26 · playlist larga, barajar por tramos y la cola (rama `feature/letra-viva`)
+
+- **Playlist larga:** la continuación de una lista es `nextContinuationData` (comprobado con YouTube: 50 + 49 + 1, sin
+  repetir). En la app, con un servidor falso de cuatro páginas: la cola pasó de 5 a 20 sin etiqueta, también con
+  «Parar», y barajada tras la primera página quedó mezclada entera, sin cambiar la que suena.
+- **Con lo parecido en la cola:** barajar mezcló las tres elegidas y dejó las seis añadidas en su sitio; quitar una y «No
+  me gusta» la sacaron sin mover la etiqueta.
+- **La cola:** vaciar dejó la que suena y no pidió nada hasta los 30 s de una canción de 75; «Deshacer» devolvió las nueve;
+  poner otra cosa y volver recuperó la cola, la canción y su segundo. Sin sesión, guardar dice que hace falta.
+- **Fallo encontrado:** el botón de un aviso no recibía el clic: el arrastre de `ToastStack` estaba por encima.
+- **Sin verificar:** guardar la cola como playlist con una cuenta (no se ha usado la del propietario).
+
+## 2026-12-26 · seguir al acabar, salida de audio y corrección de auriculares (rama `feature/letra-viva`)
+
+- **Seguir al acabar** (audio local de 14 s y un servidor de YouTube Music de pega): un disco pasó de la última a la
+  primera parecida con empalme, y con `fundido` a 3 s, con fundido; la repetida no entró; a las seis canciones pidió
+  más. Con «Parar» y sin red, paró sin error. Con la respuesta 20 s tarde, sonó al llegar. Con repetir la cola no
+  pidió nada; con el temporizador al acabar la canción, dejó puesta la parecida en pausa. Una vez con YouTube de
+  verdad: +49 canciones y empalme. Arrastrar una canción a cada lado de la etiqueta corre el tramo.
+- **Salidas:** con el mpv de verdad y `--ao=null`, elegir los altavoces del Mac desde la cápsula y una inventada
+  (cae a la del sistema y sale «no disponible»). Con un mpv intermedio que quita y pone una salida a media canción:
+  cambio y vuelta con su ecualizador, sin perder el punto; y con aviso de que no se puede abrir. mpv suelto, con el
+  audio de verdad a volumen 0: con `--audio-fallback-to-null` la posición sigue y vuelve al poner la del sistema.
+- **Auriculares:** índice real (8.850 entradas), «xm4» y «wh xm4», y la corrección de «Sony WH-1000XM4» de
+  oratory1990; mover una banda, «Quitar» y un ecualizador solo de la salida del sistema.
+- **Memoria:** mpv en reposo, 112,3 MB sin observar la lista de salidas y 112,7 observándola (mpv de Homebrew, sin
+  las opciones de la app).
+- **Sin verificar:** desenchufar un aparato de verdad, el sonido, Windows, Linux y el menú de la bandeja a la vista.
+
+## 2026-12-26 · barajar cambia el orden de verdad (rama `feature/letra-viva`)
+
+- **Petición:** «que la funcion de aleatorizacion de la cola funcione de forma que cambie el orden».
+- **Causa:** solo mezclaba lo que iba detrás de la que suena: en una playlist empezada por la mitad, lo de antes no
+  entraba; con dos por delante, la mitad de las veces quedaba igual; y con la cola cerrada no se veía nada.
+- **Cambio:** `baraja_cola`, con `oidas` (lo que ha sonado desde que se puso la cola); en `Capsula.qml`, la
+  siguiente asoma al barajar.
+- **Cómo:** cuatro pruebas de Rust; en la app, siete pistas empezando por la cuarta: `1 2 3 [4] 5 6 7` pasó a
+  `[4] 3 5 1 6 7 2`, otra pulsación dio `[4] 1 6 2 5 3 7`, y «siguiente» puso la 1.
+- **Sin verificar:** con una radio de YouTube que sigue pidiendo canciones; las barras de `PlayerBar.qml`.
+
+## 2026-12-26 · el nombre, centrado en la cápsula (rama `feature/letra-viva`)
+
+- **Petición:** «el nombre a la izquierda queda raro dado que se siente fuera de centrado, pasa por ejemplo mucho
+  con nombres pequeños».
+- **Cambio:** `textos` de `qml/Capsula.qml` centra las dos líneas (`TextoVivo.align`) y, sin segunda línea, el
+  nombre queda en el centro del alto.
+- **Cómo:** capturas con «Numb», «Ela» y un nombre que no cabe, con carátula y con «Sonando» abierta, sin artista
+  y con el ratón encima.
+- **Sin verificar:** el verso que susurra bajo el nombre, con «Líquida», y las barras de las versiones anteriores
+  (`PlayerBar.qml`), que no se han tocado.
+
 ## 2026-12-24 · el relevo a Premium, cinco veces más corto
 
 - **Fallo:** con la Premium ya lista, el relevo tardaba 2,0 s más en ponerla: abría entonces el segundo mpv, iba

@@ -36,18 +36,7 @@ Item {
         return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F")
     }
 
-    function formatHoras(segundos) {
-        const s = Math.max(0, Math.round(Number(segundos) || 0))
-        const h = Math.floor(s / 3600)
-        const m = Math.floor((s % 3600) / 60)
-        if (h > 0 && m > 0)
-            return h + " h " + m + " min"
-        if (h > 0)
-            return h + " h"
-        if (m > 0)
-            return m + " min"
-        return s > 0 ? "< 1 min" : "0 min"
-    }
+    function formatHoras(segundos) { return Theme.dura(segundos) }
 
     function iconFor(key) {
         switch (key) {
@@ -183,7 +172,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!(root.mesesData.totales && root.mesesData.totales.escuchas > 0)
                     text: root.mesesData.totales
-                          ? (root.mesesData.totales.horasTexto + "  ·  " + root.formatNumber(root.mesesData.totales.escuchas) + " escuchas en " + root.mesesData.anio)
+                          ? (root.mesesData.totales.horasTexto + "  ·  " + Theme.tf("{0} escuchas en {1}", root.formatNumber(root.mesesData.totales.escuchas), root.mesesData.anio))
                           : ""
                     color: Theme.textMuted
                     font.pixelSize: Theme.fontSmall
@@ -230,7 +219,7 @@ Item {
                         }
 
                         Accessible.role: Accessible.Button
-                        Accessible.name: modelData.titulo + (modelData.vacio ? ", sin escuchas" : (", " + modelData.horasTexto))
+                        Accessible.name: modelData.titulo + (modelData.vacio ? ", " + Theme.t("Sin escuchas") : (", " + modelData.horasTexto))
                         Accessible.onPressAction: if (interactive) root.openMonthDetail(modelData.clave)
 
                         // Mini-silueta del río del mes (pintada una sola vez)
@@ -385,7 +374,7 @@ Item {
                                         Text {
                                             id: curLbl
                                             anchors.centerIn: parent
-                                            text: "En curso"
+                                            text: Theme.t("En curso")
                                             color: Theme.accent
                                             font.pixelSize: Theme.fontMini
                                             font.weight: Font.DemiBold
@@ -395,8 +384,8 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: monthCard.modelData.futuro ? "Próximamente"
-                                        : monthCard.modelData.vacio ? "Sin escuchas"
+                                    text: monthCard.modelData.futuro ? Theme.t("Próximamente")
+                                        : monthCard.modelData.vacio ? Theme.t("Sin escuchas")
                                         : monthCard.modelData.horasTexto
                                     color: monthCard.modelData.vacio ? Theme.textFaint : Theme.text
                                     font.pixelSize: Theme.fontBase
@@ -407,7 +396,7 @@ Item {
                                 Text {
                                     width: parent.width
                                     visible: !monthCard.modelData.vacio && !monthCard.modelData.futuro
-                                    text: root.formatNumber(monthCard.modelData.escuchas) + " escuchas"
+                                    text: Theme.tf("{0} escuchas", root.formatNumber(monthCard.modelData.escuchas))
                                     color: Theme.textMuted
                                     font.pixelSize: Theme.fontSmall
                                     font.features: ({ "tnum": 1 })
@@ -626,8 +615,9 @@ Item {
 
                                 Cover {
                                     anchors.fill: parent
-                                    visible: url !== ""
-                                    thumb: url
+                                    // `url` a secas es la de `Cover`: la carátula no llegaba nunca.
+                                    visible: parent.url !== ""
+                                    thumb: parent.url
                                     pixels: 180
                                     radius: Theme.coverRadius(width)
                                     placeholder: false
@@ -678,7 +668,7 @@ Item {
                         spacing: 6
 
                         SectionLabel {
-                            text: root.resumen.cerrado ? "Recopilación mensual" : "Mes en curso"
+                            text: root.resumen.cerrado ? Theme.t("Recopilación mensual") : Theme.t("Mes en curso")
                         }
 
                         Text {
@@ -707,8 +697,8 @@ Item {
                                     id: compLbl
                                     anchors.centerIn: parent
                                     readonly property int pct: detailFlick.comp && detailFlick.comp.deltaPorcentaje !== null ? Math.round(detailFlick.comp.deltaPorcentaje * 100) : 0
-                                    text: (pct >= 0 ? "↑ +" : "↓ ") + pct + " % frente al mes anterior ("
-                                          + (detailFlick.comp.deltaSegundos >= 0 ? "+" : "−") + root.formatHoras(Math.abs(detailFlick.comp.deltaSegundos || 0)) + ")"
+                                    text: Theme.tf("{0} % frente al mes anterior ({1})", (pct >= 0 ? "+" : "−") + Math.abs(pct),
+                                                   (detailFlick.comp.deltaSegundos >= 0 ? "+" : "−") + root.formatHoras(Math.abs(detailFlick.comp.deltaSegundos || 0)))
                                     color: pct >= 0 ? Theme.accent : Theme.textMuted
                                     font.pixelSize: Theme.fontSmall
                                     font.weight: Font.Medium
@@ -736,7 +726,7 @@ Item {
                                         const topText = typeof top === "string"
                                             ? top
                                             : (top && top.title ? (top.artist ? (top.title + " — " + top.artist) : top.title) : "")
-                                        return "Hace un año: " + root.formatHoras(yoy.segundos) + (topText !== "" ? (" · " + topText) : "")
+                                        return Theme.tf("Hace un año: {0}", root.formatHoras(yoy.segundos)) + (topText !== "" ? (" · " + topText) : "")
                                     }
                                     color: Theme.textMuted
                                     font.pixelSize: Theme.fontSmall
@@ -932,34 +922,34 @@ Item {
                     {
                         que: "song",
                         pista: root.resumen.obsesion || null,
-                        kicker: "Obsesión del mes",
+                        kicker: Theme.t("Obsesión del mes"),
                         icon: Theme.iconFlame,
                         present: !!root.resumen.obsesion,
-                        title: root.resumen.obsesion ? root.resumen.obsesion.title : "Sin obsesión clara",
+                        title: root.resumen.obsesion ? root.resumen.obsesion.title : Theme.t("Sin obsesión clara"),
                         subtitle: root.resumen.obsesion ? root.resumen.obsesion.artist : "",
-                        detail: root.resumen.obsesion ? (root.resumen.obsesion.texto || (root.resumen.obsesion.escuchas + " escuchas en " + root.resumen.obsesion.dias + " días")) : "Ninguna canción repitió lo suficiente este mes.",
+                        detail: root.resumen.obsesion ? (root.resumen.obsesion.texto || (Theme.tf("{0} escuchas en {1} días", root.resumen.obsesion.escuchas, root.resumen.obsesion.dias))) : Theme.t("Ninguna canción repitió lo suficiente este mes."),
                         thumb: root.resumen.obsesion ? (root.resumen.obsesion.thumb || "") : ""
                     },
                     {
                         que: root.resumen.descubrimiento && root.resumen.descubrimiento.tipo === "artista" ? "artist" : "song",
                         pista: root.resumen.descubrimiento || null,
-                        kicker: "Descubrimiento",
+                        kicker: Theme.t("Descubrimiento"),
                         icon: Theme.iconSparkle,
                         present: !!root.resumen.descubrimiento,
-                        title: root.resumen.descubrimiento ? (root.resumen.descubrimiento.nombre || root.resumen.descubrimiento.title || "") : "Sin novedad destacada",
-                        subtitle: root.resumen.descubrimiento ? (root.resumen.descubrimiento.tipo === "artista" ? "Artista nuevo" : (root.resumen.descubrimiento.artist || "")) : "",
-                        detail: root.resumen.descubrimiento ? (root.resumen.descubrimiento.texto || (root.resumen.descubrimiento.escuchas + " escuchas")) : "No hubo artistas nuevos con historial previo suficiente.",
+                        title: root.resumen.descubrimiento ? (root.resumen.descubrimiento.nombre || root.resumen.descubrimiento.title || "") : Theme.t("Sin novedad destacada"),
+                        subtitle: root.resumen.descubrimiento ? (root.resumen.descubrimiento.tipo === "artista" ? Theme.t("Artista nuevo") : (root.resumen.descubrimiento.artist || "")) : "",
+                        detail: root.resumen.descubrimiento ? (root.resumen.descubrimiento.texto || Theme.tf("{0} escuchas", root.resumen.descubrimiento.escuchas)) : Theme.t("No hubo artistas nuevos con historial previo suficiente."),
                         thumb: root.resumen.descubrimiento ? (root.resumen.descubrimiento.thumb || "") : ""
                     },
                     {
                         que: "artist",
                         pista: root.resumen.regreso || null,
-                        kicker: "El que volvió",
+                        kicker: Theme.t("El que volvió"),
                         icon: Theme.iconRefresh,
                         present: !!root.resumen.regreso,
-                        title: root.resumen.regreso ? root.resumen.regreso.artist : "Sin regresos",
-                        subtitle: root.resumen.regreso ? (root.resumen.regreso.diasSinSonar + " días sin sonar") : "",
-                        detail: root.resumen.regreso ? (root.resumen.regreso.texto || (root.resumen.regreso.escuchas + " escuchas al volver")) : "Ningún artista ausente volvió con fuerza este mes.",
+                        title: root.resumen.regreso ? root.resumen.regreso.artist : Theme.t("Sin regresos"),
+                        subtitle: root.resumen.regreso ? (Theme.tf("{0} días sin sonar", root.resumen.regreso.diasSinSonar)) : "",
+                        detail: root.resumen.regreso ? (root.resumen.regreso.texto || Theme.tf("{0} escuchas al volver", root.resumen.regreso.escuchas)) : Theme.t("Ningún artista ausente volvió con fuerza este mes."),
                         thumb: root.resumen.regreso ? (root.resumen.regreso.thumb || "") : ""
                     }
                 ]
@@ -1185,9 +1175,9 @@ Item {
                                 horizontalAlignment: Text.AlignHCenter
                                 text: {
                                     const d = modelData.delta || ""
-                                    if (d === "nueva") return "nueva"
-                                    if (d.startsWith("+")) return "↑ " + d.slice(1)
-                                    if (d.startsWith("-")) return "↓ " + d.slice(1)
+                                    if (d === "nueva") return Theme.t("nueva")
+                                    if (d.startsWith("+")) return d
+                                    if (d.startsWith("-")) return "−" + d.slice(1)
                                     return d === "=" ? "—" : ""
                                 }
                                 color: {
@@ -1285,7 +1275,7 @@ Item {
                                     width: 96
                                     horizontalAlignment: Text.AlignRight
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: root.formatNumber(rankRow.modelData.escuchas) + " esc."
+                                    text: Theme.tf("{0} escuchas", root.formatNumber(rankRow.modelData.escuchas))
                                     color: Theme.text
                                     font.pixelSize: Theme.fontSmall
                                     font.weight: Font.DemiBold
@@ -1322,7 +1312,7 @@ Item {
                             spacing: 8
                             SectionLabel {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Franjas horarias"
+                                text: Theme.t("Franjas horarias")
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -1346,10 +1336,10 @@ Item {
 
                             Repeater {
                                 model: [
-                                    { key: "madrugada", label: "Madrugada (0–6 h)", val: detailFlick.hor.madrugada || 0 },
-                                    { key: "manana", label: "Mañana (6–12 h)", val: detailFlick.hor.manana || 0 },
-                                    { key: "tarde", label: "Tarde (12–20 h)", val: detailFlick.hor.tarde || 0 },
-                                    { key: "noche", label: "Noche (20–24 h)", val: detailFlick.hor.noche || 0 }
+                                    { key: "madrugada", label: Theme.t("Madrugada (0–6 h)"), val: detailFlick.hor.madrugada || 0 },
+                                    { key: "manana", label: Theme.t("Mañana (6–12 h)"), val: detailFlick.hor.manana || 0 },
+                                    { key: "tarde", label: Theme.t("Tarde (12–20 h)"), val: detailFlick.hor.tarde || 0 },
+                                    { key: "noche", label: Theme.t("Noche (20–24 h)"), val: detailFlick.hor.noche || 0 }
                                 ]
 
                                 Item {
@@ -1402,7 +1392,7 @@ Item {
                             color: Theme.glassBorder
                         }
 
-                        SectionLabel { text: "App frente a móvil" }
+                        SectionLabel { text: Theme.t("App frente a móvil") }
 
                         Column {
                             width: parent.width
@@ -1489,13 +1479,13 @@ Item {
                             }
                             SectionLabel {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Nota personal del mes"
+                                text: Theme.t("Nota personal del mes")
                             }
                         }
 
                         Text {
                             width: parent.width
-                            text: "Un recuerdo breve para acompañar este mes (se guarda en tu diario local al pulsar Intro o salir del campo)."
+                            text: Theme.t("Un recuerdo breve para acompañar este mes (se guarda en tu diario local al pulsar Intro o salir del campo).")
                             color: Theme.textMuted
                             font.pixelSize: Theme.fontSmall
                             wrapMode: Text.WordWrap
@@ -1504,12 +1494,12 @@ Item {
                         TextField {
                             id: noteInput
                             width: parent.width
-                            placeholder: "Ej.: Semana de exámenes, viaje, concierto…"
+                            placeholder: Theme.t("Ej.: Semana de exámenes, viaje, concierto…")
                             onActiveFocusChanged: root.editingChanged(activeFocus)
                             onCommitted: text => {
                                 if (root.resumen && root.resumen.clave) {
                                     Historia.saveMonthNote(root.resumen.clave, text.trim())
-                                    root.notified("Nota guardada para " + (root.resumen.titulo || root.resumen.clave), "nota-mes", false)
+                                    root.notified(Theme.tf("Nota guardada para {0}", root.resumen.titulo || root.resumen.clave), "nota-mes", false)
                                 }
                             }
                         }
@@ -1518,25 +1508,25 @@ Item {
                             spacing: 8
 
                             PillButton {
-                                text: "Guardar nota"
+                                text: Theme.t("Guardar nota")
                                 icon: Theme.iconCheck
                                 onClicked: {
                                     if (root.resumen && root.resumen.clave) {
                                         Historia.saveMonthNote(root.resumen.clave, noteInput.text.trim())
-                                        root.notified("Nota guardada para " + (root.resumen.titulo || root.resumen.clave), "nota-mes", false)
+                                        root.notified(Theme.tf("Nota guardada para {0}", root.resumen.titulo || root.resumen.clave), "nota-mes", false)
                                     }
                                 }
                             }
 
                             PillButton {
                                 visible: noteInput.text.trim() !== ""
-                                text: "Borrar"
+                                text: Theme.t("Borrar")
                                 icon: Theme.iconTrash
                                 onClicked: {
                                     noteInput.text = ""
                                     if (root.resumen && root.resumen.clave) {
                                         Historia.saveMonthNote(root.resumen.clave, "")
-                                        root.notified("Nota eliminada", "nota-mes", false)
+                                        root.notified(Theme.t("Nota eliminada"), "nota-mes", false)
                                     }
                                 }
                             }
@@ -1552,9 +1542,9 @@ Item {
         id: savePngDialogLoader
         active: false
         sourceComponent: FileDialog {
-            title: "Guardar tarjeta mensual PNG"
+            title: Theme.t("Guardar tarjeta mensual PNG")
             fileMode: FileDialog.SaveFile
-            nameFilters: ["Imagen PNG (*.png)"]
+            nameFilters: [Theme.t("Imagen PNG") + " (*.png)"]
             onAccepted: {
                 let p = root.urlToLocalPath(selectedFile.toString())
                 if (p !== "" && !p.toLowerCase().endsWith(".png"))
@@ -1579,7 +1569,7 @@ Item {
                     return
                 item.grabToImage(result => {
                     const saved = result.saveToFile(root.pendingSavePath)
-                    root.notified(saved ? "Tarjeta PNG guardada correctamente" : "No se pudo guardar la tarjeta PNG", "tarjeta", !saved)
+                    root.notified(saved ? Theme.t("Tarjeta PNG guardada correctamente") : Theme.t("No se pudo guardar la tarjeta PNG"), "tarjeta", !saved)
                     root.pendingSavePath = ""
                     shareCardLoader.active = false
                 })
@@ -1604,7 +1594,7 @@ Item {
                     width: parent.width - 72
                     spacing: 16
 
-                    SectionLabel { text: "Resumen mensual · Historia musical" }
+                    SectionLabel { text: Theme.t("Resumen mensual · Historia musical") }
 
                     Text {
                         text: root.resumen.titulo || ""
@@ -1615,8 +1605,8 @@ Item {
 
                     Text {
                         readonly property var t: root.resumen.totales || ({})
-                        text: (t.horasTexto || "") + "  ·  " + root.formatNumber(t.escuchas) + " escuchas  ·  "
-                              + root.formatNumber(t.canciones) + " canciones  ·  " + root.formatNumber(t.artistas) + " artistas"
+                        text: (t.horasTexto || "") + "  ·  " + Theme.tf("{0} escuchas", root.formatNumber(t.escuchas)) + "  ·  "
+                              + Theme.tf("{0} canciones", root.formatNumber(t.canciones)) + "  ·  " + Theme.tf("{0} artistas", root.formatNumber(t.artistas))
                         color: Theme.accent
                         font.pixelSize: Theme.fontHeading
                         font.weight: Font.DemiBold
@@ -1633,7 +1623,7 @@ Item {
                         width: parent.width
                         spacing: 10
 
-                        SectionLabel { text: "Top 5 canciones" }
+                        SectionLabel { text: Theme.t("Top 5 canciones") }
 
                         Repeater {
                             model: (root.resumen.topCanciones || []).slice(0, 5)

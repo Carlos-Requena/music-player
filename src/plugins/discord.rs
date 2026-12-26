@@ -101,9 +101,10 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
 
-/// Actividad de Discord para una pista que suena desde `position` segundos.
-pub fn activity(track: &Track, position: f64) -> Value {
-    let start = now_ms().saturating_sub((position * 1000.0) as u64);
+/// Actividad de Discord para una pista que suena desde `position` segundos. Discord cuenta con el reloj: a otra
+/// velocidad (`speed`) se le da lo que lleva y lo que dura de verdad.
+pub fn activity(track: &Track, position: f64, speed: f64) -> Value {
+    let start = now_ms().saturating_sub((position / speed * 1000.0) as u64);
     let mut activity = json!({
         "type": 2, // «Escuchando»
         // Qué se ve en la lista de miembros tras «Escuchando»: 2 = `details` (el título de la
@@ -114,7 +115,7 @@ pub fn activity(track: &Track, position: f64) -> Value {
         "timestamps": { "start": start },
     });
     if track.duration > 0.0 {
-        activity["timestamps"]["end"] = json!(start + (track.duration * 1000.0) as u64);
+        activity["timestamps"]["end"] = json!(start + (track.duration / speed * 1000.0) as u64);
     }
     if track.thumb.starts_with("https://") && track.thumb.len() <= 256 {
         activity["assets"] = json!({ "large_image": track.thumb, "large_text": field(&track.title) });
@@ -211,7 +212,7 @@ mod tests {
         let stream = open(socket.clone()).expect("conecta con el socket de prueba");
         client.handshake(stream).unwrap();
         let track = Track { title: "Canción".into(), artist: "Grupo".into(), duration: 100.0, ..Default::default() };
-        client.set_activity(Some(activity(&track, 0.0))).unwrap();
+        client.set_activity(Some(activity(&track, 0.0, 1.0))).unwrap();
         let (handshake, request) = server.join().unwrap();
         assert_eq!(handshake["client_id"], "1234");
         assert_eq!(request["cmd"], "SET_ACTIVITY");
@@ -222,7 +223,10 @@ mod tests {
     #[test]
     fn la_actividad_es_de_escucha_con_fin() {
         let track = Track { title: "X".into(), artist: "Grupo".into(), duration: 200.0, thumb: "https://a/b.jpg".into(), ..Default::default() };
-        let activity = activity(&track, 10.0);
+        // A doble velocidad dura la mitad.
+        let doble = super::activity(&track, 10.0, 2.0);
+        assert_eq!(doble["timestamps"]["end"].as_u64().unwrap() - doble["timestamps"]["start"].as_u64().unwrap(), 100_000);
+        let activity = activity(&track, 10.0, 1.0);
         assert_eq!(activity["type"], 2);
         assert_eq!(activity["status_display_type"], 2);
         assert_eq!(activity["details"], "X "); // mínimo dos caracteres

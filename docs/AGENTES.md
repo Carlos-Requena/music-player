@@ -117,7 +117,7 @@ Cada archivo de `src/`, `qml/`, `skins/` y `login/src/` pertenece a **una sola**
   usa tokens de `Theme.qml` (`animPress` … `animSheet`, curvas `ease*Curve`, `pressScale`,
   `enterScale`), respeta `Theme.reducedMotion` y mantiene 0 % CPU y 0 fotogramas en reposo.
 - **Opciones nuevas:** `AppSettings.opcion("clave")` (vacío = valor por defecto) y `setOpcion`,
-  leídas con `AppSettings.revision` como segundo argumento; su fila en `optionRows` de `SettingsSheet.qml`
+  leídas con `AppSettings.revision` como segundo argumento; su entrada en `Ajustes.lista` (`qml/Ajustes.qml`)
   y la clave en el `opciones:` de la ficha de su área
   ([runbooks/nueva-opcion.md](runbooks/nueva-opcion.md)).
 - **Accesibilidad:** botones con 44 px de área como mínimo, `Accessible.name` en los de solo
@@ -135,7 +135,7 @@ Cada archivo de `src/`, `qml/`, `skins/` y `login/src/` pertenece a **una sola**
 ## 7. Norma: los datos del propietario no se tocan
 
 - **Nunca borres ni sobrescribas** `<config>/musicplayer/` (`settings.json`, `cookies.txt`,
-  `account.json`, `plugins.json`, `cola.json`, `reproduccion.json`, `no-me-gusta.json`, sus skins y mascotas), `<datos>/musicplayer/historia/` (su
+  `account.json`, `plugins.json`, `cola.json`, `reproduccion.json`, `no-me-gusta.json`, `etiquetas.json`, `listas.json`, sus skins y mascotas), `<datos>/musicplayer/historia/` (su
   historia de escuchas), `<datos>/musicplayer/descargas/` (sus canciones descargadas) ni `<caché>/musicplayer/`. Las pruebas
   van con `HOME=/ruta/temporal` ([runbooks/verificar-interfaz.md](runbooks/verificar-interfaz.md#aislar-las-pruebas)).
 - **Nunca importes las cookies del navegador del propietario** en una prueba. El camino con
@@ -246,7 +246,7 @@ añadas más casos, y actualiza la lista.
 - **Ventana de vidrio con la navegación superior**; el panel de letra y cola, oculto al arrancar,
   a la derecha por defecto y movible ([ventana](areas/ventana.md)).
 - **Vistas por sección**: Inicio, Explorar, Me gusta, Historial y Búsqueda fijas en Muro (sin
-  selector superior ni tecla `V`); Playlists y Álbumes eligen en Opciones › Vistas
+  selector superior ni tecla `V`); Playlists y Álbumes eligen en Opciones › Pantallas
   (`vistaColecciones`) entre **Mesa de luz** (por defecto), **Baldas** (pared de hasta tres baldas
   de lomos con atril lateral para no tapar nunca ningún otro disco) y **Lomos**, compartiendo la
   caché persistente de tintes en `<caché>/musicplayer/tintes.json`
@@ -290,6 +290,14 @@ añadas más casos, y actualiza la lista.
 - **Letra de varias fuentes** (LRCLIB, NetEase y Kugou; mucho anime): la fuente se cambia en
   cada canción pulsando su nombre en el pie de la letra, y las líneas sin tiempo por palabra se
   iluminan enteras (el estimado, como opción) ([letra](areas/letra.md)).
+- **Letra sin adornos, pero viva**: vistas tres propuestas de aspecto (Aliento, Farol y Escena), se queda con
+  la suya, sin tirones y siempre en su sitio al volver, y con dos funciones: **leer con la rueda** (vuelve
+  sola a la voz a los 3 s) y **cuenta atrás en los silencios** (la letra no se va nunca; un punto respira, se
+  abre en tres, cuenta 3-2-1, cae en el verso y lo enciende con el color de la carátula, que late con cada
+  punto); y, si la canción sigue tras el último verso, una **onda** que se mueve con la música
+  ([letra](areas/letra.md)).
+- **Barajar mezcla todo lo que no ha sonado**, también lo que iba antes de la que suena, y siempre cambia la
+  siguiente ([reproduccion](areas/reproduccion.md)).
 - **Letra recta**: nunca inclinada, sin líneas cortadas en los bordes y sin adornos al final
   ([letra](areas/letra.md)).
 - **La Historia, un sitio al que volver** ([ADR-40](decisions/ADR-40-la-historia-se-vive-y-tu-ano-es-una-travesia.md)): se abre
@@ -307,8 +315,18 @@ añadas más casos, y actualiza la lista.
 - **Ir al álbum y al artista desde el clic derecho** de cualquier canción o carátula, y
   **«Relacionado»** (la pestaña de YouTube Music) desde el mismo menú ([ventana](areas/ventana.md),
   [catalogo](areas/catalogo.md)).
+- **La música no se para al acabar**: un disco o una lista siguen con algo parecido (o paran, en Opciones); se
+  elige por dónde suena, cada salida puede tener su ecualizador y hay corrección para auriculares
+  ([reproduccion](areas/reproduccion.md)).
+- **Lo que oyes se queda**: se guarda solo, con tope y aparte de las descargas; los ajustes se llevan a otro equipo con un
+  clic, sin nada privado; y la cola se guarda, se vacía y se recupera ([descargas](areas/descargas.md),
+  [personalizacion](areas/personalizacion.md), [reproduccion](areas/reproduccion.md)).
+- **Cada canción se analiza una vez**: la silueta de Horizonte la enseña entera, y el fundido puede escuchar cada final
+  ([reproduccion](areas/reproduccion.md)).
 - **Radio sin fin**: la cola de una canción elegida suelta pide más canciones al acercarse al
   final ([reproduccion](areas/reproduccion.md)).
+- **Clic derecho con los botones arriba**: una fila de iconos con lo más usado y debajo tres o cuatro líneas; lo demás, detrás de «Guardar en…»,
+  «Ir a…», «Cambiar…» o «Sonido». Una función nueva va detrás de una de ellas ([ventana](areas/ventana.md)).
 - **Pulsar la carátula de «Sonando» la hace «latir»** (rebote y pulso de luz del fondo); ya no
   cierra la pantalla. Con el clic derecho, además, abre el menú de la canción («Relacionado»,
   álbum, artista) ([ventana](areas/ventana.md)).
@@ -325,7 +343,7 @@ añadas más casos, y actualiza la lista.
   en japonés es 「おすすめ」) ([vistas](areas/vistas.md), [catalogo](areas/catalogo.md),
   [ADR-22](decisions/ADR-22-explorar-por-categorias-con-recomendados.md)). El mismo brillo al pasar
   el ratón en el Muro de todas las secciones, desactivable en Opciones (`brillo`) ([vistas](areas/vistas.md)).
-- **Ecualizador y amplificador de volumen como plugin** (Opciones › Plugins), con filtros de mpv
+- **Ecualizador y amplificador de volumen** (Opciones › Sonido), con filtros de mpv
   ([reproduccion](areas/reproduccion.md)).
 - **Carátula animada de Apple Music en «Sonando»** (opción, desactivada por defecto): el vídeo se
   descarga una vez a la caché y se reproduce con Qt Multimedia ([ventana](areas/ventana.md),
@@ -348,10 +366,9 @@ añadas más casos, y actualiza la lista.
   defecto (`fichasPlaylist`: en rachas con la misma carátula, solo la primera enseña la imagen y el
   resto usa fichas numéricas teñidas del color de ese volumen, con Carátula, Número y Píldoras
   también elegibles) ([detalle](areas/detalle.md)).
-- **Rueda del ratón de PC**: baja lo mismo que en el Mac (120 px por muesca)
+- **Canciones sin nombre hasta pasar el ratón**, en el Muro y en la búsqueda: limpio ([vistas](areas/vistas.md)).
+- **Rueda del ratón de PC**: baja lo mismo que en el Mac (120 px por muesca) y más si se gira deprisa
   ([interfaz-comun](areas/interfaz-comun.md)).
-- **Opciones compactas**: un segmento «Normal / Compacta» junto a la × quita las descripciones de
-  las filas (salen en el pie al pasar el ratón) ([personalizacion](areas/personalizacion.md)).
 - **Iniciar sesión con una ventana propia** (WebKit del sistema en macOS, WebView2 en Windows, Qt
   WebEngine opcional en Linux) y, como alternativa, importar del navegador; sin disfrazar el agente
   de usuario ([sesion](areas/sesion.md)).
@@ -400,16 +417,16 @@ añadas más casos, y actualiza la lista.
   mantiene ejecutables sin firma de pago ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md)),
   incluye `ffmpeg` en el instalador y el `.zip` portátil de Windows para la carátula animada, y deja
   la versión de TV (webOS) como hito independiente posterior a 1.0 ([ROADMAP](ROADMAP.md)).
-- **Opciones simplificadas (Propuesta A: Esencial + Avanzado)**: 6 categorías laterales (`Cuenta`,
-  `Reproducción`, `Apariencia`, `Vistas`, `Letra`, `Plugins`), buscador instantáneo global en la
-  cabecera, solo lo esencial visible de entrada y acordeones «Avanzado» / «Ajustes del decorado»
-  plegados por defecto; Mesa de luz como vista por defecto de Álbumes y Playlists
+- **Opciones sin agobio** ([ADR-51](decisions/ADR-51-opciones-portada-y-una-linea-por-opcion.md)): al entrar, una **portada** con buscador y
+  tarjetas que dicen cómo está todo; dentro, **una línea por opción**, sin «Avanzado» y sin enseñar lo que no hace nada; y un botón de
+  ajustes en «Sonando», en la letra y en Álbumes y Playlists. Ninguna opción se quita: las usa. Mesa de luz como vista por defecto de Álbumes y Playlists
   (`vistaColecciones`) y estilo visual `Píldoras` (`FocalTrackPill`) elegible en detalle de álbumes
   y playlists ([personalizacion](areas/personalizacion.md), [vistas](areas/vistas.md),
   [detalle](areas/detalle.md)).
 - **Uso diario**: la app recuerda volumen, cola y posición; cerrar con música la deja sonando en la
   bandeja, con el icono **solo mientras está cerrada**; filtrar y ordenar en una **franja siempre a la
-  vista**; en la cápsula **nada se mueve de sitio** y la pausa está siempre en el centro
+  vista**; en la cápsula **nada se mueve de sitio**, la pausa está siempre en el centro
+  y es simétrica («Compacta»), con el volumen sobre el altavoz
   ([ADR-37](decisions/ADR-37-la-capsula-no-se-mueve.md)); temporizador de apagado en la **luna de la cápsula**; playlists en una **hoja centrada**; igualar
   el volumen, sin huecos, actualizar yt-dlp desde Opciones y pegar o copiar enlaces
   ([ventana](areas/ventana.md), [reproduccion](areas/reproduccion.md), [catalogo](areas/catalogo.md),
@@ -420,10 +437,24 @@ añadas más casos, y actualiza la lista.
 - **Premium en cuanto esté**: con precarga, desde el principio; si no, empieza en calidad normal y la Premium
   toma el relevo sin corte y sin esperas añadidas
   ([ADR-39](decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md)).
+- **Lo guardado en japonés suena**: si una canción guardada es la edición de otro país, suena la de aquí con el título que se guardó, sin tocar
+  la playlist ([resolucion](areas/resolucion.md), [ADR-50](decisions/ADR-50-la-edicion-de-aqui-por-el-disco.md)).
 - **Selección múltiple**: al marcar canciones, **la franja cambia** y ofrece qué hacer con ellas; novedades de
   los artistas que sigues, en la **primera fila de Álbumes**; «No me gusta», y fundido y aviso del sistema al
   cambiar de canción como opciones desactivadas ([catalogo](areas/catalogo.md),
   [reproduccion](areas/reproduccion.md), [ventana](areas/ventana.md)).
+- **Listas que se hacen solas, dichas en una frase**, y etiquetas propias, en local y sin adornos en las filas
+  ([mias](areas/mias.md), [ADR-46](decisions/ADR-46-etiquetas-y-listas-son-datos-del-propietario.md)); «Encajarían aquí» al pie
+  de las playlists propias ([detalle](areas/detalle.md)), mezcla de artistas ([catalogo](areas/catalogo.md)) y «De entonces a hoy»
+  ([historia](areas/historia.md)).
+- **DJ invitado que asoma y lo cuenta**: mete canciones entre las tuyas, con su marca, y la mascota dice por qué; apagado por defecto, sin
+  tocar lo tuyo y, al pulsarlo, con su primera canción ya puesta ([reproduccion](areas/reproduccion.md), [ADR-47](decisions/ADR-47-el-dj-marca-lo-suyo-y-no-toca-lo-tuyo.md)).
+- **Lo tuyo en Inicio, arriba**: hasta ocho accesos, y las filas se suben, bajan y ocultan ([vistas](areas/vistas.md),
+  [ADR-48](decisions/ADR-48-lo-tuyo-en-inicio-y-filas-que-se-reconocen.md)).
+- **Velocidad y tono de la sesión**, cada uno por su lado y sin botones nuevos en la cápsula; y **ver qué le pasa al sonido** al pulsar la
+  calidad, solo con lo que es verdad ([reproduccion](areas/reproduccion.md),
+  [ADR-49](decisions/ADR-49-la-velocidad-separa-el-reloj-de-la-cancion.md)).
+- **Botones en la barra de tareas de Windows**, sin el progreso en el icono ([ventana](areas/ventana.md)).
 - **Idiomas y traducción de la letra (para 1.0)**: interfaz traducible a español, inglés y japonés;
   la traducción y el romaji de la letra (NetEase y Kugou) aparecen solo cuando el idioma de la
   interfaz está en español ([ROADMAP](ROADMAP.md)).

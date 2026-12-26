@@ -18,7 +18,7 @@ Column {
     readonly property var ganados: datos.ganados || []
     property bool todos: false
     function corta(iso) {
-        return new Date(parseInt(iso.slice(0, 4)), parseInt(iso.slice(5, 7)) - 1, parseInt(iso.slice(8, 10))).toLocaleDateString(Qt.locale(Theme.lang), "d MMM yyyy")
+        return Theme.diaCorto(iso, true)
     }
 
     spacing: 16

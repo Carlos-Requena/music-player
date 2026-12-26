@@ -6,7 +6,9 @@ FocusScope {
     id: root
 
     property var zonas: []
-    // Opciones › Disposición › Carátulas del Muro.
+    // Las que se pintan: las de `zonas`, puestas por `cambiaZonas` para saber antes dónde estaba la vista.
+    property var puestas: []
+    // Opciones › Pantallas › Carátulas del Muro.
     property int cols: {
         const size = AppSettings.opcion("caratulas", AppSettings.revision)
         return size === "pequenas" ? 8 : size === "grandes" ? 4 : 6
@@ -34,22 +36,34 @@ FocusScope {
     property bool protagonista: false
     readonly property int heroCount: 1 + 2 * (cols - 2)
 
+    // Lo fijado en Inicio (`Accesos`), sobre la primera fila y parte del recorrido con las flechas: `acceso` es la
+    // ficha elegida, o -1 si se está en las carátulas.
+    property var accesos: []
+    property int acceso: -1
+    onAccesosChanged: if (acceso >= accesos.length) acceso = accesos.length - 1
+    // Las filas se pueden ordenar desde su rótulo.
+    property bool ordenable: false
+    signal filaPulsada(int zona, point donde)
+
     // Cada zona se parte en filas de `cols`; solo la primera fila lleva el título.
     readonly property var rows: {
         const out = []
-        for (const zona of zonas) {
+        for (let z = 0; z < puestas.length; ++z) {
+            const zona = puestas[z]
             let i = 0
             if (protagonista && out.length === 0 && cols >= 4 && zona.items.length >= cols) {
-                out.push({ titulo: zona.titulo, items: zona.items.slice(0, heroCount), hero: true })
+                out.push({ titulo: zona.titulo, zona: z, items: zona.items.slice(0, heroCount), hero: true })
                 i = heroCount
             }
             for (; i < zona.items.length; i += cols)
-                out.push({ titulo: i === 0 ? zona.titulo : "", items: zona.items.slice(i, i + cols), hero: false })
+                out.push({ titulo: i === 0 ? zona.titulo : "", zona: z, items: zona.items.slice(i, i + cols), hero: false })
         }
         return out
     }
 
     readonly property var currentItem: {
+        if (acceso >= 0 && acceso < accesos.length)
+            return accesos[acceso]
         if (rows.length === 0)
             return null
         const items = rows[Math.min(row, rows.length - 1)].items
@@ -65,15 +79,103 @@ FocusScope {
     // El puntero entra (`on`) o sale de un elemento: la ventana lo precarga si se queda en él.
     signal hinted(var item, bool on)
 
-    onZonasChanged: {
-        row = 0
-        col = 0
+    onZonasChanged: cambiaZonas()
+    onRowChanged: if (!recolocando) reveal()
+
+    // Otra sección o zonas recién llegadas empiezan arriba. Si son las mismas filas en otro orden, con una menos o
+    // con una más (Inicio ordenado a mano), la vista se queda donde estaba y la elegida es la misma carátula.
+    property bool recolocando: false
+    function cambiaZonas() {
+        const antes = puestas, ahora = zonas
+        const mismas = antes.length > 0 && ahora.length > 0 && (ahora.every(z => antes.indexOf(z) >= 0) || antes.every(z => ahora.indexOf(z) >= 0))
+        if (!mismas) {
+            puestas = ahora
+            acceso = -1
+            row = 0
+            col = 0
+            return
+        }
+        // Lo de siempre: ha cambiado una opción que no tiene que ver.
+        if (antes.length === ahora.length && antes.every((z, i) => z === ahora[i]))
+            return
+        const elegida = rows.length ? rows[Math.min(row, rows.length - 1)] : null
+        const zona = elegida ? antes[elegida.zona] : null, item = elegida ? elegida.items[Math.min(col, elegida.items.length - 1)] : null
+        let y = flick.contentY
+        const arriba = flick.indexAt(1, Math.max(0, flick.contentY)), primera = arriba >= 0 ? flick.itemAtIndex(arriba) : null
+        if (primera)
+            y = cima(arriba) + flick.contentY - primera.y
+        recolocando = true
+        puestas = ahora
+        // La que se ha movido sigue a la vista, con su rótulo.
+        const movida = rows.findIndex(r => ahora[r.zona] === Catalog.filaMovida)
+        if (movida >= 0) {
+            const techo = cima(movida) - 12, suelo = cima(movida) + alto(movida) + reach + 8 - flick.height + bottomInset
+            y = techo < y ? techo : Math.min(techo, Math.max(y, suelo))
+        }
+        const ultima = rows.length - 1, fondo = cima(ultima) + alto(ultima) + gap + (flick.footerItem ? flick.footerItem.height : 0) + flick.bottomMargin - flick.height
+        coloca(Math.min(y, Math.max(0, fondo)))
+        // La elegida; si se ha ocultado, la primera de lo que se ve.
+        let r = rows.findIndex(f => ahora[f.zona] === zona && f.items.indexOf(item) >= 0)
+        const c = r >= 0 ? rows[r].items.indexOf(item) : 0
+        if (r < 0)
+            r = Math.max(0, rows.findIndex((f, i) => cima(i) + alto(i) / 2 > y))
+        row = r
+        col = c
+        recolocando = false
     }
-    onRowChanged: reveal()
+    // Alto de una fila y dónde empieza, sin depender de que exista: la lista solo crea las cercanas y lo demás lo
+    // estima.
+    function alto(i) {
+        return (rows[i].titulo !== "" ? 20 + reach + 8 : 0) + (rows[i].hero ? 2 * tile + gap : tile)
+    }
+    function cima(i) {
+        let y = 0
+        for (let k = 0; k < i; ++k)
+            y += alto(k) + gap
+        return y
+    }
+    function coloca(y) {
+        if (y <= 0) {
+            flick.positionViewAtBeginning()
+            flick.contentY = flick.originY - flick.topMargin + Math.max(0, y + flick.topMargin + flick.headerItem.height)
+            return
+        }
+        let i = 0
+        while (i < rows.length - 1 && cima(i + 1) <= y)
+            ++i
+        flick.positionViewAtIndex(i, ListView.Beginning)
+        const fila = flick.itemAtIndex(i)
+        if (fila)
+            flick.contentY = fila.y + y - cima(i)
+    }
+    // Arriba del todo, con lo fijado a la vista.
+    function alPrincipio() {
+        flick.contentY = flick.originY - flick.topMargin
+    }
+    function vaAlAcceso(i) {
+        acceso = Math.max(0, Math.min(accesos.length - 1, i))
+        alPrincipio()
+    }
 
     function moveRow(delta) {
-        if (rows.length === 0)
+        // Entre las fichas de arriba, y de ellas a la primera fila.
+        if (acceso >= 0) {
+            const va = acceso + 4 * delta
+            if (va >= 0 && (va < accesos.length || Math.floor(va / 4) === Math.floor((accesos.length - 1) / 4)))
+                vaAlAcceso(va)
+            else if (delta > 0 && rows.length > 0) {
+                col = Math.min(rows[0].hero ? 0 : Math.floor(acceso % 4 * cols / 4), rows[0].items.length - 1)
+                acceso = -1
+                row = 0
+                reveal()
+            }
             return
+        }
+        if (rows.length === 0) {
+            if (delta < 0 && accesos.length)
+                vaAlAcceso(0)
+            return
+        }
         // Dentro de la fila de la protagonista hay dos: se baja o se sube sin salir de ella.
         const lado = cols - 2, aqui = rows[row]
         if (aqui.hero && delta > 0 && col >= 1 && col <= lado && col + lado < aqui.items.length) {
@@ -84,6 +186,11 @@ FocusScope {
             col -= lado
             return
         }
+        if (delta < 0 && row === 0 && accesos.length) {
+            const visible = !aqui.hero ? col : col === 0 ? 0 : 1 + col
+            vaAlAcceso(Math.floor((accesos.length - 1) / 4) * 4 + Math.floor(visible * 4 / cols))
+            return
+        }
         // Columna en la que se ve la elegida, para caer debajo.
         const columna = !aqui.hero ? col : col === 0 ? 0 : 2 + (col - 1) % lado
         row = Math.max(0, Math.min(rows.length - 1, row + delta))
@@ -92,6 +199,10 @@ FocusScope {
     }
 
     function moveCol(delta) {
+        if (acceso >= 0) {
+            vaAlAcceso(acceso + delta)
+            return
+        }
         if (rows.length === 0)
             return
         col = Math.max(0, Math.min(rows[row].items.length - 1, col + delta))
@@ -113,8 +224,16 @@ FocusScope {
             flick.contentY = Math.min(top, bottom - flick.height + bottomInset)
     }
 
-    Keys.onLeftPressed: moveCol(-1)
-    Keys.onRightPressed: moveCol(1)
+    // Con Alt, la ficha elegida cambia de sitio.
+    function lleva(delta) {
+        const va = acceso + delta
+        if (va < 0 || va >= accesos.length)
+            return
+        Catalog.mueveAcceso(accesos[acceso], accesos[va])
+        acceso = va
+    }
+    Keys.onLeftPressed: event => acceso >= 0 && event.modifiers & Qt.AltModifier ? lleva(-1) : moveCol(-1)
+    Keys.onRightPressed: event => acceso >= 0 && event.modifiers & Qt.AltModifier ? lleva(1) : moveCol(1)
     Keys.onUpPressed: moveRow(-1)
     Keys.onDownPressed: moveRow(1)
     Keys.onReturnPressed: abre()
@@ -125,7 +244,7 @@ FocusScope {
     function abre() {
         if (!currentItem)
             return
-        Window.window.despega(elegidaCara)
+        Window.window.despega(acceso >= 0 ? null : elegidaCara)
         activated(currentItem)
     }
 
@@ -149,7 +268,7 @@ FocusScope {
         model: root.rows
 
         Behavior on contentY {
-            enabled: !Theme.reducedMotion
+            enabled: !Theme.reducedMotion && !root.recolocando
             NumberAnimation {
                 duration: Theme.animMove
                 easing.type: Easing.BezierSpline
@@ -158,6 +277,31 @@ FocusScope {
         }
 
         WheelScroll { view: flick; behaviorAnimates: true }
+
+        header: Item {
+            width: flick.width - 2 * root.pad
+            height: root.accesos.length ? fijadas.height + Math.max(18, root.gap * 0.6) : 0
+            Loader {
+                id: fijadas
+                active: root.accesos.length > 0
+                width: parent.width
+                height: item ? item.implicitHeight : 0
+                sourceComponent: Accesos {
+                    accesos: root.accesos
+                    elegida: root.acceso
+                    conFoco: root.activeFocus
+                    onElegido: cual => {
+                        root.acceso = cual
+                        root.forceActiveFocus()
+                    }
+                    onActivated: (item, cara) => {
+                        root.Window.window.despega(cara)
+                        root.activated(item)
+                    }
+                    onHinted: (item, on) => root.hinted(item, on)
+                }
+            }
+        }
 
         // La pared entera se dobla apenas hacia el ratón.
         transform: Matrix4x4 {
@@ -218,7 +362,7 @@ FocusScope {
                     onClicked: {
                         root.row = 0
                         root.col = 0
-                        flick.positionViewAtBeginning()
+                        root.alPrincipio()
                     }
                 }
             }
@@ -234,10 +378,39 @@ FocusScope {
             z: index === root.row ? 2 : 1
 
             SectionLabel {
+                id: rotulo
                 visible: text.length > 0
-                text: rowItem.modelData.titulo
+                text: Theme.t(rowItem.modelData.titulo)
                 height: 20
                 verticalAlignment: Text.AlignVCenter
+
+                // Subir, bajar u ocultar la fila: clic derecho en su nombre, o el botón que asoma a su lado.
+                Loader {
+                    active: root.ordenable && rotulo.visible
+                    x: -8
+                    y: -12
+                    width: rotulo.width + 8 + Theme.hit
+                    height: Theme.hit
+                    sourceComponent: Item {
+                        HoverHandler { id: sobreRotulo }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: punto => root.filaPulsada(rowItem.modelData.zona, punto.scenePosition)
+                        }
+                        IconButton {
+                            id: mas
+                            anchors.right: parent.right
+                            icon: Theme.iconMore
+                            iconSize: 24
+                            opacity: sobreRotulo.hovered ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+                            activeFocusOnTab: false
+                            label: Theme.tf("Mover u ocultar «{0}»", rotulo.text)
+                            onClicked: root.filaPulsada(rowItem.modelData.zona, mas.mapToItem(null, 0, mas.height))
+                        }
+                    }
+                }
             }
 
             Item {
@@ -274,7 +447,7 @@ FocusScope {
                         pixels: grande ? 544 : 320
                         protagonista: grande
                         crece: 1 + (Theme.chosenScale - 1) * root.tile / Math.max(1, width)
-                        elegida: rowItem.index === root.row && index === root.col
+                        elegida: root.acceso < 0 && rowItem.index === root.row && index === root.col
                         onElegidaChanged: if (elegida) root.elegidaCara = cara
                         Component.onCompleted: if (elegida) root.elegidaCara = cara
                         hundida: Theme.reducedMotion || root.bottomInset === 0 ? 0
@@ -295,6 +468,7 @@ FocusScope {
                         // Opción `clic`: «doble» (un clic elige, el doble abre o hace sonar) o «uno»
                         // (un clic ya lo abre o lo hace sonar).
                         onTapped: cuenta => {
+                            root.acceso = -1
                             root.row = rowItem.index
                             root.col = index
                             root.forceActiveFocus()
@@ -308,5 +482,14 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // Una sección larga («Me gusta»): por dónde vas, y un salto a cualquier parte.
+    Recorrido {
+        view: flick
+        anchors.right: parent.right
+        height: parent.height
+        arriba: 12
+        abajo: root.bottomInset + 12
     }
 }

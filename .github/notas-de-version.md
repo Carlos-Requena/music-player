@@ -1,41 +1,45 @@
-## Reproductor de música v1.3.2
+## Reproductor de música v1.4.0
 
-### Arreglado desde la 1.3.0
+La versión más grande desde la 1.0. Actualiza todos tus equipos.
 
-- **Lo importado de Google Takeout, con su carátula:** la app busca sola la carátula, el álbum y la duración de cada canción, así que las horas de tu historia también son más exactas.
-- **Sin escuchas repetidas en Historia:** si usas la app en dos equipos con una carpeta compartida, algunas canciones se contaban dos veces. La primera vez que abras esta versión, tu historia se corrige sola.
-- **Google Takeout en japonés:** se puede importar tal cual, con los títulos limpios.
+### La letra
 
-Actualiza todos tus equipos: cada uno corrige su propia historia.
+- **Va fina:** sin tirones, siempre en su sitio al volver, y se abre y se cierra de un solo movimiento.
+- **Léela con la rueda:** a los tres segundos vuelve sola a la voz.
+- **Los silencios cuentan atrás:** un punto respira, se abre en tres y cae en el verso siguiente. Si la canción sigue sin letra, una onda se mueve con la música.
 
-## Lo nuevo de la 1.3.0
+### Escuchar
 
-**Si usas YouTube Premium, instala esta versión:** en la 1.1.0, la calidad Premium no sonaba.
+- **La música no se para:** al acabar un disco o una lista sigue con algo parecido (se puede quitar).
+- **DJ invitado:** mete canciones entre las tuyas y te dice por qué. Está apagado hasta que lo enciendas.
+- **Elige por dónde suena**, con un ecualizador para cada salida y corrección para tus auriculares.
+- **Velocidad y tono**, cada uno por su lado, y **«Qué le pasa al sonido»**: todo lo que cambia la canción hasta tus altavoces.
+- **La silueta de la canción entera** en la barra, y un fundido que escucha cómo acaba cada una.
+- **Canciones guardadas en la edición japonesa** que aquí no sonaban: ahora suena la de aquí, sin tocar tu playlist.
 
-### Tu historia musical, nueva entera
+### Lo tuyo
 
-- **«Tu año» es un viaje:** la cámara recorre el río de tu música, para en lo que importó (tu obsesión, quién llegó nuevo, el mes que se desbordó) y suena con sus canciones. Al final ves el año entero y puedes volver a cualquier mes.
-- **Hoy:** la Historia se abre con tu día en 24 horas, la semana, la racha y lo que escuchabas hace un año.
-- **Mezclas que salen solas:** «Las olvidadas», «Tu verano», «De madrugada»… para oírlas o guardarlas como playlist.
-- **Tu historia con cada canción y cada artista:** desde cuándo, cuántas veces y a qué horas. Con el clic derecho en cualquier canción.
-- **La carrera del año, sellos** para tus hitos y **comparar** dos meses o dos años.
-- **Todo se pulsa y suena**, y en «Canciones» buscas entre todo lo que has escuchado.
+- **Listas que se hacen solas**, dichas en una frase, y **etiquetas** para tus canciones.
+- **«Encajarían aquí»** al pie de tus playlists, mezcla de los artistas que elijas y «De entonces a hoy», con tu historia.
+- **Lo que oyes se guarda solo** en el equipo, con un tope, aparte de tus descargas.
+- **Lleva tus ajustes a otro equipo** con un clic, sin nada privado.
+- **Inicio a tu gusto:** hasta ocho accesos arriba, y filas que se ordenan y se ocultan.
+
+### Más limpia
+
+- **La cápsula es más corta y simétrica.** El volumen sale al acercarte al altavoz. En «Sonando», la carátula deja su vinilo.
+- **Opciones nuevas:** una portada con buscador, y dentro una línea por opción.
+- **Clic derecho corto:** lo más usado, en botones arriba.
+- **Listas largas:** la rueda corre más si la giras deprisa, y hay una barra para saltar a cualquier parte.
+- **Los iconos dicen qué hacen** al dejar el ratón encima.
+- **Windows:** anterior, pausa y siguiente en la miniatura de la barra de tareas.
 
 ### Arreglado
 
-- En Álbumes y Playlists, el disco ya no se queda suelto al pasar de una carátula a otra.
-- Al bajar por una playlist, las canciones ya no se ven por detrás de la barra de filtrar.
-- La letra va siempre recta y no se corta en los bordes.
-
-### Si vienes de la 1.1.0
-
-- **Premium arreglado y mucho más rápido:** la canción empieza al momento y pasa a 256 kbps en cuanto llega, sin cortes.
-- **La app se actualiza sola:** a partir de ahora avisa cuando hay una versión nueva y se cambia con un clic. La 1.1.0 y las anteriores no avisan: esta hay que descargarla a mano.
-- **Vuelve donde lo dejaste** y, al cerrar la ventana con música, **sigue sonando** desde la bandeja (se cambia en Opciones › Reproducción › «Al cerrar la ventana»).
-- **Sonido:** mismo volumen en todas las canciones, sin huecos, fundido opcional, silencio rápido y temporizador de apagado.
-- **Tus playlists:** créalas, edítalas, ordénalas arrastrando, fíltralas y marca varias canciones a la vez.
-- **Artistas** que se siguen, **«No me gusta»** y **enlaces** de YouTube Music que se pegan y se copian.
-- Los botones de la cápsula están siempre en el mismo sitio, con la pausa en el centro.
+- «Me gusta» enseña todas tus canciones, y el corazón acierta con las antiguas.
+- Las secciones se ponen al día solas, o con `⌘R` / `F5`.
+- Abrir la app sin conexión ya no vacía «Me gusta» ni el historial.
+- La Historia, entera en inglés y en japonés, y con una sola racha en todas partes.
 
 ## Descargar
 

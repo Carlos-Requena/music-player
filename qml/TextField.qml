@@ -9,12 +9,18 @@ Rectangle {
     property alias text: input.text
     property string placeholder
     property bool secret: false
+    // Aire a los lados del texto.
+    property real sangria: 14
 
     signal committed(string text)
 
     function forceFocus() {
         input.forceActiveFocus()
         input.selectAll()
+    }
+    // Quita la selección y deja el cursor detrás de lo escrito.
+    function alFinal() {
+        input.cursorPosition = input.length
     }
 
     implicitHeight: Theme.hit
@@ -26,8 +32,8 @@ Rectangle {
     TextInput {
         id: input
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
+        anchors.leftMargin: root.sangria
+        anchors.rightMargin: root.sangria
         verticalAlignment: TextInput.AlignVCenter
         color: Theme.text
         font.pixelSize: Theme.fontBase
@@ -44,7 +50,7 @@ Rectangle {
 
         Text {
             anchors.fill: parent
-            visible: input.text === "" && !input.activeFocus
+            visible: input.text === ""
             text: root.placeholder
             color: Theme.textFaint
             font: input.font

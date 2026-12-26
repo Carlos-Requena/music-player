@@ -31,7 +31,7 @@ FocusScope {
 
     // Alto que tapa la cápsula por abajo.
     property real bottomInset: 0
-    // Opciones › Carátulas del Muro.
+    // Opciones › Pantallas › Carátulas del Muro.
     readonly property int cols: {
         const size = AppSettings.opcion("caratulas", AppSettings.revision)
         return size === "pequenas" ? 5 : size === "grandes" ? 3 : 4
@@ -251,7 +251,7 @@ FocusScope {
                         radius: card.corner
                         gradient: Gradient {
                             GradientStop { position: 0.3; color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0) }
-                            GradientStop { position: 0.68; color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.6) }
+                            GradientStop { position: 0.68; color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.76) }
                             GradientStop { position: 1.0; color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.94) }
                         }
                     }

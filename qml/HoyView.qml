@@ -30,10 +30,7 @@ Item {
         Historia.loadHoy()
         Historia.loadMezclas()
     }
-    function horas(segundos) {
-        const s = Math.round(segundos || 0), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
-        return h > 0 ? h + " h" + (m > 0 ? " " + m + " min" : "") : m + " min"
-    }
+    function horas(segundos) { return Theme.dura(segundos) }
     // Una mezcla suena entera, o se abre para verla (como una categoría de Explorar).
     function pon(mezcla) {
         const pistas = mezcla.pistas.filter(p => p.videoId)
@@ -43,13 +40,7 @@ Item {
             root.Window.window.avisa(Theme.t("Estas canciones no traen su enlace: ábrela y pulsa la que quieras"), "historia", true)
     }
     function abre(mezcla) {
-        // Con unas cuantas que suenen basta: las demás impedirían reproducir la lista.
-        const suenan = mezcla.pistas.filter(p => p.videoId), lista = suenan.length >= 5 ? suenan : mezcla.pistas
-        Library.openZona(JSON.stringify({
-            titulo: mezcla.titulo,
-            detalle: mezcla.detalle,
-            items: lista.map(p => ({ kind: "song", title: p.title, subtitle: p.artist, thumb: Catalog.cara(p), videoId: p.videoId, browseId: "", playlistId: "" }))
-        }))
+        Library.openLista(JSON.stringify(Catalog.detalleDeMezcla(mezcla)))
     }
 
     Flickable {
@@ -234,6 +225,41 @@ Item {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.mezclas
+                    // La última, por hacer: con los artistas que se elijan.
+                    footer: Item {
+                        id: deArtistas
+                        width: 200
+                        height: 250
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: Theme.t("Mezcla de artistas")
+                        Accessible.onPressAction: abre()
+                        Keys.onReturnPressed: abre()
+                        Keys.onSpacePressed: abre()
+                        onActiveFocusChanged: if (activeFocus) hilera.positionViewAtEnd()
+                        function abre() {
+                            root.Window.window.mezclaArtistas("")
+                        }
+                        Rectangle {
+                            x: 20
+                            y: 48
+                            width: 132
+                            height: 132
+                            radius: Theme.coverRadius(132)
+                            color: sobreArtistas.hovered ? Theme.controlActive : Theme.control
+                            border.width: 1
+                            border.color: Theme.glassBorder
+                            scale: !Theme.reducedMotion && toqueArtistas.pressed ? Theme.pressScale : 1
+                            Behavior on scale { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.animPress } }
+                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                            Icon { anchors.centerIn: parent; path: Theme.iconShuffle; size: 32; color: Theme.textMuted }
+                            FocusRing { shown: deArtistas.activeFocus; corner: parent.radius }
+                        }
+                        Text { x: 16; y: 192; width: 184; text: Theme.t("Mezcla de artistas"); color: Theme.text; font.pixelSize: Theme.fontBody; font.weight: Font.Bold; elide: Text.ElideRight }
+                        Text { x: 16; y: 213; width: 184; text: Theme.t("De dos a cinco que elijas"); color: Theme.textMuted; font.pixelSize: Theme.fontLabel; elide: Text.ElideRight }
+                        HoverHandler { id: sobreArtistas; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { id: toqueArtistas; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: deArtistas.abre() }
+                    }
                     delegate: Item {
                         id: mezcla
                         required property var modelData
@@ -283,6 +309,12 @@ Item {
                         Text { y: 192; width: parent.width; text: mezcla.modelData.titulo; color: Theme.text; font.pixelSize: Theme.fontBody; font.weight: Font.Bold; elide: Text.ElideRight }
                         Text { y: 213; width: parent.width; text: mezcla.modelData.detalle; color: Theme.textMuted; font.pixelSize: Theme.fontLabel; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 0.95 }
                         HoverHandler { id: sobreMezcla; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: punto => mezcla.Window.window.openMenu({ kind: "mezcla", mezcla: mezcla.modelData.id, title: mezcla.modelData.titulo, subtitle: mezcla.modelData.detalle,
+                                                                                 thumb: Catalog.cara(mezcla.modelData.pistas[0]), pistas: mezcla.modelData.pistas }, punto.scenePosition)
+                        }
                         TapHandler { id: toqueMezcla; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.abre(mezcla.modelData) }
                         Row {
                             x: 8

@@ -53,13 +53,13 @@ impl Precision {
     }
 
     /// Texto para la interfaz.
-    pub fn etiqueta(self) -> &'static str {
+    pub fn etiqueta(self) -> String {
         match self {
-            Self::Exacta => "Exacta",
-            Self::Intervalo => "Estimada",
-            Self::Dia => "En algún momento del día",
-            Self::Semana => "En algún momento de la semana",
-            Self::Mes => "En algún momento del mes",
+            Self::Exacta => crate::i18n::t("Exacta"),
+            Self::Intervalo => crate::i18n::t("Estimada"),
+            Self::Dia => crate::i18n::t("En algún momento del día"),
+            Self::Semana => crate::i18n::t("En algún momento de la semana"),
+            Self::Mes => crate::i18n::t("En algún momento del mes"),
         }
     }
 

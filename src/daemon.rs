@@ -36,7 +36,7 @@ struct Daemon {
     alive: Arc<AtomicBool>,
 }
 
-/// Opciones › Disposición › «yt-dlp residente».
+/// Opciones › La app › «yt-dlp residente».
 static ENABLED: AtomicBool = AtomicBool::new(true);
 
 pub fn set_enabled(enabled: bool) {

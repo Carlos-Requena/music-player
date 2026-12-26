@@ -19,7 +19,7 @@ La app debe avisar de que la sesión caducó, borrarla y seguir funcionando sin 
    chmod 600 "$DIR/cookies.txt"
    ```
 
-3. Arranca con captura de la pestaña Cuenta:
+3. Arranca con captura de la sección Cuenta:
 
    ```bash
    HOME="$PRUEBA" MUSICPLAYER_SILENT=1 ./target/release/musicplayer \

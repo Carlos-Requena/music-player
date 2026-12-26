@@ -2,9 +2,9 @@
 area: ventana
 titulo: Ventana y navegación
 resumen: Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho.
-archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml, qml/Viaje.qml, qml/Paleta.qml, qml/Bandeja.qml]
-opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada, zenRespiracion, zenRitmo, cerrar, avisoCancion]
-adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33, ADR-35, ADR-37, ADR-38, ADR-41]
+archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml, qml/Viaje.qml, qml/Paleta.qml, qml/Bandeja.qml, src/barra_tareas.rs]
+opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada, zenRespiracion, zenRitmo, cerrar, avisoCancion, listasUsadas]
+adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33, ADR-35, ADR-37, ADR-38, ADR-41, ADR-51]
 ---
 
 # Ventana y navegación
@@ -36,18 +36,19 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **Panel de letra y cola** a la derecha (por defecto) o a la izquierda (opción `panel`), o
   cerrado; con el panel a la izquierda todo el escenario se desplaza con `stageX`. **Arranca
   oculto**, por petición del propietario (`lyricsOn`), y se abre con su botón de la barra
-  (`--panel` lo abre al arrancar, para capturas). En ventanas estrechas se oculta para que quepa
+  (`--panel` lo abre al arrancar, para capturas). El panel, el escenario y la navegación se mueven juntos (`panelShown`, `Theme.easeSheetCurve`); tapados por «Sonando», no se recolocan hasta
+  cerrarla. En ventanas de menos de 1280 px, el botón de la letra abre «Sonando» con ella (`alternaLetra`) y el panel se oculta para que quepa
   la navegación.
 - **«Sonando»** (`NowPlayingView`): sube desde la barra al pulsar en ella (fuera de los
   controles); carátula grande sobre el fondo ambiente de sus colores, letra y cola. Dos
-  disposiciones a elegir en Opciones › Vistas (opción `sonando`), por petición del propietario:
+  disposiciones a elegir en Opciones › Pantallas (opción `sonando`), por petición del propietario:
   - **Grande** (por defecto): la carátula sola, sin título (ya está en la barra), todo lo grande
     que deje el alto; a su derecha, letra y cola estrechas (380–460 px) y a la misma altura. El
     conjunto va centrado, con el mismo margen a los dos lados.
   - **Clásica**: la carátula con su título y artista debajo, con el borde derecho algo pasado el
     centro, y letra y cola anchas, del borde de arriba a la barra.
 
-  **Título bajo la carátula** (opción `sonandoTitulo`, Opciones › Vistas), por petición del
+  **Título bajo la carátula** (opción `sonandoTitulo`, Opciones › Pantallas), por petición del
   propietario: Automático (por defecto: solo en la Clásica), Siempre o Nunca. En la Grande con
   título, la carátula se encoge lo que ocupa el título (`titleSpace`) para que todo quepa sobre la
   barra. Sin etiqueta de número de escucha («Primera escucha» / «N.ª escucha») bajo la carátula ni
@@ -80,7 +81,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   el nivel del audio (`Player.nivel`, suavizado en `energy`, con un leve `pulse` en los golpes):
   mpv lo mide con un filtro fijo al final de `af` (`@nivel`, `audio::with_meter`), sin cambiar `af`
   en caliente, y solo lo manda por el socket mientras Zen respira (`Player.medirNivel`). Opciones
-  (Opciones › Apariencia): **Respiración en Zen** (`zenRespiracion`: **Suave**, por defecto, ±1,2 %
+  (Opciones › Pantallas): **Respiración en Zen** (`zenRespiracion`: **Suave**, por defecto, ±1,2 %
   y de ~8 s a ~4 s por respiro; **Marcada**, ±3 % y de ~6 s a ~2 s; **No**, quieta) y **Ritmo de
   la respiración** (`zenRitmo`: **Con la música**, por defecto, o **Pausado**, ritmo fijo y lento
   sin medir el nivel). Un `Timer` a 20 Hz que solo corre con Zen a la vista, la ventana visible y
@@ -95,7 +96,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   que «Volver» del detalle (arriba a la izquierda, en el margen de página); sus pestañas Letra y
   Cola son `Tabs` de navegación (la elegida, en blanco).
 
-  **Calidad de la carátula** (opción `caratulaCalidad`, Opciones › Apariencia): **Máxima** (por
+  **Calidad de la carátula** (opción `caratulaCalidad`, Opciones › Pantallas): **Máxima** (por
   defecto, elegido por el propietario) la pide al tamaño que ocupa en pantalla en píxeles
   físicos, entre 1200 y 2400 px y en escalones de 400 (`bigPixels`); **Alta**, a 1200 px. El
   servidor de carátulas no agranda: si el original es menor (suelen ser de 1400 a 4000 px), llega
@@ -104,7 +105,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   (`i.ytimg.com`) piden su fotograma `hq720` (1280×720) en vez de la miniatura pequeña con bandas
   negras; si no lo tienen, queda la miniatura.
 
-  **Carátula animada** (opción `caratulaAnimada`, Opciones › Apariencia; **No** por defecto), por
+  **Carátula animada** (opción `caratulaAnimada`, Opciones › Pantallas; **No** por defecto), por
   petición del propietario: si el álbum de lo que suena tiene en Apple Music una carátula en vídeo
   («motion artwork», como *DELTARUNE Piano Collections*), se ve en bucle en lugar de la fija, con
   un fundido al aparecer, y se queda quieta mientras la música está en pausa
@@ -139,7 +140,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   hasta 3 avisos): cola, «Ir al álbum»,
   «Ver artista» y «Relacionado» (de una canción; «Ver artista» también de un álbum; «Relacionado»
   abre la página de [catalogo](catalogo.md) en el detalle), lista temporal, guardar en
-  playlist, categorías (subpáginas `page:<id>`) y portada. «Ir al álbum» y «Ver artista» bajan
+  playlist, categorías (páginas `page:<id>`) y portada. «Ir al álbum» y «Ver artista» bajan
   «Sonando» y abren el detalle (`Main.openRelated` → `Library.openRelated`,
   [catalogo](catalogo.md)). Los avisos de `ContextMenu` y `Library` llegan a `ToastStack` vía
   `notified`, incluyendo el resultado del «Me gusta» de la mascota (`Library.gustado`).
@@ -168,8 +169,22 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **Enlaces de YouTube Music**: `⌘V`/`Ctrl+V` fuera de un campo de texto, o pegarlo en la paleta, abre la
   canción, el álbum, la playlist o el artista (`Main.abreEnlace`); «Copiar enlace» está en el menú de clic
   derecho ([catalogo](catalogo.md)).
+- **El clic derecho, con los botones arriba** (lo eligió el propietario): una fila de iconos con lo que más se usa (`boton`), cuyo nombre
+  sale en el título al pasar por ellos, y debajo tres o cuatro líneas. Lo demás va tras una puerta (`puerta`): «Guardar en…» (lista
+  temporal, etiquetas, Inicio y tus playlists), «Ir a…» (álbum, artista, «Relacionado» y tu historia), «Cambiar…» en una playlist
+  tuya y «Sonido» en la que suena. **Una función nueva va detrás de una puerta**, no a la vista. Las páginas se apilan (`pages`):
+  «Volver» y `Esc` cierran la última. Con el teclado, `← →` por los iconos y `↑ ↓` entre ellos y las líneas.
 - **El menú de clic derecho sirve también de menú de botón** (`kind: "orden"` y `kind: "temporizador"`),
   con `haciaArriba` para los que salen de la cápsula.
+
+- **Con el teclado:** el tabulador llega a todo también en macOS (`setTabFocusBehavior` en `src/window.cpp`), y `Mayús+F10` o la
+  tecla Menú abren el menú de lo elegido, que se recorre con `↑ ↓`.
+- **Clic derecho en un artista:** verlo, «Mezclar con…» y tu historia con él.
+
+- **Botones en la barra de tareas de Windows** (`src/barra_tareas.rs`): al pasar por el icono, anterior, reproducir o pausar, siguiente y «Me
+  gusta», con los trazos de `Theme`, pintados al tamaño de cada pantalla y en claro u oscuro según la barra. Con la ventana en la bandeja no
+  hay icono, y al volver se ponen otra vez. Si algo falla, no hay botones y nada más. Cómo probarlos:
+  [probar-windows](../runbooks/probar-windows.md).
 
 ## Reglas y decisiones
 
@@ -239,6 +254,8 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 |---|---|---|
 | Inicio, Álbumes y Explorar quietos, con la cápsula | 222 / 220 / 210 MB y 0,06–0,07 s de CPU en 20 s (versión anterior, misma prueba: 222 / 220 / 200 MB) | 2026-12-23, M4 Pro, release |
 | «Sonando» con letra, con la cápsula | 426 MB; 4,0 s de CPU en 20 s (versión anterior: 424 MB; 3,2 s) | 2026-12-23, M4 Pro, release |
+| Inicio quieto, con las 19 funciones de esta tanda y sin ellas (dos pasadas alternas) | 221 / 214 MB de media; 0,04 s de CPU en 12 s las dos | 2026-12-26, M4 Pro, release |
+| Lo mismo, sonando | 328 / 318 MB de media; 0,21 s de CPU en 12 s las dos | 2026-12-26, M4 Pro, release |
 | Ventana lista | ~0,75 s | 2026-11-13, M4 Pro, release |
 | Ocultar para el mini reproductor | 213 → 148 MB | 2026-11-13, M4 Pro, release |
 | «Sonando» abierta, Grande con cola (1440×900, Retina) | 252–264 MB, igual que la Clásica con dos capas (254–273 MB; ruido ±10 MB) | 2026-11-16, M4 Pro, release |
@@ -295,6 +312,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Dependencias
 
+- **[mias](mias.md)** (`HojaEtiquetas`, `HojaReglas`, `Reglas`): las hojas y las listas con reglas.
 - **[descargas](descargas.md)** (`Descargas`, `DescargasBar`): la sección, el menú y el vuelo a su pestaña.
 - **[vistas](vistas.md)** (`SectionView`): las secciones.
 - **[detalle](detalle.md)** (`DetailView`, `InspectView`): lo que se abre encima.
@@ -316,9 +334,9 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **La usan:** ninguna (es la raíz).
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-26, abrir y cerrar la letra dentro y fuera de «Sonando», fotograma a fotograma, en Inicio, Playlists, Álbumes y una playlist de 280 canciones; antes, 2026-12-26, «Guardar en…» con 24 playlists, la letra en una ventana de 1120×720 y «Sonando» sin letra; antes, 2026-12-26, el clic derecho con los botones arriba en siete sitios, con teclado y ratón; antes, 2026-12-26, menú de artista, menú con el teclado y tabulador en macOS; antes, 2026-12-25, «Sonando» se queda en «Letra» al cambiar de canción y late con la cuenta atrás de la letra ([letra](letra.md)); el 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** `mod tests` de `src/animada.rs` (incluye `url_local_valida_en_unix_y_windows`); capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
-- **Sin verificar:** el aviso del sistema al cambiar de canción; el aspecto del icono de la bandeja y su menú, volver con un clic en el Dock y ⌘Q con el teclado; la bandeja en Windows, KDE y GNOME; carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
+- **Sin verificar:** los botones de la barra de tareas en un Windows de verdad (solo compila `src/barra_tareas.rs`, suelto; ni la app entera ni verlos); el aviso del sistema al cambiar de canción; el aspecto del icono de la bandeja y su menú, volver con un clic en el Dock y ⌘Q con el teclado; la bandeja en Windows, KDE y GNOME; carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px
   mientras carga (en las capturas la grande ya estaba); que el teclado vuelva a la sección al
   cerrar «Sonando»; la carátula animada en Linux y en la app empaquetada, sin Qt Multimedia

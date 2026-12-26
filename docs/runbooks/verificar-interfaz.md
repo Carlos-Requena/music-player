@@ -53,7 +53,7 @@ HOME="$PRUEBA" MUSICPLAYER_SILENT=1 ./target/release/musicplayer \
 | `--play-index N` | (con `--play`) salta a la pista N en cuanto llega la cola; con N cerca del final, la radio pide más canciones |
 | `--settings` | Abre las opciones |
 | `--settings-end` | Abre las opciones desplazadas hasta el final |
-| `--settings-cat id` | Abre las opciones en esa categoría (`cuenta`, `reproduccion`, `apariencia`, `vistas`, `plugins`) |
+| `--settings-cat que` | Abre las opciones en esa sección (`sonido`, `escuchar`, `aspecto`, `pantallas`, `letra`, `app`, `cuenta` o `mias`) o en una opción, ya desplegada (`fundido`, `skin`, `ecualizador`…) |
 | `--settings-at y` | Abre las opciones desplazadas `y` píxeles |
 | `--minimize ms` | Minimiza la ventana tras ese tiempo; con `--hide` la oculta y con `--mini` abre el mini reproductor (la captura toma entonces el mini) |
 | `--restore ms` | (con `--minimize`) vuelve a la ventana grande tras ese tiempo; con `--mini`, como el botón del mini |
@@ -91,7 +91,7 @@ da carátula a `--play`. `"x,y,wheel,ms,pasos"` gira la rueda `pasos` muescas (p
 mueve el ratón allí, así que con `0` pasos sirve para ver el «hover» sin pulsar (un `drag` no lo
 deja). `"0,0,teclas,ms,texto"` escribe donde esté el foco y, con `=` delante, es una combinación
 (`=Return`, `=Ctrl+V`, que en el Mac es ⌘V). Copiar y pegar, con `QT_QPA_PLATFORM=offscreen`: así no se
-toca el portapapeles del equipo. `ctrl` y `shift` como botón son un clic con ⌘/Ctrl o Mayús. Con la ventana
+toca el portapapeles del equipo. Las teclas simuladas, a partir de los 4,5 s: antes la app aún arranca y alguna se pierde. `ctrl` y `shift` como botón son un clic con ⌘/Ctrl o Mayús. Con la ventana
 tapada del todo macOS no dibuja y `--shot` no acaba: ponle un tiempo límite.
 
 `MUSICPLAYER_DEBUG_RELEASES=http://127.0.0.1:…` cambia GitHub por un servidor local para probar la

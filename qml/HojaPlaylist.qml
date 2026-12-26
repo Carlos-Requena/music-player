@@ -126,6 +126,7 @@ FocusScope {
         }
     }
 
+    CercoFoco { hoja: root; primero: cerrar; activo: root.abierta }
     Keys.onEscapePressed: root.cierra()
 
     Rectangle {

@@ -20,7 +20,11 @@ Glass {
 
     readonly property string texto: campo.text
     readonly property string orden: clave !== "" ? AppSettings.opcion("orden:" + clave, AppSettings.revision) : ""
-    readonly property bool activa: texto.trim() !== "" || orden !== ""
+    // Solo las que llevan esta etiqueta del propietario; vacío, todas.
+    property string etiqueta: ""
+    // La que ya no existe no filtra.
+    readonly property string conEtiqueta: Catalog.etiquetas.some(e => e.nombre === etiqueta) ? etiqueta : ""
+    readonly property bool activa: texto.trim() !== "" || orden !== "" || conEtiqueta !== ""
     readonly property bool editing: campo.activeFocus
 
     // El campo toma el foco: buena ocasión para tener la lista entera.
@@ -38,7 +42,9 @@ Glass {
     }
     function limpia() {
         campo.text = ""
+        etiqueta = ""
     }
+    onEtiquetaChanged: if (etiqueta !== "") preparar()
     onClaveChanged: limpia()
     onOrdenChanged: if (orden !== "" && visible) preparar()
     onVisibleChanged: if (visible && orden !== "") preparar()
@@ -114,15 +120,38 @@ Glass {
 
         Text {
             id: cuenta
-            anchors.right: raya.visible ? raya.left : parent.right
-            anchors.rightMargin: raya.visible ? 12 : 20
+            anchors.right: etiquetas.visible ? etiquetas.left : raya.visible ? raya.left : parent.right
+            anchors.rightMargin: etiquetas.visible ? 4 : raya.visible ? 12 : 20
             anchors.verticalCenter: parent.verticalCenter
             text: root.cargando ? Theme.t("Cargando…")
-                : root.texto.trim() !== "" ? Theme.tf("{0} de {1}", root.visibles, root.total)
+                : root.texto.trim() !== "" || root.conEtiqueta !== "" ? Theme.tf("{0} de {1}", root.visibles, root.total)
                 : root.total > 0 ? String(root.total) : ""
             color: Theme.textFaint
             font.pixelSize: Theme.fontSmall
             font.features: ({ "tnum": 1 })
+        }
+
+        // Por una etiqueta: solo si hay alguna.
+        TabButton {
+            id: etiquetas
+            visible: Catalog.etiquetas.length > 0
+            anchors.right: raya.visible ? raya.left : parent.right
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, 170)
+            height: Theme.hit
+            icon: Theme.iconTag
+            text: root.conEtiqueta
+            chosen: root.conEtiqueta !== ""
+            navigate: false
+            Accessible.name: root.conEtiqueta !== "" ? Theme.tf("Con la etiqueta «{0}»", root.conEtiqueta) : Theme.t("Filtrar por etiqueta")
+            onClicked: {
+                const opciones = Catalog.etiquetas.map(e => ({ id: "e:" + e.nombre, label: e.nombre, checked: e.nombre === root.conEtiqueta }))
+                if (root.conEtiqueta !== "")
+                    opciones.unshift({ id: "", label: Theme.t("Todas"), icon: Theme.iconClose })
+                root.Window.window.openMenu({ kind: "elige", title: Theme.t("Filtrar por etiqueta"), opciones: opciones,
+                                              elige: id => { root.etiqueta = id.slice(2) } }, etiquetas.mapToItem(null, 0, etiquetas.height + 6))
+            }
         }
 
         Rectangle {

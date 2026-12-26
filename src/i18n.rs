@@ -51,6 +51,15 @@ pub fn current() -> Lang {
     ACTIVE.read().map(|g| *g).unwrap_or(Lang::Es)
 }
 
+/// Código del idioma activo.
+pub fn code() -> &'static str {
+    match current() {
+        Lang::Es => "es",
+        Lang::En => "en",
+        Lang::Ja => "ja",
+    }
+}
+
 /// JSON del diccionario del idioma pedido (para `Theme.qml`). En español devuelve `"{}"`.
 pub fn catalog_json(code: &str) -> &'static str {
     match Lang::from_code(code) {
@@ -164,6 +173,19 @@ mod tests {
         }
     }
 
+    /// Los `.rs` de una carpeta y de las que tiene dentro.
+    fn rust_files(dir: &Path) -> Vec<std::path::PathBuf> {
+        let mut out = Vec::new();
+        for path in std::fs::read_dir(dir).unwrap().flatten().map(|entry| entry.path()) {
+            if path.is_dir() {
+                out.extend(rust_files(&path));
+            } else {
+                out.push(path);
+            }
+        }
+        out
+    }
+
     #[test]
     fn todas_las_claves_de_qml_y_rust_tienen_traduccion() {
         let en: BTreeMap<String, String> = serde_json::from_str(EN_JSON).expect("i18n/en.json válido");
@@ -189,8 +211,7 @@ mod tests {
             }
         }
 
-        for entry in std::fs::read_dir(root.join("src")).unwrap().flatten() {
-            let path = entry.path();
+        for path in rust_files(&root.join("src")) {
             if path.extension().and_then(|e| e.to_str()) != Some("rs") || path.file_name().unwrap() == "i18n.rs" {
                 continue;
             }

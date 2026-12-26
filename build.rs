@@ -24,6 +24,20 @@ const QML_FILES: &[&str] = &[
     "qml/LyricsView.qml",
     "qml/PlayerBar.qml",
     "qml/SettingsSheet.qml",
+    "qml/AjustesAcerca.qml",
+    "qml/AjustesAqui.qml",
+    "qml/AjustesAuriculares.qml",
+    "qml/AjustesConexion.qml",
+    "qml/AjustesCopia.qml",
+    "qml/AjustesCuenta.qml",
+    "qml/AjustesEcualizador.qml",
+    "qml/AjustesImagenes.qml",
+    "qml/AjustesSkin.qml",
+    "qml/AjustesZonas.qml",
+    "qml/LineaOpcion.qml",
+    "qml/Interruptor.qml",
+    "qml/AroElegida.qml",
+    "qml/CarpetaCompartida.qml",
     "qml/PillButton.qml",
     "qml/ArtistHero.qml",
     "qml/AlbumFocalHero.qml",
@@ -37,6 +51,20 @@ const QML_FILES: &[&str] = &[
     "qml/CategoryBar.qml",
     "qml/Mascot.qml",
     "qml/QueueList.qml",
+    "qml/ColaLista.qml",
+    "qml/Ritmo.qml",
+    "qml/HojaSonido.qml",
+    "qml/GloboDj.qml",
+    "qml/Accesos.qml",
+    "qml/FilasInicio.qml",
+    "qml/ChoiceRow.qml",
+    "qml/Hoja.qml",
+    "qml/CercoFoco.qml",
+    "qml/HojaEtiquetas.qml",
+    "qml/HojaMezcla.qml",
+    "qml/HojaReglas.qml",
+    "qml/Frase.qml",
+    "qml/Sugerencias.qml",
     "qml/LyricsTiming.qml",
     "qml/Tabs.qml",
     "qml/TabButton.qml",
@@ -80,6 +108,8 @@ const QML_FILES: &[&str] = &[
     "qml/Viaje.qml",
     "qml/MeGusta.qml",
     "qml/Rebote.qml",
+    "qml/Rotulo.qml",
+    "qml/Recorrido.qml",
     "qml/TextoVivo.qml",
     "qml/Cifras.qml",
     "qml/BotonPlay.qml",
@@ -94,7 +124,7 @@ const QML_FILES: &[&str] = &[
 ];
 
 /// Singletons QML (tema y datos de ejemplo).
-const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml", "qml/Onda.qml", "qml/Camara.qml", "qml/Tintes.qml"];
+const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml", "qml/Onda.qml", "qml/Camara.qml", "qml/Tintes.qml", "qml/Reglas.qml", "qml/Dj.qml", "qml/Ajustes.qml", "qml/Ecualizador.qml"];
 
 /// Sombreadores ya compilados con `scripts/shaders.sh` (qsb). Van en el repositorio para que
 /// compilar no necesite qsb; en QML: `qrc:/qt/qml/app/musicplayer/shaders/<nombre>.qsb`.
@@ -107,6 +137,8 @@ const SHADERS: &[&str] = &[
     "shaders/rio.frag",
     "shaders/travesia.frag",
     "shaders/arte.frag",
+    "shaders/letra.frag",
+    "shaders/onda.frag",
     "shaders/liquida.frag", "shaders/descarga.frag",
 ];
 
@@ -143,7 +175,7 @@ fn main() {
         .qrc_resources(TRAY_ICONS.iter().copied())
         .cpp_file("src/window.cpp")
         .cpp_file("src/signals.cpp")
-        .files(["src/account.rs", "src/descargas.rs", "src/historia.rs", "src/library.rs", "src/player.rs", "src/plugins.rs", "src/settings.rs"])
+        .files(["src/account.rs", "src/descargas.rs", "src/historia.rs", "src/library.rs", "src/mias.rs", "src/player.rs", "src/plugins.rs", "src/settings.rs"])
         .build();
 
     // Ventana de inicio de sesión (WebKit del sistema). Solo macOS: en Linux el navegador no

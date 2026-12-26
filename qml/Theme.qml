@@ -63,7 +63,63 @@ QtObject {
         return out
     }
 
-    // Opciones de disposición que afectan al aspecto (Opciones › Disposición).
+    // Un número con decimales, con la coma o el punto del idioma.
+    function numero(valor, decimales) {
+        const texto = valor.toFixed(decimales)
+        return lang === "es" ? texto.replace(".", ",") : texto
+    }
+    // «1,25», «1,5», «2»: sin ceros de sobra.
+    function breve(valor) {
+        return numero(Number(valor.toFixed(2)), 2).replace(/[.,]?0+$/, "")
+    }
+    // Cuánto ocupa algo, en MB o GB.
+    function tamano(bytes) {
+        const megas = bytes / 1048576
+        return megas >= 1000 ? numero(megas / 1024, 1) + " GB" : Math.round(megas) + " MB"
+    }
+    readonly property var locale: Qt.locale(lang === "en" ? "en_GB" : lang === "ja" ? "ja_JP" : "es_ES")
+    // «noviembre de 2024», de `2024-11`.
+    function mes(clave) {
+        const p = clave.split("-"), fecha = new Date(Number(p[0]), Number(p[1]) - 1, 1)
+        return fecha.toLocaleDateString(locale, lang === "ja" ? "yyyy年M月" : lang === "en" ? "MMMM yyyy" : "MMMM 'de' yyyy")
+    }
+    // «6 h 12 min», «45 min».
+    function dura(segundos) {
+        const s = Math.max(0, Math.round(Number(segundos) || 0)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
+        return h > 0 && m > 0 ? tf("{0} h {1} min", h, m) : h > 0 ? tf("{0} h", h) : s > 0 && m === 0 ? "< " + tf("{0} min", 1) : tf("{0} min", m)
+    }
+    // «nov», «Nov», «11月», a partir de su número (de 1 a 12).
+    function mesCorto(n) {
+        return n >= 1 && n <= 12 ? lang === "ja" ? n + "月" : locale.standaloneMonthName(n - 1, Locale.ShortFormat).replace(".", "").slice(0, 3) : ""
+    }
+    // «4 dic», «Dec 4», «12月4日», a partir de «AAAA-MM-DD»; con `ano`, también el año.
+    function diaCorto(iso, ano) {
+        if (!iso || iso.length < 10)
+            return iso || ""
+        const y = iso.slice(0, 4), m = parseInt(iso.slice(5, 7)), d = parseInt(iso.slice(8, 10))
+        if (lang === "ja")
+            return (ano ? y + "年" : "") + m + "月" + d + "日"
+        return lang === "en" ? mesCorto(m) + " " + d + (ano ? ", " + y : "") : d + " " + mesCorto(m) + (ano ? " " + y : "")
+    }
+    // Inicial del día de la semana, de 0 (lunes) a 6 (domingo).
+    function diaInicial(n) {
+        return (lang === "ja" ? "月火水木金土日" : lang === "en" ? "MTWTFSS" : "LMXJVSD")[n]
+    }
+    // La etiqueta de un tramo de la cola (`ytm::Track::seccion`): un mes o la semana que empieza un día.
+    function tramo(clave) {
+        if (clave.length <= 7)
+            return mes(clave)
+        const p = clave.split("-"), fecha = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+        return tf("Semana del {0}", fecha.toLocaleDateString(locale, lang === "ja" ? "M月d日" : lang === "en" ? "d MMMM" : "d 'de' MMMM"))
+    }
+    // Hace cuánto de `segundos` (desde 1970), en corto.
+    function hace(segundos) {
+        const minutos = Math.max(0, Math.round((Date.now() / 1000 - segundos) / 60))
+        return minutos < 1 ? t("ahora mismo") : minutos < 60 ? tf("hace {0} min", minutos)
+             : minutos < 48 * 60 ? tf("hace {0} h", Math.round(minutos / 60)) : tf("hace {0} días", Math.round(minutos / 1440))
+    }
+
+    // Opciones de disposición que afectan al aspecto (Opciones › Aspecto).
     readonly property bool blur: AppSettings.opcion("desenfoque", AppSettings.revision) !== "no"
     // Letra: tamaño (factor), familia y grosor, de Opciones › Letra.
     readonly property real lyricsScale: {
@@ -80,7 +136,7 @@ QtObject {
     }
     readonly property int lyricsWeight: AppSettings.opcion("letraPeso", AppSettings.revision) === "normal" ? Font.Medium : Font.Bold
 
-    // Estilo de la barra de reproducción (Opciones › Apariencia): «islas» (tres piezas
+    // Estilo de la barra de reproducción (Opciones › Aspecto): «islas» (tres piezas
     // sueltas), «clasica» (una barra, la posición bajo los botones) o «compacta» (más baja, la
     // posición como una línea arriba). La usan `PlayerBar` y el alto que reserva `Main`.
     readonly property string barStyle: {
@@ -146,7 +202,7 @@ QtObject {
     readonly property string backdrop: skinImage(skin.fondo)
     readonly property real backdropOpacity: skin.fondoOpacidad !== undefined ? skin.fondoOpacidad : 1
     readonly property real backdropVeil: skin.fondoVelo !== undefined ? skin.fondoVelo : 0
-    // Mascota elegida en Opciones › Mascota, independiente de la skin
+    // Mascota elegida en Opciones › Aspecto › Mascota, independiente de la skin
     // (`<config>/musicplayer/mascotas/<id>/mascota.json`); `null` si no hay ninguna.
     readonly property var mascot: {
         try {
@@ -161,7 +217,7 @@ QtObject {
         return name && mascot && mascot.carpeta ? mascot.carpeta + name : ""
     }
 
-    // Decorado elegido en Opciones › Apariencia (`<config>/musicplayer/decorados/<id>/decorado.json`):
+    // Decorado elegido en Opciones › Aspecto (`<config>/musicplayer/decorados/<id>/decorado.json`):
     // una ilustración quieta, aparte de skin y mascota, que se ve en los vacíos y en Opciones
     // (`qml/Decorado.qml`). `null` si es «Ninguno».
     readonly property var decor: {
@@ -356,7 +412,11 @@ QtObject {
     // Colores de la llama: los del decorado, los de la skin (`prisma`) o estos.
     readonly property var prismColors: (decorPrism ? decor.prisma
         : validPrism(skin.prisma) ? skin.prisma
-        : ["#FFB3D9", "#FFF3C4", "#9EF0FF", "#C9B3FF", "#B8FFD9"]).map(c => Qt.lighter(c, 1))
+        : ["#FFB3D9", "#FFF3C4", "#9EF0FF", "#C9B3FF", "#B8FFD9"]).map(c => {
+            const color = Qt.lighter(c, 1)
+            // Sobre una skin clara, los pasteles no se ven: los mismos tonos, más llenos.
+            return isLight ? Qt.hsla(Math.max(0, color.hslHue), 0.7, 0.5, color.a) : color
+        })
     // Color del degradado en `t` (0–1), interpolado entre los de la lista.
     function prismAt(t) {
         const list = prismColors
@@ -385,9 +445,9 @@ QtObject {
     readonly property int hit: 44
 
     // ── Movimiento e interacción (ADR-26) ────────────────────────────────────────────────
-    // Opción `movimiento` (Opciones › Apariencia): «normal» (por defecto) o «reducido».
+    // Opción `movimiento` (Opciones › Aspecto): «normal» (por defecto) o «reducido».
     readonly property bool reducedMotion: AppSettings.opcion("movimiento", AppSettings.revision) === "reducido"
-    // Flujo continuo del Río Cromático (opción `rioFlujo`, Opciones › Apariencia): «continuo»
+    // Flujo continuo del Río Cromático (opción `rioFlujo`, Opciones › Pantallas): «continuo»
     // (por defecto) o «no» (solo al interactuar, 0 % CPU en reposo). Con movimiento reducido se
     // apaga siempre.
     readonly property bool rioContinuousFlow: !reducedMotion && AppSettings.opcion("rioFlujo", AppSettings.revision) !== "no"
@@ -500,9 +560,6 @@ QtObject {
     // doble la hace sonar) o «uno» (un clic la hace sonar). Detalle, cola y temporal.
     readonly property bool singleClick: AppSettings.opcion("clic", AppSettings.revision) === "uno"
 
-    // Hoja de Opciones compacta (su interruptor «Compacto»): sin descripciones a la vista.
-    readonly property bool compactSettings: AppSettings.opcion("compacto", AppSettings.revision) === "si"
-
     // Velo de lo que tapa el escenario (detalle, Opciones, Inspeccionar), pozo de pestañas y
     // campos, relleno de carátulas en carga y sombra de paneles flotantes; se adaptan a skins claras
     // y aceptan claves opcionales en el JSON (`velo`, `pozo`, `relleno`, `sombra`).
@@ -566,6 +623,8 @@ QtObject {
     readonly property string iconExpand: "M14 4h6v6 M10 20H4v-6 M20 4l-7 7 M4 20l7-7"
     readonly property string iconClose: "M6 6l12 12 M18 6L6 18"
     readonly property string iconDown: "M6 9l6 6 6-6"
+    readonly property string iconUp: "M6 15l6-6 6 6"
+    readonly property string iconMore: "M5.6 12a.6 .6 0 1 1-1.2 0a.6 .6 0 0 1 1.2 0z M12.6 12a.6 .6 0 1 1-1.2 0a.6 .6 0 0 1 1.2 0z M19.6 12a.6 .6 0 1 1-1.2 0a.6 .6 0 0 1 1.2 0z"
     readonly property string iconRepeat: "M17 3l3 3-3 3 M4 12V10a4 4 0 0 1 4-4h12 M7 21l-3-3 3-3 M20 12v2a4 4 0 0 1-4 4H4"
     // Repetir una: el mismo bucle con un «1» en medio.
     readonly property string iconRepeatOne: iconRepeat + " M11 10.5l1.5-1v5"
@@ -604,6 +663,10 @@ QtObject {
     readonly property string iconDownload: "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M6 19.5h12"
     readonly property string iconExport: "M12 15V4 M8 8l4-4 4 4 M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"
     readonly property string iconIncognito: "M3 11h18 M6 11l1.5-5.5a1 1 0 0 1 1-.7h7a1 1 0 0 1 1 .7L18 11 M10.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M18.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M10.5 16.5h3"
+    readonly property string iconRitmo: "M4.5 17a8.5 8.5 0 1 1 15 0 M12 14l4-5 M12 14h.01"
+    readonly property string iconDj: "M4 15v-3a8 8 0 0 1 16 0v3 M4 14h3v6H5.5A1.5 1.5 0 0 1 4 18.5z M20 14h-3v6h1.5a1.5 1.5 0 0 0 1.5-1.5z"
+    readonly property string iconPin: "M9 4h6 M10 4v6l-3 4h10l-3-4V4 M12 14v6"
+    readonly property string iconTag: "M4 4h8l8 8-8 8-8-8z M8.4 8.4h.01"
     readonly property string iconSparkle: "M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z M18.5 4v3 M17 5.5h3"
     readonly property string iconRefresh: "M19.5 12a7.5 7.5 0 0 0-12.8-5.3 M6.7 3.5v3.2h3.2 M4.5 12a7.5 7.5 0 0 0 12.8 5.3 M17.3 20.5v-3.2h-3.2"
     readonly property string iconFilter: "M4 5h16l-6.5 7.5V19l-3-1.5v-5z"

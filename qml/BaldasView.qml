@@ -395,9 +395,18 @@ FocusScope {
             spacing: 10
 
             PillButton {
-                text: Theme.t("Abrir")
+                text: Theme.t("Reproducir")
                 icon: Theme.iconPlay
                 primary: true
+                onClicked: {
+                    if (root.currentItem && root.currentItem.kind === "regla")
+                        root.Window.window.haceConRegla(root.currentItem.regla, "play")
+                    else if (root.currentItem)
+                        Player.playItem(JSON.stringify(root.currentItem))
+                }
+            }
+            PillButton {
+                text: Theme.t("Abrir")
                 onClicked: if (root.currentItem) root.activated(root.currentItem)
             }
 
