@@ -138,8 +138,8 @@ Item {
           hint: "Todas las canciones suenan igual de fuertes, con la medida que da YouTube: baja las fuertes y sube un poco las flojas, sin aplastar la música.",
           fallback: "si", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }] },
         { cat: "reproduccion", key: "fundido", label: "Fundido entre canciones",
-          hint: "La que acaba se va apagando mientras entra la siguiente. Dentro de un mismo disco no se funde: suenan seguidas, sin hueco. Mientras dura usa unos 75 MB más.",
-          fallback: "no", options: [{ id: "no", label: "No" }, { id: "3", label: "3 s" }, { id: "6", label: "6 s" }, { id: "10", label: "10 s" }] },
+          hint: "La que acaba se va apagando mientras entra la siguiente. Según la canción: escucha cada final, casi pegadas si acaba de golpe y solapadas si se apaga. Dentro de un mismo disco no se funde. Mientras dura usa unos 75 MB más.",
+          fallback: "no", options: [{ id: "no", label: "No" }, { id: "cancion", label: "Según la canción" }, { id: "3", label: "3 s" }, { id: "6", label: "6 s" }, { id: "10", label: "10 s" }] },
         { cat: "reproduccion", key: "alAcabar", label: "Al acabar la cola",
           hint: "Cuando se termina un disco, una lista o tus descargas, sigue con música parecida a la última canción, sin repetir ninguna. En la cola se ve dónde empieza.",
           fallback: "seguir", options: [{ id: "seguir", label: "Seguir con algo parecido" }, { id: "parar", label: "Parar" }] },
@@ -498,7 +498,9 @@ Item {
             visible: optionRow.isPlain
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(440, optionRow.width * 0.64, optionRow.translatedOptions.length
+            // Muchas y con una mucho más larga («Según la canción»): cada una con su ancho.
+            fill: !(optionRow.translatedOptions.length > 4 && optionRow.translatedOptions.some(o => o.label.length > 12))
+            width: !fill ? implicitWidth : Math.min(440, optionRow.width * 0.64, optionRow.translatedOptions.length
                             * (optionRow.translatedOptions.some(o => o.label.length > 20) ? 220 : optionRow.translatedOptions.some(o => o.label.length > 10) ? 165 : 112))
             options: optionRow.translatedOptions
             value: optionRow.value

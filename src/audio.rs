@@ -96,12 +96,28 @@ pub fn set_normalize(on: bool) {
 /// Segundos de fundido entre canciones (opción `fundido`); 0, ninguno.
 static CROSSFADE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-pub fn set_crossfade(value: &str) {
-    CROSSFADE.store(value.parse::<u8>().unwrap_or(0).min(15), std::sync::atomic::Ordering::Relaxed);
+/// El de «según la canción».
+const CROSSFADE_AUTO: u8 = u8::MAX;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Crossfade {
+    No,
+    Seconds(f64),
+    /// Lo decide el final de cada una (`analisis::cruce`).
+    Auto,
 }
 
-pub fn crossfade() -> f64 {
-    f64::from(CROSSFADE.load(std::sync::atomic::Ordering::Relaxed))
+pub fn set_crossfade(value: &str) {
+    let stored = if value == "cancion" { CROSSFADE_AUTO } else { value.parse::<u8>().unwrap_or(0).min(15) };
+    CROSSFADE.store(stored, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn crossfade() -> Crossfade {
+    match CROSSFADE.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => Crossfade::No,
+        CROSSFADE_AUTO => Crossfade::Auto,
+        seconds => Crossfade::Seconds(f64::from(seconds)),
+    }
 }
 
 /// Volumen de la que entra y de la que sale cuando va hecha la parte `done` (0–1) del fundido, sobre
@@ -398,6 +414,8 @@ impl Mpv {
             .arg("--no-terminal")
             .arg("--no-config")
             .arg("--audio-display=no")
+            // Las canciones guardadas llevan al lado su carátula y su letra: mpv no las necesita.
+            .args(["--cover-art-auto=no", "--sub-auto=no", "--audio-file-auto=no"])
             // Sin los scripts de interfaz de mpv (no hay ventana) y con una caché acorde a
             // pistas de audio: ~10 MB menos.
             .args(["--osc=no", "--load-stats-overlay=no", "--load-console=no", "--load-auto-profiles=no"])

@@ -22,6 +22,7 @@ HOME="$PRUEBA" MUSICPLAYER_SILENT=1 ./target/release/musicplayer \
 |---|---|
 | `--probe home` · `explore` · `albums` · `playlists` | Secciones del catálogo |
 | `--probe search "texto"` | Búsqueda |
+| `--probe analisis ARCHIVO [OTRO]` | Forma, inicio y final de un audio, lo que tarda y, con dos, cómo se fundirían |
 | `--probe queue VIDEO_ID` | Radio de una canción |
 | `--probe album PLAYLIST_ID` | Canciones de un álbum o playlist (página real) |
 | `--probe links VIDEO_ID` | Álbum y artista de una canción, y la lista del álbum («Ir al álbum» del menú) |

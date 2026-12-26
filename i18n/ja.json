@@ -309,7 +309,8 @@
   "La imagen es pequeña: YouTube pide al menos 360 × 360 píxeles.": "画像が小さすぎます（YouTubeは360×360px以上が必要です）。",
   "La imagen pesa demasiado (máximo 10 MB).": "画像サイズが大きすぎます（最大10 MB）。",
   "La primera recomendación ocupa el sitio de cuatro y las demás la rodean.": "最初のおすすめを4枚分の大きさで表示し、残りがその周りに並びます。",
-  "La que acaba se va apagando mientras entra la siguiente. Dentro de un mismo disco no se funde: suenan seguidas, sin hueco. Mientras dura usa unos 75 MB más.": "終わる曲がフェードアウトし、次の曲が入ってきます。同じアルバム内ではフェードせず、途切れなく続けて再生します。その間、メモリを約 75 MB 多く使います。",
+  "La que acaba se va apagando mientras entra la siguiente. Según la canción: escucha cada final, casi pegadas si acaba de golpe y solapadas si se apaga. Dentro de un mismo disco no se funde. Mientras dura usa unos 75 MB más.": "終わる曲が消えるのに合わせて次の曲が入ります。「曲に合わせる」は曲の終わり方を見て、急に終わる曲はほぼ続けて、消えていく曲は重ねます。同じアルバム内ではフェードしません。フェード中は約 75 MB 多く使います。",
+  "Según la canción": "曲に合わせる",
   "Lado sin mascota": "マスコット無し時の配置",
   "Las carátulas del Muro y las tarjetas de Explorar crecen y brillan con el color de su carátula. Con el teclado, la elegida sigue marcada.": "ウォールのジャケットと探索カードがホバー時に拡大・発光します。キーボード選択は常に表示されます。",
   "Las descargas se han parado: seguirán cuando haya conexión.": "ダウンロードを一時停止しました。接続が戻ると再開します。",
@@ -831,5 +832,6 @@
   "Traer los de {0}": "{0} の設定を取り込む",
   "Guardar una copia de los ajustes": "設定のコピーを保存",
   "Traer una copia de los ajustes": "設定のコピーを取り込む",
-  "Copia de los ajustes (*.zip)": "設定のコピー (*.zip)"
+  "Copia de los ajustes (*.zip)": "設定のコピー (*.zip)",
+  "Algo no se ha podido devolver: sigue guardado. Vuelve a pulsar «Deshacer».": "元に戻せない項目があります。データは残っています。もう一度「元に戻す」を押してください。"
 }

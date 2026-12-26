@@ -321,6 +321,8 @@ añadas más casos, y actualiza la lista.
 - **Lo que oyes se queda**: se guarda solo, con tope y aparte de las descargas; los ajustes se llevan a otro equipo con un
   clic, sin nada privado; y la cola se guarda, se vacía y se recupera ([descargas](areas/descargas.md),
   [personalizacion](areas/personalizacion.md), [reproduccion](areas/reproduccion.md)).
+- **Cada canción se analiza una vez**: la silueta de Horizonte la enseña entera, y el fundido puede escuchar cada final
+  ([reproduccion](areas/reproduccion.md)).
 - **Radio sin fin**: la cola de una canción elegida suelta pide más canciones al acercarse al
   final ([reproduccion](areas/reproduccion.md)).
 - **Pulsar la carátula de «Sonando» la hace «latir»** (rebote y pulso de luz del fondo); ya no

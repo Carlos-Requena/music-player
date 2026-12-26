@@ -1006,7 +1006,11 @@ impl qobject::AppSettings {
     }
 
     fn deshacer_copia(self: Pin<&mut Self>) {
-        self.con_copia(false, |raiz| Ok((crate::i18n::t("Todo como estaba"), Some(copia::deshace(raiz)?))));
+        self.con_copia(false, |raiz| {
+            let (ajustes, entero) = copia::deshace(raiz)?;
+            let mensaje = if entero { crate::i18n::t("Todo como estaba") } else { crate::i18n::t("Algo no se ha podido devolver: sigue guardado. Vuelve a pulsar «Deshacer».") };
+            Ok((mensaje, Some(ajustes)))
+        });
     }
 
     fn elegir_skin(mut self: Pin<&mut Self>, id: &QString) {

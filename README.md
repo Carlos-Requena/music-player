@@ -361,7 +361,7 @@ siguientes, unos 10 s.
 | Ordenar una playlist tuya | Arrastra una canción (o las marcadas) a su sitio, o `Alt+↑ ↓`. Con la lista en su orden y sin filtrar |
 | Seguir a un artista | «Seguir» en su página. Lo nuevo de los que sigues sale en la primera fila de Álbumes, con un punto en la pestaña |
 | «No me gusta» | Clic derecho en una canción: no vuelve a salir en la radio |
-| Fundido entre canciones | Opciones › Reproducción › «Fundido»: 3, 6 o 10 segundos. Las de un mismo disco van seguidas, sin hueco |
+| Fundido entre canciones | Opciones › Reproducción › «Fundido»: según la canción (escucha cómo acaba cada una) o 3, 6 o 10 segundos. Las de un mismo disco van seguidas, sin hueco |
 | Que la música siga | Al acabar un disco, una lista o tus descargas continúa con música parecida a la última canción; en la cola, «Parecido a …» dice dónde empieza. Opciones › Reproducción › «Al acabar la cola» para que pare |
 | Volver a oír sin conexión | Lo que escuchas se guarda solo (hasta 2 GB; Opciones › Reproducción › «Guardar lo que vas oyendo»). Está en la sección «Descargas», aparte de tus descargas, con «Vaciar» |
 | La cola | Sobre ella: volver a la cola anterior, guardarla como playlist o vaciarla (queda la que suena, y se puede deshacer) |

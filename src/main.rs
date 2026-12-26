@@ -3,6 +3,7 @@
 
 mod account;
 mod actualizar;
+mod analisis;
 mod animada;
 mod audio;
 mod autoeq;
@@ -239,6 +240,11 @@ fn probe(args: &[String]) -> bool {
                     }
                 }
             }
+            return true;
+        }
+        "analisis" => {
+            // `--probe analisis <archivo> [otro]`: la forma de un audio y, con dos, cómo se fundirían.
+            analisis::sonda(&args[(at + 2).min(args.len())..]);
             return true;
         }
         "historia" => {

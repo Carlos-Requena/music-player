@@ -17,7 +17,8 @@ use cxx_qt_lib::QString;
 use serde::Deserialize;
 
 use crate::{
-    audio::{self, Event, Mpv},
+    analisis::{self, Cruce},
+    audio::{self, Crossfade, Event, Mpv},
     history, lyrics, plugins,
     reanudar::{self, Cola, Modo, Momento, Parecidas},
     rechazadas,
@@ -50,6 +51,10 @@ const A_LA_PAR: f64 = 0.02;
 const RELEVO_MINIMO: f64 = 45.0;
 /// Segundos antes de un fundido en que se arranca el segundo motor.
 const RESERVA: f64 = 8.0;
+/// Segundos que lleva sonando una canción cuando se baja entera para analizarla: antes puede ser que se pase.
+const ADELANTA: f64 = 10.0;
+/// Lo que la siguiente tiene que llevar siendo la misma para bajarla antes de que le toque.
+const QUIETA: Duration = Duration::from_secs(6);
 /// Cada cuántos segundos de música se apunta la posición, por si la app no se cierra bien.
 const APUNTA: f64 = 10.0;
 
@@ -119,6 +124,8 @@ pub mod qobject {
         #[qproperty(QString, salidas)]
         /// Hay una cola anterior a la que volver.
         #[qproperty(bool, hay_anterior)]
+        /// Forma de la canción que suena (JSON de `analisis::TRAMOS` alturas de 0 a 100), o vacío si no se sabe.
+        #[qproperty(QString, forma)]
         type Player = super::PlayerRust;
 
         /// Reproduce un elemento del catálogo (JSON de `ytm::Item`): una canción con
@@ -417,11 +424,14 @@ pub struct PlayerRust {
     desde: f64,
     /// Pista que mpv ya tiene lista para empalmar (`prepara_siguiente`).
     siguiente: Option<usize>,
-    /// Motor de más para el siguiente fundido: su generación y él, o solo la generación mientras
-    /// arranca.
-    reserva: Option<(u64, Option<Mpv>)>,
-    /// La canción que se apaga en un fundido, y lo que dura.
-    saliente: Option<(Mpv, f64)>,
+    reserva: Option<Reserva>,
+    /// La canción que se apaga en un fundido.
+    saliente: Option<(Mpv, Cruce)>,
+    forma: QString,
+    /// Se pide una vez bajar entera la que suena (`vigila_adelanto`).
+    adelantada: bool,
+    /// La siguiente, desde cuándo lo es y si ya se ha pedido bajarla.
+    siguiente_vista: (String, Option<Instant>, bool),
     /// Suena en calidad normal mientras llega la Premium.
     provisional: bool,
     /// URL Premium de la que suena, si llegó cuando no se podía relevar (en pausa): se usa al seguir.
@@ -515,6 +525,17 @@ fn debug_audio(index: usize) -> Option<String> {
     let archivos = std::env::var("MUSICPLAYER_DEBUG_AUDIO").ok().filter(|files| !files.is_empty())?;
     let archivos: Vec<&str> = archivos.split(',').collect();
     Some(archivos[index % archivos.len()].to_owned())
+}
+
+/// Motor de más para el siguiente fundido.
+struct Reserva {
+    generation: u64,
+    /// `None` mientras arranca.
+    mpv: Option<Mpv>,
+    /// Lo que ya tiene abierto, en pausa: su sitio en la cola, su URL y desde qué segundo.
+    lista: Option<(usize, String, f64)>,
+    /// Avisos que ha dado mientras no sonaba (listo, duración, calidad): se atienden al entrar.
+    avisos: Vec<(Event, Instant)>,
 }
 
 /// La canción que suena, en mejor calidad: un segundo motor que se pone a la par en silencio y toma el
@@ -888,6 +909,9 @@ impl Default for PlayerRust {
             siguiente: None,
             reserva: None,
             saliente: None,
+            forma: QString::default(),
+            adelantada: false,
+            siguiente_vista: (String::new(), None, false),
             provisional: false,
             mejor: None,
             relevo: None,
@@ -1096,6 +1120,10 @@ impl qobject::Player {
         if self.recuperado {
             return;
         }
+        let avisa = self.qt_thread();
+        analisis::avisa_a(move |video_id| {
+            let _ = avisa.queue(move |player| player.analizada(&video_id));
+        });
         let qt = self.qt_thread();
         thread::spawn(move || {
             let (momento, cola) = reanudar::leer();
@@ -1484,11 +1512,11 @@ impl qobject::Player {
     /// sin hueco. Si no llega a tiempo, la carga `advance` como siempre.
     fn prepara_siguiente(mut self: Pin<&mut Self>, position: f64) {
         let duration = *self.duration();
-        // Con fundido, la siguiente la trae otro motor (`prepara_fundido`).
-        if self.fundido_hacia().is_some() {
+        if self.siguiente.is_some() || duration <= 0.0 || duration - position > EMPALME || *self.loading() {
             return;
         }
-        if self.siguiente.is_some() || duration <= 0.0 || duration - position > EMPALME || *self.loading() {
+        // Con fundido, la siguiente la trae otro motor (`prepara_fundido`).
+        if self.fundido_hacia().is_some() {
             return;
         }
         if *self.repetir_una() || self.apaga_al_acabar() || self.en_espera.is_some() {
@@ -1504,32 +1532,51 @@ impl qobject::Player {
         }
     }
 
-    /// La pista a la que se va a pasar con un fundido y lo que dura, si toca. Entre dos canciones
-    /// seguidas del mismo disco no: suenan como en el disco, sin hueco.
-    fn fundido_hacia(&self) -> Option<(usize, f64)> {
-        let dura = audio::crossfade();
-        if dura <= 0.0 || *self.repetir_una() || self.apaga_al_acabar() || self.en_espera.is_some() || self.saliente.is_some() {
+    /// La pista a la que se va a pasar con un fundido y cómo, si toca. Entre dos canciones seguidas del
+    /// mismo disco no: suenan como en el disco, sin hueco.
+    fn fundido_hacia(&self) -> Option<(usize, Cruce)> {
+        let modo = audio::crossfade();
+        if modo == Crossfade::No || *self.repetir_una() || self.apaga_al_acabar() || self.en_espera.is_some() || self.saliente.is_some() {
             return None;
         }
         let next = self.tras_esta()?;
         let (esta, otra) = (self.tracks.get(*self.index() as usize)?, &self.tracks[next]);
         let del_disco = self.contexto.0 == "album" && !self.es_parecida(next);
         let mismo_disco = next == *self.index() as usize + 1 && (del_disco || (!esta.album.is_empty() && esta.album == otra.album));
+        let duration = *self.duration();
+        if mismo_disco || duration <= 0.0 {
+            return None;
+        }
+        let cruce = match modo {
+            Crossfade::Seconds(dura) => Cruce { empieza: duration - dura, dura, desde: 0.0 },
+            _ => {
+                let cruce = analisis::cruce(analisis::de(&esta.video_id).as_deref(), analisis::de(&otra.video_id).as_deref(), duration);
+                // Dos bordes secos y sin silencios: el empalme de siempre es exacto.
+                if cruce.dura <= 0.5 && duration - cruce.empieza < 0.35 && cruce.desde < 0.35 {
+                    return None;
+                }
+                cruce
+            }
+        };
         // Una canción corta se iría entera en fundidos.
-        (!mismo_disco && *self.duration() > 3.0 * dura).then_some((next, dura))
+        (duration > 3.0 * cruce.dura).then_some((next, cruce))
     }
 
-    /// Arranca el segundo motor un poco antes del fundido y, llegado el momento, cambia a él.
+    /// Un poco antes del fundido arranca el segundo motor y le abre la siguiente, en pausa; llegado el
+    /// momento, cambia a él.
     fn prepara_fundido(mut self: Pin<&mut Self>, position: f64) {
-        let Some((next, dura)) = self.fundido_hacia() else { return };
-        let resta = *self.duration() - position;
-        if resta > dura + RESERVA || *self.loading() || !*self.playing() {
+        if *self.duration() - position > 60.0 || *self.loading() || !*self.playing() {
+            return;
+        }
+        let Some((next, cruce)) = self.fundido_hacia() else { return };
+        let falta = cruce.empieza - position;
+        if falta > RESERVA {
             return;
         }
         if self.reserva.is_none() {
             let generation = self.generaciones + 1;
             self.as_mut().rust_mut().generaciones = generation;
-            self.as_mut().rust_mut().reserva = Some((generation, None));
+            self.as_mut().rust_mut().reserva = Some(Reserva { generation, mpv: None, lista: None, avisos: Vec::new() });
             let (eventos, qt) = (self.qt_thread(), self.qt_thread());
             thread::spawn(move || {
                 let motor = Mpv::spawn(move |event| {
@@ -1538,35 +1585,53 @@ impl qobject::Player {
                 });
                 let _ = qt.queue(move |mut player| {
                     // Si ya no se espera, el motor se cierra al soltarlo.
-                    if let Some((esperada, hueco)) = player.as_mut().rust_mut().reserva.as_mut() {
-                        if *esperada == generation {
-                            *hueco = motor.inspect_err(|error| eprintln!("fundido: {error}")).ok();
-                        }
+                    if let Some(reserva) = player.as_mut().rust_mut().reserva.as_mut().filter(|reserva| reserva.generation == generation) {
+                        reserva.mpv = motor.inspect_err(|error| eprintln!("fundido: {error}")).ok();
                     }
                 });
             });
             return;
         }
-        if resta > dura {
-            return;
+        self.as_mut().abre_reserva(next, cruce.desde);
+        // Los avisos de posición llegan cada 0,1 s: el más cercano.
+        if falta <= 0.05 {
+            self.entra_reserva(cruce);
         }
+    }
+
+    /// Abre en el motor de reserva la pista `next` en `desde`, en pausa, si no la tiene ya.
+    fn abre_reserva(mut self: Pin<&mut Self>, next: usize, desde: f64) {
         let video_id = self.tracks[next].video_id.clone();
         let Some(url) = debug_audio(next).or_else(|| resolver::cached(&video_id)) else { return };
-        let Some((generation, Some(mut motor))) = self.as_mut().rust_mut().reserva.take_if(|(_, motor)| motor.is_some()) else { return };
-        let chain = PlayerRust::cadena(&video_id);
+        let nivel = self.nivel_on;
+        let mut rust = self.as_mut().rust_mut();
+        let Some(reserva) = rust.reserva.as_mut() else { return };
+        let ya = reserva.lista.as_ref().is_some_and(|(sitio, puesta, segundo)| *sitio == next && *puesta == url && (segundo - desde).abs() < 0.05);
+        let Some(motor) = reserva.mpv.as_mut().filter(|_| !ya) else { return };
         let _ = motor.set_volume(0.0);
-        if *self.mudo() {
-            let _ = motor.set_mute(true);
-        }
-        if self.nivel_on {
+        if nivel {
             let _ = motor.watch_level(true);
         }
-        if motor.load(&url, 0.0, &chain).is_err() {
-            return;
+        reserva.avisos.clear();
+        if motor.load_paused(&url, desde, &PlayerRust::cadena(&video_id)).is_ok() {
+            reserva.lista = Some((next, url, desde));
         }
-        eprintln!("fundido de {dura} s con la siguiente");
+    }
+
+    /// Empieza el fundido: la que estaba lista en el motor de reserva pasa a ser la que suena. `false` si no
+    /// había ninguna.
+    fn entra_reserva(mut self: Pin<&mut Self>, cruce: Cruce) -> bool {
+        let lista = |reserva: &mut Reserva| reserva.mpv.is_some() && reserva.lista.is_some();
+        let Some(Reserva { generation, mpv: Some(mut motor), lista: Some((next, url, desde)), avisos }) =
+            self.as_mut().rust_mut().reserva.take_if(lista)
+        else {
+            return false;
+        };
+        let _ = motor.set_mute(*self.mudo());
+        let _ = motor.set_pause(false);
+        eprintln!("fundido de {:.1} s en el {:.1} de {:.1}, con la siguiente desde el {desde:.1}", cruce.dura, self.position(), self.duration());
         self.as_mut().rust_mut().fin_natural = true;
-        let Some(track) = self.as_mut().entra(next, 0.0) else { return };
+        let Some(track) = self.as_mut().entra(next, desde) else { return false };
         {
             let mut rust = self.as_mut().rust_mut();
             rust.mpv_generation = generation;
@@ -1574,18 +1639,22 @@ impl qobject::Player {
             rust.via_stream = true;
             rust.cargada = url;
             let sale = rust.mpv.replace(motor);
-            rust.saliente = sale.map(|mpv| (mpv, dura));
+            rust.saliente = sale.map(|mpv| (mpv, Cruce { desde, ..cruce }));
+        }
+        for (aviso, cuando) in avisos {
+            self.as_mut().on_event(generation, aviso, cuando);
         }
         self.as_mut().fetch_lyrics(track);
         self.extend_radio();
+        true
     }
 
     /// Sube la que entra y baja la que sale, según lo que lleva sonando la que entra.
     fn mezcla(mut self: Pin<&mut Self>, position: f64) {
         let volumen = *self.volume();
         let mut rust = self.as_mut().rust_mut();
-        let Some((saliente, dura)) = rust.saliente.as_mut() else { return };
-        let hecho = position / *dura;
+        let Some((saliente, cruce)) = rust.saliente.as_mut() else { return };
+        let hecho = (position - cruce.desde) / cruce.dura;
         let (entra, sale) = audio::crossfade_volumes(volumen, hecho);
         let _ = saliente.set_volume(sale);
         if hecho >= 1.0 {
@@ -1594,6 +1663,49 @@ impl qobject::Player {
         if let Some(mpv) = rust.mpv.as_mut() {
             let _ = mpv.set_volume(entra);
         }
+    }
+
+    /// Baja entera la que suena, pasados unos segundos, y la siguiente, cuando va por la mitad: se analizan
+    /// y la siguiente suena ya desde el archivo, así que solo se baja una vez. Ninguna más, y solo si la cola
+    /// lleva un rato quieta. Con «Guardar lo que vas oyendo» en «No» no se baja nada.
+    fn vigila_adelanto(mut self: Pin<&mut Self>, position: f64) {
+        let index = *self.index() as usize;
+        let next = self.tras_esta().filter(|next| *next != index && !*self.repetir_una());
+        let id = next.and_then(|next| self.tracks.get(next)).map_or("", |track| track.video_id.as_str());
+        if id != self.siguiente_vista.0 || self.siguiente_vista.1.is_none() {
+            let id = id.to_owned();
+            let suena = self.tracks.get(index).map(|track| track.video_id.clone()).unwrap_or_default();
+            self.as_mut().rust_mut().siguiente_vista = (id.clone(), Some(Instant::now()), false);
+            crate::oidas::cerca(vec![suena, id]);
+            return;
+        }
+        // Mientras llega la Premium, la URL que hay no es la buena.
+        if !self.adelantada && position > ADELANTA && (!self.provisional || position > 3.0 * ADELANTA) {
+            if let Some(track) = self.tracks.get(index).cloned() {
+                let hecho = !crate::oidas::activa() || crate::historia::privada() || crate::oidas::adelanta(&track);
+                self.as_mut().rust_mut().adelantada = hecho;
+            }
+        }
+        let quieta = self.siguiente_vista.1.is_some_and(|desde| desde.elapsed() > QUIETA);
+        if !self.siguiente_vista.2 && quieta && position > *self.duration() / 2.0 && *self.duration() > 0.0 {
+            let Some(track) = next.and_then(|next| self.tracks.get(next)).cloned() else { return };
+            analisis::pide(&track.video_id);
+            let hecho = !crate::oidas::activa() || crate::historia::privada() || crate::oidas::adelanta(&track);
+            self.as_mut().rust_mut().siguiente_vista.2 = hecho;
+        }
+    }
+
+    /// Hay un análisis: si es de la que suena, enseña su forma.
+    fn analizada(self: Pin<&mut Self>, video_id: &str) {
+        let suena = self.tracks.get(*self.index() as usize).is_some_and(|track| track.video_id == video_id);
+        if suena {
+            self.pon_forma(video_id);
+        }
+    }
+
+    fn pon_forma(self: Pin<&mut Self>, video_id: &str) {
+        let forma = analisis::de(video_id).map(|a| serde_json::to_string(&a.forma()).unwrap_or_default()).unwrap_or_default();
+        self.set_forma(QString::from(&forma));
     }
 
     /// Corta el fundido en curso (otra carga, un salto): la que salía se calla y la que suena recupera
@@ -1612,6 +1724,9 @@ impl qobject::Player {
     /// La siguiente ya no es la que se dejó en mpv (cambió la cola, la repetición o los filtros).
     fn olvida_siguiente(mut self: Pin<&mut Self>) {
         let mut rust = self.as_mut().rust_mut();
+        if let Some(reserva) = rust.reserva.as_mut() {
+            reserva.lista = None;
+        }
         if rust.siguiente.take().is_some() {
             if let Some(mpv) = rust.mpv.as_mut() {
                 let _ = mpv.forget_next();
@@ -1663,7 +1778,7 @@ impl qobject::Player {
                 .mpv
                 .iter_mut()
                 .chain(rust.saliente.as_mut().map(|(mpv, _)| mpv))
-                .chain(rust.reserva.as_mut().and_then(|(_, mpv)| mpv.as_mut()))
+                .chain(rust.reserva.as_mut().and_then(|reserva| reserva.mpv.as_mut()))
                 .chain(rust.relevo.as_mut().map(|relevo| &mut relevo.mpv))
                 .chain(rust.suplente.as_mut().map(|(_, mpv)| mpv));
             for mpv in motores {
@@ -2355,7 +2470,6 @@ impl qobject::Player {
             let mut rust = self.as_mut().rust_mut();
             rust.oidas.insert(track.video_id.clone());
             rust.oyendo = Some(track.clone());
-            crate::oidas::suena(&track.video_id);
             rust.last_resolve_error.clear();
             rust.announced = false;
             rust.load_token += 1;
@@ -2369,11 +2483,16 @@ impl qobject::Player {
             rust.suplente = None;
             rust.relevo_pedido = false;
             rust.reloj = None;
+            rust.adelantada = false;
+            // La siguiente es otra: `vigila_adelanto` la vuelve a mirar.
+            rust.siguiente_vista.1 = None;
             rust.desde = posicion;
             rust.apuntada = posicion;
             rust.cargada.clear();
         }
         self.apunta();
+        self.as_mut().pon_forma(&track.video_id);
+        analisis::pide(&track.video_id);
         Some(track)
     }
 
@@ -2384,6 +2503,7 @@ impl qobject::Player {
             return;
         }
         self.as_mut().corta_fundido();
+        analisis::arranca_pista();
         let Some(track) = self.as_mut().entra(index, desde) else { return };
         self.as_mut().set_loading(true);
         self.as_mut().rust_mut().pedida = Some(Instant::now());
@@ -2816,6 +2936,12 @@ impl qobject::Player {
         if generation != self.mpv_generation {
             if self.relevo.as_ref().is_some_and(|relevo| relevo.generation == generation) {
                 self.on_relevo(event, at);
+            } else if let Some(reserva) = self.as_mut().rust_mut().reserva.as_mut().filter(|reserva| reserva.generation == generation) {
+                match event {
+                    Event::Failed | Event::Exited => reserva.lista = None,
+                    Event::Started | Event::Duration(_) | Event::Codec(_) | Event::Bitrate(_) => reserva.avisos.push((event, at)),
+                    _ => {}
+                }
             }
             return;
         }
@@ -2839,6 +2965,7 @@ impl qobject::Player {
                 self.as_mut().prepara_siguiente(position);
                 self.as_mut().prepara_fundido(position);
                 self.as_mut().ultimo_intento(position);
+                self.as_mut().vigila_adelanto(position);
                 self.vigila_temporizador();
             }
             Event::Duration(duration) if duration > 0.0 => self.set_duration(duration),
@@ -2940,7 +3067,12 @@ impl qobject::Player {
                 self.load(index);
             }
             Event::Ended => {
-                if let Some(next) = self.as_mut().rust_mut().siguiente.take() {
+                // El fundido iba a empezar justo al final.
+                let lista = self.reserva.as_ref().and_then(|reserva| reserva.lista.as_ref()).map(|(next, _, desde)| (*next, *desde));
+                if let Some((_, desde)) = lista.filter(|(next, _)| self.siguiente.is_none() && self.tras_esta() == Some(*next)) {
+                    let empieza = *self.duration();
+                    self.entra_reserva(Cruce { empieza, dura: 0.1, desde });
+                } else if let Some(next) = self.as_mut().rust_mut().siguiente.take() {
                     self.as_mut().rust_mut().fin_natural = true;
                     self.empalma(next);
                 } else if self.tras_esta().is_some() {

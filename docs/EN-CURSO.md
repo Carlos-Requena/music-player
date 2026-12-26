@@ -22,7 +22,8 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
      Hecho ([reproduccion](areas/reproduccion.md), [ADR-42](decisions/ADR-42-salida-de-audio-y-ecualizador-por-salida.md)).
   2. ~~Guardar lo que vas oyendo · Llevarte los ajustes a otro equipo · Guardar y vaciar la cola.~~ Hecho
      ([ADR-43](decisions/ADR-43-lo-que-oyes-se-guarda-solo.md), [ADR-44](decisions/ADR-44-los-ajustes-viajan-con-un-clic.md)).
-  3. Analizar cada canción una vez · La forma de la canción en la barra · Fundido que escucha cada final.
+  3. ~~Analizar cada canción una vez · La forma de la canción en la barra · Fundido que escucha cada final.~~ Hecho
+     ([ADR-45](decisions/ADR-45-cada-cancion-se-analiza-una-vez.md)). La silueta, solo en Horizonte.
   4. Sugerencias al pie de tus listas · Mezcla de los artistas que elijas · Radio de tu propia historia · Etiquetas
      tuyas · Listas que se hacen solas con tus reglas.
   5. Un DJ que mete canciones entre las tuyas · Fijar lo tuyo y ordenar Inicio.
@@ -38,9 +39,6 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 - **No elegidas** (no hacerlas de paso): quitar silencios, atajos globales, visualizador, compartir como imagen,
   mezcla de DJ al compás y el resto de la comparativa.
 - **Comprobado, para no repetirlo:**
-  - **Analizar una canción entera** (volumen, silencios, compás) con `astats` y `ametadata=print:file=`: 4
-    minutos en 0,8 s y 125 MB de pico con el mpv de la app (`--ao=null --ao-null-untimed=yes`), y en 0,3 s y
-    16 MB con ffmpeg, que no va en el `.dmg` de macOS. El compás, solo probado con un tono sintético.
   - **El mpv empaquetado** trae `crossfeed`, `rubberband`, `aspectralstats`, `aexciter` y `stereotools`; `bs2b`, no.
     `--audio-device=help` da las salidas.
   - **Sugerencias en las listas propias:** YouTube Music las pone bajo la lista; `ytm::playlist_page` las deja fuera.

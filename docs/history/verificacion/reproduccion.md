@@ -5,6 +5,21 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · análisis, silueta y fundido según la canción (rama `feature/letra-viva`)
+
+- **Análisis:** audio sintético (silencio de 2 s, 40 s con bajada desde el 34 y silencio de 3 s): suena de 2,0 a 42,0. Una
+  canción real de 53 s, en 0,11 s; 499 bytes cada una.
+- **Con YouTube:** la primera quedó guardada y analizada a los 14,5 s; la siguiente, a mitad de la actual, y sonó desde su
+  archivo (`lsof`). Al saltar la primera a los 19 s, su audio se borró y el análisis quedó.
+- **Fundidos en la app**, sin red: seca con 3 s de silencio → con 1,5 s de silencio delante, 0,5 s en el 40,1 y la otra
+  desde el 1,0; la que se apaga → entrada suave, 4,8 s en el 37,2 de 45; seca → seca, empalme; con «6 s», 6,0 s en el 39,0.
+- **Silueta:** capturas con el ratón encima, con análisis (entera, lo que falta más tenue) y sin él (solo lo oído).
+- **Medidas:** apagar el nivel en directo ahorra poco: 0,02 s de CPU de la app en 14 s. Con las dos pruebas por
+  `MUSICPLAYER_DEBUG_AUDIO` mpv gasta lo mismo; compararla con una descarga engaña (190 MB frente a 95 con el mismo
+  archivo, sin averiguar por qué).
+- **De paso:** mpv abría la carátula que está junto a cada canción guardada; ya no (`--cover-art-auto=no`).
+- **Sin verificar:** de oído, Windows, Linux y ver crecer la silueta si el análisis llega con el ratón encima.
+
 ## 2026-12-26 · playlist larga, barajar por tramos y la cola (rama `feature/letra-viva`)
 
 - **Playlist larga:** la continuación de una lista es `nextContinuationData` (comprobado con YouTube: 50 + 49 + 1, sin

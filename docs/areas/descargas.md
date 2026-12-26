@@ -4,7 +4,7 @@ titulo: Descargas
 resumen: Guarda canciones, álbumes y playlists en el equipo (audio, carátula y letra) para oírlos sin conexión o aunque YouTube los retire, con un efecto propio mientras bajan.
 archivos: [src/descargas.rs, src/oidas.rs, qml/Descarga.qml, qml/DescargasBar.qml]
 opciones: [descargaEfecto, guardarOido]
-adr: [ADR-34, ADR-43]
+adr: [ADR-34, ADR-43, ADR-45]
 ---
 
 # Descargas
@@ -50,6 +50,8 @@ el botón con la flecha. Lo guardado está en la sección **Descargas** de la na
 - **Un archivo a medias nunca cuenta**: se baja como `.parcial`, se comprueba el tamaño y se renombra.
 - **`oidas/` es caché, no datos**: al arrancar se borra lo que no esté entero o no salga en su índice, y la que mpv no
   puede abrir se borra y va por la red. Con el disco lleno deja de intentarlo hasta cambiar el tope, vaciar o reabrir.
+- **La que suena y la siguiente se adelantan** (`adelanta`, [ADR-45](../decisions/ADR-45-cada-cancion-se-analiza-una-vez.md))
+  como `dePaso`: no salen en la lista, y si no se llegan a oír de verdad se borran, también a medio bajar.
 - **Solo se guarda con la URL que ya hay** (`resolver::fresca`) y 4 s después de acabar la canción: la siguiente
   va primero.
 - **La lista de `oidas` solo pasa a QML con la sección a la vista** (`mirarOidas`), y lo que se añade mientras se mira

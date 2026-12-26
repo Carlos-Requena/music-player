@@ -20,8 +20,10 @@ areas: [personalizacion, historia]
   carpetas. Se guarda y se trae **con un clic**, nunca sola, en la carpeta de `historiaCarpeta` o en un archivo.
 - **Va solo lo que está en una lista** (`VIAJAN`, en `src/copia.rs`). La cuenta, `plugins.json`, la salida de audio, las
   carpetas y el tope de disco se quedan. Una opción nueva sin clasificar hace fallar una prueba.
-- Lo que se trae se desempaqueta aparte y se comprueba entero antes de cambiar nada. Lo que había se aparta en
-  `<config>/musicplayer/antes-de-traer/` hasta la siguiente vez, para «Deshacer».
+- Lo que se trae se desempaqueta aparte y se comprueba entero antes de cambiar nada. Lo que había y es
+  distinto se aparta en `<config>/musicplayer/antes-de-traer/<cuándo>/`, una carpeta por vez y sin caducar: puede ser el
+  único original de una skin. «Deshacer» devuelve lo último; lo que no se pueda devolver sigue apartado, y lo traído que
+  se haya editado no se borra.
 
 ## Alternativas descartadas
 

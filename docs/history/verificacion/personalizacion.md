@@ -5,6 +5,14 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · traer ajustes no pierde nunca un original (rama `feature/letra-viva`)
+
+- **Fallo:** traer una segunda copia borraba `antes-de-traer/`, donde podía estar el único original de una skin; y al deshacer
+  se borraba aunque algo no se hubiera podido devolver.
+- **Cómo:** pruebas de traer tres veces y deshacer hasta el original, de una devolución que falla (carpeta sin permiso) y se
+  completa al segundo intento, y de lo traído y editado, que se conserva. Nombres reservados de Windows, rechazados.
+- **Sin verificar:** con un archivo abierto en Windows de verdad.
+
 ## 2026-12-26 · los ajustes, a otro equipo (rama `feature/letra-viva`)
 
 - **Cómo:** dos carpetas de usuario de prueba con la misma carpeta compartida, una como «Windows». La copia llevó la skin y las

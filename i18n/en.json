@@ -309,7 +309,8 @@
   "La imagen es pequeña: YouTube pide al menos 360 × 360 píxeles.": "Image is too small: YouTube requires at least 360 × 360 pixels.",
   "La imagen pesa demasiado (máximo 10 MB).": "Image is too large (10 MB max).",
   "La primera recomendación ocupa el sitio de cuatro y las demás la rodean.": "The first recommendation takes the space of four, with the rest around it.",
-  "La que acaba se va apagando mientras entra la siguiente. Dentro de un mismo disco no se funde: suenan seguidas, sin hueco. Mientras dura usa unos 75 MB más.": "The ending song fades out while the next one comes in. Songs from the same album aren't crossfaded: they play back to back, with no gap. Uses about 75 MB more while it lasts.",
+  "La que acaba se va apagando mientras entra la siguiente. Según la canción: escucha cada final, casi pegadas si acaba de golpe y solapadas si se apaga. Dentro de un mismo disco no se funde. Mientras dura usa unos 75 MB más.": "The ending song fades out as the next comes in. By song: listens to each ending, nearly back-to-back if it stops dead and overlapped if it fades. No fade within the same album. Uses about 75 MB more while it lasts.",
+  "Según la canción": "By song",
   "Lado sin mascota": "Side without mascot",
   "Las carátulas del Muro y las tarjetas de Explorar crecen y brillan con el color de su carátula. Con el teclado, la elegida sigue marcada.": "Wall covers and Explore cards grow and glow with their artwork tint. Keyboard selection stays highlighted.",
   "Las descargas se han parado: seguirán cuando haya conexión.": "Downloads paused: they'll continue once you're back online.",
@@ -831,5 +832,6 @@
   "Traer los de {0}": "Bring those from {0}",
   "Guardar una copia de los ajustes": "Save a settings copy",
   "Traer una copia de los ajustes": "Bring over a settings copy",
-  "Copia de los ajustes (*.zip)": "Settings copy (*.zip)"
+  "Copia de los ajustes (*.zip)": "Settings copy (*.zip)",
+  "Algo no se ha podido devolver: sigue guardado. Vuelve a pulsar «Deshacer».": "Some items couldn't be restored: they're still kept. Press “Undo” again."
 }

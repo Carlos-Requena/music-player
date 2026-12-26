@@ -68,16 +68,29 @@ pub struct Copia {
     pub fecha: u64,
 }
 
-/// Lo que se cambió al traer una copia, para deshacerlo.
+/// Lo que cambia al traer una copia, para deshacerlo. Se escribe antes de tocar nada.
 #[derive(Default, Serialize, Deserialize)]
 struct Cambio {
     ajustes: Ajustes,
-    /// Elementos (`skins/x`) que han llegado y los que había en su sitio, ahora en `APARTADO`.
-    llegados: Vec<String>,
-    apartados: Vec<String>,
+    elementos: Vec<Elemento>,
 }
 
+/// Una skin, mascota o decorado (`skins/x`) que llega.
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct Elemento {
+    ruta: String,
+    /// Huella de lo que llega: si después se ha editado, deshacer no lo borra.
+    huella: String,
+    /// Había otro distinto en su sitio, que se aparta.
+    habia: bool,
+}
+
+/// Aquí queda lo que había en el sitio de lo traído, una carpeta por vez y sin caducar: puede ser lo único
+/// que quede de una skin del usuario. Dentro de cada una, su `cambio.json`.
 const APARTADO: &str = "antes-de-traer";
+const CAMBIO: &str = "cambio.json";
+/// Dentro de la carpeta de una vez: lo traído que se quita al deshacer.
+const QUITADO: &str = "quitado";
 
 fn esta(lista: &[&str], clave: &str) -> bool {
     lista.iter().any(|una| if una.ends_with(':') { clave.starts_with(una) } else { clave == *una })
@@ -105,6 +118,14 @@ fn nombre_valido(nombre: &str) -> bool {
         && !nombre.starts_with('.')
         && !nombre.ends_with(['.', ' '])
         && !nombre.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+        && !reservado(nombre)
+}
+
+/// Nombres que Windows da a sus dispositivos, también con extensión (`nul.png`).
+fn reservado(nombre: &str) -> bool {
+    let base = nombre.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
+    matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || base.strip_prefix("COM").or_else(|| base.strip_prefix("LPT")).is_some_and(|n| n.chars().count() == 1 && n.chars().all(|c| c.is_ascii_digit() || "¹²³".contains(c)))
 }
 
 fn extension_valida(nombre: &str) -> bool {
@@ -133,24 +154,48 @@ fn disco(que: &str) -> impl Fn(std::io::Error) -> String + '_ {
 
 /// Archivos de las tres carpetas, con su ruta dentro de la copia. Sin enlaces: no se sabe adónde llevan.
 fn archivos(raiz: &Path) -> Vec<(String, PathBuf)> {
-    fn recorre(dir: &Path, prefijo: &str, out: &mut Vec<(String, PathBuf)>) {
-        let mut entradas: Vec<_> = fs::read_dir(dir).into_iter().flatten().flatten().collect();
-        entradas.sort_by_key(fs::DirEntry::file_name);
-        for entrada in entradas {
-            let Ok(tipo) = entrada.file_type() else { continue };
-            let nombre = format!("{prefijo}/{}", entrada.file_name().to_string_lossy());
-            if tipo.is_dir() && nombre.split('/').count() < 6 {
-                recorre(&entrada.path(), &nombre, out);
-            } else if tipo.is_file() && ruta_valida(&nombre) {
-                out.push((nombre, entrada.path()));
-            }
-        }
-    }
     let mut out = Vec::new();
     for carpeta in CARPETAS {
         recorre(&raiz.join(carpeta), carpeta, &mut out);
     }
     out
+}
+
+/// Los archivos que pueden viajar bajo `dir`, con `prefijo` delante y en orden.
+fn recorre(dir: &Path, prefijo: &str, out: &mut Vec<(String, PathBuf)>) {
+    let mut entradas: Vec<_> = fs::read_dir(dir).into_iter().flatten().flatten().collect();
+    entradas.sort_by_key(fs::DirEntry::file_name);
+    for entrada in entradas {
+        let Ok(tipo) = entrada.file_type() else { continue };
+        let nombre = format!("{prefijo}/{}", entrada.file_name().to_string_lossy());
+        if tipo.is_dir() && nombre.split('/').count() < 6 {
+            recorre(&entrada.path(), &nombre, out);
+        } else if tipo.is_file() && ruta_valida(&nombre) {
+            out.push((nombre, entrada.path()));
+        }
+    }
+}
+
+/// Resumen de los nombres y el contenido de un elemento (`skins/x` o `skins/x.json`) de `raiz`. Vacía si no
+/// se puede leer entero: así nunca se toma por igual a otro.
+fn huella(raiz: &Path, elemento: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let ruta = raiz.join(elemento);
+    let mut archivos = Vec::new();
+    if ruta.is_dir() {
+        recorre(&ruta, elemento, &mut archivos);
+    } else {
+        archivos.push((elemento.to_owned(), ruta));
+    }
+    let mut suma = Sha256::new();
+    for (nombre, ruta) in archivos {
+        let Ok(datos) = fs::read(ruta) else { return String::new() };
+        suma.update((nombre.len() as u64).to_le_bytes());
+        suma.update(nombre);
+        suma.update((datos.len() as u64).to_le_bytes());
+        suma.update(datos);
+    }
+    suma.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Nombre de la copia de este equipo en la carpeta compartida.
@@ -170,11 +215,12 @@ pub fn guarda(destino: &Path, raiz: &Path, mut ajustes: Ajustes) -> Result<(), S
         salida.mete(AJUSTES, &serde_json::to_vec_pretty(&ajustes)?)?;
         let mut total = 0;
         for (nombre, ruta) in archivos(raiz) {
-            let datos = fs::read(&ruta)?;
-            total += datos.len() as u64;
-            if datos.len() as u64 > ARCHIVO_MAX || total > TOTAL_MAX {
+            let largo = fs::metadata(&ruta)?.len();
+            total += largo;
+            if largo > ARCHIVO_MAX || total > TOTAL_MAX {
                 return Err(std::io::Error::other(format!("{nombre} es demasiado grande")));
             }
+            let datos = fs::read(&ruta)?;
             salida.mete(&nombre, &datos)?;
         }
         salida.acaba()?.into_inner().map_err(|e| e.into_error())?.sync_all()?;
@@ -306,66 +352,109 @@ pub fn trae(ruta: &Path, raiz: &Path, mut antes: Ajustes) -> Result<Ajustes, Str
     resultado.map(|()| ajustes)
 }
 
-/// Pone cada elemento de `llegada` en su sitio y aparta el que hubiera. Si uno falla, deja todo como estaba.
+fn mueve(de: &Path, a: &Path) -> std::io::Result<()> {
+    if let Some(dir) = a.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    fs::rename(de, a)
+}
+
+fn existe(ruta: &Path) -> bool {
+    fs::symlink_metadata(ruta).is_ok()
+}
+
+/// Pone cada elemento de `llegada` en su sitio y aparta el que hubiera, si es distinto. Si uno falla, deja
+/// todo como estaba.
 fn cambia(raiz: &Path, llegada: &Path, elementos: Vec<String>, antes: Ajustes) -> Result<(), String> {
-    let apartado = raiz.join(APARTADO);
-    let _ = fs::remove_dir_all(&apartado);
-    let mut cambio = Cambio { ajustes: antes, ..Default::default() };
-    let mueve = |de: PathBuf, a: PathBuf| -> std::io::Result<()> {
-        if let Some(dir) = a.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::rename(de, a)
-    };
+    let elementos: Vec<Elemento> = elementos
+        .into_iter()
+        .map(|ruta| Elemento { huella: huella(llegada, &ruta), habia: existe(&raiz.join(&ruta)), ruta })
+        // Lo que ya está igual no se toca.
+        .filter(|e| !e.habia || e.huella.is_empty() || huella(raiz, &e.ruta) != e.huella)
+        .collect();
+    let cambio = Cambio { ajustes: antes, elementos };
+    let vez = (0..1000).map(|n| raiz.join(APARTADO).join(format!("{}-{n:03}", ahora()))).find(|dir| !existe(dir)).unwrap_or_default();
     let hecho = (|| {
-        fs::create_dir_all(&apartado)?;
-        for elemento in elementos {
-            if fs::symlink_metadata(raiz.join(&elemento)).is_ok() {
-                mueve(raiz.join(&elemento), apartado.join(&elemento))?;
-                cambio.apartados.push(elemento.clone());
+        fs::create_dir_all(&vez)?;
+        fs::write(vez.join(CAMBIO), serde_json::to_vec(&cambio)?)?;
+        for e in &cambio.elementos {
+            if e.habia {
+                mueve(&raiz.join(&e.ruta), &vez.join(&e.ruta))?;
             }
-            mueve(llegada.join(&elemento), raiz.join(&elemento))?;
-            cambio.llegados.push(elemento);
+            mueve(&llegada.join(&e.ruta), &raiz.join(&e.ruta))?;
         }
-        fs::write(apartado.join("cambio.json"), serde_json::to_vec(&cambio)?)
+        Ok(())
     })();
     hecho.map_err(|error| {
-        repone(raiz, &cambio);
-        let _ = fs::remove_dir_all(&apartado);
+        repone(raiz, &vez, cambio);
         disco("traer")(error)
     })
 }
 
-/// Quita lo llegado y devuelve lo apartado.
-fn repone(raiz: &Path, cambio: &Cambio) {
-    let apartado = raiz.join(APARTADO);
-    let borra = |ruta: PathBuf| if ruta.is_dir() { fs::remove_dir_all(ruta) } else { fs::remove_file(ruta) };
-    for elemento in cambio.llegados.iter().filter(|e| elemento_valido(e)) {
-        let _ = borra(raiz.join(elemento));
-    }
-    for elemento in cambio.apartados.iter().filter(|e| elemento_valido(e)) {
-        if let Err(error) = fs::rename(apartado.join(elemento), raiz.join(elemento)) {
-            eprintln!("ajustes: devolver {elemento}: {error}");
+/// Quita lo que se trajo en `vez` y devuelve lo que había. Solo borra la carpeta de esa vez si todo ha vuelto a
+/// su sitio; si no, queda en ella lo pendiente, para intentarlo otra vez. `false` si queda algo.
+fn repone(raiz: &Path, vez: &Path, mut cambio: Cambio) -> bool {
+    let mut editado = false;
+    cambio.elementos.retain(|e| {
+        let (sitio, apartado, quitado) = (raiz.join(&e.ruta), vez.join(&e.ruta), vez.join(QUITADO).join(&e.ruta));
+        if !elemento_valido(&e.ruta) || (e.habia && !existe(&apartado)) {
+            // No llegó a cambiarse, o ya se devolvió.
+            return false;
         }
+        let vuelve = || {
+            if existe(&sitio) {
+                mueve(&sitio, &quitado)?;
+            }
+            if e.habia {
+                mueve(&apartado, &sitio).inspect_err(|_| {
+                    let _ = mueve(&quitado, &sitio);
+                })?;
+            }
+            Ok::<(), std::io::Error>(())
+        };
+        if let Err(error) = vuelve() {
+            eprintln!("ajustes: devolver {}: {error}", e.ruta);
+            return true;
+        }
+        editado |= existe(&quitado) && huella(&vez.join(QUITADO), &e.ruta) != e.huella;
+        false
+    });
+    let entero = cambio.elementos.is_empty();
+    if entero && !editado {
+        let _ = fs::remove_dir_all(vez);
+    } else if entero {
+        // Lo traído se había editado: se queda ahí, pero ya no hay nada que deshacer.
+        let _ = fs::remove_file(vez.join(CAMBIO));
+        eprintln!("ajustes: lo que se había editado queda en {}", vez.join(QUITADO).display());
+    } else if let Err(error) = serde_json::to_vec(&cambio).map_err(Into::into).and_then(|datos| fs::write(vez.join(CAMBIO), datos)) {
+        eprintln!("ajustes: apuntar lo pendiente: {error}");
     }
+    entero
 }
 
 fn elemento_valido(elemento: &str) -> bool {
     elemento.split_once('/').is_some_and(|(carpeta, nombre)| CARPETAS.contains(&carpeta) && nombre_valido(nombre))
 }
 
-/// Hay una copia traída que se puede deshacer.
-pub fn se_puede_deshacer(raiz: &Path) -> bool {
-    raiz.join(APARTADO).join("cambio.json").is_file()
+/// La carpeta de la última vez que se trajo una copia, si se puede deshacer.
+fn ultima(raiz: &Path) -> Option<PathBuf> {
+    fs::read_dir(raiz.join(APARTADO)).ok()?.flatten().map(|entrada| entrada.path()).filter(|dir| dir.join(CAMBIO).is_file()).max()
 }
 
-/// Vuelve a como estaba antes de `trae` y devuelve los ajustes de entonces.
-pub fn deshace(raiz: &Path) -> Result<Ajustes, String> {
-    let datos = fs::read(raiz.join(APARTADO).join("cambio.json")).map_err(ilegible)?;
+/// Hay una copia traída que se puede deshacer.
+pub fn se_puede_deshacer(raiz: &Path) -> bool {
+    ultima(raiz).is_some()
+}
+
+/// Vuelve a como estaba antes del último `trae`: los ajustes de entonces y si ha vuelto todo. Lo que no se
+/// pueda devolver (un archivo abierto, en Windows) sigue apartado.
+pub fn deshace(raiz: &Path) -> Result<(Ajustes, bool), String> {
+    let vez = ultima(raiz).ok_or_else(|| ilegible("no hay nada que deshacer"))?;
+    let datos = fs::read(vez.join(CAMBIO)).map_err(ilegible)?;
     let cambio: Cambio = serde_json::from_slice(&datos).map_err(ilegible)?;
-    repone(raiz, &cambio);
-    let _ = fs::remove_dir_all(raiz.join(APARTADO));
-    Ok(cambio.ajustes)
+    let ajustes = cambio.ajustes.clone();
+    let entero = repone(raiz, &vez, cambio);
+    Ok((ajustes, entero))
 }
 
 #[cfg(test)]
@@ -482,10 +571,82 @@ mod tests {
         assert!(otro.lee("skins/suya.json").is_some() && otro.lee("mascotas/gato/mascota.json").is_some());
         // Y deshacer deja todo como estaba.
         assert!(se_puede_deshacer(&otro.0));
-        assert_eq!(deshace(&otro.0).unwrap(), antes);
+        assert_eq!(deshace(&otro.0).unwrap(), (antes, true));
         assert!(otro.lee("skins/mia/skin.json").unwrap().contains("Vieja"));
         assert!(otro.lee("skins/mia/propia.png").is_some() && otro.lee("mascotas/gato/mascota.json").is_none());
         assert!(!se_puede_deshacer(&otro.0) && !otro.0.join(".trayendo").exists());
+    }
+
+    /// Una copia con la skin `mia` de ese nombre.
+    fn copia_de(dir: &Temporal, nombre: &str) -> PathBuf {
+        let ruta = dir.0.join(format!("{nombre}.zip"));
+        let skin = format!(r#"{{"nombre":"{nombre}"}}"#);
+        let ajustes: &[u8] = br#"{"version":1,"skin":"mia"}"#;
+        fs::write(&ruta, zip::tests::crear_zip(&[("ajustes.json", ajustes, true), ("skins/mia/skin.json", skin.as_bytes(), true)])).unwrap();
+        ruta
+    }
+
+    #[test]
+    fn traer_dos_veces_no_pierde_el_original() {
+        let (aqui, copias) = (Temporal::new("dos"), Temporal::new("dos-copias"));
+        aqui.pon("skins/mia/skin.json", br#"{"nombre":"Original"}"#);
+        aqui.pon("skins/mia/apuntes.psd", b"a mano");
+        let nombre = || aqui.lee("skins/mia/skin.json").unwrap();
+        let uno = copia_de(&copias, "Uno");
+        trae(&uno, &aqui.0, Ajustes { skin: "suya".into(), ..Default::default() }).unwrap();
+        // La misma otra vez: es idéntica y no aparta nada.
+        trae(&uno, &aqui.0, Ajustes { skin: "uno".into(), ..Default::default() }).unwrap();
+        trae(&copia_de(&copias, "Dos"), &aqui.0, Ajustes { skin: "dos".into(), ..Default::default() }).unwrap();
+        assert!(nombre().contains("Dos"));
+        // Deshacer es el último, y detrás de él, los anteriores, hasta el original con todo lo suyo.
+        assert_eq!(deshace(&aqui.0).unwrap().0.skin, "dos");
+        assert!(nombre().contains("Uno"));
+        assert_eq!(deshace(&aqui.0).unwrap().0.skin, "uno");
+        assert!(nombre().contains("Uno"));
+        let (ajustes, entero) = deshace(&aqui.0).unwrap();
+        assert_eq!((ajustes.skin.as_str(), entero), ("suya", true));
+        assert!(nombre().contains("Original"));
+        assert_eq!(aqui.lee("skins/mia/apuntes.psd").as_deref(), Some("a mano"));
+        assert!(!se_puede_deshacer(&aqui.0) && deshace(&aqui.0).is_err());
+    }
+
+    #[test]
+    fn lo_traido_y_editado_no_se_borra_al_deshacer() {
+        let (aqui, copias) = (Temporal::new("editado"), Temporal::new("editado-copias"));
+        trae(&copia_de(&copias, "Uno"), &aqui.0, Ajustes::default()).unwrap();
+        aqui.pon("skins/mia/skin.json", br#"{"nombre":"Editada"}"#);
+        assert!(deshace(&aqui.0).unwrap().1);
+        assert_eq!(aqui.lee("skins/mia/skin.json"), None);
+        assert!(!se_puede_deshacer(&aqui.0));
+        let mut quedan = Vec::new();
+        for vez in fs::read_dir(aqui.0.join(APARTADO)).unwrap().flatten() {
+            quedan.push(fs::read_to_string(vez.path().join("quitado/skins/mia/skin.json")).unwrap());
+        }
+        assert_eq!(quedan, [r#"{"nombre":"Editada"}"#]);
+    }
+
+    /// Lo que en Windows hace una imagen abierta: no se puede mover.
+    #[cfg(unix)]
+    #[test]
+    fn si_no_se_puede_devolver_sigue_apartado() {
+        use std::os::unix::fs::PermissionsExt;
+        let (aqui, copias) = (Temporal::new("falla"), Temporal::new("falla-copias"));
+        aqui.pon("skins/mia/skin.json", br#"{"nombre":"Original"}"#);
+        trae(&copia_de(&copias, "Uno"), &aqui.0, Ajustes::default()).unwrap();
+        let permisos = |modo| fs::set_permissions(aqui.0.join("skins"), fs::Permissions::from_mode(modo)).unwrap();
+        permisos(0o555);
+        let (_, entero) = deshace(&aqui.0).unwrap();
+        permisos(0o755);
+        assert!(!entero && se_puede_deshacer(&aqui.0));
+        assert!(aqui.lee("skins/mia/skin.json").unwrap().contains("Uno"));
+        // Al segundo intento vuelve.
+        assert!(deshace(&aqui.0).unwrap().1);
+        assert!(aqui.lee("skins/mia/skin.json").unwrap().contains("Original"));
+        // Y si es traer lo que falla, todo se queda como estaba.
+        permisos(0o555);
+        assert!(trae(&copia_de(&copias, "Dos"), &aqui.0, Ajustes::default()).is_err());
+        permisos(0o755);
+        assert!(aqui.lee("skins/mia/skin.json").unwrap().contains("Original") && !se_puede_deshacer(&aqui.0));
     }
 
     #[test]
@@ -500,6 +661,8 @@ mod tests {
             ("skins\\x.json", b"{}"),
             ("skins/x/C:evil.png", b"x"),
             ("skins/x/a.sh", b"x"),
+            ("skins/NUL/a.png", b"x"),
+            ("skins/x/com1.png", b"x"),
             ("otra/x.json", b"{}"),
             ("cookies.txt", b"x"),
             ("skins/x/skin.json", b"{ roto"),

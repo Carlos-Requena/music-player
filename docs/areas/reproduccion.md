@@ -2,9 +2,9 @@
 area: reproduccion
 titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
-archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs]
+archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs, src/analisis.rs]
 opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido, alAcabar, salida, salidaNombre, auriculares, ecualizadorSalida:*]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43, ADR-45]
 ---
 
 # Reproducción y cola
@@ -65,7 +65,11 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
 - **Igualar el volumen** (opción `normalizar`, activada): cada pista lleva su ganancia fija, sacada de la
   sonoridad que da YouTube (`loudnessDb`). Baja hasta 20 dB y sube 6 como mucho.
 - **Sin huecos:** la siguiente se deja lista en mpv 20 s antes de acabar la que suena y empalma con ella.
-- **Fundido entre canciones** (opción `fundido`: no, por defecto, 3, 6 o 10 s): la siguiente entra en un
+- **Fundido según la canción** (`fundido` = `cancion`): escucha el final de una y el principio de la otra
+  ([ADR-45](../decisions/ADR-45-cada-cancion-se-analiza-una-vez.md)). Un final seco se oye entero y la otra entra pegada
+  (0,5 s como mucho); uno que se apaga se solapa mientras cae, y más si la otra entra suave, hasta 10 s. El silencio de
+  los extremos no cuenta. Si falta el análisis de alguna, 6 s.
+- **Fundido entre canciones** (opción `fundido`: no, por defecto, según la canción, 3, 6 o 10 s): la siguiente entra en un
   segundo mpv mientras la que suena se va, con la potencia constante. No se funden dos canciones
   seguidas del mismo disco (van empalmadas), ni al saltar a mano.
 - **Premium suena ya** ([ADR-39](../decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md)): una canción
@@ -139,6 +143,10 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   sesión). Mover, quitar o insertar corren su principio; «Añadir a la cola» entra delante de él; barajar mezcla lo
   elegido sin tocarlo; y en la historia cuenta como radio, no como el disco. Todo lo que cambie la cola o el
   índice llama a `extend_radio`, y `toca_mas` decide.
+- **El motor de reserva abre la siguiente en pausa** 8 s antes del fundido (`Reserva`), y entonces solo hay que quitársela.
+  Sus avisos de ese rato (duración, calidad, listo) se guardan y se atienden al entrar. Todo lo que cambia la siguiente
+  lo olvida (`olvida_siguiente`).
+- **Dos bordes secos y sin silencio** van por el empalme de siempre, que es exacto.
 - **La cola anterior es una y solo vive en memoria** (`Dejada`); la guarda `new_request`, por donde pasa todo lo que pone
   otra cola.
 - **Al cerrar una escucha la cola ya puede ser otra:** la canción que acaba está en `oyendo`, no en `tracks`.
@@ -186,7 +194,8 @@ Stderr escribe `arranque de pista: N ms` en cada una.
     Mientras suena, el artista deja su sitio al verso que se canta y, con el ratón cerca, al tiempo.
     Pulsarla fuera de los botones abre o cierra «Sonando»; entre dos mandos no hace nada.
   - **Horizonte** (por defecto): el progreso es una línea en el borde de la ventana. Con el ratón
-    cerca se levanta la silueta de lo ya oído (el nivel que mide mpv, `Player.nivel`; lo que falta
+    cerca se levanta la silueta de la canción entera, con lo que falta más tenue (`Player.forma`, de su análisis). Si
+    aún no lo hay, la de lo ya oído (el nivel que mide mpv, `Player.nivel`; lo que falta
     sale plano) y una burbuja con el tiempo y el verso de ese punto. Pulsar o arrastrar salta ahí.
   - **El nombre, centrado en su espacio**: el título y lo de debajo van centrados entre la carátula (o el
     borde de la píldora, con «Sonando» abierta) y el corazón; pegados a la izquierda, un nombre corto se
@@ -248,6 +257,9 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 
 | Situación | Medida | Fecha y máquina |
 |---|---|---|
+| Analizar 4 min: ffmpeg / mpv | 0,28 s y 16 MB / 0,34 s y 116 MB, en su proceso | 2026-12-26, M4 Pro, audio sintético en mono |
+| Hasta tener la silueta: canción en el equipo / por la red | 3,1 / 14,5 s desde que suena | 2026-12-26, M4 Pro, release |
+| Sonando en Inicio, sin silueta (mide el nivel) / con ella (no lo mide) | 0,25 / 0,23 s de CPU de la app en 14 s, y mpv igual (0,54 / 0,55); 306 / 305 MB | 2026-12-26, M4 Pro, release |
 | Proceso mpv en reposo / reproduciendo | 20 MB / ~75 MB | 2026-11-13, M4 Pro |
 | Inicio sonando, con letra en japonés, 1440×900 Retina: Horizonte / Líquida / Barra | 347 / 348 / 346 MB; 0,81 / 1,60 / 0,25 s de CPU en 20 s | 2026-12-23, M4 Pro, release |
 | Lo mismo en pausa (Horizonte) | 238 MB; 0,06 s de CPU en 20 s | 2026-12-23, M4 Pro, release |
@@ -273,6 +285,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | `shaders/liquida.frag` | Relleno de la Líquida (+ `.qsb`); se compila con `scripts/shaders.sh` |
 | `src/reanudar.rs` | La sesión en disco: `reproduccion.json` y `cola.json` |
 | `src/salidas.rs` | Las salidas de audio, la elegida y la que se usa |
+| `src/analisis.rs` | Análisis de cada canción: medirla, guardarlo, su forma y cómo fundir dos (`cruce`) |
 | `src/autoeq.rs` | Índice y correcciones de AutoEq: bajar, buscar y leer |
 
 ### Dónde está cada cosa
@@ -313,6 +326,9 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Pista puesta sin cargar | [`coloca`](../../src/player.rs), [`en_espera`](../../src/player.rs) |
 | Empalme sin hueco | [`prepara_siguiente`](../../src/player.rs), [`empalma`](../../src/player.rs), [`append`](../../src/audio.rs) |
 | Ganancia de normalizar | [`normal_gain`](../../src/audio.rs), [`loudness`](../../src/stream.rs) |
+| Analizar una canción y su forma | [`pide`](../../src/analisis.rs), [`mide`](../../src/analisis.rs), [`forma`](../../src/analisis.rs) |
+| Bajar la que suena y la siguiente | [`vigila_adelanto`](../../src/player.rs), [`adelanta`](../../src/oidas.rs) |
+| Fundido según la canción | [`cruce`](../../src/analisis.rs), [`abre_reserva`](../../src/player.rs), [`entra_reserva`](../../src/player.rs) |
 | Fundido entre canciones | [`prepara_fundido`](../../src/player.rs), [`mezcla`](../../src/player.rs), [`crossfade_volumes`](../../src/audio.rs) |
 | Sonar ya y relevo a Premium | [`suena_mientras`](../../src/player.rs), [`mejora`](../../src/player.rs), [`lanza_relevo`](../../src/player.rs), [`on_relevo`](../../src/player.rs), [`cruza`](../../src/player.rs) |
 | Temporizador de apagado | [`poner_temporizador`](../../src/player.rs), [`vigila_temporizador`](../../src/player.rs) |
@@ -337,12 +353,12 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   [letra](letra.md), [catalogo](catalogo.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-26, análisis, silueta entera y fundido según la canción; playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.
-- **Sin verificar:** guardar la cola como playlist con una cuenta; desenchufar un aparato de verdad (se simuló la lista de mpv), las salidas en Windows y Linux y cómo suena una corrección; el relevo a Premium y el fundido, de oído y fuera del Mac; el empalme oído en unos altavoces (se midió en la salida de mpv y en la app con `--ao=null`), la sonoridad con Premium y el temporizador en Windows y Linux; en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
+- **Sin verificar:** el fundido según la canción, de oído y con música de verdad; el análisis en Windows (el camino con mpv escribe a un archivo) y Linux; guardar la cola como playlist con una cuenta; desenchufar un aparato de verdad (se simuló la lista de mpv), las salidas en Windows y Linux y cómo suena una corrección; el relevo a Premium y el fundido, de oído y fuera del Mac; el empalme oído en unos altavoces (se midió en la salida de mpv y en la app con `--ao=null`), la sonoridad con Premium y el temporizador en Windows y Linux; en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
   controles multimedia con el HWND y que no se abran consolas; el sonido real del ecualizador y el amplificador (las pruebas van con
   `--ao=null`) y el corte al cambiarlos mientras suena; MPRIS en GNOME y KDE con Wayland; dar y quitar «Me gusta» y «Aleatorio» de
   la barra con sesión y música sonando; la app de macOS para distribuir descargada de verdad y
