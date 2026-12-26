@@ -68,8 +68,18 @@ Item {
 
     // Canción siguiente, para «la siguiente asoma».
     readonly property var siguiente: Player.index >= 0 && Player.index + 1 < Catalog.queue.length ? Catalog.queue[Player.index + 1] : null
+    // Al barajar también asoma un momento: con la cola cerrada no se veía que hubiera cambiado nada.
+    property bool ensena: false
+    Timer { id: quitaSiguiente; interval: 2600; onTriggered: root.ensena = false }
+    Connections {
+        target: Player
+        function onBarajada() {
+            root.ensena = !(root.sonando && root.colaVista)
+            quitaSiguiente.restart()
+        }
+    }
     readonly property bool asoma: siguiente !== null && !cola && !avisando
-        && (botonSiguiente.hovered || (Player.playing && Player.duration > 30 && Player.duration - Player.position < 12))
+        && (ensena || botonSiguiente.hovered || (Player.playing && Player.duration > 30 && Player.duration - Player.position < 12))
 
     // El artista deja sitio al verso que suena cuando nadie toca la cápsula.
     readonly property bool susurra: !abierta && !sonando && Player.playing && Catalog.lyrics.length > 0 && Player.position > 5
@@ -282,20 +292,25 @@ Item {
                 Behavior on hueco { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.004 } }
             }
 
+            // Centrado entre lo que tiene a la izquierda (la carátula o el borde de la píldora) y el
+            // corazón: pegado a la izquierda, un nombre corto dejaba todo el hueco a un lado.
             Item {
                 id: textos
                 anchors.left: parent.left
                 anchors.leftMargin: 10 + 54 * disco.hueco
                 anchors.right: corazon.left
-                anchors.rightMargin: 6
+                anchors.rightMargin: 6 * (1 - disco.hueco)
                 anchors.verticalCenter: parent.verticalCenter
-                height: titulo.height + segunda.height + 1
+                // Sin nada debajo (una canción sin artista), el nombre va también en el centro del alto.
+                height: titulo.height + (segunda.text !== "" || tiempos.visto ? segunda.height + 1 : 0)
+                Behavior on height { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
 
                 TextoVivo {
                     id: titulo
                     width: parent.width
                     text: Player.title !== "" ? Player.title : Theme.t("Nada sonando")
                     weight: Font.DemiBold
+                    align: Text.AlignHCenter
                     sentido: root.sentido
                 }
                 // El artista (o el verso, o el error) y, con el ratón cerca, por dónde va la canción.
@@ -308,6 +323,7 @@ Item {
                         : root.verso !== "" ? root.verso : Player.artist
                     color: Player.error !== "" ? Theme.error : Theme.textMuted
                     pixelSize: Theme.fontSmall
+                    align: Text.AlignHCenter
                     sentido: root.sentido
                     Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
                 }
@@ -315,6 +331,7 @@ Item {
                     id: tiempos
                     readonly property bool visto: root.cerca && !Theme.liquid && Player.duration > 0 && Player.error === "" && !Player.loading
                     anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
                     text: Theme.mmss(Player.position) + " / " + Theme.mmss(Player.duration)
                     opacity: visto ? 1 : 0
                     visible: opacity > 0.01
@@ -382,13 +399,13 @@ Item {
                     spacing: 2
 
                     Tenue {
-                        activo: Player.index + 2 < Catalog.queue.length
+                        activo: Catalog.queue.length > 2
                         IconButton {
                             icon: Theme.iconShuffle
                             iconSize: 18
                             foreground: Theme.textMuted
-                            label: Theme.t("Barajar lo que queda de la cola")
-                            onClicked: if (Player.index + 2 < Catalog.queue.length) Player.shuffleQueue()
+                            label: Theme.t("Barajar la cola")
+                            onClicked: if (Catalog.queue.length > 2) Player.shuffleQueue()
                         }
                     }
                     IconButton { anchors.verticalCenter: parent.verticalCenter; icon: Theme.iconPrevious; filled: true; iconSize: 18; label: Theme.t("Anterior"); onClicked: Player.previous() }

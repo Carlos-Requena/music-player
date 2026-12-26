@@ -36,6 +36,14 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   AppSettings.opcion("clic") }` no se volvía a evaluar y las opciones solo se aplicaban al
   reiniciar. La dependencia tiene que ser un valor usado: `AppSettings.opcion("clic",
   AppSettings.revision)`. Se ve en el C++ generado (`target/release/build/musicplayer-*/out/qmlcachegen/`).
+- **Una `NumberAnimation` relanzada a medio camino arranca desde parada:** si el destino cambia antes de
+  llegar (la letra en una canción rápida), se ve un frenazo cada vez. Un muelle que conserve la velocidad
+  (`mueve` de `LyricsView.qml`).
+- **Un `Repeater` dentro de un `Loader` asíncrono crea sus elementos en varios fotogramas:** lo que se
+  coloque o se enseñe antes de tenerlos todos se ve recolocarse. Comprueba `itemAt` de todos (`complete`
+  de `LyricsView.qml`) y repite en `onItemAdded`.
+- **Las animaciones se paran con la ventana tapada, pero los avisos de mpv siguen:** lo que se acumule
+  por recorrer sale de golpe al volver.
 - **Texto borroso dentro de una `Matrix4x4` propia:** si la fila de z es todo ceros el determinante es
   0, y Qt lo usa para la nitidez de las letras. Deja un 1 en z (`Theme.plane`).
 - **Texto en japonés o chino que cambia a menudo** (el verso en la cápsula): la caché de glifos crece
@@ -122,7 +130,7 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   capa se rehace en cada fotograma. Un `ShaderEffect` propio sobre la textura (`redondeo.frag`).
 - **Letra en japonés o chino:** partir la línea por espacios deja una sola «palabra» enorme que se
   encoge en vez de pasar al renglón siguiente, y unir las sílabas con espacios separa los
-  caracteres. Cada sílaba lleva `join` y los renglones se parten entre caracteres CJK (`rows` de
+  caracteres. Cada sílaba lleva `join` y los renglones se parten entre caracteres CJK (`layout` de
   `LyricsView`).
 
 - **Bucle de tamaño con texto que se recorta** («Binding loop detected for property "implicitWidth"»): el ancho

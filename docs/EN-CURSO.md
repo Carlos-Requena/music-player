@@ -10,6 +10,27 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
+## Qué incluir de otros reproductores · sin rama todavía
+
+- **Objetivo:** «barajar todas las opciones y caracteristicas de Plexamp para ver que incluir en mi aplicacion
+  y ver que faltaria por poner», contrastando también con Swinsian, foobar2000, MusicBee «o mas si consideras
+  que hay mejores en el mercado» (el propietario, 2026-12-26).
+- **Hecho:** la comparativa, `propuestas/comparativa-reproductores.html` (fuera de git), con las fuentes al pie.
+- **Comprobado, para no repetirlo:**
+  - **Al acabar un disco o una lista la música se para:** `Event::Ended` de `src/player.rs`, cuando `tras_esta`
+    no da nada. `ytm::queue_page(<última canción>, "")` y `radio_more` ya saben seguir.
+  - **Corrección para auriculares:** los `FixedBandEQ.txt` de [AutoEq](https://github.com/jaakkopasanen/AutoEq)
+    (licencia MIT, índice en `results/INDEX.md`) usan las mismas diez bandas que `EQ_BANDS` y su Q de 1,41 es
+    la octava de `effects_chain`: se cargan tal cual.
+  - **Analizar una canción entera** (volumen, silencios, compás) con `astats` y `ametadata=print:file=`: 4
+    minutos en 0,8 s y 125 MB de pico con el mpv de la app (`--ao=null --ao-null-untimed=yes`), y en 0,3 s y
+    16 MB con ffmpeg, que no va en el `.dmg` de macOS. El compás, solo probado con un tono sintético.
+  - **El mpv empaquetado** trae `crossfeed`, `rubberband`, `aspectralstats`, `aexciter` y `stereotools`; `bs2b`, no.
+    `--audio-device=help` da las salidas.
+  - **Sugerencias en las listas propias:** YouTube Music las pone bajo la lista; `ytm::playlist_page` las deja fuera.
+  - **De qué anime es una canción:** `api.animethemes.moe` contesta 503 a las peticiones automáticas.
+- **Falta:** que elija. Lo visual, con propuestas antes de hacerlo.
+
 ## Versión para la TV (webOS · posterior a 1.0) · rama `feature/webos` (sin crear)
 
 - **Objetivo:** «una versión de webOS (lo que utilizo para mi LG)» (el propietario, 2026-12-04).

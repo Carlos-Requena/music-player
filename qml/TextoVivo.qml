@@ -11,6 +11,7 @@ Item {
     property int pixelSize: Theme.fontBase
     property int weight: Font.Normal
     property int sentido: 1
+    property int align: Text.AlignLeft
 
     implicitWidth: visto.implicitWidth
     implicitHeight: visto.implicitHeight
@@ -34,6 +35,7 @@ Item {
         font.pixelSize: root.pixelSize
         font.weight: root.weight
         elide: Text.ElideRight
+        horizontalAlignment: root.align
         // En japonés, chino o coreano, con curvas: un texto que cambia a menudo (el verso) iba
         // llenando la caché de glifos y costaba ~70 MB; con curvas, ~14.
         renderType: /[\u3040-\u9fff\uac00-\ud7af]/.test(text) ? Text.CurveRendering : Text.QtRendering

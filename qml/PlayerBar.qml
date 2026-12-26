@@ -276,12 +276,12 @@ Item {
         }
     }
 
-    // Aleatorio: baraja lo que queda de la cola detrás de la que suena.
+    // Aleatorio: baraja lo que no ha sonado de la cola.
     component ShuffleButton: IconButton {
-        readonly property bool usable: Player.index + 2 < Catalog.queue.length
+        readonly property bool usable: Catalog.queue.length > 2
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         icon: Theme.iconShuffle
-        label: Theme.t("Barajar lo que queda de la cola")
+        label: Theme.t("Barajar la cola")
         iconSize: 18
         foreground: Theme.textMuted
         opacity: usable ? 1 : 0.4

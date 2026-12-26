@@ -235,7 +235,8 @@ pub mod qobject {
         #[qinvokable]
         fn descarta(self: Pin<&mut Player>, video_id: &QString);
 
-        /// Baraja las pistas que quedan detrás de la que suena; la que suena sigue sonando.
+        /// Baraja lo que aún no ha sonado de la cola, esté antes o después de la que suena, que sigue
+        /// sonando (`baraja_cola`).
         #[qinvokable]
         fn shuffle_queue(self: Pin<&mut Player>);
     }
@@ -310,6 +311,8 @@ pub struct PlayerRust {
     /// Desde dónde suena la cola (`album`, `playlist`, `radio`, `lista`, `temporal`) y su id,
     /// para la historia local.
     contexto: (String, String),
+    /// `videoId` de lo que ha sonado desde que se puso esta cola: al barajar no se repite.
+    oidas: HashSet<String>,
     /// Segundos escuchados de verdad de la pista que suena (sin contar los saltos dentro de ella).
     escuchado: f64,
     /// Última posición conocida, para medir `escuchado`.
@@ -481,6 +484,33 @@ fn shuffle_tracks(tracks: &mut [Track]) {
     }
 }
 
+/// Baraja la cola alrededor de la pista `actual`: detrás de ella queda, mezclado, todo lo que no ha
+/// sonado (`oidas`: lo que sí, desde que se puso la cola), aunque estuviera antes; lo que ya sonó
+/// queda delante. Si ya ha sonado casi todo, entra todo otra vez. La siguiente cambia siempre: con dos
+/// pistas por delante, la mitad de las veces la mezcla salía igual y parecía no hacer nada.
+///
+/// Devuelve la cola y la posición de la actual en ella; `None` si no hay nada que mezclar.
+fn baraja_cola(tracks: &[Track], actual: usize, oidas: &HashSet<String>) -> Option<(Vec<Track>, usize)> {
+    let suena = tracks.get(actual)?;
+    let otras = || tracks.iter().enumerate().filter(|(i, _)| *i != actual).map(|(_, track)| track.clone());
+    let (mut antes, mut mezcla): (Vec<Track>, Vec<Track>) = otras().partition(|track| oidas.contains(&track.video_id));
+    if mezcla.len() < 2 {
+        (antes, mezcla) = (Vec::new(), otras().collect());
+    }
+    if mezcla.len() < 2 {
+        return None;
+    }
+    shuffle_tracks(&mut mezcla);
+    if tracks.get(actual + 1).is_some_and(|siguiente| siguiente.video_id == mezcla[0].video_id) {
+        let ultima = mezcla.len() - 1;
+        mezcla.swap(0, ultima);
+    }
+    let sitio = antes.len();
+    antes.push(suena.clone());
+    antes.extend(mezcla);
+    Some((antes, sitio))
+}
+
 /// Colas de álbumes y playlists ya descargadas (las últimas `QUEUE_LIMIT`) y las que se están
 /// descargando ahora.
 #[derive(Default)]
@@ -625,6 +655,7 @@ impl Default for PlayerRust {
             temporal_tracks: Vec::new(),
             listen: None,
             contexto: (String::new(), String::new()),
+            oidas: HashSet::new(),
             escuchado: 0.0,
             ultima_posicion: None,
             fin_natural: false,
@@ -867,6 +898,7 @@ impl qobject::Player {
             let mut rust = self.as_mut().rust_mut();
             rust.contexto = cola.contexto;
             rust.radio_more = cola.radio;
+            rust.oidas = cola.pistas.iter().take(index).map(|track| track.video_id.clone()).collect();
         }
         self.as_mut().set_repetir(momento.repetir);
         self.as_mut().set_repetir_una(momento.repetir_una);
@@ -1525,13 +1557,10 @@ impl qobject::Player {
     }
 
     fn shuffle_queue(mut self: Pin<&mut Self>) {
-        let start = (*self.index() + 1).max(0) as usize;
-        if start + 1 >= self.tracks.len() {
-            return;
-        }
-        let mut tracks = std::mem::take(&mut self.as_mut().rust_mut().tracks);
-        shuffle_tracks(&mut tracks[start..]);
+        let actual = (*self.index()).max(0) as usize;
+        let Some((tracks, sitio)) = baraja_cola(&self.tracks, actual, &self.oidas) else { return };
         self.as_mut().set_tracks(tracks);
+        self.as_mut().set_index(sitio as i32);
         self.as_mut().barajada();
         self.prefetch_next();
     }
@@ -1640,6 +1669,7 @@ impl qobject::Player {
     fn new_request(mut self: Pin<&mut Self>) -> u64 {
         let request = self.request + 1;
         self.as_mut().rust_mut().request = request;
+        self.as_mut().rust_mut().oidas.clear();
         // Una cola nueva deja de ser la radio anterior.
         self.as_mut().rust_mut().radio_more = None;
         self.as_mut().set_radio_loading(false);
@@ -1808,6 +1838,7 @@ impl qobject::Player {
         self.as_mut().set_error(QString::default());
         {
             let mut rust = self.as_mut().rust_mut();
+            rust.oidas.insert(track.video_id.clone());
             rust.last_resolve_error.clear();
             rust.announced = false;
             rust.load_token += 1;
@@ -2472,7 +2503,7 @@ impl Drop for PlayerRust {
 
 #[cfg(test)]
 mod tests {
-    use super::{artist_from_subtitle, shuffle_tracks, track_from, Track};
+    use super::{artist_from_subtitle, baraja_cola, shuffle_tracks, track_from, HashSet, Track};
 
     #[test]
     fn el_artista_sale_limpio_del_subtitulo() {
@@ -2506,5 +2537,50 @@ mod tests {
         let mut expected: Vec<String> = (0..12).map(|i| format!("id{i}")).collect();
         expected.sort();
         assert_eq!(ids, expected);
+    }
+
+    fn cola(n: usize) -> Vec<Track> {
+        (0..n).map(|i| Track { video_id: format!("id{i}"), ..Default::default() }).collect()
+    }
+    fn ids(tracks: &[Track]) -> Vec<&str> {
+        tracks.iter().map(|track| track.video_id.as_str()).collect()
+    }
+
+    #[test]
+    fn barajar_mezcla_tambien_lo_que_iba_antes_y_no_ha_sonado() {
+        // Una playlist de 10 empezada por la sexta: las cinco de antes entran en la mezcla.
+        let oidas = HashSet::from(["id5".to_owned()]);
+        let (tracks, sitio) = baraja_cola(&cola(10), 5, &oidas).unwrap();
+        assert_eq!((sitio, tracks[0].video_id.as_str(), tracks.len()), (0, "id5", 10));
+        let mut todas = ids(&tracks);
+        todas.sort_unstable();
+        assert_eq!(todas, ids(&cola(10)));
+    }
+
+    #[test]
+    fn barajar_deja_delante_lo_que_ya_ha_sonado() {
+        let oidas = ["id0", "id1", "id2"].map(str::to_owned).into();
+        let (tracks, sitio) = baraja_cola(&cola(8), 2, &oidas).unwrap();
+        assert_eq!((sitio, &ids(&tracks)[..3]), (2, &["id0", "id1", "id2"][..]));
+    }
+
+    #[test]
+    fn barajar_cambia_siempre_la_siguiente() {
+        let oidas = HashSet::from(["id0".to_owned()]);
+        for n in [3, 4, 6] {
+            for _ in 0..200 {
+                let (tracks, sitio) = baraja_cola(&cola(n), 0, &oidas).unwrap();
+                assert_ne!(tracks[sitio + 1].video_id, "id1");
+            }
+        }
+    }
+
+    #[test]
+    fn barajar_al_final_vuelve_a_mezclarlo_todo_y_con_dos_no_hace_nada() {
+        let oidas = ids(&cola(5)).into_iter().map(str::to_owned).collect();
+        let (tracks, sitio) = baraja_cola(&cola(5), 4, &oidas).unwrap();
+        assert_eq!((sitio, tracks[0].video_id.as_str(), tracks.len()), (0, "id4", 5));
+        assert!(baraja_cola(&cola(2), 0, &HashSet::new()).is_none());
+        assert!(baraja_cola(&[], 0, &HashSet::new()).is_none());
     }
 }

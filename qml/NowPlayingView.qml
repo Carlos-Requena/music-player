@@ -79,6 +79,8 @@ FocusScope {
                                       && breathStyle !== "no"
     readonly property bool measuring: breathing && breathFollowsMusic
     // (Lo pide la ventana, que lo comparte con la línea de «Horizonte»: `Main.midiendo`.)
+    // La onda del final sin letra también lo necesita (`LyricsView.measuring`).
+    readonly property bool lyricsMeasuring: lyricsLoader.item !== null && lyricsLoader.item.measuring
     readonly property real breathDepth: breathMarked ? 0.03 : 0.012
     property real breathPhase: 0
     // Nivel suavizado (0–1): sube rápido y baja despacio, como una envolvente.
@@ -147,7 +149,10 @@ FocusScope {
     property real shown: 0
     property bool dragging: false
 
-    Component.onCompleted: shown = open ? 1 : 0
+    Component.onCompleted: {
+        shown = open ? 1 : 0
+        hasLyrics = Catalog.lyrics.length > 0
+    }
     onOpenChanged: {
         if (!open)
             zen = false
@@ -246,7 +251,25 @@ FocusScope {
     // Letra/Cola: en «grande», a la altura de la carátula; en «clásica», del borde a la barra.
     readonly property real sideTop: big ? artTop : sideMargin
     readonly property real sideBottom: big ? artTop + baseArt : bottomEdge
-    readonly property bool hasLyrics: Catalog.lyrics.length > 0
+    // Al cambiar de canción la letra tarda un momento en llegar: no se da por perdida hasta que
+    // pasa (si no, cada canción pasaba a «Cola» y volvía a «Letra»).
+    property bool hasLyrics: false
+    Connections {
+        target: Catalog
+        function onLyricsChanged() {
+            if (Catalog.lyrics.length > 0) {
+                lyricsLost.stop()
+                root.hasLyrics = true
+            } else if (root.hasLyrics) {
+                lyricsLost.restart()
+            }
+        }
+    }
+    Timer {
+        id: lyricsLost
+        interval: 3000
+        onTriggered: root.hasLyrics = Catalog.lyrics.length > 0
+    }
     // Carátula grande (opción `caratulaCalidad`): «Máxima» (por defecto) la pide al tamaño que
     // ocupa en pantalla, en píxeles físicos, entre 1200 y 2400 y en escalones de 400 para no
     // pedir otra a cada paso al redimensionar la ventana; «Alta», a 1200. El servidor no la
@@ -388,6 +411,7 @@ FocusScope {
     // «Sonando» (se cierra con la flecha, con Esc o arrastrando hacia abajo).
     property real beatScale: 1
     function beat() {
+        countAnimation.stop()
         if (!Theme.reducedMotion)
             beatAnimation.restart()
     }
@@ -410,6 +434,28 @@ FocusScope {
                 NumberAnimation { target: artRing; property: "spread"; to: 1; duration: 450; easing.type: Easing.OutCubic }
                 NumberAnimation { target: artRing; property: "opacity"; to: 0; duration: 450; easing.type: Easing.InQuad }
             }
+        }
+    }
+
+    // Latido de la cuenta atrás de la letra (`LyricsView.counted`): como el de pulsar la carátula, pero
+    // apenas un soplo; uno por punto y otro algo mayor al entrar la voz.
+    function countBeat(strength) {
+        if (Theme.reducedMotion || beatAnimation.running)
+            return
+        countAnimation.stop()
+        countAnimation.strength = strength
+        countAnimation.start()
+    }
+    ParallelAnimation {
+        id: countAnimation
+        property real strength: 1
+        SequentialAnimation {
+            NumberAnimation { target: root; property: "beatScale"; to: 1 + 0.014 * countAnimation.strength; duration: Theme.animPress; easing.type: Easing.OutQuad }
+            NumberAnimation { target: root; property: "beatScale"; to: 1; duration: Theme.animSheet; easing.type: Easing.OutCubic }
+        }
+        SequentialAnimation {
+            NumberAnimation { target: beatGlow; property: "opacity"; to: 0.06 * countAnimation.strength; duration: Theme.animPress; easing.type: Easing.OutQuad }
+            NumberAnimation { target: beatGlow; property: "opacity"; to: 0; duration: Theme.animSheet; easing.type: Easing.OutCubic }
         }
     }
 
@@ -847,6 +893,7 @@ FocusScope {
             // existe mientras la pantalla está abierta o subiendo y con la letra a la derecha (ver
             // el panel lateral); se crea al pulsar, mientras sube.
             Loader {
+                id: lyricsLoader
                 active: (root.open || root.visible) && root.sideShown > 0 && root.tabProgress < 0.99
                 asynchronous: true
                 x: 24
@@ -856,6 +903,8 @@ FocusScope {
                 sourceComponent: LyricsView {
                     // Más pequeña si el recuadro es estrecho, para que quepan las palabras largas.
                     baseSize: Math.max(24, Math.min(34, width / 12))
+                    tint: Theme.glow(root.tint)
+                    onCounted: strength => root.countBeat(strength)
                 }
             }
         }

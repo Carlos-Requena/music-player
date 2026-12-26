@@ -290,6 +290,14 @@ añadas más casos, y actualiza la lista.
 - **Letra de varias fuentes** (LRCLIB, NetEase y Kugou; mucho anime): la fuente se cambia en
   cada canción pulsando su nombre en el pie de la letra, y las líneas sin tiempo por palabra se
   iluminan enteras (el estimado, como opción) ([letra](areas/letra.md)).
+- **Letra sin adornos, pero viva**: vistas tres propuestas de aspecto (Aliento, Farol y Escena), se queda con
+  la suya, sin tirones y siempre en su sitio al volver, y con dos funciones: **leer con la rueda** (vuelve
+  sola a la voz a los 3 s) y **cuenta atrás en los silencios** (la letra no se va nunca; un punto respira, se
+  abre en tres, cuenta 3-2-1, cae en el verso y lo enciende con el color de la carátula, que late con cada
+  punto); y, si la canción sigue tras el último verso, una **onda** que se mueve con la música
+  ([letra](areas/letra.md)).
+- **Barajar mezcla todo lo que no ha sonado**, también lo que iba antes de la que suena, y siempre cambia la
+  siguiente ([reproduccion](areas/reproduccion.md)).
 - **Letra recta**: nunca inclinada, sin líneas cortadas en los bordes y sin adornos al final
   ([letra](areas/letra.md)).
 - **La Historia, un sitio al que volver** ([ADR-40](decisions/ADR-40-la-historia-se-vive-y-tu-ano-es-una-travesia.md)): se abre

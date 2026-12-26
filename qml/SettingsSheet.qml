@@ -282,7 +282,7 @@ Item {
         { cat: "letra", key: "letraAlineacion", label: "Alineación de la letra", fallback: "centro",
           options: [{ id: "centro", label: "Centrada" }, { id: "izquierda", label: "A la izquierda" }] },
         { cat: "letra", key: "letraCalidad", label: "Calidad de la letra",
-          hint: "CPU con la letra a la vista: Calidad ~32 %, Equilibrado ~20 %, Bajo ~14 % (como con la cola).",
+          hint: "CPU con la letra a la vista: Calidad y Equilibrado ~11 %, Bajo ~6 %. Con el fondo en movimiento, algo más.",
           fallback: "equilibrado", options: [{ id: "calidad", label: "Calidad" }, { id: "equilibrado", label: "Equilibrado" }, { id: "bajo", label: "Bajo" }], advanced: true },
         { cat: "letra", key: "letraSinTiempos", label: "Letra sin tiempo por palabra",
           hint: "Cuando la fuente solo da el tiempo de cada línea: iluminarla entera, o estimar el barrido (puede no encajar con la voz).",

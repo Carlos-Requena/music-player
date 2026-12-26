@@ -230,8 +230,50 @@ QtObject {
         target: AppSettings
         function onRevisionChanged() { catalog.chooseLyrics() }
     }
-    // Líneas `{ t, text, w }` de la letra que se muestra; vacío si no hay letra sincronizada.
-    readonly property var lyrics: lyricsChosen ? lyricsChosen.lines : []
+    // Líneas `{ t, text, w }` de la letra que se muestra; vacío si no hay letra sincronizada. Una línea
+    // sin texto es un silencio (ver `withSilences`).
+    readonly property var lyrics: lyricsChosen ? withSilences(lyricsChosen.lines) : []
+
+    // Las fuentes marcan las pausas cada una a su manera, o no las marcan. Aquí se rehacen: una línea
+    // sin texto donde empieza cada silencio de `minSilence` segundos o más, y ninguna en los cortos,
+    // en los que el verso se queda encendido. Tras el último verso va siempre una.
+    //
+    // El final de la voz es exacto si la letra trae el tiempo de cada palabra o marca la pausa con una
+    // línea vacía. Si no, se calcula por lo alto: apagar un verso mientras se canta es peor que dejar
+    // pasar un silencio.
+    readonly property real minSilence: 5
+    function withSilences(lines) {
+        const out = []
+        let quiet = 0
+        for (let i = 0; i < lines.length; ++i) {
+            const line = lines[i]
+            if (line.text === "")
+                continue
+            if (line.t - quiet >= minSilence)
+                out.push({ t: quiet, text: "" })
+            out.push(line)
+            quiet = Math.max(quiet, voiceEnd(lines, i))
+        }
+        if (out.length > 0)
+            out.push({ t: quiet, text: "" })
+        return out
+    }
+    function voiceEnd(lines, i) {
+        const line = lines[i]
+        const next = i + 1 < lines.length ? lines[i + 1] : null
+        const words = line.w || []
+        const last = words.length ? words[words.length - 1] : null
+        const sung = last && last.d > 0 ? last.t + last.d : 0
+        if (next && next.text === "")
+            return Math.max(next.t, sung)
+        if (sung > 0)
+            return sung
+        // Una sílaba larga por carácter japonés o chino, y algo menos de media por letra latina.
+        let seconds = 0
+        for (const c of line.text)
+            seconds += c.charCodeAt(0) > 0x2e80 ? 0.4 : 0.16
+        return line.t + Math.max(6, seconds)
+    }
 
     // Pasa a la siguiente fuente que tenga letra de esta canción y lo recuerda para ella.
     function nextLyricsSource() {

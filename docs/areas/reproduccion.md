@@ -154,6 +154,9 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   - **Horizonte** (por defecto): el progreso es una línea en el borde de la ventana. Con el ratón
     cerca se levanta la silueta de lo ya oído (el nivel que mide mpv, `Player.nivel`; lo que falta
     sale plano) y una burbuja con el tiempo y el verso de ese punto. Pulsar o arrastrar salta ahí.
+  - **El nombre, centrado en su espacio**: el título y lo de debajo van centrados entre la carátula (o el
+    borde de la píldora, con «Sonando» abierta) y el corazón; pegados a la izquierda, un nombre corto se
+    veía descolocado (lo dijo el propietario). Los botones no se mueven.
   - **Líquida**: el progreso llena la cápsula (`shaders/liquida.frag`), que ondea mientras suena; al
     acercar el ratón crece hacia arriba una franja para buscar. En «Sonando» no se agranda sola.
   - **La cola** crece desde ella (`cola`, Esc la cierra); dentro de «Sonando» el botón abre la pestaña
@@ -192,8 +195,10 @@ Stderr escribe `arranque de pista: N ms` en cada una.
     a como estaba; el aviso del resultado sale en `ToastStack`. Los botones de la barra heredan la
     compresión táctil `pressed` y la transición de color de `IconButton`
     ([ADR-26](../decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md)).
-  - **Aleatorio** baraja lo que queda de la cola detrás de la que suena (`Player.shuffleQueue`);
-    es una acción, no un modo que se active y desactive.
+  - **Aleatorio** mezcla todo lo que no ha sonado de la cola, también lo que iba antes de la que suena
+    (`Player.shuffleQueue`, `baraja_cola`); lo ya oído queda delante y, si ya ha sonado casi todo, entra
+    otra vez. La siguiente cambia siempre. Con la cola cerrada, la siguiente asoma un momento sobre la
+    cápsula. Es una acción, no un modo que se active y desactive.
 - `QueueList.qml`: la cola del panel y de «Sonando», con filas `TrackRow`
   ([interfaz-comun](interfaz-comun.md)): la que suena, con el título en acento y ▸ sobre la
   miniatura. Clic derecho abre su menú (lleva `queueIndex`) y arrastrar reordena; un `MouseArea`
@@ -240,7 +245,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Estilo de la barra y su alto | [`barStyle`](../../qml/Theme.qml), [`barHeight`](../../qml/Theme.qml) |
 | Radio sin fin | [`extend_radio`](../../src/player.rs), [`RADIO_MARGIN`](../../src/player.rs) |
 | Elegir algo para reproducir | [`play_item`](../../src/player.rs) |
-| Barajar | [`shuffle_tracks`](../../src/player.rs) |
+| Barajar | [`baraja_cola`](../../src/player.rs), [`shuffle_tracks`](../../src/player.rs) |
 | Colas en caché | [`QUEUES`](../../src/player.rs) |
 | Precarga de las siguientes | [`prefetch_next`](../../src/player.rs) |
 | Órdenes del sistema | [`on_media_command`](../../src/player.rs) |
@@ -289,7 +294,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   [letra](letra.md), [catalogo](catalogo.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-26, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin

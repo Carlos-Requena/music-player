@@ -70,7 +70,7 @@ Window {
     readonly property Capsula capsula: capsulaLoader.item
     // El nivel del audio lo piden Zen (respiración) y «Horizonte» (silueta): mpv solo lo manda
     // mientras lo quiera alguno.
-    readonly property bool midiendo: nowPlayingView.measuring || (capsula !== null && capsula.midiendo)
+    readonly property bool midiendo: nowPlayingView.measuring || nowPlayingView.lyricsMeasuring || panel.lyricsMeasuring || (capsula !== null && capsula.midiendo)
     onMidiendoChanged: Player.medirNivel(midiendo)
 
     // Avisos breves: dentro de la cápsula si caben; los errores y los largos, en la pila de siempre.
@@ -1265,6 +1265,7 @@ Window {
 
     NowPlayingPanel {
         id: panel
+        tint: Theme.glow(playingProbe.tint)
         // Depuración: `--tab temporal` abre esa pestaña.
         tab: win.arg("--tab") !== "" ? win.arg("--tab") : "letra"
         x: win.panelX

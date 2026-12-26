@@ -107,6 +107,8 @@ const SHADERS: &[&str] = &[
     "shaders/rio.frag",
     "shaders/travesia.frag",
     "shaders/arte.frag",
+    "shaders/letra.frag",
+    "shaders/onda.frag",
     "shaders/liquida.frag", "shaders/descarga.frag",
 ];
 

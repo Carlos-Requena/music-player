@@ -5,6 +5,28 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · barajar cambia el orden de verdad (rama `feature/letra-viva`)
+
+- **Petición:** «que la funcion de aleatorizacion de la cola funcione de forma que cambie el orden».
+- **Causa:** solo mezclaba lo que iba detrás de la que suena: en una playlist empezada por la mitad, lo de antes no
+  entraba; con dos por delante, la mitad de las veces quedaba igual; y con la cola cerrada no se veía nada.
+- **Cambio:** `baraja_cola`, con `oidas` (lo que ha sonado desde que se puso la cola); en `Capsula.qml`, la
+  siguiente asoma al barajar.
+- **Cómo:** cuatro pruebas de Rust; en la app, siete pistas empezando por la cuarta: `1 2 3 [4] 5 6 7` pasó a
+  `[4] 3 5 1 6 7 2`, otra pulsación dio `[4] 1 6 2 5 3 7`, y «siguiente» puso la 1.
+- **Sin verificar:** con una radio de YouTube que sigue pidiendo canciones; las barras de `PlayerBar.qml`.
+
+## 2026-12-26 · el nombre, centrado en la cápsula (rama `feature/letra-viva`)
+
+- **Petición:** «el nombre a la izquierda queda raro dado que se siente fuera de centrado, pasa por ejemplo mucho
+  con nombres pequeños».
+- **Cambio:** `textos` de `qml/Capsula.qml` centra las dos líneas (`TextoVivo.align`) y, sin segunda línea, el
+  nombre queda en el centro del alto.
+- **Cómo:** capturas con «Numb», «Ela» y un nombre que no cabe, con carátula y con «Sonando» abierta, sin artista
+  y con el ratón encima.
+- **Sin verificar:** el verso que susurra bajo el nombre, con «Líquida», y las barras de las versiones anteriores
+  (`PlayerBar.qml`), que no se han tocado.
+
 ## 2026-12-24 · el relevo a Premium, cinco veces más corto
 
 - **Fallo:** con la Premium ya lista, el relevo tardaba 2,0 s más en ponerla: abría entonces el segundo mpv, iba

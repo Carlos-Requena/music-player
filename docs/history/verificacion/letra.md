@@ -5,6 +5,78 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/l
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · la onda del final sin letra (rama `feature/letra-viva`)
+
+- **Petición:** «cuando termina una cancion si sigue sin letra que haya algo chulo o que tenga algo visual». Entre
+  Eco, Onda, Constelación y Créditos: «me quedo con onda creo».
+- **Cómo:** la canción de prueba con un audio con golpes (`MUSICPLAYER_DEBUG_AUDIO`), saltando a antes del último
+  verso, leyendo con la rueda y saltando al final; traza del nivel, la fuerza y el fundido; capturas a 11 y a
+  2,6 s del final.
+- **Resultado:** sale 0,5 s después de la voz, sigue los golpes (fuerza de 0,17 a 1), se quita al leer y vuelve a
+  los 3 s, y se aplana al acabar.
+- **CPU** con el fondo Fluido en movimiento, en 10 s: 1,9 s, como cantando.
+- **Sin verificar:** con música de verdad (cuánto se mueve depende de cómo esté masterizada), Linux y Windows.
+
+## 2026-12-25 · la cuenta atrás de los silencios (rama `feature/letra-viva`)
+
+- **Petición:** la retirada de la letra en los silencios (entrada siguiente) «funciona muy mal, muchas veces se
+  pone, se quita», y en la intro «no sabes si está activa o no». Entre cuatro alternativas eligió la Cuenta
+  atrás, con Brasa, Relevo, Latido y Color. La retirada y su opción `letraSilencios` se han quitado.
+- **Cómo:** la misma canción de prueba, con traza del reloj, la línea a la vista, la cuenta y el latido; y
+  capturas de la espera, la cuenta, la caída y la entrada.
+- **Resultado:** los puntos se encienden a 3,0, 2,0 y 1,0 s de la voz (±0,03) y el verso entra quieto y en su
+  sitio, en la intro y tras un solo. Saltando al silencio, pausando 2 s dentro y retrocediendo a mitad de la
+  cuenta, sigue donde toca y sin latidos de más. La pausa de 3,5 s no hace nada. En «紅蓮華» la cuenta sale en el
+  silencio de 86,5–93,4.
+- **CPU** esperando, con el fondo Fluido en movimiento: 1,4 s en 10 s.
+- **Fallo visto y arreglado:** `left` y `top` son propiedades `FINAL` de `Item`; la vista no cargaba.
+- **Sin verificar:** con el audio real de YouTube; Linux y Windows.
+
+## 2026-12-25 · leer con la rueda y silencios (rama `feature/letra-viva`)
+
+- **Petición:** «Letra: Hoy, arreglada. Además: Leer con la rueda, Silencios. Importante el uso correcto del
+  silencio para volver a tiempo de seguir reproduciendo».
+- **Cómo:** una canción de prueba guardada como descarga en el `HOME` de pruebas (`<id>.letra.json` con los
+  silencios medidos: intro hasta 9 s, pausas de 10 s, 3,5 s y una sin marcar, y final instrumental) y una
+  traza temporal de la posición, la opacidad y la línea a la vista. Clics, rueda y saltos con
+  `MUSICPLAYER_DEBUG_CLICK`.
+- **Resultado:** con la voz en 9, 25 y 56 s, la letra estaba entera, quieta y con su verso en el sitio en 8,0,
+  24,1 y 55,1. Lo mismo saltando a mitad del silencio, pausando 2,5 s dentro de él y saltando a 2 s de la voz.
+  En «紅蓮華» (NetEase), con la voz en 93,4, entera en 92,6; y tras «進め» no se retira, porque la fuente marca
+  la última sílaba sostenida 3,2 s y el silencio que queda es de 3,8 s.
+  La pausa de 3,5 s no la retira. De una canción a otra, retirada si la siguiente tiene intro y a la vista en
+  0,6 s si empieza cantando.
+- **Fallos vistos y arreglados:** la vista se destruía al volver; con una intro detrás de otra canción, la letra
+  asomaba 0,4 s.
+- **Sin verificar:** con el audio real de YouTube (si la letra de la fuente va desfasada, la vuelta también:
+  la corrige el retraso de la canción); el trackpad; Linux y Windows.
+
+## 2026-12-25 · movimiento nuevo: reloj, muelle, cuadrilla y sombreador (rama `feature/letra-viva`)
+
+- **Petición:** «a veces pega tirones, si cambio al menu y vuelvo hace movimientos raros».
+- **Causas medidas** con una traza temporal (sitio de cada línea y reloj en cada fotograma, fuera del código):
+  al volver, medio segundo sin nada y líneas que saltaban hasta 285 px en un fotograma; al empezar una
+  canción, la letra rehecha con cada fuente que llegaba (39, 53 y 46 líneas en «紅蓮華»); al cambiar de línea,
+  la animación relanzada desde parada y la línea oscurecida un instante; en cada canción nueva, «Sonando» a
+  «Cola» y de vuelta a «Letra».
+- **Cómo:** «Rap God» (166 líneas) con `--now --panel`, cerrando y abriendo «Sonando», pasando a Cola y a
+  Letra, cambiando de canción, pinchando una línea y con `--minimize` y `--restore`; «紅蓮華» (por sílabas) en
+  el panel lateral con Equilibrado, en Clásica a la izquierda con Calidad, con la skin Papel y en Bajo con
+  movimiento reducido. `MUSICPLAYER_DEBUG_AUDIO`, 1440×900, M4 Pro a 120 Hz.
+- **Resultado:** ningún salto visible en ninguna apertura (antes, uno o más en cada una); la letra, colocada en
+  el primer fotograma en que se ve; el reloj no se para ni vuelve atrás. Romaji y traducción, vistos en una
+  canción real sonando.
+- **Memoria** en «Sonando» (sección Buscar vacía, dos pasadas a la vez con la versión anterior): 336–340 MB
+  frente a 395–398.
+- **CPU** en 20 s, en la misma sección: Calidad 2,1 s (antes 4,3; en otra pasada con Inicio detrás, 2,1 frente a
+  2,6), Equilibrado 2,3 s (antes 2,7), Bajo 1,2 s.
+- **Fallo visto y arreglado:** el brillo, con pocas muestras, dejaba copias tenues de las letras y se cortaba
+  en el borde izquierdo.
+- **Medidas anteriores de la ficha** (2026-11-16; 25 s, de los 12 a los 37 s, en «Sonando»): Calidad a 60 Hz
+  6,5–6,7 s y 375–383 MB; Equilibrado 3,1–3,5 s y 373–384 MB; en el panel, 5,2–5,4 y 3,2–3,7 s.
+- **Sin verificar:** con el audio real de YouTube (la prueba usa un tono local), así que el encaje con la voz no
+  se ha oído; Linux y Windows; una pantalla de 60 Hz.
+
 ## 2026-12-24 · letra recta y bordes fundidos
 
 - **Cambio:** fuera la perspectiva de «Sonando» y el adorno tras la última línea; cada línea se funde antes del borde.

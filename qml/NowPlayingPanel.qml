@@ -5,6 +5,11 @@ import app.musicplayer
 Glass {
     id: root
 
+    // Color de la carátula, para la cuenta atrás de la letra.
+    property color tint: Theme.text
+    // La onda del final sin letra necesita el nivel de la música (`LyricsView.measuring`).
+    readonly property bool lyricsMeasuring: lyricsLoader.item !== null && lyricsLoader.item.measuring
+
     property string tab: "letra"
     readonly property real pad: 16
 
@@ -77,6 +82,7 @@ Glass {
     // ve: una letra con tiempos por sílaba son miles de objetos, y el panel arranca oculto. Se
     // crea poco a poco (`asynchronous`) para no trabar la animación al abrir el panel.
     Loader {
+        id: lyricsLoader
         active: root.visible && root.tab === "letra"
         asynchronous: true
         anchors.top: tabs.bottom
@@ -85,7 +91,7 @@ Glass {
         anchors.bottomMargin: 6
         x: root.pad
         width: root.width - 2 * root.pad
-        sourceComponent: LyricsView {}
+        sourceComponent: LyricsView { tint: root.tint }
     }
 
     // S13: con la cola corta (menos de media lista), el decorado (zona «panel») asoma desde el

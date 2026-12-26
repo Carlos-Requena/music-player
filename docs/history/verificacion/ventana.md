@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-25 · la letra de «Sonando» entre canciones (rama `feature/letra-viva`)
+
+- **Cambio:** `hasLyrics` de `NowPlayingView.qml` espera 3 s antes de dar una letra por perdida: al cambiar
+  de canción ya no pasa a «Cola» y vuelve a «Letra». El resto, en el [historial de letra](letra.md).
+- **Cambio:** `countBeat`: latido leve de la carátula con cada punto de la cuenta atrás de la letra.
+- **Cómo:** `--now --panel` y clic en «siguiente» con `MUSICPLAYER_DEBUG_CLICK`; captura con «Letra» elegida.
+
 ## 2026-12-24 · cerrar sin parar, bandeja, instancia única y enlaces
 
 - **Cómo:** `--play ID --cerrar 3000 --despierta 2000` (se oculta con `bandeja true`, vuelve y sigue
