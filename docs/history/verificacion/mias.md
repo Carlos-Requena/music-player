@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/m
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · archivos que no se pueden leer (rama `feature/letra-viva`)
+
+- Un archivo con bytes que no son texto se aparta; con la carpeta de solo lectura ni se aparta ni se pisa (pruebas de Rust).
+- El aviso de borrar una etiqueta se quita al borrarla y al pulsar en otro sitio de la hoja.
+
 ## 2026-12-26 · etiquetas y listas con reglas (rama `feature/letra-viva`)
 
 - **Etiquetas**, en una playlist propia de un servidor de pruebas: poner dos nuevas a una canción, una a dos marcadas,

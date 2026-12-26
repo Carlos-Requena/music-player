@@ -38,6 +38,9 @@ const QML_FILES: &[&str] = &[
     "qml/Mascot.qml",
     "qml/QueueList.qml",
     "qml/ColaLista.qml",
+    "qml/GloboDj.qml",
+    "qml/Accesos.qml",
+    "qml/FilasInicio.qml",
     "qml/ChoiceRow.qml",
     "qml/Hoja.qml",
     "qml/CercoFoco.qml",
@@ -103,7 +106,7 @@ const QML_FILES: &[&str] = &[
 ];
 
 /// Singletons QML (tema y datos de ejemplo).
-const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml", "qml/Onda.qml", "qml/Camara.qml", "qml/Tintes.qml", "qml/Reglas.qml"];
+const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml", "qml/Onda.qml", "qml/Camara.qml", "qml/Tintes.qml", "qml/Reglas.qml", "qml/Dj.qml"];
 
 /// Sombreadores ya compilados con `scripts/shaders.sh` (qsb). Van en el repositorio para que
 /// compilar no necesite qsb; en QML: `qrc:/qt/qml/app/musicplayer/shaders/<nombre>.qsb`.

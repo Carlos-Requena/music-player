@@ -4,7 +4,7 @@ titulo: Historia musical
 resumen: Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año».
 archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/analitica/memoria.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs, qml/HistoriaView.qml, qml/RioCromatico.qml, qml/ResumenMesView.qml, qml/PatronesHitosView.qml, qml/TuAnoView.qml, qml/RioCaratulas.qml, qml/CancionesView.qml, qml/Tocable.qml, qml/HoyView.qml, qml/Travesia.qml, qml/FichaHistoria.qml, qml/CarreraView.qml, qml/Sello.qml, qml/SellosView.qml, qml/CompararView.qml, qml/CaraHistoria.qml, qml/Palabras.qml, qml/Reloj24.qml]
 opciones: [historia, historiaCarpeta, rioFlujo, tuAnoMusica]
-adr: [ADR-27, ADR-28, ADR-33, ADR-40, ADR-44, ADR-46]
+adr: [ADR-27, ADR-28, ADR-33, ADR-40, ADR-44, ADR-46, ADR-47]
 ---
 
 # Historia musical

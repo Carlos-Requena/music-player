@@ -136,6 +136,7 @@ canción le dé «Me gusta» (hace falta sesión).
 | `enfado` | Al pincharla 5 veces en 4 segundos | 3 s | `clic` |
 | `saltada` | Al pasar a la siguiente canción (no cuando termina sola) | 2,5 s | `sonando` |
 | `playlist` | Al guardar algo en una playlist | 3 s | `megusta` |
+| `dj` | Al empezar una canción que ha metido el DJ invitado, con un globo que dice por qué | 4,5 s | `nueva` |
 
 **El resto del tiempo** manda la primera que se cumpla:
 
@@ -363,6 +364,9 @@ siguientes, unos 10 s.
 | Canciones que encajan en tu playlist | Al final de una tuya, «Encajarían aquí»: `+` la añade y «Otras» trae más |
 | Listas que se hacen solas | En Playlists, el botón de la estrella: una frase con reglas («que he oído más de 10 veces, pero no en 3 meses»). Pulsa lo resaltado para cambiarlo. Se calculan con tu historia cada vez que las abres |
 | Etiquetas tuyas | Clic derecho en una canción (o en varias) › «Etiquetas…». Se filtra por ellas en la franja y sirven de regla en las listas |
+| DJ invitado | El botón de los auriculares en la cola: mete canciones suyas entre las tuyas (parecidas, del mismo artista o de tu historia), una cada 1, 2, 3 o 5. Van marcadas y tu mascota dice por qué. Si quitas una, no la repone |
+| Fijar en Inicio | Clic derecho › «Fijar en Inicio» en una canción, álbum, playlist, artista, lista o mezcla: hasta ocho, arriba. Se ordenan arrastrando o con `Alt+← →` |
+| Ordenar Inicio | Clic derecho en el nombre de una fila: subir, bajar u ocultar. Las ocultas, en Opciones › Vistas |
 | Mezclar artistas | Clic derecho en un artista › «Mezclar con…», o la última tarjeta de las mezclas en Historia › Hoy: de dos a cinco, con los que se les parecen |
 | De entonces a hoy | La primera mezcla de Historia › Hoy: de lo primero que oías a lo de ahora, en orden; la cola dice la época |
 | Seguir a un artista | «Seguir» en su página. Lo nuevo de los que sigues sale en la primera fila de Álbumes, con un punto en la pestaña |
@@ -371,7 +375,7 @@ siguientes, unos 10 s.
 | Que la música siga | Al acabar un disco, una lista o tus descargas continúa con música parecida a la última canción; en la cola, «Parecido a …» dice dónde empieza. Opciones › Reproducción › «Al acabar la cola» para que pare |
 | Volver a oír sin conexión | Lo que escuchas se guarda solo (hasta 2 GB; Opciones › Reproducción › «Guardar lo que vas oyendo»). Está en la sección «Descargas», aparte de tus descargas, con «Vaciar» |
 | La cola | Sobre ella: volver a la cola anterior, guardarla como playlist o vaciarla (queda la que suena, y se puede deshacer) |
-| Tus ajustes en otro equipo | Opciones › Cuenta: guarda una copia y tráela allí, por la carpeta compartida de la Historia o con un archivo. Lleva opciones, etiquetas y listas que se hacen solas (se suman a las que haya), skins, mascotas y decorados; nunca tu cuenta ni tus claves |
+| Tus ajustes en otro equipo | Opciones › Cuenta: guarda una copia y tráela allí, por la carpeta compartida de la Historia o con un archivo. Lleva opciones, etiquetas y listas que se hacen solas (se suman a las que haya), lo fijado en Inicio, skins, mascotas y decorados; nunca tu cuenta ni tus claves |
 | Elegir por dónde suena | Clic derecho en la cápsula › «Salida de audio», la bandeja u Opciones › Reproducción. Si la desconectas, sigue por la del sistema y vuelve a ella cuando reaparece |
 | Ecualizador y auriculares | Opciones › Plugins › «Ecualizador». Busca tu modelo de auriculares para cargar su corrección, de [AutoEq](https://github.com/jaakkopasanen/AutoEq) (licencia MIT, © Jaakko Pasanen). «Solo para …» da a esa salida su propio ecualizador |
 | Versión nueva | La app avisa cuando la hay y, con un clic, se cambia y se abre donde estaba. En Linux abre la página de descarga. Opciones › Cuenta para buscarla al momento |

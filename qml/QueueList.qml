@@ -27,6 +27,14 @@ Item {
             anchors.right: parent.right
 
             IconButton {
+                id: dj
+                icon: Theme.iconDj
+                iconSize: 18
+                foreground: Dj.puesto ? Theme.accent : Theme.textMuted
+                label: Dj.puesto ? Theme.t("DJ invitado, puesto") : Theme.t("DJ invitado")
+                onClicked: root.Window.window.openMenu(Dj.menu(), dj.mapToItem(null, 0, dj.height + 4))
+            }
+            IconButton {
                 visible: Player.hayAnterior
                 icon: Theme.iconBack
                 iconSize: 18

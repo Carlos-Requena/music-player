@@ -26,6 +26,8 @@ FocusScope {
     signal activated(var item)
     // Muro y Lomos avisan de lo que hay bajo el puntero (ver `Main.hint`).
     signal hinted(var item, bool on)
+    // Rótulo de una fila de Inicio (la que se ve en ese puesto).
+    signal filaPulsada(int zona, point donde)
 
     // Playlists con categorías: ↑/↓ (si la vista no los usa, como Lomos) y RePág/AvPág
     // cambian de pestaña. La estantería vuelve al principio al cambiar.
@@ -137,6 +139,9 @@ FocusScope {
         MuroView {
             zonas: root.zonas
             bottomInset: root.bottomInset
+            accesos: root.section === "inicio" ? Catalog.accesos : []
+            ordenable: root.section === "inicio"
+            onFilaPulsada: (zona, donde) => root.filaPulsada(zona, donde)
             seleccion: root.section === "megusta" || root.section === "descargas" ? root.seleccion : null
             protagonista: root.section === "inicio" && AppSettings.opcion("inicioProtagonista", AppSettings.revision) !== "no"
             focus: true

@@ -17,6 +17,8 @@ mod i18n;
 mod library;
 mod listenbrainz;
 mod lyrics;
+mod dj;
+mod inicio;
 mod mezclas;
 mod mias;
 mod novedades;

@@ -144,6 +144,12 @@ Item {
         { cat: "reproduccion", key: "alAcabar", label: "Al acabar la cola",
           hint: "Cuando se termina un disco, una lista o tus descargas, sigue con música parecida a la última canción, sin repetir ninguna. En la cola se ve dónde empieza.",
           fallback: "seguir", options: [{ id: "seguir", label: "Seguir con algo parecido" }, { id: "parar", label: "Parar" }] },
+        { cat: "reproduccion", key: "dj", label: "DJ invitado",
+          hint: "Mete canciones suyas entre las tuyas, marcadas en la cola, y tu mascota dice por qué. Gemela: se parece a la que acaba de sonar. Del mismo: otra del mismo artista. De tu historia: una que oías mucho y hace meses que no.",
+          fallback: "no", options: [{ id: "no", label: "No" }, { id: "gemela", label: "Gemela" }, { id: "mismo", label: "Del mismo" }, { id: "historia", label: "Tu historia" }] },
+        { cat: "reproduccion", key: "djCada", label: "Una del DJ cada…",
+          hint: "Cuántas canciones tuyas suenan entre una suya y la siguiente.",
+          fallback: "3", options: [{ id: "1", label: "1 tuya" }, { id: "2", label: "2 tuyas" }, { id: "3", label: "3 tuyas" }, { id: "5", label: "5 tuyas" }] },
         { cat: "reproduccion", key: "guardarOido", label: "Guardar lo que vas oyendo",
           hint: "Lo que escuchas se queda en este equipo y la próxima vez suena al momento y sin conexión. Al llegar al tope se borra solo lo que lleva más sin sonar. No toca tus descargas.",
           fallback: "2", options: [{ id: "no", label: "No" }, { id: "1", label: "1 GB" }, { id: "2", label: "2 GB" }, { id: "5", label: "5 GB" }, { id: "10", label: "10 GB" }] },
@@ -2174,6 +2180,14 @@ Item {
                 Repeater {
                     model: optionSection.essentialRows
                     OptionRow {}
+                }
+
+                // Vistas: las filas de Inicio, en su orden y con las ocultas para devolverlas.
+                Loader {
+                    active: root.category === "vistas" && Catalog.filasInicio.length > 0
+                    visible: active
+                    width: parent.width
+                    sourceComponent: FilasInicio {}
                 }
 
                 DisclosureHeader {

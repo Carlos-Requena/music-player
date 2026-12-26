@@ -109,6 +109,15 @@ pub mod qobject {
         #[qinvokable]
         fn open_lista(self: Pin<&mut Library>, detalle: &QString);
 
+        /// Las filas de Inicio (JSON de `[inicio::Fila]`) en el orden guardado (opción `inicioFilas`).
+        #[qinvokable]
+        fn ordena_filas(self: &Library, filas: &QString, guardado: &QString) -> QString;
+
+        /// Lo que hay que guardar en `inicioFilas` tras subir, bajar, ocultar o mostrar la de sitio `cual` de
+        /// `ordena_filas`; vacío si lo guardado no se entiende.
+        #[qinvokable]
+        fn cambia_filas(self: &Library, filas: &QString, guardado: &QString, cual: i32, que: &QString) -> QString;
+
         /// Cierra el detalle.
         #[qinvokable]
         fn close_detail(self: Pin<&mut Library>);
@@ -302,7 +311,7 @@ impl Cambio {
                     return;
                 }
                 if zones.is_empty() {
-                    zones.push(Zone { titulo: "Tus playlists".to_owned(), items: Vec::new() });
+                    zones.push(Zone { clave: String::new(), titulo: "Tus playlists".to_owned(), items: Vec::new() });
                 }
                 zones[0].items.insert(0, item.clone());
             }
@@ -539,7 +548,7 @@ fn seeded_from_likes() -> Option<Zone> {
             break;
         }
     }
-    (!items.is_empty()).then_some(Zone { titulo: "Según tus «Me gusta»".to_owned(), items })
+    (!items.is_empty()).then_some(Zone { clave: String::new(), titulo: "Según tus «Me gusta»".to_owned(), items })
 }
 
 /// Historial de escucha de la cuenta; sin sesión, vacío.
@@ -553,6 +562,8 @@ const ZONE_LIMIT: usize = 60;
 /// Una zona recortada a `ZONE_LIMIT` elementos, sin copiarlos: solo se escribe como JSON.
 #[derive(serde::Serialize)]
 struct ZoneView<'a> {
+    #[serde(skip_serializing_if = "str::is_empty")]
+    clave: &'a str,
     titulo: &'a str,
     items: &'a [ytm::Item],
 }
@@ -560,7 +571,7 @@ struct ZoneView<'a> {
 fn to_json(zones: &[Zone]) -> String {
     let trimmed: Vec<ZoneView> = zones
         .iter()
-        .map(|zone| ZoneView { titulo: &zone.titulo, items: &zone.items[..zone.items.len().min(ZONE_LIMIT)] })
+        .map(|zone| ZoneView { clave: &zone.clave, titulo: &zone.titulo, items: &zone.items[..zone.items.len().min(ZONE_LIMIT)] })
         .collect();
     serde_json::to_string(&trimmed).unwrap_or_default()
 }
@@ -1173,6 +1184,15 @@ impl qobject::Library {
         });
     }
 
+    fn ordena_filas(&self, filas: &QString, guardado: &QString) -> QString {
+        QString::from(&crate::inicio::ordena(&filas.to_string(), &guardado.to_string()))
+    }
+
+    fn cambia_filas(&self, filas: &QString, guardado: &QString, cual: i32, que: &QString) -> QString {
+        let Ok(cual) = usize::try_from(cual) else { return QString::default() };
+        QString::from(&crate::inicio::cambia(&filas.to_string(), &guardado.to_string(), cual, &que.to_string()))
+    }
+
     fn close_detail(mut self: Pin<&mut Self>) {
         use cxx_qt::CxxQtType;
         self.as_mut().rust_mut().detail_request += 1;
@@ -1675,8 +1695,8 @@ mod tests {
 
     #[test]
     fn recomendados_delante_y_respaldos() {
-        let rec = Zone { titulo: "Recomendados".into(), items: vec![song("r1", "A")] };
-        let other = Zone { titulo: "Más".into(), items: vec![song("o1", "B")] };
+        let rec = Zone { clave: String::new(), titulo: "Recomendados".into(), items: vec![song("r1", "A")] };
+        let other = Zone { clave: String::new(), titulo: "Más".into(), items: vec![song("o1", "B")] };
         let both = with_recomendados(Ok(rec.clone()), Ok(vec![other.clone()])).unwrap();
         assert_eq!(both.len(), 2);
         assert_eq!(both[0].titulo, "Recomendados");
@@ -1694,7 +1714,7 @@ mod tests {
     fn los_cambios_de_playlists_se_ven_al_momento() {
         let lista = |id: &str| ytm::Item { title: id.into(), kind: "playlist".into(), playlist_id: id.into(), ..ytm::Item::default() };
         let ids = |zones: &[Zone]| zones.iter().flat_map(|z| &z.items).map(|i| i.playlist_id.clone()).collect::<Vec<_>>();
-        let mut zones = vec![Zone { titulo: "Tus playlists".into(), items: vec![lista("a"), lista("b")] }];
+        let mut zones = vec![Zone { clave: String::new(), titulo: "Tus playlists".into(), items: vec![lista("a"), lista("b")] }];
         Cambio::Creada(lista("c")).aplica(&mut zones);
         // Si YouTube Music ya la trae, no sale dos veces.
         Cambio::Creada(lista("c")).aplica(&mut zones);
@@ -1726,11 +1746,12 @@ mod tests {
     #[test]
     fn recorta_zonas_al_limite_y_semillas_variadas() {
         let many: Vec<ytm::Item> = (0..80).map(|i| song(&format!("v{i}"), "Artista")).collect();
-        let json = to_json(&[Zone { titulo: "Grande".into(), items: many }]);
+        let json = to_json(&[Zone { clave: String::new(), titulo: "Grande".into(), items: many }]);
         let parsed: Vec<Zone> = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed[0].items.len(), ZONE_LIMIT);
 
         let liked = vec![Zone {
+            clave: String::new(),
             titulo: "Me gusta".into(),
             items: vec![song("v1", "YOASOBI"), song("v2", "YOASOBI"), song("v3", "Ado"), song("v4", "LiSA"), song("v5", "Eve")],
         }];

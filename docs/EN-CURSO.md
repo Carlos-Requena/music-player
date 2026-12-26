@@ -27,7 +27,8 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
   4. ~~Sugerencias al pie de tus listas · Mezcla de los artistas que elijas · Radio de tu propia historia · Etiquetas
      tuyas · Listas que se hacen solas con tus reglas.~~ Hecho ([mias](areas/mias.md),
      [ADR-46](decisions/ADR-46-etiquetas-y-listas-son-datos-del-propietario.md)).
-  5. Un DJ que mete canciones entre las tuyas · Fijar lo tuyo y ordenar Inicio.
+  5. ~~Un DJ que mete canciones entre las tuyas · Fijar lo tuyo y ordenar Inicio.~~ Hecho
+     ([ADR-47](decisions/ADR-47-el-dj-marca-lo-suyo-y-no-toca-lo-tuyo.md), [ADR-48](decisions/ADR-48-lo-tuyo-en-inicio-y-filas-que-se-reconocen.md)).
   6. Botones en la barra de tareas de Windows · Velocidad y tono · Ver qué le pasa al sonido.
 - **Aspecto, elegido por el propietario** (`propuestas/tres-decisiones.html`, 2026-12-26):
   - **Reglas de las listas: una frase.** «Canciones que he oído [más de 10 veces], pero no [en 3 meses]…»: se

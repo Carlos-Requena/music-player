@@ -360,7 +360,7 @@ Item {
         TapHandler {
             acceptedButtons: Qt.RightButton
             gesturePolicy: TapHandler.ReleaseWithinBounds
-            onTapped: punto => photoWrap.Window.window.openMenu({ kind: "artist", title: root.detail.title, abierto: true }, punto.scenePosition)
+            onTapped: punto => photoWrap.Window.window.openMenu({ kind: "artist", title: root.detail.title, subtitle: root.detail.subtitle, thumb: root.detail.thumb, browseId: root.detail.canal || "", abierto: true }, punto.scenePosition)
         }
         TapHandler {
             id: photoTap

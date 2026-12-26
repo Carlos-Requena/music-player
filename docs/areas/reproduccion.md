@@ -2,9 +2,9 @@
 area: reproduccion
 titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
-archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs, src/analisis.rs]
-opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido, alAcabar, salida, salidaNombre, auriculares, ecualizadorSalida:*]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43, ADR-45]
+archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs, src/analisis.rs, src/dj.rs, qml/Dj.qml]
+opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido, alAcabar, salida, salidaNombre, auriculares, ecualizadorSalida:*, dj, djCada]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43, ADR-45, ADR-47]
 ---
 
 # Reproducción y cola
@@ -83,6 +83,11 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
 
 - **Tramos en la cola:** una pista puede llevar `seccion` (un mes o una semana, de «De entonces a hoy», [historia](historia.md)) y la
   primera de cada tramo la enseña encima. Al moverla toma la de su sitio; barajar las quita.
+
+- **DJ invitado** (`dj.rs`, apagado por defecto; botón de los auriculares en la cola, u Opciones › Reproducción): mete canciones suyas
+  entre las tuyas, una cada 1, 2, 3 o 5. **Gemela:** de la radio de la que acaba de sonar. **Del mismo:** otra del artista, primero de
+  las que ya oías. **Tu historia:** una que oías mucho y hace cuatro meses o más que no; del mismo artista, de uno parecido o, si no hay,
+  cualquiera (también sin red). Con la barra en vez de la cápsula y sin mascota, solo lo dice la marca de la cola. Se ven venir en las diez próximas, con su marca («gemela»).
 
 ## Reglas y decisiones
 
@@ -166,6 +171,14 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   cuenta.
 - **No se escribe la sesión hasta haber leído la anterior** (`recuperado`). La posición se apunta cada 10 s
   de música, por si la app no se cierra bien.
+
+- **El DJ no toca lo tuyo** ([ADR-47](../decisions/ADR-47-el-dj-marca-lo-suyo-y-no-toca-lo-tuyo.md)):
+  - No pone nada con menos de 35 s por sonar (`ASENTADA`) ni con la siguiente ya preparada; lo encontrado espera a la próxima canción.
+  - La que se quita no se repone ahí (`vetadas`, en `cola.json`); la que se mueve se queda; barajar mezcla lo tuyo y él vuelve a poner.
+  - Nunca al final ni en el tramo de lo parecido, que ya es de la app. En la radio de una canción, sí.
+  - Al repetir la cola, las suyas ya oídas se van y busca otras. Apagarlo quita las que no han sonado.
+  - Nada de lo que está en la cola (tampoco en otra edición), de lo ya oído en ella ni de lo rechazado.
+  - Tres búsquedas de una vez como mucho, y cada respuesta se guarda.
 
 ## Cómo funciona
 
@@ -297,6 +310,9 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 |---|---|
 | Estilo de la barra y su alto | [`barStyle`](../../qml/Theme.qml), [`barHeight`](../../qml/Theme.qml) |
 | Radio sin fin | [`extend_radio`](../../src/player.rs), [`RADIO_MARGIN`](../../src/player.rs) |
+| Dónde va cada invitada del DJ | [`huecos`](../../src/dj.rs), [`repasa_dj`](../../src/player.rs), [`pon_invitadas`](../../src/player.rs) |
+| De dónde sale y por qué | [`busca`](../../src/dj.rs), [`Invitada`](../../src/dj.rs) |
+| Lo que dice de ella | [`frase`](../../qml/Dj.qml), [`marca`](../../qml/Dj.qml) |
 | Seguir al acabar | [`toca_mas`](../../src/player.rs), [`Parecidas`](../../src/reanudar.rs), [`quita_parecidas`](../../src/player.rs) |
 | Resto de una playlist | [`trae_resto`](../../src/player.rs), [`QueuePage`](../../src/ytm.rs) |
 | Vaciar, deshacer y volver a la cola anterior | [`vaciar_cola`](../../src/player.rs), [`deshacer_vaciado`](../../src/player.rs), [`volver_a_la_anterior`](../../src/player.rs) |
@@ -356,7 +372,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   [letra](letra.md), [catalogo](catalogo.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, tramos de la cola: arrastrar entre dos, barajar y reabrir la app; antes, 2026-12-26, análisis, silueta entera y fundido según la canción; playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-26, el DJ con un servidor de pruebas: las tres maneras, sin red, barajar, repetir, vaciar y deshacer, quitar y reabrir, fundido y empalme; antes, 2026-12-26, tramos de la cola: arrastrar entre dos, barajar y reabrir la app; antes, 2026-12-26, análisis, silueta entera y fundido según la canción; playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin

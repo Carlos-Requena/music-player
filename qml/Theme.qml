@@ -596,6 +596,8 @@ QtObject {
     readonly property string iconExpand: "M14 4h6v6 M10 20H4v-6 M20 4l-7 7 M4 20l7-7"
     readonly property string iconClose: "M6 6l12 12 M18 6L6 18"
     readonly property string iconDown: "M6 9l6 6 6-6"
+    readonly property string iconUp: "M6 15l6-6 6 6"
+    readonly property string iconMore: "M5 12h.01 M12 12h.01 M19 12h.01"
     readonly property string iconRepeat: "M17 3l3 3-3 3 M4 12V10a4 4 0 0 1 4-4h12 M7 21l-3-3 3-3 M20 12v2a4 4 0 0 1-4 4H4"
     // Repetir una: el mismo bucle con un «1» en medio.
     readonly property string iconRepeatOne: iconRepeat + " M11 10.5l1.5-1v5"
@@ -634,6 +636,8 @@ QtObject {
     readonly property string iconDownload: "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M6 19.5h12"
     readonly property string iconExport: "M12 15V4 M8 8l4-4 4 4 M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"
     readonly property string iconIncognito: "M3 11h18 M6 11l1.5-5.5a1 1 0 0 1 1-.7h7a1 1 0 0 1 1 .7L18 11 M10.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M18.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M10.5 16.5h3"
+    readonly property string iconDj: "M4 15v-3a8 8 0 0 1 16 0v3 M4 14h3v6H5.5A1.5 1.5 0 0 1 4 18.5z M20 14h-3v6h1.5a1.5 1.5 0 0 0 1.5-1.5z"
+    readonly property string iconPin: "M9 4h6 M10 4v6l-3 4h10l-3-4V4 M12 14v6"
     readonly property string iconTag: "M4 4h8l8 8-8 8-8-8z M8.4 8.4h.01"
     readonly property string iconSparkle: "M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z M18.5 4v3 M17 5.5h3"
     readonly property string iconRefresh: "M19.5 12a7.5 7.5 0 0 0-12.8-5.3 M6.7 3.5v3.2h3.2 M4.5 12a7.5 7.5 0 0 0 12.8 5.3 M17.3 20.5v-3.2h-3.2"

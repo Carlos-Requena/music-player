@@ -48,6 +48,8 @@ Window {
     onSalidaChanged: Player.aplicaSalida()
     readonly property string alAcabar: AppSettings.opcion("alAcabar", AppSettings.revision)
     onAlAcabarChanged: Player.aplicaAlAcabar()
+    readonly property string dj: Dj.manera + ":" + Dj.cada
+    onDjChanged: Player.aplicaDj()
     property bool settingsOpen: false
     property bool inspecting: false
     property bool tuAnoOpen: false
@@ -150,6 +152,10 @@ Window {
             calcula(item.regla, "abrir")
             return
         }
+        if (item.kind === "mezcla") {
+            abreMezcla(item.mezcla)
+            return
+        }
         // Una categoría de Explorar se abre como detalle con sus elementos.
         if (item.kind === "zona") {
             Library.openZona(JSON.stringify(item.zona))
@@ -223,6 +229,50 @@ Window {
 
     function mezclaArtistas(nombre) {
         hojaMezcla.abre(nombre)
+    }
+
+    // ---- Mezclas de la Historia fijadas en Inicio, y el orden de sus filas ----
+    // La mezcla que se va a abrir en cuanto lleguen: salen de la historia de ahora.
+    property string mezclaPedida: ""
+    function abreMezcla(id) {
+        mezclaPedida = id
+        Historia.loadMezclas()
+    }
+    Connections {
+        target: Historia
+        enabled: win.mezclaPedida !== ""
+        function onMezclasJsonChanged() {
+            const id = win.mezclaPedida
+            win.mezclaPedida = ""
+            const mezcla = (Catalog.lee(Historia.mezclasJson).lista || []).find(m => m.id === id)
+            if (mezcla)
+                Library.openLista(JSON.stringify(Catalog.detalleDeMezcla(mezcla)))
+            else
+                win.avisa(Theme.t("Ahora mismo no hay canciones para esa mezcla"), "historia", true)
+        }
+    }
+    // `cual`: su sitio en `Catalog.filasInicio`.
+    function hazConFila(cual, que) {
+        const fila = Catalog.filasInicio[cual]
+        if (!Catalog.cambiaFila(cual, que))
+            avisa(Theme.t("El orden guardado de Inicio no se puede leer: no se cambia nada."), "inicio", true)
+        else if (que === "oculta")
+            toastStack.show(Theme.t("Fila oculta: está en Opciones › Vistas"), "inicio", false, Theme.t("Deshacer"),
+                            () => Catalog.cambiaFila(Catalog.filasInicio.findIndex(f => f.oculta && f.titulo === fila.titulo), "muestra"))
+    }
+    function menuDeFila(zona, donde) {
+        const vistas = Catalog.filasInicio.map((f, i) => i).filter(i => !Catalog.filasInicio[i].oculta), cual = vistas[zona]
+        if (cual === undefined)
+            return
+        const opciones = []
+        if (zona > 0)
+            opciones.push({ id: "sube", label: Theme.t("Subir"), icon: Theme.iconUp })
+        if (zona < vistas.length - 1)
+            opciones.push({ id: "baja", label: Theme.t("Bajar"), icon: Theme.iconDown })
+        if (vistas.length > 1)
+            opciones.push({ id: "oculta", label: Theme.t("Ocultar"), icon: Theme.iconClose })
+        if (opciones.length)
+            openMenu({ kind: "elige", title: Catalog.filasInicio[cual].titulo, opciones: opciones, elige: id => hazConFila(cual, id) }, donde)
     }
 
     // ---- Listas que se hacen solas (`Mias`, `Reglas`) ----
@@ -532,8 +582,8 @@ Window {
     }
 
     function inspect(item) {
-        // Una lista con reglas no tiene caja: se abre.
-        if (item && item.kind === "regla") {
+        // Una lista con reglas o una mezcla no tienen caja: se abren.
+        if (item && (item.kind === "regla" || item.kind === "mezcla")) {
             choose(item)
             return
         }
@@ -915,6 +965,7 @@ Window {
 
             onActivated: item => win.choose(item)
             onHinted: (item, on) => on ? win.hint(item) : win.unhint(item)
+            onFilaPulsada: (zona, donde) => win.menuDeFila(zona, donde)
 
             onCurrentItemChanged: {
                 win.hint(currentItem)
@@ -1447,6 +1498,35 @@ Window {
                 }
             }
         }
+    }
+
+    // La mascota cuenta por qué suena una canción que ha metido el DJ, mientras tiene su pose. No si nadie la ve ni
+    // donde taparía algo que se está leyendo.
+    Connections {
+        target: Player
+        function onPincha(json) {
+            const mascota = mascotLoader.item
+            if (!mascota || !win.visible || !win.active || win.settingsOpen || win.zenChrome < 1 || win.tuAnoOpen || win.inspecting)
+                return
+            mascota.react("dj")
+            globo.texto = Dj.frase(Catalog.lee(json))
+        }
+    }
+    GloboDj {
+        id: globo
+        z: mascotLayer.z
+        readonly property Item mascota: mascotLoader.item
+        readonly property Item barra: win.capsula ? win.capsula.cuerpo : null
+        // A la izquierda de la cápsula si cabe; si no, por encima de las dos.
+        readonly property real hueco: barra ? barra.x - 20 : 0
+        readonly property bool alLado: hueco >= 220
+        readonly property real cabeza: mascotLoader.y + (mascota ? mascota.sink : 0)
+        readonly property bool estorba: (win.showPanel && win.panelLeft && !win.nowOpen) || (!alLado && win.capsula !== null && win.capsula.cola)
+        maximo: alLado ? Math.min(300, hueco) : 300
+        x: alLado ? Math.max(8, Math.min(mascotLoader.x, barra.x - 12 - width)) : Math.max(8, mascotLoader.x)
+        y: Math.min(cabeza, alLado || !barra ? win.height : barra.y) - height - 10
+        pico: mascotLoader.x + mascotLoader.width / 2 - x
+        dentro: mascota !== null && mascota.flash === "dj" && texto !== "" && !estorba && !win.settingsOpen && win.zenChrome === 1
     }
 
     // Mide, de una en una, el color de las carátulas que aún no lo tienen guardado.

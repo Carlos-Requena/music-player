@@ -92,6 +92,9 @@ pub struct Cola {
     /// Se vació a propósito: no se llena sola hasta el final de la canción.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub quieta: bool,
+    /// Canciones tras las que el DJ no pone nada (`dj::veta`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub vetadas: Vec<String>,
 }
 
 /// El tramo final de la cola que ha añadido la app para seguir con música parecida: va de `desde` al

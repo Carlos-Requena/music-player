@@ -15,6 +15,8 @@ FocusScope {
     property bool tapada: false
 
     signal closed()
+    // Un clic en la hoja, fuera de sus botones.
+    signal pulsada()
 
     property real shown: abierta ? 1 : 0
     Behavior on shown {
@@ -73,7 +75,11 @@ FocusScope {
         border.width: 1
         border.color: Theme.glassBorder
 
-        TapHandler { acceptedButtons: Qt.AllButtons; gesturePolicy: TapHandler.ReleaseWithinBounds }
+        TapHandler {
+            acceptedButtons: Qt.AllButtons
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: root.pulsada()
+        }
 
         Item {
             id: cabeza

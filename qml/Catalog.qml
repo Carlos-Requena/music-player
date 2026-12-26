@@ -186,11 +186,123 @@ QtObject {
         return out
     }
 
+    // ---- Inicio: lo fijado arriba y el orden de sus filas (`src/inicio.rs`) ----
+    // Lo guardado tal cual, con lo que esta versión no conozca; `undefined` si no se entiende: entonces no se toca.
+    readonly property var accesosGuardados: {
+        const texto = AppSettings.opcion("inicioAccesos", AppSettings.revision)
+        if (texto === "")
+            return []
+        try {
+            const lista = JSON.parse(texto)
+            return Array.isArray(lista) && lista.every(a => a !== null && typeof a === "object") ? lista : undefined
+        } catch (error) {
+            return undefined
+        }
+    }
+    readonly property int maximoAccesos: 8
+    readonly property var clasesFijables: ["song", "album", "playlist", "artist", "regla", "mezcla"]
+    // Con el nombre y la carátula de ahora en lo que se conoce; una lista con reglas borrada no sale.
+    readonly property var accesos: {
+        const out = []
+        for (const a of accesosGuardados || []) {
+            if (clasesFijables.indexOf(a.kind) < 0)
+                continue
+            const lista = a.kind === "regla" ? listas.find(l => l.id === a.regla) : null
+            if (a.kind === "regla" && !lista)
+                continue
+            const mia = a.kind === "playlist" ? allItems(playlists).find(p => p.playlistId === a.playlistId) : null
+            out.push(lista ? tarjetaDeLista(lista) : mia ? Object.assign({}, a, { title: mia.title, thumb: mia.thumb }) : a)
+        }
+        return out.slice(0, maximoAccesos)
+    }
+    // Lo que distingue a un acceso; vacío si no se puede fijar.
+    function claveAcceso(item) {
+        if (!item)
+            return ""
+        const clase = item.kind || (item.videoId ? "song" : "")
+        const id = clase === "song" ? item.videoId : clase === "regla" ? item.regla : clase === "mezcla" ? item.mezcla
+                 : clase === "artist" ? item.browseId : item.playlistId || item.browseId
+        return id && clasesFijables.indexOf(clase) >= 0 ? clase + ":" + id : ""
+    }
+    function estaFijado(item) {
+        const clave = claveAcceso(item)
+        return clave !== "" && (accesosGuardados || []).some(a => claveAcceso(a) === clave)
+    }
+    // Fija o suelta. Devuelve "" o por qué no se ha podido.
+    function fija(item, si) {
+        if (accesosGuardados === undefined)
+            return Theme.t("Lo que tenías fijado no se puede leer: no se cambia nada.")
+        const clave = claveAcceso(item)
+        const quedan = accesosGuardados.filter(a => claveAcceso(a) !== clave)
+        if (si) {
+            if (accesos.length >= maximoAccesos)
+                return Theme.t("Ya hay ocho fijadas en Inicio: quita una antes.")
+            const clase = item.kind || "song"
+            const nuevo = { kind: clase, title: item.title || "", subtitle: item.subtitle || item.artist || "", videoId: item.videoId || "",
+                            browseId: item.browseId || "", playlistId: item.playlistId || "", thumb: item.thumb || "" }
+            // Una carátula de este equipo no vale en otro.
+            if (nuevo.thumb.startsWith("file:"))
+                nuevo.thumb = nuevo.videoId ? "https://i.ytimg.com/vi/" + nuevo.videoId + "/hqdefault.jpg" : ""
+            // Una canción suelta trae su radio, venga de donde venga.
+            if (clase === "song")
+                nuevo.playlistId = ""
+            if (clase === "regla")
+                nuevo.regla = item.regla
+            if (clase === "mezcla")
+                nuevo.mezcla = item.mezcla
+            quedan.push(nuevo)
+        }
+        AppSettings.setOpcion("inicioAccesos", quedan.length ? JSON.stringify(quedan) : "")
+        return ""
+    }
+    // Lleva un acceso al sitio de otro.
+    function mueveAcceso(item, sitio) {
+        const lista = (accesosGuardados || []).slice(), de = claveAcceso(item), a = claveAcceso(sitio)
+        const desde = lista.findIndex(x => claveAcceso(x) === de), hasta = lista.findIndex(x => claveAcceso(x) === a)
+        if (desde < 0 || hasta < 0 || desde === hasta)
+            return
+        lista.splice(hasta, 0, lista.splice(desde, 1)[0])
+        AppSettings.setOpcion("inicioAccesos", JSON.stringify(lista))
+    }
+
+    // Las filas de Inicio en su orden, con `oculta`; y las que se ven, con sus carátulas.
+    readonly property string inicioFilasJson: JSON.stringify(inicio.map(z => ({ clave: z.clave || "", titulo: z.titulo })))
+    readonly property var filasInicio: {
+        const guardado = AppSettings.opcion("inicioFilas", AppSettings.revision)
+        const orden = parse(Library.ordenaFilas(inicioFilasJson, guardado)), usadas = {}
+        return orden.map(f => {
+            // La misma fila puede venir dos veces.
+            const cual = inicio.findIndex((z, i) => !usadas[i] && (z.clave || "") === f.clave && z.titulo === f.titulo)
+            usadas[cual] = true
+            return { titulo: f.titulo, oculta: f.oculta === true, zona: inicio[cual] }
+        })
+    }
+    readonly property bool filasTocadas: AppSettings.opcion("inicioFilas", AppSettings.revision) !== ""
+    readonly property var inicioVista: {
+        if (!filasTocadas)
+            return inicio
+        return filasInicio.filter(f => !f.oculta).map(f => f.zona)
+    }
+    // `que`: `sube`, `baja`, `oculta` o `muestra`, con la de sitio `cual` en `filasInicio`.
+    function cambiaFila(cual, que) {
+        const nuevo = Library.cambiaFilas(inicioFilasJson, AppSettings.opcion("inicioFilas", AppSettings.revision), cual, que)
+        if (nuevo !== "")
+            AppSettings.setOpcion("inicioFilas", nuevo)
+        return nuevo !== ""
+    }
+
     // Etiquetas del propietario (`[{ nombre, cuantas }]`) y sus listas con reglas.
     readonly property var etiquetas: parse(Mias.etiquetas)
     readonly property var listas: parse(Mias.listas)
     function tarjetaDeLista(l) {
         return { kind: "regla", title: l.nombre, subtitle: Theme.t("Se hace sola"), thumb: l.thumb || "", videoId: "", playlistId: "", browseId: "regla:" + l.id, regla: l.id }
+    }
+    // Una mezcla de la Historia, como lista abierta.
+    function detalleDeMezcla(mezcla) {
+        // Con unas cuantas que suenen basta: las demás impedirían reproducir la lista.
+        const suenan = mezcla.pistas.filter(p => p.videoId), lista = suenan.length >= 5 ? suenan : mezcla.pistas
+        return { title: mezcla.titulo, subtitle: mezcla.detalle, kind: "zona", thumb: cara(lista[0]),
+                 tracks: lista.map(p => Object.assign({}, p, { thumb: cara(p) })) }
     }
     // El artista de una tarjeta de canción, que lo lleva en el subtítulo.
     function artistaDe(item) {
@@ -538,7 +650,7 @@ QtObject {
         case "megusta": return zonasMegusta
         case "descargas": return zonasDescargas
         case "historial": return historial
-        default: return inicio
+        default: return inicioVista
         }
     }
 

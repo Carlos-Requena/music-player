@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · lo de Inicio en la copia (rama `feature/letra-viva`)
+
+- Una copia sin lo fijado, o con un valor ilegible, no lo borra (prueba de Rust). Entre dos equipos de prueba: con uno fijado llegan los
+  ocho del otro, y deshacer vuelve a dejar el suyo.
+
 ## 2026-12-26 · etiquetas y listas en la copia (rama `feature/letra-viva`)
 
 - Copia entre dos equipos de prueba y su deshacer: el detalle, en [mias](mias.md).

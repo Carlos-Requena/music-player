@@ -28,7 +28,9 @@ Hoja {
         prueba.restart()
         nombre.forceFocus()
     }
+    onPulsada: borrando = false
     function pon(otra) {
+        borrando = false
         lista = otra
         prueba.restart()
     }
@@ -50,6 +52,7 @@ Hoja {
         id: nombre
         width: parent.width
         placeholder: Theme.t("Cómo se llama")
+        onTextChanged: root.borrando = false
         Keys.onReturnPressed: root.guarda()
         Keys.onEnterPressed: root.guarda()
     }

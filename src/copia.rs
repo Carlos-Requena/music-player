@@ -26,9 +26,9 @@ const VIAJAN: &[&str] = &[
     "actualizar", "alAcabar", "ambiente", "ambienteMovimiento", "amplificador", "auriculares", "avisoCancion", "barra", "brillo",
     "calidad", "cancionesDetalle", "caratulaAnimada", "caratulaCalidad", "caratulas", "categorias", "cerrar", "clic", "compacto",
     "decoradoLado", "decoradoNocturno", "decoradoPresencia", "decoradoSitios", "decoradoTamano", "decoradoTranquila",
-    "decoradoZona:", "descargaEfecto", "desenfoque", "detalleAlbum", "ecualizador", "ecualizadorBandas", "esquinas",
+    "decoradoZona:", "descargaEfecto", "desenfoque", "detalleAlbum", "dj", "djCada", "ecualizador", "ecualizadorBandas", "esquinas",
     "explorarFuente", "fichasAlbum", "fichasPlaylist", "fundido", "historia", "historial", "idioma", "inclinacion",
-    "inicioProtagonista", "letraAlineacion", "letraAnimada", "letraCalidad", "letraFuente", "letraOrigen", "letraPeso",
+    "inicioAccesos", "inicioFilas", "inicioProtagonista", "letraAlineacion", "letraAnimada", "letraCalidad", "letraFuente", "letraOrigen", "letraPeso",
     "letraSinTiempos", "letraTamano", "letraTraduccion", "mascotaContenido", "movimiento", "normalizar", "orden:", "origen:",
     "panel", "prisma", "reanudar", "reproductor", "retraso:", "rioFlujo", "sonando", "sonandoTitulo", "tuAnoMusica",
     "vistaColecciones", "ytdlp", "zenRespiracion", "zenRitmo",
@@ -452,6 +452,20 @@ pub fn se_puede_deshacer(raiz: &Path) -> bool {
     ultima(raiz).is_some()
 }
 
+/// Lo fijado en Inicio y el orden de sus filas se escriben a mano: si la copia no los trae o no se entienden,
+/// se quedan los de aquí.
+pub fn respeta_lo_suyo(llegan: &mut BTreeMap<String, String>, de_aqui: &BTreeMap<String, String>) {
+    for clave in crate::inicio::SUYAS {
+        if llegan.get(clave).is_some_and(|valor| crate::inicio::se_entiende(valor)) {
+            continue;
+        }
+        llegan.remove(clave);
+        if let Some(valor) = de_aqui.get(clave) {
+            llegan.insert(clave.to_owned(), valor.clone());
+        }
+    }
+}
+
 /// Apunta qué etiquetas y listas ha añadido el último `trae`, para quitarlas al deshacerlo.
 pub fn apunta_mio(raiz: &Path, nuevo: Mio) {
     let Some(ruta) = ultima(raiz).map(|vez| vez.join(CAMBIO)) else { return };
@@ -598,6 +612,21 @@ mod tests {
         assert!(otro.lee("skins/mia/skin.json").unwrap().contains("Vieja"));
         assert!(otro.lee("skins/mia/propia.png").is_some() && otro.lee("mascotas/gato/mascota.json").is_none());
         assert!(!se_puede_deshacer(&otro.0) && !otro.0.join(".trayendo").exists());
+    }
+
+    #[test]
+    fn una_copia_vieja_o_rara_no_borra_lo_fijado() {
+        let de_aqui = opciones(&[("inicioAccesos", r#"[{"kind":"song"}]"#), ("inicioFilas", "[]"), ("fundido", "6")]);
+        let tras = |llegan: &[(&str, &str)]| {
+            let mut llegan = opciones(llegan);
+            respeta_lo_suyo(&mut llegan, &de_aqui);
+            (llegan.get("inicioAccesos").cloned().unwrap_or_default(), llegan.get("fundido").cloned())
+        };
+        assert_eq!(tras(&[]).0, r#"[{"kind":"song"}]"#);
+        assert_eq!(tras(&[("inicioAccesos", "{roto")]).0, r#"[{"kind":"song"}]"#);
+        assert_eq!(tras(&[("inicioAccesos", r#"[{"kind":"otro"}]"#)]).0, r#"[{"kind":"otro"}]"#);
+        // Lo demás, como siempre: lo de la copia.
+        assert_eq!(tras(&[]).1, None);
     }
 
     /// Una copia con la skin `mia` de ese nombre.

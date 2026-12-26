@@ -825,6 +825,8 @@ impl qobject::AppSettings {
             "fundido" => crate::audio::set_crossfade(&valor_str),
             "reanudar" => crate::reanudar::set_modo(&valor_str),
             "alAcabar" => crate::player::set_seguir(&valor_str),
+            "dj" => crate::dj::set_manera(&valor_str),
+            "djCada" => crate::dj::set_cada(&valor_str),
             "guardarOido" => {
                 let valor = valor_str.clone();
                 std::thread::spawn(move || crate::oidas::set_tope(&valor, true));
@@ -1001,7 +1003,9 @@ impl qobject::AppSettings {
         let ruta = crate::historia::normalizar_ruta(&origen.to_string());
         let antes = self.ajustes();
         self.con_copia(true, move |raiz| {
+            let lo_de_aqui = antes.opciones.clone();
             let mut ajustes = copia::trae(std::path::Path::new(&ruta), raiz, antes)?;
+            copia::respeta_lo_suyo(&mut ajustes.opciones, &lo_de_aqui);
             // Las etiquetas y las listas se suman: nunca sustituyen a las de aquí.
             copia::apunta_mio(raiz, crate::mias::fusiona(std::mem::take(&mut ajustes.mio)));
             Ok((crate::i18n::t("Ajustes traídos"), Some(ajustes)))
@@ -1095,6 +1099,8 @@ fn apply_engine(opciones: &BTreeMap<String, String>) {
     crate::reanudar::set_modo(get("reanudar"));
     crate::i18n::set_lang(opciones.get("idioma").map(String::as_str).unwrap_or("es"));
     crate::player::set_seguir(get("alAcabar"));
+    crate::dj::set_manera(get("dj"));
+    crate::dj::set_cada(get("djCada"));
     apply_effects(opciones);
 }
 

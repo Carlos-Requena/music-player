@@ -19,7 +19,7 @@ use serde::Deserialize;
 use crate::{
     analisis::{self, Cruce},
     audio::{self, Crossfade, Event, Mpv},
-    history, lyrics, plugins,
+    dj, history, lyrics, plugins,
     reanudar::{self, Cola, Modo, Momento, Parecidas},
     rechazadas,
     resolver, salidas,
@@ -55,6 +55,8 @@ const RESERVA: f64 = 8.0;
 const ADELANTA: f64 = 10.0;
 /// Lo que la siguiente tiene que llevar siendo la misma para bajarla antes de que le toque.
 const QUIETA: Duration = Duration::from_secs(6);
+/// Con menos que esto por sonar, el DJ ya no toca la cola: el empalme (`EMPALME`) y el fundido la dan por hecha.
+const ASENTADA: f64 = 35.0;
 /// Cada cuántos segundos de música se apunta la posición, por si la app no se cierra bien.
 const APUNTA: f64 = 10.0;
 
@@ -120,6 +122,8 @@ pub mod qobject {
         /// que se parece.
         #[qproperty(i32, parecidas_desde)]
         #[qproperty(QString, parecidas_a)]
+        /// El DJ está buscando qué meter.
+        #[qproperty(bool, dj_loading)]
         /// Salidas de audio (JSON de `[salidas::Fila]`); la primera, la del sistema.
         #[qproperty(QString, salidas)]
         /// Hay una cola anterior a la que volver.
@@ -166,6 +170,14 @@ pub mod qobject {
         /// Se ha barajado lo que queda de la cola (la lista lo enseña: «aleatorio que se ve»).
         #[qsignal]
         fn barajada(self: Pin<&mut Player>);
+
+        /// Empieza a sonar una canción que ha metido el DJ (JSON de `ytm::Track`, con `invitada`).
+        #[qsignal]
+        fn pincha(self: Pin<&mut Player>, pista: QString);
+
+        /// Aplica las opciones `dj` y `djCada`: quita las suyas que no han sonado y, si sigue encendido, pone otras.
+        #[qinvokable]
+        fn aplica_dj(self: Pin<&mut Player>);
 
         /// Vuelve al inicio de la pista o a la anterior si acaba de empezar.
         #[qinvokable]
@@ -366,6 +378,13 @@ pub struct PlayerRust {
     parecidas: Option<Parecidas>,
     parecidas_desde: i32,
     parecidas_a: QString,
+    dj_loading: bool,
+    /// Cambia con cada búsqueda del DJ y cuando lo que venga ya no vale.
+    dj_token: u64,
+    /// Canciones tras las que el DJ no pone nada: se quitó la que había.
+    vetadas: HashSet<String>,
+    /// Tras estas no ha encontrado qué poner; se vuelve a intentar en la próxima canción.
+    dj_nada: HashSet<String>,
     /// La cola se acabó con más música en camino: suena al llegar.
     espera_mas: bool,
     /// `load_token` de la última pista en la que se hizo el último intento (`ULTIMO_INTENTO`).
@@ -493,6 +512,8 @@ impl PlayerRust {
             resto: self.resto.clone(),
             parecidas: self.parecidas.clone(),
             quieta: self.quieta,
+            // En orden, para no reescribir el archivo por nada.
+            vetadas: self.vetadas.iter().cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
         }
     }
 
@@ -730,6 +751,11 @@ fn toca_mas(quedan: usize, radio: bool, continuacion: Option<&str>, seguir: bool
     }
 }
 
+/// Ver `cola_asentada`; `lista`: mpv ya tiene la siguiente.
+fn asentada(posicion: f64, duracion: f64, lista: bool) -> bool {
+    lista || (duracion > 0.0 && posicion > 3.0 && duracion - posicion < ASENTADA)
+}
+
 /// Colas de álbumes y playlists ya descargadas (las últimas `QUEUE_LIMIT`) y las que se están
 /// descargando ahora.
 #[derive(Default)]
@@ -876,6 +902,10 @@ impl Default for PlayerRust {
             parecidas: None,
             parecidas_desde: -1,
             parecidas_a: QString::default(),
+            dj_loading: false,
+            dj_token: 0,
+            vetadas: HashSet::new(),
+            dj_nada: HashSet::new(),
             espera_mas: false,
             ultimo_intento: 0,
             salidas: QString::from(&salidas::json()),
@@ -1018,6 +1048,8 @@ impl qobject::Player {
             tracks.iter_mut().for_each(|track| track.seccion.clear());
             start = 0;
         }
+        // Elegidas a mano, son tuyas aunque salieran de la cola con su marca.
+        tracks.iter_mut().for_each(|track| track.invitada = None);
         self.as_mut().new_request();
         self.as_mut().rust_mut().contexto = ("lista".to_owned(), String::new());
         self.as_mut().set_tracks(tracks);
@@ -1152,6 +1184,7 @@ impl qobject::Player {
             rust.radio_more = cola.radio;
             rust.resto = cola.resto;
             rust.quieta = cola.quieta;
+            rust.vetadas = cola.vetadas.into_iter().collect();
             rust.parecidas = cola.parecidas.filter(|parecidas| parecidas.desde < cola.pistas.len());
             rust.oidas = cola.pistas.iter().take(index).map(|track| track.video_id.clone()).collect();
         }
@@ -1312,10 +1345,18 @@ impl qobject::Player {
                 .map(|track| (track.video_id.clone(), track.album.clone()))
                 .unwrap_or_default();
             // Lo añadido no es del disco ni de la lista: es la radio de su última canción.
-            let (contexto, contexto_id) = match &self.parecidas {
-                Some(parecidas) if self.es_parecida(index) => ("radio".to_owned(), parecidas.video_id.clone()),
+            // Lo del DJ, suyo, por la canción que lo trajo.
+            let invitada = self.tracks.get(index).filter(|track| track.invitada.is_some()).cloned();
+            let (contexto, contexto_id) = match (&self.parecidas, invitada.as_ref().and_then(|track| track.invitada.as_ref())) {
+                (_, Some(marca)) => ("dj".to_owned(), marca.video_id.clone()),
+                (Some(parecidas), _) if self.es_parecida(index) => ("radio".to_owned(), parecidas.video_id.clone()),
                 _ => self.contexto.clone(),
             };
+            // Al reabrir la app a media canción no se cuenta otra vez.
+            if let Some(track) = invitada.filter(|_| self.desde < 5.0) {
+                let json = serde_json::to_string(&track).unwrap_or_default();
+                self.as_mut().pincha(QString::from(&json));
+            }
             plugins::emit(plugins::Event::Track(plugins::Track {
                 title: self.title().to_string(),
                 artist: self.artist().to_string(),
@@ -1892,7 +1933,8 @@ impl qobject::Player {
     }
 
     /// Mete `added` detrás de la pista que suena (`next`) o al final de la cola.
-    fn insert_tracks(mut self: Pin<&mut Self>, added: Vec<Track>, next: bool) {
+    fn insert_tracks(mut self: Pin<&mut Self>, mut added: Vec<Track>, next: bool) {
+        added.iter_mut().for_each(|track| track.invitada = None);
         for track in added.iter().take(3) {
             resolver::prefetch(&track.video_id);
         }
@@ -1913,6 +1955,7 @@ impl qobject::Player {
         }
         tracks.splice(at..at, added);
         self.as_mut().set_tracks(tracks);
+        self.as_mut().repasa_dj();
         self.prefetch_next();
     }
 
@@ -1954,6 +1997,8 @@ impl qobject::Player {
         if index < 0 || index as usize >= self.tracks.len() || index == current {
             return;
         }
+        let vetada = dj::veta(&self.tracks, index as usize);
+        self.as_mut().rust_mut().vetadas.extend(vetada);
         let mut tracks = std::mem::take(&mut self.as_mut().rust_mut().tracks);
         tracks.remove(index as usize);
         if let Some(parecidas) = self.as_mut().rust_mut().parecidas.as_mut() {
@@ -1983,6 +2028,11 @@ impl qobject::Player {
             .cloned()
             .collect();
         if quedan.len() != self.tracks.len() {
+            let vetadas: Vec<String> = (index + 1..self.tracks.len())
+                .filter(|&i| self.tracks[i].video_id == video_id)
+                .filter_map(|i| dj::veta(&self.tracks, i))
+                .collect();
+            self.as_mut().rust_mut().vetadas.extend(vetadas);
             let desde = self.parecidas.as_ref().map_or(0, |parecidas| parecidas.desde);
             let fuera = self.tracks.iter().take(desde).skip(index + 1).filter(|track| track.video_id == video_id).count();
             if let Some(parecidas) = self.as_mut().rust_mut().parecidas.as_mut() {
@@ -1998,8 +2048,16 @@ impl qobject::Player {
 
     fn shuffle_queue(mut self: Pin<&mut Self>) {
         let actual = (*self.index()).max(0) as usize;
+        // Se mezcla lo tuyo; las del DJ se ponen luego, según quede.
         let corte = self.parecidas.as_ref().map(|parecidas| parecidas.desde);
-        let Some((tracks, sitio)) = baraja_por_tramos(&self.tracks, actual, corte, &self.oidas) else { return };
+        let (tuyas, antes) = dj::sin_pendientes(&self.tracks, actual, corte.unwrap_or(0));
+        let corte = corte.map(|corte| corte - antes);
+        let Some((tracks, sitio)) = baraja_por_tramos(&tuyas, actual, corte, &self.oidas) else { return };
+        // Si ha entrado todo otra vez, también las suyas ya oídas.
+        let (tracks, otras) = dj::sin_pendientes(&tracks, sitio, corte.unwrap_or(0));
+        if let Some(parecidas) = self.as_mut().rust_mut().parecidas.as_mut() {
+            parecidas.desde -= antes + otras;
+        }
         // Barajada, las épocas ya no van en orden.
         let mut tracks = tracks;
         tracks.iter_mut().for_each(|track| track.seccion.clear());
@@ -2018,6 +2076,7 @@ impl qobject::Player {
         {
             let mut rust = self.as_mut().rust_mut();
             rust.vaciada = dejada;
+            rust.dj_token += 1;
             // Lo que estuviera en camino ya no se quiere.
             rust.radio_token += 1;
             rust.request += 1;
@@ -2036,7 +2095,18 @@ impl qobject::Player {
     }
 
     fn deshacer_vaciado(mut self: Pin<&mut Self>) {
-        let Some(Dejada { mut cola, oidas, index, .. }) = self.as_mut().rust_mut().vaciada.take() else { return };
+        let Some(Dejada { mut cola, oidas, mut index, .. }) = self.as_mut().rust_mut().vaciada.take() else { return };
+        // Mientras tanto ha podido entrar por otro lado una de las del DJ: no vuelve dos veces.
+        let ahora: HashSet<&str> = self.tracks.iter().map(|track| track.video_id.as_str()).collect();
+        for i in (0..cola.pistas.len()).rev().filter(|&i| i != index).collect::<Vec<_>>() {
+            if cola.pistas[i].invitada.is_some() && ahora.contains(cola.pistas[i].video_id.as_str()) {
+                cola.pistas.remove(i);
+                index -= usize::from(i < index);
+                if let Some(parecidas) = cola.parecidas.as_mut() {
+                    parecidas.sale(i);
+                }
+            }
+        }
         let actual = (*self.index()).max(0) as usize;
         let Some((pistas, sitio)) = repon(&cola.pistas, index, &self.tracks, actual) else { return };
         if let Some(parecidas) = cola.parecidas.as_mut() {
@@ -2048,6 +2118,7 @@ impl qobject::Player {
             rust.resto = cola.resto;
             rust.parecidas = cola.parecidas;
             rust.quieta = cola.quieta;
+            rust.vetadas.extend(cola.vetadas);
             rust.oidas.extend(oidas);
         }
         self.as_mut().set_tracks(pistas);
@@ -2070,6 +2141,7 @@ impl qobject::Player {
             rust.resto = cola.resto;
             rust.parecidas = cola.parecidas;
             rust.quieta = cola.quieta;
+            rust.vetadas = cola.vetadas.into_iter().collect();
             rust.oidas = oidas;
         }
         self.as_mut().set_tracks(cola.pistas);
@@ -2212,7 +2284,10 @@ impl qobject::Player {
             rust.espera_mas = false;
             rust.vaciada = None;
             rust.quieta = false;
+            rust.dj_token += 1;
+            rust.vetadas.clear();
         }
+        self.as_mut().set_dj_loading(false);
         self.as_mut().set_radio_loading(false);
         self.set_error(QString::default());
         request
@@ -2230,6 +2305,7 @@ impl qobject::Player {
         let Some(track) = tracks.get_mut(index) else { return };
         track.video_id = video_id.to_owned();
         let track = track.clone();
+        self.as_mut().rust_mut().oidas.insert(track.video_id.clone());
         self.as_mut().rust_mut().oyendo = Some(track);
         self.as_mut().set_tracks(tracks);
     }
@@ -2281,6 +2357,7 @@ impl qobject::Player {
     /// siguientes de la radio que suena o, si se acaba un disco o una lista, algo parecido a su última
     /// canción (opción `alAcabar`).
     fn extend_radio(mut self: Pin<&mut Self>) {
+        self.as_mut().repasa_dj();
         if self.radio_loading || self.cola_pendiente || self.resto_cargando {
             return;
         }
@@ -2293,7 +2370,8 @@ impl qobject::Player {
             self.trae_resto();
             return;
         }
-        let Some(ultima) = self.tracks.last().cloned() else { return };
+        // Lo parecido se parece a lo tuyo, no a lo que ha metido el DJ.
+        let Some(ultima) = self.tracks.iter().rev().find(|track| track.invitada.is_none()).or(self.tracks.last()).cloned() else { return };
         let quedan = self.tracks.len().saturating_sub(*self.index() as usize + 1);
         let repite = *self.repetir() || *self.repetir_una();
         let radio = self.contexto.0 == "radio";
@@ -2348,10 +2426,118 @@ impl qobject::Player {
                 if espera {
                     player.load(before);
                 } else {
+                    player.as_mut().repasa_dj();
                     player.as_mut().prefetch_next();
                 }
             });
         });
+    }
+
+    /// Quita las del DJ que no han sonado.
+    fn quita_invitadas(mut self: Pin<&mut Self>) {
+        let actual = (*self.index()).max(0) as usize;
+        let corte = self.parecidas.as_ref().map_or(0, |parecidas| parecidas.desde);
+        let (tracks, antes) = dj::sin_pendientes(&self.tracks, actual, corte);
+        if tracks.len() == self.tracks.len() {
+            return;
+        }
+        if let Some(parecidas) = self.as_mut().rust_mut().parecidas.as_mut() {
+            parecidas.desde -= antes;
+        }
+        self.set_tracks(tracks);
+    }
+
+    fn aplica_dj(mut self: Pin<&mut Self>) {
+        // Al arrancar aún no hay cola, y lo vetado de la que se recupera vale.
+        if self.tracks.is_empty() {
+            return;
+        }
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.dj_token += 1;
+            rust.vetadas.clear();
+            rust.dj_nada.clear();
+        }
+        self.as_mut().set_dj_loading(false);
+        self.as_mut().quita_invitadas();
+        self.as_mut().repasa_dj();
+        self.prefetch_next();
+    }
+
+    /// La que suena está por acabar o la siguiente ya está preparada: tocar la cola ahora rompería el empalme, el
+    /// fundido o la precarga. En una canción recién empezada, por corta que sea, aún hay tiempo.
+    fn cola_asentada(&self) -> bool {
+        asentada(*self.position(), *self.duration(), self.siguiente.is_some() || self.reserva.is_some())
+    }
+
+    /// Pone las invitadas que faltan entre las próximas canciones y, si no se sabe cuáles, las busca. Con el DJ
+    /// apagado, quita las que queden (una cola recuperada).
+    fn repasa_dj(mut self: Pin<&mut Self>) {
+        let Some(manera) = dj::manera() else {
+            self.quita_invitadas();
+            return;
+        };
+        if self.dj_loading || self.cola_pendiente || *self.repetir_una() || self.cola_asentada() {
+            return;
+        }
+        let semillas: Vec<Track> =
+            self.huecos_dj().into_iter().map(|sitio| self.tracks[sitio - 1].clone()).filter(|track| !self.dj_nada.contains(&track.video_id)).collect();
+        if semillas.is_empty() {
+            return;
+        }
+        let token = self.dj_token + 1;
+        self.as_mut().rust_mut().dj_token = token;
+        self.as_mut().set_dj_loading(true);
+        let (cola, oidas, qt) = (self.tracks.clone(), self.oidas.clone(), self.qt_thread());
+        thread::spawn(move || {
+            let candidatas = dj::busca(manera, &semillas, &cola, &oidas);
+            let _ = qt.queue(move |mut player| {
+                if player.dj_token != token {
+                    return;
+                }
+                player.as_mut().set_dj_loading(false);
+                player.pon_invitadas(candidatas);
+            });
+        });
+    }
+
+    fn huecos_dj(&self) -> Vec<usize> {
+        let fin = self.parecidas.as_ref().map_or(self.tracks.len(), |parecidas| parecidas.desde);
+        dj::huecos(&self.tracks, (*self.index()).max(0) as usize, fin, dj::cada(), &self.oidas, &self.vetadas)
+    }
+
+    /// Mete las que se han encontrado en los huecos que haya ahora: la cola ha podido cambiar mientras tanto.
+    fn pon_invitadas(mut self: Pin<&mut Self>, candidatas: dj::Candidatas) {
+        // Si ya no es momento, en la próxima canción: lo encontrado está guardado.
+        if self.cola_asentada() {
+            return;
+        }
+        let mut tracks = self.tracks.clone();
+        let (mut puestas, mut nada) = (0, Vec::new());
+        for sitio in self.huecos_dj() {
+            let sitio = sitio + puestas;
+            let semilla = &tracks[sitio - 1].video_id;
+            let Some(suyas) = candidatas.get(semilla) else { continue };
+            let Some(mut elegida) = dj::elige(suyas, &tracks, &self.oidas, tracks.get(sitio)) else {
+                nada.push(semilla.clone());
+                continue;
+            };
+            // Dentro de un tramo es de ese tramo: no corta su etiqueta.
+            elegida.seccion = tracks[sitio - 1].seccion.clone();
+            tracks.insert(sitio, elegida);
+            if let Some(parecidas) = self.as_mut().rust_mut().parecidas.as_mut() {
+                parecidas.entran(sitio, 1);
+            }
+            puestas += 1;
+        }
+        self.as_mut().rust_mut().dj_nada.extend(nada);
+        if puestas > 0 {
+            eprintln!("dj: +{puestas} canciones (cola de {})", tracks.len());
+            self.as_mut().set_tracks(tracks);
+            self.prefetch_next();
+        }
+        // Las que no cabían en la tanda.
+        self.repasa_dj();
     }
 
     /// Trae la página siguiente de la lista elegida y, tras ella, las demás, una detrás de otra: así se
@@ -2379,6 +2565,10 @@ impl qobject::Player {
                 // Una página vacía no trae nada más, diga lo que diga.
                 player.as_mut().rust_mut().resto = page.rest.filter(|_| !page.tracks.is_empty());
                 if !page.tracks.is_empty() {
+                    // Lo que llega se mezcla con lo que queda: las del DJ se ponen después.
+                    if player.resto_mezclado {
+                        player.as_mut().quita_invitadas();
+                    }
                     let (tracks, before) = (player.tracks.clone(), player.tracks.len());
                     let desde = player.resto_mezclado.then_some(*player.index() as usize + 2);
                     let tracks = con_resto(tracks, page.tracks, desde);
@@ -2456,6 +2646,8 @@ impl qobject::Player {
     /// mpv.
     fn entra(mut self: Pin<&mut Self>, index: usize, posicion: f64) -> Option<Track> {
         let track = self.tracks.get(index).cloned()?;
+        // La cola vuelve a empezar: las del DJ ya oídas no, y buscará otras.
+        let da_la_vuelta = index == 0 && *self.repetir() && self.tracks.len() > 1 && *self.index() as usize + 1 == self.tracks.len();
         if self.retried != Some(index) {
             self.as_mut().rust_mut().retried = None;
         }
@@ -2492,11 +2684,15 @@ impl qobject::Player {
             rust.relevo_pedido = false;
             rust.reloj = None;
             rust.adelantada = false;
+            rust.dj_nada.clear();
             // La siguiente es otra: `vigila_adelanto` la vuelve a mirar.
             rust.siguiente_vista.1 = None;
             rust.desde = posicion;
             rust.apuntada = posicion;
             rust.cargada.clear();
+        }
+        if da_la_vuelta {
+            self.as_mut().quita_invitadas();
         }
         self.apunta();
         self.as_mut().pon_forma(&track.video_id);
@@ -3208,7 +3404,7 @@ impl Drop for PlayerRust {
 
 #[cfg(test)]
 mod tests {
-    use super::{artist_from_subtitle, baraja_cola, baraja_por_tramos, con_resto, repon, shuffle_tracks, solo_nuevas, toca_mas, track_from, HashSet, Mas, Parecidas, Track};
+    use super::{asentada, artist_from_subtitle, baraja_cola, baraja_por_tramos, con_resto, repon, shuffle_tracks, solo_nuevas, toca_mas, dj, ASENTADA, EMPALME, RESERVA, track_from, HashSet, Mas, Parecidas, Track};
 
     #[test]
     fn el_artista_sale_limpio_del_subtitulo() {
@@ -3301,6 +3497,103 @@ mod tests {
         llegan.push(llegan[4].clone());
         llegan.push(Track::default());
         assert_eq!(ids(&solo_nuevas(&cola(3), &oidas, llegan)), ["id3", "id4"]);
+    }
+
+    /// Mete en `tracks` una invitada en cada hueco, como `pon_invitadas`.
+    fn con_invitadas(mut tracks: Vec<Track>, actual: usize, parecidas: &mut Option<Parecidas>, oidas: &HashSet<String>, vetadas: &HashSet<String>) -> Vec<Track> {
+        let fin = parecidas.as_ref().map_or(tracks.len(), |p| p.desde);
+        for (n, sitio) in dj::huecos(&tracks, actual, fin, 3, oidas, vetadas).into_iter().enumerate() {
+            let id = format!("dj{sitio}");
+            let candidata = Track { video_id: id.clone(), title: id, invitada: Some(Default::default()), ..Default::default() };
+            let elegida = dj::elige(&[candidata], &tracks, oidas, None).unwrap();
+            tracks.insert(sitio + n, elegida);
+            if let Some(parecidas) = parecidas.as_mut() {
+                parecidas.entran(sitio + n, 1);
+            }
+        }
+        tracks
+    }
+    fn invitadas(tracks: &[Track]) -> Vec<usize> {
+        (0..tracks.len()).filter(|&i| tracks[i].invitada.is_some()).collect()
+    }
+    fn oidas_de(tracks: &[Track], cuantas: usize) -> HashSet<String> {
+        tracks[..cuantas].iter().map(|t| t.video_id.clone()).collect()
+    }
+    fn sin_vetos() -> HashSet<String> {
+        HashSet::new()
+    }
+
+    #[test]
+    fn el_dj_convive_con_lo_parecido_y_la_radio() {
+        // Seis elegidas y cuatro parecidas detrás: las invitadas, entre las elegidas, y el tramo no se mueve de sitio.
+        let mut parecidas = Some(Parecidas { desde: 6, ..Default::default() });
+        let puesta = con_invitadas(cola(10), 0, &mut parecidas, &oidas_de(&cola(1), 1), &sin_vetos());
+        assert_eq!(invitadas(&puesta), [3]);
+        let desde = parecidas.clone().unwrap().desde;
+        assert_eq!((desde, puesta[desde].video_id.as_str()), (7, cola(10)[6].video_id.as_str()));
+        // La radio crece: lo que llega lleva las suyas, y las puestas se quedan.
+        let radio = con_invitadas(cola(7), 0, &mut None, &oidas_de(&cola(1), 1), &sin_vetos());
+        assert_eq!(invitadas(&radio), [3, 7]);
+        let mut crecida = radio.clone();
+        crecida.extend(cola(14).split_off(7));
+        let crecida = con_invitadas(crecida, 4, &mut None, &oidas_de(&radio, 5), &sin_vetos());
+        assert_eq!(invitadas(&crecida), [3, 7, 11, 15]);
+    }
+
+    #[test]
+    fn el_dj_convive_con_barajar() {
+        let mut parecidas = Some(Parecidas { desde: 9, ..Default::default() });
+        let puesta = con_invitadas(cola(12), 0, &mut parecidas, &oidas_de(&cola(1), 1), &sin_vetos());
+        assert_eq!(invitadas(&puesta), [3, 7]);
+        let oidas = oidas_de(&puesta, 1);
+        let (tuyas, antes) = dj::sin_pendientes(&puesta, 0, 11);
+        let (mezcladas, sitio) = baraja_por_tramos(&tuyas, 0, Some(11 - antes), &oidas).unwrap();
+        // Ninguna tuya se pierde, lo parecido sigue detrás y las invitadas vuelven a ir cada tres.
+        assert_eq!((mezcladas.len(), sitio, antes), (12, 0, 2));
+        assert_eq!(ids(&mezcladas[9..]), ids(&cola(12)[9..]));
+        assert_eq!(invitadas(&con_invitadas(mezcladas, sitio, &mut Some(Parecidas { desde: 9, ..Default::default() }), &oidas, &sin_vetos())), [3, 7]);
+    }
+
+    #[test]
+    fn el_dj_convive_con_repetir_la_cola() {
+        let puesta = con_invitadas(cola(7), 0, &mut None, &oidas_de(&cola(1), 1), &sin_vetos());
+        // Ha sonado entera y vuelve a empezar: las suyas se van, y no trae ninguna de las que ya sonaron.
+        let oidas = oidas_de(&puesta, puesta.len());
+        let (otra_vuelta, _) = dj::sin_pendientes(&puesta, 0, 0);
+        assert_eq!(ids(&otra_vuelta), ids(&cola(7)));
+        assert_eq!(dj::huecos(&otra_vuelta, 0, 7, 3, &oidas, &sin_vetos()), [3, 6]);
+        assert_eq!(dj::elige(&puesta[3..4], &otra_vuelta, &oidas, None), None);
+    }
+
+    #[test]
+    fn el_dj_convive_con_vaciar_deshacer_y_reabrir() {
+        let puesta = con_invitadas(cola(7), 1, &mut None, &oidas_de(&cola(2), 2), &sin_vetos());
+        assert_eq!(invitadas(&puesta), [3, 7]);
+        // Vaciada queda una: no hay dónde poner nada. Al deshacer vuelven con su marca y no falta ninguna.
+        assert!(dj::huecos(&puesta[1..2], 0, 1, 3, &oidas_de(&puesta, 2), &sin_vetos()).is_empty());
+        let (pistas, sitio) = repon(&puesta, 1, &puesta[1..2], 0).unwrap();
+        assert_eq!((invitadas(&pistas), sitio), (vec![3, 7], 1));
+        assert!(dj::huecos(&pistas, sitio, pistas.len(), 3, &oidas_de(&puesta, 2), &sin_vetos()).is_empty());
+        // Reabierta en la quinta, con una quitada tras la sexta: se conserva todo lo decidido.
+        let cola_guardada = crate::reanudar::Cola { vetadas: vec![puesta[6].video_id.clone()], pistas: puesta[..7].to_vec(), ..Default::default() };
+        let leida: crate::reanudar::Cola = serde_json::from_str(&serde_json::to_string(&cola_guardada).unwrap()).unwrap();
+        let mut pistas = leida.pistas;
+        pistas.extend(cola(9).split_off(6));
+        assert_eq!(invitadas(&pistas), [3]);
+        let vetadas: HashSet<String> = leida.vetadas.into_iter().collect();
+        // Lo oído al reabrir es lo de antes; la que suena se apunta al cargarla.
+        assert!(dj::huecos(&pistas, 4, pistas.len(), 3, &oidas_de(&pistas, 4), &vetadas).is_empty());
+        assert_eq!(dj::huecos(&pistas, 4, pistas.len(), 3, &oidas_de(&pistas, 4), &sin_vetos()), [7]);
+    }
+
+    #[test]
+    fn el_dj_no_toca_la_cola_cerca_del_final() {
+        // Empalme, fundido y precarga cuentan con la siguiente. El relevo a Premium no cambia la cola ni el reloj.
+        assert!(!asentada(0.0, 200.0, false) && !asentada(160.0, 200.0, false));
+        assert!(asentada(166.0, 200.0, false) && asentada(10.0, 200.0, true));
+        assert!(EMPALME < ASENTADA && 10.0 + RESERVA < ASENTADA);
+        // Una corta recién empezada aún tiene tiempo; sin duración, también.
+        assert!(!asentada(1.0, 14.0, false) && asentada(4.0, 14.0, false) && !asentada(50.0, 0.0, false));
     }
 
     #[test]

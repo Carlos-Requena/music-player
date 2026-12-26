@@ -43,12 +43,7 @@ Item {
             root.Window.window.avisa(Theme.t("Estas canciones no traen su enlace: ábrela y pulsa la que quieras"), "historia", true)
     }
     function abre(mezcla) {
-        // Con unas cuantas que suenen basta: las demás impedirían reproducir la lista.
-        const suenan = mezcla.pistas.filter(p => p.videoId), lista = suenan.length >= 5 ? suenan : mezcla.pistas
-        Library.openLista(JSON.stringify({
-            title: mezcla.titulo, subtitle: mezcla.detalle, kind: "zona", thumb: Catalog.cara(lista[0]),
-            tracks: lista.map(p => Object.assign({}, p, { thumb: Catalog.cara(p) }))
-        }))
+        Library.openLista(JSON.stringify(Catalog.detalleDeMezcla(mezcla)))
     }
 
     Flickable {
@@ -317,6 +312,12 @@ Item {
                         Text { y: 192; width: parent.width; text: mezcla.modelData.titulo; color: Theme.text; font.pixelSize: Theme.fontBody; font.weight: Font.Bold; elide: Text.ElideRight }
                         Text { y: 213; width: parent.width; text: mezcla.modelData.detalle; color: Theme.textMuted; font.pixelSize: Theme.fontLabel; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 0.95 }
                         HoverHandler { id: sobreMezcla; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: punto => mezcla.Window.window.openMenu({ kind: "mezcla", mezcla: mezcla.modelData.id, title: mezcla.modelData.titulo, subtitle: mezcla.modelData.detalle,
+                                                                                 thumb: Catalog.cara(mezcla.modelData.pistas[0]), pistas: mezcla.modelData.pistas }, punto.scenePosition)
+                        }
                         TapHandler { id: toqueMezcla; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.abre(mezcla.modelData) }
                         Row {
                             x: 8

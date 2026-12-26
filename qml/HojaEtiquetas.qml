@@ -35,6 +35,7 @@ Hoja {
         return suyas.filter(s => s.indexOf(nombre) >= 0).length
     }
     function pon(nombre, si) {
+        borrando = ""
         Mias.etiquetar(JSON.stringify(pistas), nombre, si)
     }
     function crea() {
@@ -43,6 +44,9 @@ Hoja {
         pon(nueva.text, true)
         nueva.text = ""
     }
+    // Ir a otra cosa es haberse echado atrás.
+    onPulsada: borrando = ""
+
     Connections {
         target: Mias
         enabled: root.abierta
@@ -56,6 +60,7 @@ Hoja {
             id: nueva
             width: parent.width - anade.width - 10
             placeholder: Theme.t("Una etiqueta nueva: gimnasio, con mamá…")
+            onTextChanged: root.borrando = ""
             Keys.onReturnPressed: root.crea()
             Keys.onEnterPressed: root.crea()
         }
@@ -125,10 +130,10 @@ Hoja {
                         label: root.borrando === fila.nombre ? Theme.tf("Pulsa otra vez para borrar «{0}» de todas sus canciones", fila.nombre)
                                                              : Theme.tf("Borrar «{0}»", fila.nombre)
                         onClicked: {
-                            if (root.borrando === fila.nombre)
-                                Mias.borrarEtiqueta(fila.nombre)
-                            else
-                                root.borrando = fila.nombre
+                            const nombre = fila.nombre, segunda = root.borrando === nombre
+                            root.borrando = segunda ? "" : nombre
+                            if (segunda)
+                                Mias.borrarEtiqueta(nombre)
                         }
                     }
                 }

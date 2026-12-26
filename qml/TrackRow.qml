@@ -16,6 +16,8 @@ Item {
     // Duración en segundos (0: sin duración) o un texto en su lugar.
     property real duration: 0
     property string trailing: ""
+    // Una marca pequeña junto a la duración: las que ha metido el DJ.
+    property string marca: ""
     property bool showArtist: true
     property bool playing: false
     // Elegida con el clic o el teclado: vidrio claro (regla de dos).
@@ -31,7 +33,7 @@ Item {
     implicitHeight: Theme.rowHeight
 
     Accessible.role: Accessible.Button
-    Accessible.name: title + (artist !== "" ? ", " + artist : "")
+    Accessible.name: title + (artist !== "" ? ", " + artist : "") + (marca !== "" ? ", " + marca : "")
 
     Rectangle {
         anchors.fill: parent
@@ -110,7 +112,7 @@ Item {
     Column {
         x: root.number > 0 ? 50 : 8 + Theme.rowCover + 12
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - x - (end.visible ? end.implicitWidth + 24 : 12) - root.rightInset
+        width: parent.width - x - (end.visible ? end.implicitWidth + 24 : 12) - (sello.active ? sello.width + 12 : 0) - root.rightInset
         spacing: 2
 
         Text {
@@ -129,6 +131,23 @@ Item {
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
             elide: Text.ElideRight
+        }
+    }
+
+    Loader {
+        id: sello
+        active: root.marca !== ""
+        anchors.right: end.visible ? end.left : parent.right
+        anchors.rightMargin: 12 + (end.visible ? 0 : root.rightInset)
+        anchors.verticalCenter: parent.verticalCenter
+        sourceComponent: Row {
+            spacing: 5
+            Icon { anchors.verticalCenter: parent.verticalCenter; path: Theme.iconDj; size: 12; color: Theme.accent }
+            Text {
+                text: root.marca
+                color: Theme.accent
+                font.pixelSize: Theme.fontMini
+            }
         }
     }
 

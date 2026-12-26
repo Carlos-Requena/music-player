@@ -409,7 +409,6 @@ pub fn sellos(conn: &Connection, hoy: Fecha) -> Result<Value> {
 // ---------------------------------------------------------------------------------------------
 // Mezclas
 
-/// Listas que salen solas de la historia. Solo las que juntan suficientes canciones.
 /// Los artistas más escuchados, cada uno con sus canciones que más han sonado y se pueden reproducir.
 pub fn artistas(conn: &Connection) -> Result<Value> {
     const ARTISTAS: usize = 24;
@@ -435,6 +434,53 @@ pub fn artistas(conn: &Connection) -> Result<Value> {
         })
         .collect();
     Ok(json!({ "lista": lista }))
+}
+
+/// Una canción que se oía: el mes en que más sonó y los que hace que no suena.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Recuerdo {
+    pub pista: crate::ytm::Track,
+    /// `2026-03`.
+    pub mes: String,
+    pub meses: u32,
+}
+
+/// Las que más sonaron y hace meses que no, para el DJ.
+pub fn olvidadas(conn: &Connection, hoy: Fecha) -> Result<Vec<Recuerdo>> {
+    let cola = format!("GROUP BY obra_id HAVING COUNT(*) >= {MINIMO_MEZCLA} AND MAX(fecha) < ?1 ORDER BY COUNT(*) DESC LIMIT 200");
+    recuerdos(conn, puestos(conn, &cola, vec![texto(hoy.sumar_dias(-OLVIDO_DIAS).iso())])?, hoy)
+}
+
+/// Las de un artista que más han sonado.
+pub fn del_artista(conn: &Connection, artista: &str, hoy: Fecha) -> Result<Vec<Recuerdo>> {
+    let suyas = puestos(conn, "WHERE artista_n = ?1 GROUP BY obra_id ORDER BY COUNT(*) DESC LIMIT 60", vec![texto(fusion::artista_normal(artista))])?;
+    recuerdos(conn, suyas, hoy)
+}
+
+fn recuerdos(conn: &Connection, canciones: Vec<Puesto>, hoy: Fecha) -> Result<Vec<Recuerdo>> {
+    let mut consulta = conn.prepare_cached("SELECT mes, COUNT(*), MAX(fecha) FROM escuchas WHERE obra_id = ?1 GROUP BY mes ORDER BY COUNT(*) DESC, mes DESC").map_err(sql)?;
+    let mut out = Vec::new();
+    for p in canciones.into_iter().filter(|p| !p.video_id.is_empty()) {
+        let meses = consulta
+            .query_map([p.obra], |f| Ok((f.get::<_, String>(0)?, f.get::<_, String>(2)?)))
+            .and_then(Iterator::collect::<rusqlite::Result<Vec<_>>>)
+            .map_err(sql)?;
+        let Some(ultima) = meses.iter().filter_map(|(_, fecha)| Fecha::parse(fecha)).max() else { continue };
+        out.push(Recuerdo {
+            mes: meses[0].0.clone(),
+            meses: ((hoy.dias() - ultima.dias()).max(0) / 30) as u32,
+            pista: crate::ytm::Track {
+                title: p.titulo,
+                artist: p.artista,
+                album: p.album,
+                thumb: p.thumb,
+                video_id: p.video_id,
+                duration: p.duracion,
+                ..Default::default()
+            },
+        });
+    }
+    Ok(out)
 }
 
 /// Canciones del viaje «De entonces a hoy» y épocas en las que se reparte, como mucho; con menos épocas o
@@ -521,6 +567,7 @@ fn reparte_viaje(sonaron: &[(String, i64, i64)], semilla: u64) -> Vec<(String, i
     out
 }
 
+/// Listas que salen solas de la historia. Solo las que juntan suficientes canciones.
 pub fn mezclas(conn: &Connection, hoy: Fecha, hora: u32) -> Result<Value> {
     let limite = format!("LIMIT {MAX_MEZCLA}");
     let entre = |desde: Fecha, hasta: Fecha| vec![texto(desde.iso()), texto(hasta.iso())];
@@ -1041,6 +1088,24 @@ mod tests {
         // Con unas pocas canciones, no sale.
         conn.execute("DELETE FROM escuchas WHERE obra_id NOT IN (SELECT DISTINCT obra_id FROM escuchas LIMIT 5)", []).unwrap();
         assert!(viaje(conn, 5).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn recuerdos_para_el_dj() {
+        let (dir, almacen) = demostracion("recuerdos");
+        let conn = &almacen.conn;
+        conn.execute("UPDATE escuchas SET video_id = 'v' || obra_id", []).unwrap();
+        let suyas = del_artista(conn, "yoasobi", demo::HOY).unwrap();
+        assert!(suyas.len() > 2 && suyas.iter().all(|r| fusion::artista_normal(&r.pista.artist) == fusion::artista_normal("YOASOBI")));
+        // El mes es el que más sonó, y sin escuchas recientes ya cuenta como olvidada.
+        let mas: String = conn
+            .query_row("SELECT mes FROM escuchas WHERE video_id = ?1 GROUP BY mes ORDER BY COUNT(*) DESC, mes DESC LIMIT 1", [&suyas[0].pista.video_id], |f| f.get(0))
+            .unwrap();
+        assert_eq!(suyas[0].mes, mas);
+        let dentro_de_un_ano = demo::HOY.sumar_dias(365);
+        let olvidadas = olvidadas(conn, dentro_de_un_ano).unwrap();
+        assert!(!olvidadas.is_empty() && olvidadas.iter().all(|r| r.meses >= 4 && !r.pista.video_id.is_empty()));
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -444,6 +444,10 @@ añadas más casos, y actualiza la lista.
   ([mias](areas/mias.md), [ADR-46](decisions/ADR-46-etiquetas-y-listas-son-datos-del-propietario.md)); «Encajarían aquí» al pie
   de las playlists propias ([detalle](areas/detalle.md)), mezcla de artistas ([catalogo](areas/catalogo.md)) y «De entonces a hoy»
   ([historia](areas/historia.md)).
+- **DJ invitado que asoma y lo cuenta**: mete canciones entre las tuyas, con su marca, y la mascota dice por qué; apagado por defecto y sin
+  tocar lo tuyo ([reproduccion](areas/reproduccion.md), [ADR-47](decisions/ADR-47-el-dj-marca-lo-suyo-y-no-toca-lo-tuyo.md)).
+- **Lo tuyo en Inicio, arriba**: hasta ocho accesos, y las filas se suben, bajan y ocultan ([vistas](areas/vistas.md),
+  [ADR-48](decisions/ADR-48-lo-tuyo-en-inicio-y-filas-que-se-reconocen.md)).
 - **Idiomas y traducción de la letra (para 1.0)**: interfaz traducible a español, inglés y japonés;
   la traducción y el romaji de la letra (NetEase y Kugou) aparecen solo cuando el idioma de la
   interfaz está en español ([ROADMAP](ROADMAP.md)).

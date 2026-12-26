@@ -42,6 +42,8 @@ use self::{
 };
 use crate::plugins;
 
+pub use self::analitica::Recuerdo;
+
 #[cxx_qt::bridge]
 pub mod qobject {
     unsafe extern "C++" {
@@ -274,6 +276,26 @@ pub fn set_activa(activa: bool) {
 
 pub fn activa() -> bool {
     ACTIVA.load(Ordering::Relaxed)
+}
+
+/// Pregunta algo a la historia y espera la respuesta: solo desde un hilo suyo. Vacío si no contesta.
+fn pregunta<T: Default + Send + 'static>(que: impl FnOnce(&mut Motor) -> Result<T, String> + Send + 'static) -> T {
+    let (manda, recibe) = mpsc::channel();
+    enviar(move |motor| {
+        let _ = manda.send(que(motor).inspect_err(|error| eprintln!("historia: {error}")).unwrap_or_default());
+    });
+    recibe.recv_timeout(Duration::from_secs(5)).unwrap_or_default()
+}
+
+/// Canciones que se oían mucho y hace meses que no (`dj`).
+pub fn olvidadas() -> Vec<Recuerdo> {
+    pregunta(|motor| analitica::olvidadas(&motor.almacen()?.conn, hoy()))
+}
+
+/// Las canciones de un artista que más han sonado (`dj`).
+pub fn del_artista(artista: &str) -> Vec<Recuerdo> {
+    let artista = artista.to_owned();
+    pregunta(move |motor| analitica::del_artista(&motor.almacen()?.conn, &artista, hoy()))
 }
 
 /// Este equipo, tal como firma sus diarios. Toca el disco.

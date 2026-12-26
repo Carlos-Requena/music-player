@@ -5,6 +5,16 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · DJ invitado (rama `feature/letra-viva`)
+
+- **Pruebas puras** por caso: lo parecido, la radio que crece, barajar, repetir, vaciar y deshacer, reabrir con una vetada, y cerca del final.
+- **En la app**, con un servidor de pruebas y canciones de 14 s: las tres maneras; «Tu historia» sin red (tres olvidadas); barajar quita las
+  suyas y conserva las diez; repetir una cola de tres trae otras dos a la vuelta; quitar una y reabrir (el hueco sigue vetado); apagarlo desde
+  el menú; entrar en una suya con empalme y con fundido de 3 s; épocas en la cola a la vez.
+- **Arreglado de paso:** `mezclas::intercala` dejaba fuera las canciones sin artista, y al cambiar de edición la que suena
+  (`replace_video_id`) no se apuntaba como oída.
+- **No se verificó:** con YouTube de verdad, el relevo a Premium con una suya, Windows ni Linux.
+
 ## 2026-12-26 · tramos de la cola (rama `feature/letra-viva`)
 
 - Una cola con tres tramos, dos meses y una semana: se enseñan, sobreviven a cerrar la app, una canción arrastrada toma el de su sitio

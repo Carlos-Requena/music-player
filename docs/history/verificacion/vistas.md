@@ -5,6 +5,16 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · lo tuyo en Inicio (rama `feature/letra-viva`)
+
+- **Accesos:** ocho, uno y ninguno; arrastrar, `Alt+→`, flechas, `Intro`, doble clic, fijar una mezcla, el noveno (avisa) y un valor ilegible
+  (sigue igual en el archivo).
+- **Filas**, con la respuesta real de Inicio guardada: subir desde el rótulo, ocultar, y la lista de Opciones en tres idiomas. En las tres respuestas
+  (español, inglés, japonés) la clase de cada fila es la misma y `shelfId` no.
+- **Medida** (Mac, release, 96 muescas de rueda en 8 s, dos veces): sin accesos, 1,27 y 1,31 s de CPU y 334 y 331 MB; con ocho, 1,46 y
+  1,71 s y 337 y 339 MB. En reposo, 0,03 s en 8 s con y sin ellos. No se comparó con la versión sin esta función.
+- **No se verificó:** Inicio con la cuenta del propietario (más filas, «Vuelve a escucharlo»), Windows ni Linux.
+
 ## 2026-12-24 · el disco de la Mesa viaja con su carátula
 
 - **Fallo:** al pulsar otra carátula (o arrastrar), la elegida se iba y el disco se quedaba en el centro: era

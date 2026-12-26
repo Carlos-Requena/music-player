@@ -4,7 +4,7 @@ titulo: Catálogo de YouTube Music
 resumen: Secciones (Inicio, Explorar, Álbumes, Playlists, Me gusta, Historial), búsqueda, detalle abierto y categorías de playlists, pedidos a InnerTube (Explorar, a ListenBrainz si se elige) y publicados como JSON.
 archivos: [src/ytm.rs, src/library.rs, src/listenbrainz.rs, qml/Catalog.qml, qml/CategoryBar.qml, src/enlaces.rs, qml/FranjaFiltro.qml, qml/HojaPlaylist.qml, qml/Seleccion.qml, src/novedades.rs, src/rechazadas.rs, src/mezclas.rs, qml/HojaMezcla.qml]
 opciones: [categoria, categorias, explorarFuente, orden:*]
-adr: [ADR-04, ADR-06, ADR-09, ADR-19, ADR-20, ADR-22, ADR-34]
+adr: [ADR-04, ADR-06, ADR-09, ADR-19, ADR-20, ADR-22, ADR-34, ADR-48]
 ---
 
 # Catálogo de YouTube Music

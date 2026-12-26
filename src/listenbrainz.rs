@@ -502,7 +502,7 @@ fn today() -> String {
 }
 
 fn song_zone(titulo: &str, recordings: &[Recording]) -> Zone {
-    Zone { titulo: titulo.to_owned(), items: to_songs(recordings).into_iter().map(|(_, item)| item).collect() }
+    Zone { clave: String::new(), titulo: titulo.to_owned(), items: to_songs(recordings).into_iter().map(|(_, item)| item).collect() }
 }
 
 /// Zonas de Explorar. Con usuario de ListenBrainz: sus listas «hecho para ti», sus
@@ -526,6 +526,7 @@ pub fn explorar(user: Option<&str>, mut publish: impl FnMut(&[Zone])) -> Result<
 
     if let Some(user) = user.filter(|user| !user.is_empty()) {
         let made_for_you = created_for(user).map(|playlists| Zone {
+            clave: String::new(),
             titulo: "Hecho para ti".to_owned(),
             items: playlists
                 .iter()
@@ -548,9 +549,9 @@ pub fn explorar(user: Option<&str>, mut publish: impl FnMut(&[Zone])) -> Result<
         });
         add(&mut zones, made_for_you);
         add(&mut zones, recommended(user).map(|recordings| song_zone("Recomendado para ti", &recordings)));
-        add(&mut zones, fresh_releases(user).map(|items| Zone { titulo: "Novedades de tus artistas".to_owned(), items }));
+        add(&mut zones, fresh_releases(user).map(|items| Zone { clave: String::new(), titulo: "Novedades de tus artistas".to_owned(), items }));
     } else {
-        add(&mut zones, sitewide_releases().map(|items| Zone { titulo: "Álbumes más escuchados".to_owned(), items }));
+        add(&mut zones, sitewide_releases().map(|items| Zone { clave: String::new(), titulo: "Álbumes más escuchados".to_owned(), items }));
     }
     add(&mut zones, sitewide_top().map(|recordings| song_zone("Lo más escuchado esta semana", &recordings)));
     save_found();

@@ -130,13 +130,27 @@ fn dir() -> Option<PathBuf> {
     dirs::config_dir().map(|dir| dir.join("musicplayer"))
 }
 
+/// Archivos que no se han podido leer ni apartar: en esta sesión no se escribe encima.
+static INTOCABLES: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Lo guardado en `ruta`. Si está pero no se puede leer o entender, se aparta; y si ni eso, no se toca.
 fn lee_archivo<T: Default + for<'a> Deserialize<'a>>(ruta: &Path) -> T {
-    let Ok(texto) = fs::read_to_string(ruta) else { return T::default() };
-    serde_json::from_str(&texto).unwrap_or_else(|error| {
-        let apartado = (1..).map(|n| ruta.with_extension(format!("json.roto{n}"))).find(|otro| !otro.exists());
+    let leido = match fs::read_to_string(ruta) {
+        // Solo esto es «aún no hay».
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return T::default(),
+        Err(error) => Err(error.to_string()),
+        Ok(texto) => serde_json::from_str(&texto).map_err(|error| error.to_string()),
+    };
+    leido.unwrap_or_else(|error| {
         eprintln!("{} ilegible, se aparta: {error}", ruta.display());
-        if let Some(apartado) = apartado {
-            let _ = fs::rename(ruta, apartado);
+        // `symlink_metadata`: algo que no se deja mirar tampoco está libre.
+        let libre = |otro: &PathBuf| fs::symlink_metadata(otro).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        let apartado = (1..1000).map(|n| ruta.with_extension(format!("json.roto{n}"))).find(libre);
+        if let Err(error) = apartado.ok_or_else(|| std::io::Error::other("no hay sitio")).and_then(|otro| fs::rename(ruta, otro)) {
+            eprintln!("{} no se puede apartar; no se escribirá encima: {error}", ruta.display());
+            if let Ok(mut intocables) = INTOCABLES.lock() {
+                intocables.push(ruta.to_owned());
+            }
         }
         T::default()
     })
@@ -256,6 +270,7 @@ fn para_guardar(pista: &Track) -> Track {
     Track {
         set_video_id: String::new(),
         seccion: String::new(),
+        invitada: None,
         thumb: crate::descargas::miniatura_publica(&pista.video_id, &pista.thumb),
         ..pista.clone()
     }
@@ -323,6 +338,9 @@ fn guarda(dir: &Path, mio: &Mio) {
     for (nombre, texto) in archivos {
         let ruta = dir.join(nombre);
         let Ok(texto) = texto else { continue };
+        if INTOCABLES.lock().map_or(true, |intocables| intocables.contains(&ruta)) {
+            continue;
+        }
         if fs::read_to_string(&ruta).is_ok_and(|actual| actual == texto) {
             continue;
         }
@@ -492,6 +510,27 @@ mod tests {
         assert_eq!(mio.listas, antes.listas);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn lo_que_no_se_puede_apartar_no_se_pisa() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("mp-mias-intocable-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(ETIQUETAS), [0xff]).unwrap();
+        let permisos = |modo| fs::set_permissions(&dir, fs::Permissions::from_mode(modo)).unwrap();
+        // Con la carpeta de solo lectura no se puede renombrar.
+        permisos(0o500);
+        assert_eq!(lee(&dir), Mio::default());
+        permisos(0o700);
+        let mut mio = Mio { listas: vec![Lista { id: "1".into(), nombre: "L".into(), ..Default::default() }], ..Default::default() };
+        mio.etiqueta_a(&[pista("a", "Una")], "gym", true);
+        guarda(&dir, &mio);
+        assert_eq!(fs::read(dir.join(ETIQUETAS)).unwrap(), [0xff]);
+        // La otra, que estaba bien, sí se guarda.
+        assert!(fs::read_to_string(dir.join(LISTAS)).unwrap().contains("\"L\""));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn se_guarda_y_un_archivo_roto_se_aparta() {
         let dir = std::env::temp_dir().join(format!("mp-mias-{}", std::process::id()));
@@ -504,6 +543,12 @@ mod tests {
         let queda = lee(&dir);
         assert!(queda.etiquetas.is_empty() && queda.listas == mio.listas);
         assert_eq!(fs::read_to_string(dir.join("etiquetas.json.roto1")).unwrap(), "{ roto");
+        // Bytes que no son texto: tampoco se pisan.
+        fs::write(dir.join(ETIQUETAS), [b'{', 0xff, 0xfe]).unwrap();
+        assert!(lee(&dir).etiquetas.is_empty());
+        assert_eq!(fs::read(dir.join("etiquetas.json.roto2")).unwrap(), [b'{', 0xff, 0xfe]);
+        guarda(&dir, &mio);
+        assert_eq!(lee(&dir), mio);
         fs::remove_dir_all(dir).unwrap();
     }
 }

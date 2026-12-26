@@ -52,7 +52,7 @@ pub fn intercala(fuentes: Vec<Vec<Track>>, puestas: &[Track], tope: usize) -> Ve
         })
         .collect();
     let mut out: Vec<Track> = Vec::new();
-    let (mut turno, mut ultimo) = (0, String::new());
+    let (mut turno, mut ultimo) = (0, None);
     while out.len() < tope && !colas.is_empty() {
         for cola in &mut colas {
             cola.retain(|t| !ids.contains(&t.video_id) && !obras.contains(&clave(t)));
@@ -64,13 +64,13 @@ pub fn intercala(fuentes: Vec<Vec<Track>>, puestas: &[Track], tope: usize) -> Ve
         // La primera, desde la cola a la que le toca, que no sea del mismo artista que la anterior.
         let hallada = (0..colas.len()).find_map(|i| {
             let k = (turno + i) % colas.len();
-            colas[k].iter().rposition(|t| artista_normal(&t.artist) != ultimo).map(|j| (k, j))
+            colas[k].iter().rposition(|t| ultimo != Some(artista_normal(&t.artist))).map(|j| (k, j))
         });
         // Solo quedan del mismo: se acaba aquí.
         let Some((k, j)) = hallada else { break };
         let pista = colas[k].remove(j);
         turno = k + 1;
-        ultimo = artista_normal(&pista.artist);
+        ultimo = Some(artista_normal(&pista.artist));
         ids.insert(pista.video_id.clone());
         obras.insert(clave(&pista));
         out.push(pista);
@@ -156,6 +156,26 @@ pub fn de_artistas(elegidos: &[Elegido]) -> ytm::Result<Vec<Track>> {
     if mezcla.is_empty() { Err(fallo) } else { Ok(mezcla) }
 }
 
+/// Canciones de `artista` que da la búsqueda. Una petición.
+pub fn canciones_de(artista: &str) -> ytm::Result<Vec<Track>> {
+    let suyo = artista_normal(artista);
+    let halladas = ytm::search_one_kind(artista, false)?;
+    let mut pistas: Vec<Track> = halladas
+        .into_iter()
+        .map(|item| {
+            let subtitulo = item.subtitle.clone();
+            let mut pista = ytm::item_track(item);
+            if pista.artist.is_empty() {
+                pista.artist = crate::player::artist_from_subtitle(&subtitulo);
+            }
+            pista
+        })
+        .collect();
+    pistas.retain(|t| artista_normal(&t.artist) == suyo);
+    solo_el_de_ese_nombre(&mut pistas, artista);
+    Ok(pistas)
+}
+
 /// «LiSA» y «LISA» son dos: si hay canciones con el nombre escrito igual, solo esas.
 fn solo_el_de_ese_nombre(pistas: &mut Vec<Track>, nombre: &str) {
     let igual = |t: &Track| main_artist(&t.artist) == nombre;
@@ -168,17 +188,7 @@ fn de_uno(elegido: &Elegido) -> ytm::Result<Vec<Track>> {
     let suyo = artista_normal(&elegido.nombre);
     let mut propias: Vec<Track> = elegido.pistas.iter().filter(|t| !t.video_id.is_empty()).cloned().collect();
     if propias.len() < 5 {
-        let halladas = ytm::search_one_kind(&elegido.nombre, false)?;
-        propias.extend(halladas.into_iter().map(|item| {
-            let subtitulo = item.subtitle.clone();
-            let mut pista = ytm::item_track(item);
-            if pista.artist.is_empty() {
-                pista.artist = crate::player::artist_from_subtitle(&subtitulo);
-            }
-            pista
-        }));
-        propias.retain(|t| artista_normal(&t.artist) == suyo);
-        solo_el_de_ese_nombre(&mut propias, &elegido.nombre);
+        propias.extend(canciones_de(&elegido.nombre)?);
     }
     rechazadas::filtra(&mut propias, "");
     shuffle_tracks(&mut propias);

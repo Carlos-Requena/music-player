@@ -245,6 +245,7 @@ ListView {
                 artist: row.track.artist
                 thumb: row.track.thumb
                 duration: row.track.duration
+                marca: Dj.marca(row.track.invitada)
                 playing: row.current
                 chosen: root.chosen === row.index && !row.dragged
                 lifted: row.dragged

@@ -2,9 +2,9 @@
 area: vistas
 titulo: Vistas de las secciones
 resumen: Muro fijo en la mayoría de secciones; Playlists y Álbumes eligen en Opciones › Vistas entre Mesa de luz (por defecto), Baldas y Lomos.
-archivos: [qml/SectionView.qml, qml/MuroView.qml, qml/CategoriasView.qml, qml/LomosView.qml, qml/BaldasView.qml, qml/MesaView.qml, qml/CubetaView.qml, qml/ViewSwitcher.qml]
-opciones: [vistaColecciones, caratulas, brillo, inicioProtagonista]
-adr: [ADR-14, ADR-22, ADR-23, ADR-26, ADR-33]
+archivos: [qml/SectionView.qml, qml/MuroView.qml, qml/CategoriasView.qml, qml/LomosView.qml, qml/BaldasView.qml, qml/MesaView.qml, qml/CubetaView.qml, qml/ViewSwitcher.qml, qml/Accesos.qml, qml/FilasInicio.qml, src/inicio.rs]
+opciones: [vistaColecciones, caratulas, brillo, inicioProtagonista, inicioAccesos, inicioFilas]
+adr: [ADR-14, ADR-22, ADR-23, ADR-26, ADR-33, ADR-48]
 ---
 
 # Vistas de las secciones
@@ -36,6 +36,17 @@ zona, con `SectionLabel`. Todas usan el margen común (`Theme.margin`).
 **Responden al ratón** ([ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): la pared del Muro y la Mesa se doblan apenas hacia él
 (`Theme.bend`), lo señalado se inclina y se levanta, y al pulsar una carátula sus vecinas se hunden y
 vuelven (`Onda`). En el Muro, las filas que llegan a un borde se alejan (`hundida`).
+
+**Lo tuyo en Inicio** ([ADR-48](../decisions/ADR-48-lo-tuyo-en-inicio-y-filas-que-se-reconocen.md)):
+
+- **Accesos** (`Accesos`, opción `inicioAccesos`): hasta ocho fichas bajas sobre la primera fila. Clic derecho › «Fijar en Inicio» en
+  canciones, álbumes, playlists, artistas, listas con reglas y mezclas; se quitan igual. Se ordenan arrastrando o con `Alt+← →`, y las
+  flechas pasan de ellas a las carátulas. Sin nada fijado no ocupan. Una lista con reglas borrada deja de salir.
+- **Orden de las filas** (opción `inicioFilas`): clic derecho en el nombre de la fila, o el botón que asoma a su lado, la sube, la baja o la
+  oculta. En Opciones › Vistas están todas (`FilasInicio`), con las ocultas. Las nuevas salen donde las pone YouTube.
+- Lo guardado que no se entiende no se toca: Inicio sale como venga y fijar avisa.
+
+La protagonista es la primera de la primera fila a la vista.
 
 **Protagonista** (opción `inicioProtagonista`, Inicio): la primera recomendación ocupa 2 × 2 y las
 demás la rodean. Hace falta una zona con tantos elementos como columnas.
@@ -214,6 +225,8 @@ ventana lo precarga si el puntero se queda 250 ms.
 | Reflejo | [`reflejo.frag`](../../shaders/reflejo.frag) |
 | Filas del Muro | [`moveRow`](../../qml/MuroView.qml) |
 | Brillo e inclinación de la carátula bajo el ratón en el Muro | [`lit`](../../qml/CartaViva.qml), [`giro`](../../qml/CartaViva.qml) |
+| Reconocer y ordenar las filas de Inicio | [`clave_de_fila`](../../src/ytm.rs), [`ordena`](../../src/inicio.rs), [`cambia`](../../src/inicio.rs) |
+| Fijar, soltar y mover un acceso | [`fija`](../../qml/Catalog.qml), [`mueveAcceso`](../../qml/Catalog.qml) |
 | Fila de la protagonista | [`heroCount`](../../qml/MuroView.qml) |
 | Mosaico de Explorar | [`sitios`](../../qml/CategoriasView.qml) |
 | Lo que asoma el disco | [`fuera`](../../qml/MesaView.qml) |
@@ -226,6 +239,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Dependencias
 
+- **[historia](historia.md)** (`CaraHistoria`): la carátula de un acceso, con su placa si no la trae.
 - **[catalogo](catalogo.md)** (`Catalog.zonas`, `Catalog.views`): las zonas de cada sección.
 - **[reproduccion](reproduccion.md)** (`Player.prefetchItem`, `Player.prefetchTracks`): precarga.
 - **[personalizacion](personalizacion.md)** (`AppSettings`, `TintProbe`): vista elegida, opción
@@ -236,7 +250,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, el disco de la Mesa viaja con su carátula (capturas a mitad del clic en una vecina). El 2026-12-23, Muro con protagonista y nombre dentro, Explorar en mosaico y Mesa de luz viva (inclinación, disco, botones y lupa en la regleta); capturas con el ratón simulado ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-26, accesos (ocho, uno y ninguno; arrastrar, teclado, abrir) y filas de Inicio (subir, ocultar, Opciones); antes, 2026-12-24, el disco de la Mesa viaja con su carátula (capturas a mitad del clic en una vecina). El 2026-12-23, Muro con protagonista y nombre dentro, Explorar en mosaico y Mesa de luz viva (inclinación, disco, botones y lupa en la regleta); capturas con el ratón simulado ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de

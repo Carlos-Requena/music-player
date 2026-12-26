@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/m
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · el globo del DJ (rama `feature/letra-viva`)
+
+- Con una mascota de prueba: a la izquierda de la cápsula en 1440×900, encima en 1120×720, en «Sonando», con Asomada y sobre la barra de islas; en español, inglés y japonés.
+- **No se verificó:** con el mini ni con la mascota del propietario, que no tiene la pose `dj` y usará `nueva`.
+
 ## 2026-12-23 · Junto a la cápsula y siguiendo al ratón (ADR-33)
 
 - **Cambio:** `factor`, `mira` y `salta` en `Mascot`; sitio nuevo en `mascotLoader`.

@@ -138,8 +138,12 @@ Item {
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             Text {
-                text: Theme.t("A continuación")
-                color: Theme.textMuted
+                // Sin mascota que lo cuente, el DJ firma aquí.
+                readonly property bool firma: !Theme.mascotOn && root.siguiente !== null && root.siguiente.invitada !== undefined
+                width: parent.width
+                text: firma ? Theme.tf("La mete tu DJ · {0}", Dj.marca(root.siguiente.invitada)) : Theme.t("A continuación")
+                color: firma ? Theme.accent : Theme.textMuted
+                elide: Text.ElideRight
                 font.pixelSize: Theme.fontLabel
             }
             Text {

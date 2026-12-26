@@ -47,6 +47,9 @@ pub struct Item {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Zone {
+    /// Lo que distingue a la fila de las demás de Inicio (`clave_de_fila`); vacía en las otras páginas.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub clave: String,
     pub titulo: String,
     pub items: Vec<Item>,
 }
@@ -69,6 +72,9 @@ pub struct Track {
     /// etiqueta encima. Vacío en lo demás.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub seccion: String,
+    /// La ha metido el DJ (`dj.rs`), y por qué.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub invitada: Option<crate::dj::Invitada>,
 }
 
 /// Dónde se piden las cosas. Depuración: `MUSICPLAYER_DEBUG_API=http://127.0.0.1:puerto` usa un
@@ -566,7 +572,9 @@ fn zones(root: &Value) -> Vec<Zone> {
         let section = section
             .pointer("/itemSectionRenderer/contents/0")
             .unwrap_or(section);
+        let mut clave = String::new();
         let (entries, title) = if let Some(shelf) = section.get("musicCarouselShelfRenderer") {
+            clave = clave_de_fila(shelf.get("header").unwrap_or(&Value::Null));
             (shelf.get("contents"), find(shelf.get("header").unwrap_or(&Value::Null), "title"))
         } else if let Some(grid) = section.get("gridRenderer") {
             (grid.get("items"), find(grid.get("header").unwrap_or(&Value::Null), "title"))
@@ -584,10 +592,64 @@ fn zones(root: &Value) -> Vec<Zone> {
             .filter_map(item)
             .collect();
         if !items.is_empty() {
-            out.push(Zone { titulo: text(title), items });
+            out.push(Zone { clave, titulo: text(title), items });
         }
     }
     out
+}
+
+/// Lo más estable que identifica una fila de Inicio, que el rótulo no es (cambia con el idioma y cuando YouTube
+/// quiere): la página que abre su «Más» o, en las de «Reproducir todo», el número que YouTube da a esa clase de
+/// fila. `shelfId` no vale: es distinto en cada petición. Vacía si no trae ninguna de las dos.
+fn clave_de_fila(header: &Value) -> String {
+    let pagina = find(header, "browseEndpoint").map(|e| string(e.get("browseId"))).unwrap_or_default();
+    if !pagina.is_empty() {
+        return format!("p:{pagina}");
+    }
+    let boton = find(header, "moreContentButton").and_then(|b| find(b, "clickTrackingParams")).and_then(Value::as_str);
+    boton.and_then(clase_de_fila).map_or(String::new(), |clase| format!("n:{clase}"))
+}
+
+/// El campo 19.8 de un `clickTrackingParams` (protobuf en base64).
+fn clase_de_fila(params: &str) -> Option<u64> {
+    use base64::Engine;
+    let limpio = params.replace("%3D", "=").replace('-', "+").replace('_', "/");
+    let datos = base64::engine::general_purpose::STANDARD_NO_PAD.decode(limpio.trim_end_matches('=')).ok()?;
+    let mensaje = campo(&datos, 19)?.1?;
+    Some(campo(mensaje, 8)?.0)
+}
+
+/// El campo `cual` de un mensaje protobuf: su número o, si es de los que llevan largo, sus bytes.
+fn campo(mut datos: &[u8], cual: u64) -> Option<(u64, Option<&[u8]>)> {
+    fn numero(datos: &mut &[u8]) -> Option<u64> {
+        let mut out = 0;
+        for i in 0..10 {
+            let (byte, resto) = datos.split_first()?;
+            *datos = resto;
+            out |= u64::from(byte & 0x7f) << (7 * i);
+            if byte & 0x80 == 0 {
+                return Some(out);
+            }
+        }
+        None
+    }
+    while !datos.is_empty() {
+        let etiqueta = numero(&mut datos)?;
+        let (valor, bytes) = match etiqueta & 7 {
+            0 => (numero(&mut datos)?, None),
+            tipo @ (1 | 2 | 5) => {
+                let largo = match tipo { 1 => 8, 5 => 4, _ => usize::try_from(numero(&mut datos)?).ok()? };
+                let bytes = datos.get(..largo)?;
+                datos = &datos[largo..];
+                (largo as u64, Some(bytes))
+            }
+            _ => return None,
+        };
+        if etiqueta >> 3 == cual {
+            return Some((valor, bytes));
+        }
+    }
+    None
 }
 
 /// Pestaña «Relacionado» de una canción, como en YouTube Music: «También te puede interesar»
@@ -671,7 +733,7 @@ pub fn recomendados() -> Result<Zone> {
         .filter_map(item)
         .filter(|item| item.kind == "song" && seen.insert(item.video_id.clone()))
         .collect();
-    Ok(Zone { titulo: RECOMENDADOS.to_owned(), items })
+    Ok(Zone { clave: String::new(), titulo: RECOMENDADOS.to_owned(), items })
 }
 
 /// Nombre de la cuenta con sesión; vacío si YouTube no reconoce la sesión.
@@ -980,7 +1042,7 @@ pub fn album_info(browse_id: &str) -> Result<(Item, Option<Item>)> {
 /// Une las zonas de una página de biblioteca en una sola con título.
 fn titled(zones: Vec<Zone>, titulo: &str) -> Result<Vec<Zone>> {
     let items: Vec<Item> = zones.into_iter().flat_map(|zone| zone.items).collect();
-    Ok(if items.is_empty() { Vec::new() } else { vec![Zone { titulo: titulo.to_owned(), items }] })
+    Ok(if items.is_empty() { Vec::new() } else { vec![Zone { clave: String::new(), titulo: titulo.to_owned(), items }] })
 }
 
 /// Zonas de una página de exploración (`FEmusic_home`, `FEmusic_explore`…).
@@ -1099,7 +1161,7 @@ pub fn mood_playlists(categories: usize) -> Result<Vec<Zone>> {
             .filter(|item| item.kind == "playlist")
             .collect();
         if !items.is_empty() {
-            out.push(Zone { titulo: text(button.get("buttonText")), items });
+            out.push(Zone { clave: String::new(), titulo: text(button.get("buttonText")), items });
         }
         if out.len() == categories {
             break;
@@ -1131,7 +1193,7 @@ pub fn search(query: &str) -> Result<Vec<Zone>> {
     for ((titulo, _), page) in kinds.iter().zip(pages) {
         let items: Vec<Item> = zones(&page?).into_iter().flat_map(|zone| zone.items).collect();
         if !items.is_empty() {
-            out.push(Zone { titulo: (*titulo).to_owned(), items });
+            out.push(Zone { clave: String::new(), titulo: (*titulo).to_owned(), items });
         }
     }
     Ok(out)
@@ -1336,6 +1398,7 @@ fn track_row(row: &Value, album_artist: &str, album_thumb: &str, album_title: &s
         duration: seconds(&text(row.pointer("/fixedColumns/0/musicResponsiveListItemFixedColumnRenderer/text"))),
         set_video_id: string(row.pointer("/playlistItemData/playlistSetVideoId")),
         seccion: String::new(),
+        invitada: None,
     })
 }
 
@@ -1545,7 +1608,7 @@ mod tests {
         assert_eq!((artist.title.as_str(), artist.browse_id.as_str()), ("LiSA", "UC123"));
         assert!(followed_artist(&json!({})).is_none());
         let item = |kind: &str, subtitle: &str| Item { kind: kind.into(), subtitle: subtitle.into(), ..Item::default() };
-        let zone = Zone { titulo: "Singles".into(), items: vec![item("album", "Single • 2026"), item("song", "2026"), item("album", "Rick Astley")] };
+        let zone = Zone { clave: String::new(), titulo: "Singles".into(), items: vec![item("album", "Single • 2026"), item("song", "2026"), item("album", "Rick Astley")] };
         assert_eq!(own_releases(vec![zone]).len(), 1);
     }
 
@@ -1790,6 +1853,23 @@ mod tests {
         let recarga = json!({ "continuationContents": { "musicShelfContinuation": { "contents": [fila("c", "Tercera")] } } });
         assert_eq!((suggested(&recarga).0.len(), suggested(&recarga).1), (1, None));
         assert_eq!(suggested(&json!({})), (vec![], None));
+    }
+
+    #[test]
+    fn cada_fila_de_inicio_se_reconoce_sin_su_rotulo() {
+        let boton = |params: &str| json!({ "x": { "title": { "runs": [{ "text": "Da igual" }] }, "moreContentButton": { "buttonRenderer": {
+            "navigationEndpoint": { "clickTrackingParams": params, "watchEndpoint": { "videoId": "a" } } } } } });
+        // De respuestas de verdad: la misma fila en español, en inglés y en japonés, y otra.
+        for params in ["COQIEI_wCiITCN2x8veC8JgDFTMz8QUd63YonJoBA0D5BcoBBKMO50Y=", "CMoIEI_wCiITCJSMlviC8JgDFX1QTwQdYd4W05oBA0D5BcoBBNctTpA=",
+                       "CK0IEI_wCiITCKGGtPiC8JgDFQIC8QUdJHoCEZoBA0D5BcoBBDwfnzE="] {
+            assert_eq!(clave_de_fila(&boton(params)), "n:761");
+        }
+        assert_eq!(clave_de_fila(&boton("CMsCEI_wCiITCN2x8veC8JgDFTMz8QUd63YonJoBA0D6CMoBBKMO50Y=")), "n:1146");
+        let pagina = json!({ "x": { "title": { "runs": [{ "navigationEndpoint": { "browseEndpoint": { "browseId": "FEmusic_new_releases_albums" } } }] } } });
+        assert_eq!(clave_de_fila(&pagina), "p:FEmusic_new_releases_albums");
+        for raro in ["", "%%%", "mgE", "CMsC", "//////////////////"] {
+            assert_eq!(clave_de_fila(&boton(raro)), "");
+        }
     }
 
     #[test]

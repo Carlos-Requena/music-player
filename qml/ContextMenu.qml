@@ -69,6 +69,14 @@ Item {
     // Playlist de la cuenta que se puede cambiar (no «Me gusta» ni las de otras personas).
     readonly property bool ownList: item !== null && item.kind === "playlist" && Catalog.editablePlaylists.some(l => l.playlistId === item.playlistId)
 
+    // «Fijar en Inicio», donde se pueda.
+    readonly property var fijar: {
+        if (item === null || Catalog.claveAcceso(item) === "")
+            return []
+        const si = Catalog.estaFijado(item)
+        return [{ id: "fijar", label: si ? Theme.t("Quitar de Inicio") : Theme.t("Fijar en Inicio"), icon: Theme.iconPin, checked: si }]
+    }
+
     readonly property var entries: {
         if (item === null)
             return []
@@ -84,8 +92,10 @@ Item {
         if (item.kind === "artist") {
             const out = [{ id: "abrir", label: Theme.t("Ver artista"), icon: Theme.iconArtist }, { id: "mezclar", label: Theme.t("Mezclar con…"), icon: Theme.iconShuffle },
                          { id: "historiaDe", label: Theme.t("Tu historia con este artista"), icon: Theme.iconWaveform }]
-            return item.abierto ? out.slice(1) : out
+            return (item.abierto ? out.slice(1) : out).concat(fijar)
         }
+        if (item.kind === "mezcla")
+            return [{ id: "abrir", label: Theme.t("Abrir"), icon: Theme.iconAlbum }].concat(item.pistas ? [{ id: "playMezcla", label: Theme.t("Reproducir"), icon: Theme.iconPlay }] : [], fijar)
         if (item.kind === "regla") {
             if (page === "borrarRegla")
                 return [{ id: "volver", label: Theme.t("Volver"), icon: Theme.iconBack }, { id: "regla:borrar", label: Theme.t("Borrar la lista"), icon: Theme.iconTrash }]
@@ -98,6 +108,7 @@ Item {
             ]
             if (canSave)
                 out.push({ id: "regla:guardar", label: Theme.t("Guardar como playlist…"), icon: Theme.iconSaveList })
+            out.push(...fijar)
             out.push({ id: "page:borrarRegla", label: Theme.t("Borrar la lista"), icon: Theme.iconTrash, more: true })
             return out
         }
@@ -230,6 +241,7 @@ Item {
             if (ownList)
                 out.push({ id: "page:borrarLista", label: Theme.t("Borrar la playlist"), icon: Theme.iconTrash, more: true })
         }
+        out.push(...fijar)
         if (item.videoId || item.playlistId || item.browseId)
             out.push({ id: "enlace", label: Theme.t("Copiar enlace"), icon: Theme.iconLink })
         return out
@@ -293,6 +305,15 @@ Item {
         close()
         if (action.startsWith("elige:")) {
             target.elige(action.slice(6))
+            return
+        }
+        if (action === "fijar") {
+            const si = !Catalog.estaFijado(target), error = Catalog.fija(target, si)
+            notify(error !== "" ? error : si ? Theme.tf("«{0}» fijada en Inicio", target.title) : Theme.tf("«{0}» quitada de Inicio", target.title), "inicio", error !== "")
+            return
+        }
+        if (action === "playMezcla") {
+            Player.playTracks(JSON.stringify(target.pistas.filter(p => p.videoId)), 0, false)
             return
         }
         if (action === "etiquetas") {

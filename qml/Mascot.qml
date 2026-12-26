@@ -12,6 +12,7 @@ import app.musicplayer
 //     enfado     al pincharla 5 veces seguidas                  → clic
 //     saltada    al pasar a la siguiente canción                → sonando
 //     playlist   al guardar algo en una playlist                → megusta
+//     dj         al empezar una canción que ha metido el DJ      → nueva
 //   error      si algo falla                                   → cargando
 //   cargando   si una pista tarda en arrancar                  → reposo
 //   nueva      unos segundos al empezar una pista              → sonando
@@ -87,12 +88,12 @@ Item {
 
     readonly property var fallback: ({
         clic: "nueva", megusta: "clic", fallo: "error", enfado: "clic", saltada: "sonando",
-        playlist: "megusta", error: "cargando", cargando: "reposo", nueva: "sonando",
+        playlist: "megusta", dj: "nueva", error: "cargando", cargando: "reposo", nueva: "sonando",
         sonando: "reposo", navegando: "pausa", pausa: "reposo"
     })
 
     // Duración de cada reacción breve si su pose no dice `segundos`.
-    readonly property var seconds: ({ clic: 1.5, megusta: 2.5, fallo: 2.5, enfado: 3, saltada: 2.5, playlist: 3 })
+    readonly property var seconds: ({ clic: 1.5, megusta: 2.5, fallo: 2.5, enfado: 3, saltada: 2.5, playlist: 3, dj: 4.5 })
 
     // Saltito suelto (con la onda del rebote).
     function salta() {

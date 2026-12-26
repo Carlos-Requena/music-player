@@ -33,7 +33,7 @@ Lo que el propietario escribe sobre su música, siempre en local. A las etiqueta
 
 - **Una frase** (elegido por el propietario entre tres, [ADR-46](../decisions/ADR-46-etiquetas-y-listas-son-datos-del-propietario.md)).
 - **Son datos del propietario:** `etiquetas.json` y `listas.json` en `<config>/musicplayer/`. Se escriben de una vez; uno
-  ilegible se aparta como `.json.roto<n>` y nunca se pisa.
+  que está pero no se puede leer se aparta como `.json.roto<n>`, y si ni eso se puede, no se escribe encima en esa sesión.
 - **Una etiqueta es de la obra** (`fusion::clave_obra`), no del vídeo: vale para la misma canción en otra edición. Se
   guarda lo justo para reproducirla.
 - **En la copia de los ajustes se suman** ([personalizacion](personalizacion.md)): traer nunca quita ni cambia. Una lista
