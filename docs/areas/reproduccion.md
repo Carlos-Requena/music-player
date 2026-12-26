@@ -228,18 +228,19 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 
 - `Capsula.qml` (opción `reproductor`, `Theme.player`; [ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): una píldora centrada abajo.
   - **Nada de lo que se ve cambia de sitio** ([ADR-37](../decisions/ADR-37-la-capsula-no-se-mueve.md),
-    del propietario): ancho constante y aleatorio, anterior, reproducir, siguiente y repetir en el centro
-    exacto de la ventana. A la izquierda, carátula, título, artista y «Me gusta»; a la derecha, luna,
-    cola, letra, mini y volumen. Las herramientas están tenues (`Tenue`) y se avivan al acercar el ratón.
+    del propietario): ancho constante (776 px) y simétrica: la pausa en el centro exacto de la ventana y tres botones a
+    cada lado («Me gusta», barajar y anterior; siguiente, repetir y la luna, que enseña los minutos en su sitio).
+    A la izquierda, carátula, título y artista; a la derecha, cola, letra, mini y altavoz. Las herramientas están tenues (`Tenue`) y se avivan al acercar el ratón.
     Mientras suena, el artista deja su sitio al verso que se canta y, con el ratón cerca, al tiempo.
     Pulsarla fuera de los botones abre o cierra «Sonando»; entre dos mandos no hace nada.
   - **Horizonte** (por defecto): el progreso es una línea en el borde de la ventana. Con el ratón
     cerca se levanta la silueta de la canción entera, con lo que falta más tenue (`Player.forma`, de su análisis). Si
     aún no lo hay, la de lo ya oído (el nivel que mide mpv, `Player.nivel`; lo que falta
     sale plano) y una burbuja con el tiempo y el verso de ese punto. Pulsar o arrastrar salta ahí.
-  - **El nombre, centrado en su espacio**: el título y lo de debajo van centrados entre la carátula (o el
-    borde de la píldora, con «Sonando» abierta) y el corazón; pegados a la izquierda, un nombre corto se
-    veía descolocado (lo dijo el propietario). Los botones no se mueven.
+  - **El nombre, junto a su carátula**, en un hueco corto para que no flote. Si no cabe, se recorre al pasar el
+    ratón (`TextoVivo.recorre`). Con «Sonando» abierta, la carátula deja su disco (`Vinilo`).
+  - **El volumen** sale en una pastilla sobre el altavoz al acercarse o con el foco (`volumenVisto`); la rueda sobre
+    el altavoz también lo cambia.
   - **Líquida**: el progreso llena la cápsula (`shaders/liquida.frag`), que ondea mientras suena; al
     acercar el ratón crece hacia arriba una franja para buscar. En «Sonando» no se agranda sola.
   - **La cola** crece desde ella (`cola`, Esc la cierra); dentro de «Sonando» el botón abre la pestaña
@@ -401,7 +402,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   [letra](letra.md), [catalogo](catalogo.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, el DJ recién encendido con YouTube de verdad (sin sesión): a media cola, en lo parecido, a 25 s del final, con una sola canción, sin red y pulsando la misma manera; antes, 2026-12-26, velocidad, tono y panel del sonido; el DJ con YouTube de verdad, sin sesión; antes, 2026-12-26, el DJ con un servidor de pruebas: las tres maneras, sin red, barajar, repetir, vaciar y deshacer, quitar y reabrir, fundido y empalme; antes, 2026-12-26, tramos de la cola: arrastrar entre dos, barajar y reabrir la app; antes, 2026-12-26, análisis, silueta entera y fundido según la canción; playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-26, la cápsula Compacta en «Sonando» y fuera, a 1440 y 1120 px, en Vidrio y Papel, con el volumen, la rueda, el temporizador en minutos y un nombre largo; antes, 2026-12-26, el DJ recién encendido con YouTube de verdad (sin sesión): a media cola, en lo parecido, a 25 s del final, con una sola canción, sin red y pulsando la misma manera; antes, 2026-12-26, velocidad, tono y panel del sonido; el DJ con YouTube de verdad, sin sesión; antes, 2026-12-26, el DJ con un servidor de pruebas: las tres maneras, sin red, barajar, repetir, vaciar y deshacer, quitar y reabrir, fundido y empalme; antes, 2026-12-26, tramos de la cola: arrastrar entre dos, barajar y reabrir la app; antes, 2026-12-26, análisis, silueta entera y fundido según la canción; playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin

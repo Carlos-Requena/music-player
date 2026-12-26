@@ -83,9 +83,26 @@ Window {
     readonly property real panelWidth: 344
     // Opciones › Pantallas: el panel de letra a la derecha (por defecto) o a la izquierda.
     readonly property bool panelLeft: AppSettings.opcion("panel", AppSettings.revision) === "izquierda"
-    readonly property real panelX: panelLeft ? Theme.gap : width - panelWidth - Theme.gap
-    readonly property real stageX: showPanel && panelLeft ? panelWidth + 2 * Theme.gap : 0
-    readonly property real stageWidth: showPanel ? width - panelWidth - 2 * Theme.gap : width
+    // Un solo movimiento para todo: el panel entra desde su borde y el escenario se encoge a la vez que él
+    // (`panelShown`). Cada uno por su lado, el contenido saltaba de golpe y lo demás llegaba después.
+    // Tapado por «Sonando» no se recoloca nada hasta que se cierra, y entonces de una vez.
+    readonly property real panelRoom: panelWidth + 2 * Theme.gap
+    property bool panelPuesto: false
+    Binding {
+        target: win
+        property: "panelPuesto"
+        value: win.showPanel
+        when: !nowPlayingView.covering
+        restoreMode: Binding.RestoreNone
+    }
+    property real panelShown: panelPuesto ? 1 : 0
+    Behavior on panelShown {
+        enabled: !Theme.reducedMotion && nowPlayingView.shown <= 0
+        NumberAnimation { duration: Theme.animSheet; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSheetCurve }
+    }
+    readonly property real panelX: panelLeft ? Theme.gap - (1 - panelShown) * panelRoom : width + Theme.gap - panelShown * panelRoom
+    readonly property real stageX: panelLeft ? panelShown * panelRoom : 0
+    readonly property real stageWidth: width - panelShown * panelRoom
     readonly property real barHeight: Theme.barHeight
     // Alto reservado abajo: la barra y su margen, o la cápsula (ADR-33). Con ella el contenido llega
     // al borde de la ventana y pasa por debajo.
@@ -915,8 +932,9 @@ Window {
                 intensity: Theme.ambient
                 stageTint: stageProbe.tint
                 playingTint: playingProbe.tint
-                stageCenter: win.stageX + win.stageWidth / 2
-                playingCenter: win.showPanel ? win.panelX + win.panelWidth / 2 : win.width * 0.9
+                // Adonde va el escenario: el foco ya llega con su propia animación.
+                stageCenter: win.width / 2 + (win.panelPuesto ? (win.panelLeft ? 0.5 : -0.5) * win.panelRoom : 0)
+                playingCenter: win.panelShown * (win.panelX + win.panelWidth / 2) + (1 - win.panelShown) * win.width * 0.9
                 // Con «Sonando» abierta se mueve el suyo; este, tapado, se queda quieto.
                 moving: Theme.ambientMotion === "siempre" && !win.nowOpen
                 thumb: stageProbe.thumb
@@ -1273,8 +1291,6 @@ Window {
             win.section = section
             sectionView.forceActiveFocus()
         }
-
-        Behavior on x { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
     }
 
     // Categorías de playlists (OST, Gym…), bajo la navegación y solo en Playlists.
@@ -1286,8 +1302,6 @@ Window {
         onDone: sectionView.forceActiveFocus()
         onPlaylistRequested: hojaPlaylist.crea(null)
         onRuleRequested: hojaReglas.abre(null)
-
-        Behavior on x { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
     }
 
     // Bajo la navegación, en Descargas y «Me gusta»: lo que hay guardado y la franja de filtrar y ordenar.
@@ -1478,12 +1492,10 @@ Window {
         y: Theme.gap
         width: win.panelWidth
         height: win.height - win.bottomReserve - Theme.gap
-        opacity: win.showPanel ? 1 : 0
+        opacity: Math.min(1, win.panelShown * 3)
         // Tapado por «Sonando» tampoco se pinta (con su letra en marcha costaba tanto como la de
         // «Sonando»).
         visible: opacity > 0 && !nowPlayingView.covering && !tuAnoView.covering
-
-        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
     }
 
     NowPlayingView {

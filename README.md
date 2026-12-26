@@ -354,7 +354,8 @@ siguientes, unos 10 s.
 | Menú de lo elegido | `Mayús+F10` o la tecla Menú abren el del clic derecho; `↑ ↓` y `Intro` eligen |
 | Inspeccionar una caja | `I` sobre un álbum o playlist: `← →` girar (contraportada con las canciones), `Espacio` abrir, `D` sacar el disco, `Intro` reproducir, `Esc` salir |
 | Pausa / reanudar | `Espacio` |
-| Silenciar | `Mayús+M` o el altavoz junto al volumen |
+| Volumen | Acerca el ratón al altavoz de la cápsula y sale la barra, o gira la rueda sobre él |
+| Silenciar | `Mayús+M` o el altavoz |
 | Cerrar sin parar la música | Cierra la ventana: sigue sonando y la app queda en la bandeja del sistema (la barra de menús en el Mac), con pausa, siguiente, silenciar y «Salir». Sin música, cerrar sale. Opciones › La app › «Al cerrar la ventana» |
 | Volver donde lo dejaste | Al abrir están el volumen, la cola y la canción en su punto, en pausa. Opciones › La app › «Al abrir la app» |
 | Temporizador de apagado | La luna de la cápsula o de la barra: de 15 a 90 minutos o al acabar la canción |
@@ -389,7 +390,7 @@ siguientes, unos 10 s.
 | Buscar | `⌘F` / `Ctrl+F` o el campo «Buscar»: encuentra lo que ya está cargado y añade lo de YouTube Music. `↑ ↓` eligen e `Intro` abre |
 | Poner al día | `⌘R` / `F5`, o pulsar la sección en la que ya estás. Sola, al volver a la app tras media hora |
 | Opciones | `⌘,` / `Ctrl+,` o el botón de ajustes |
-| Mini reproductor | `M` o el botón junto al volumen; `Esc` o la flecha vuelven a la ventana completa |
+| Mini reproductor | `M` o el botón junto al altavoz; `Esc` o la flecha vuelven a la ventana completa |
 | Reproductor | Una cápsula abajo, siempre en el mismo sitio y con la pausa en el centro; al acercar el ratón se avivan el resto de botones. El progreso es una línea de luz en el borde de la ventana (Horizonte) o llena la cápsula (Líquida); pulsa o arrastra para saltar. Opciones › Aspecto › «Reproductor», donde también está la barra fija |
 | Descargas | Clic derecho › «Descargar» en una canción, un álbum o una playlist: audio, carátula y letra quedan en tu equipo y suenan sin conexión. Están en la sección «Descargas»; se quitan con el clic derecho |
 | Pantalla «Sonando» | Se abre con un clic en la cápsula: la carátula en grande sobre sus colores, y a la derecha la letra (si la hay) y la cola. Se cierra con la flecha o `Esc`; un clic en la carátula la hace «latir» |

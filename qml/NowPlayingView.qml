@@ -19,12 +19,16 @@ FocusScope {
     property real sideShown: side && !zen ? 1 : 0
     Behavior on sideShown {
         enabled: !Theme.reducedMotion
+        // Sale ya y frena al llegar. Con una curva de entrada y salida la carátula se quedaba quieta 130 ms
+        // y luego daba un tirón de 130 px en 60 ms: parecía que se atascaba.
         NumberAnimation {
             duration: Theme.animSheet
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.easeInOutCurve
+            easing.bezierCurve: Theme.easeSheetCurve
         }
     }
+    // La letra y la cola aparecen cuando la carátula ya les ha dejado sitio.
+    readonly property real sideOpacity: Math.max(0, (sideShown - 0.35) / 0.65)
 
     signal closeRequested()
 
@@ -342,6 +346,9 @@ FocusScope {
     }
 
     readonly property bool covering: shown >= 1
+    // La letra ya se ha pedido desde que se abrió (ver `lyricsLoader`).
+    property bool lyricsReady: false
+    onVisibleChanged: if (!visible) lyricsReady = false
     // Lo que desenfoca el vidrio de la barra de reproducción: solo el fondo, no la letra ni la
     // carátula. Si fuera toda la pantalla, cada paso del barrido de la letra obligaba a copiar y
     // desenfocar otra vez el fondo de la barra.
@@ -870,7 +877,7 @@ FocusScope {
         // Pestañas de navegación (regla de dos: lo elegido, en blanco).
         Tabs {
             id: tabs
-            opacity: root.sideShown
+            opacity: root.sideOpacity
             // Sin letra solo hay cola: una pestaña sola no elige nada.
             visible: opacity > 0.01 && root.hasLyrics
             x: root.sideX
@@ -890,7 +897,7 @@ FocusScope {
 
         Rectangle {
             id: lyricsBox
-            opacity: root.sideShown * (1 - root.tabProgress)
+            opacity: root.sideOpacity * (1 - root.tabProgress)
             visible: opacity > 0.01
             x: root.sideX
             y: root.sideTop + root.tabsHeight + 12
@@ -904,12 +911,14 @@ FocusScope {
             border.color: Theme.glassBorder
 
             // El ajuste de retraso es el pie discreto de la propia letra (`LyricsTiming`). Solo
-            // existe mientras la pantalla está abierta o subiendo y con la letra a la derecha (ver
-            // el panel lateral); se crea al pulsar, mientras sube.
+            // existe con la pantalla abierta y desde que se pide; luego se queda, escondida y parada:
+            // crearla cada vez alargaba el primer fotograma de la animación. (De antemano, sin que nadie la
+            // haya pedido, costaba 5–14 MB.)
             Loader {
                 id: lyricsLoader
-                active: (root.open || root.visible) && root.sideShown > 0 && root.tabProgress < 0.99
+                active: (root.open || root.visible) && (root.lyricsReady || root.sideShown > 0 && root.tabProgress < 0.99)
                 asynchronous: true
+                onLoaded: root.lyricsReady = true
                 x: 24
                 y: 12
                 width: parent.width - 48
@@ -925,7 +934,7 @@ FocusScope {
 
         Rectangle {
             id: queueBox
-            opacity: root.sideShown * root.tabProgress
+            opacity: root.sideOpacity * root.tabProgress
             visible: opacity > 0.01
             x: root.sideX
             // En la Clásica, arriba a la derecha están «Zen» y los ajustes.

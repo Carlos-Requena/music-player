@@ -5,6 +5,15 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · abrir y cerrar la letra, sin tirones (rama `feature/letra-viva`)
+
+- «Al abrir la letra y cerrarla tanto en sonando se laguea» (el propietario). No faltaban fotogramas (8 ms, gráfica 1–4 ms): era el movimiento. En «Sonando», con `easeInOutCurve`, la carátula avanzaba 14 px en 130 ms y luego 130 px en 60 ms. Fuera, el contenido saltaba en un fotograma mientras el panel tardaba 160 ms y la navegación 320.
+- Ahora: `easeSheetCurve` en «Sonando» y un solo avance (`panelShown`) para panel, escenario y navegación. La letra y la cola asoman cuando la carátula ya ha dejado sitio (`sideOpacity`).
+- El primer fotograma tardaba 15–20 ms: se creaba la letra y, en «Sonando», se recolocaba la sección tapada. La sección espera (`panelPuesto`) y la letra se queda creada mientras «Sonando» siga abierta, o 20 s en el panel (`reciente`).
+- Trabajo por fotograma al recolocar (M4 Pro, release, 1440×900): 0–7 ms, con picos de 10 en Álbumes. Memoria en «Sonando»: 402–410 MB, igual que antes (399–410).
+- Crear la letra de antemano se probó y se quitó: 5–14 MB aunque no se abriera.
+- **No se verificó:** a ojo, en la pantalla del propietario; Windows y Linux.
+
 ## 2026-12-26 · «Guardar en…» a su medida (rama `feature/letra-viva`)
 
 - Con 24 playlists el menú tapaba la ventana de arriba abajo. Ahora enseña unas ocho filas, con su carátula, y delante las últimas usadas (`listasUsadas`).

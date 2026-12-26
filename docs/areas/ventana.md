@@ -36,7 +36,8 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **Panel de letra y cola** a la derecha (por defecto) o a la izquierda (opción `panel`), o
   cerrado; con el panel a la izquierda todo el escenario se desplaza con `stageX`. **Arranca
   oculto**, por petición del propietario (`lyricsOn`), y se abre con su botón de la barra
-  (`--panel` lo abre al arrancar, para capturas). En ventanas de menos de 1280 px, el botón de la letra abre «Sonando» con ella (`alternaLetra`) y el panel se oculta para que quepa
+  (`--panel` lo abre al arrancar, para capturas). El panel, el escenario y la navegación se mueven juntos (`panelShown`, `Theme.easeSheetCurve`); tapados por «Sonando», no se recolocan hasta
+  cerrarla. En ventanas de menos de 1280 px, el botón de la letra abre «Sonando» con ella (`alternaLetra`) y el panel se oculta para que quepa
   la navegación.
 - **«Sonando»** (`NowPlayingView`): sube desde la barra al pulsar en ella (fuera de los
   controles); carátula grande sobre el fondo ambiente de sus colores, letra y cola. Dos
@@ -333,7 +334,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **La usan:** ninguna (es la raíz).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, «Guardar en…» con 24 playlists, la letra en una ventana de 1120×720 y «Sonando» sin letra; antes, 2026-12-26, el clic derecho con los botones arriba en siete sitios, con teclado y ratón; antes, 2026-12-26, menú de artista, menú con el teclado y tabulador en macOS; antes, 2026-12-25, «Sonando» se queda en «Letra» al cambiar de canción y late con la cuenta atrás de la letra ([letra](letra.md)); el 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-26, abrir y cerrar la letra dentro y fuera de «Sonando», fotograma a fotograma, en Inicio, Playlists, Álbumes y una playlist de 280 canciones; antes, 2026-12-26, «Guardar en…» con 24 playlists, la letra en una ventana de 1120×720 y «Sonando» sin letra; antes, 2026-12-26, el clic derecho con los botones arriba en siete sitios, con teclado y ratón; antes, 2026-12-26, menú de artista, menú con el teclado y tabulador en macOS; antes, 2026-12-25, «Sonando» se queda en «Letra» al cambiar de canción y late con la cuenta atrás de la letra ([letra](letra.md)); el 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** `mod tests` de `src/animada.rs` (incluye `url_local_valida_en_unix_y_windows`); capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** los botones de la barra de tareas en un Windows de verdad (solo compila `src/barra_tareas.rs`, suelto; ni la app entera ni verlos); el aviso del sistema al cambiar de canción; el aspecto del icono de la bandeja y su menú, volver con un clic en el Dock y ⌘Q con el teclado; la bandeja en Windows, KDE y GNOME; carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px

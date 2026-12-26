@@ -14,7 +14,7 @@ Item {
     id: root
 
     property bool lyricsOn: false
-    // «Sonando» abierta: la carátula vive allí y aquí se pliega.
+    // «Sonando» abierta: la carátula vive allí y aquí queda su disco.
     property bool sonando: false
     property color tint: Theme.neutralTint
     // Carátula en vuelo hacia aquí (la pinta `Viaje`).
@@ -36,7 +36,7 @@ Item {
     // salga y vuelva a entrar.
     property bool espera: false
     readonly property bool cerca: encima.hovered && !espera
-    readonly property bool abierta: cerca || cola || volumen.pressed || (sonando && !Theme.liquid)
+    readonly property bool abierta: cerca || cola || volumenVisto || (sonando && !Theme.liquid)
     readonly property bool avisando: aviso !== ""
     property string aviso: ""
 
@@ -171,7 +171,7 @@ Item {
         readonly property real quiereAlto: root.cola ? Math.min(540, root.height - 140) : root.abierta && Theme.liquid ? 110 : Theme.capsuleHeight
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.height - Theme.capsuleBottom - height
-        width: Math.min(root.width - 48, 880)
+        width: Math.min(root.width - 48, 776)
         height: quiereAlto
         radius: Math.min(Theme.capsuleHeight / 2, height / 2)
         color: Qt.tint(Theme.isLight ? Qt.rgba(1, 1, 1, 0.94) : Qt.tint(Theme.ground, Qt.rgba(1, 1, 1, 0.045)),
@@ -281,6 +281,14 @@ Item {
             y: cuerpo.height - height - 8
 
             // ---- La canción ----
+            // Con «Sonando» abierta la carátula está allí; aquí queda el disco, con su color. Así el nombre
+            // nunca se queda solo y la píldora es la misma en toda la app.
+            Vinilo {
+                anchors.fill: disco
+                tint: root.tint
+                gira: sobreCancion.hovered && Player.playing
+                visible: Player.title !== "" && disco.opacity < 1
+            }
             CaratulaGiro {
                 id: disco
                 width: 52
@@ -291,21 +299,16 @@ Item {
                 quieta: root.esperaCaratula
                 opacity: root.sonando || root.esperaCaratula ? 0 : 1
                 visible: Player.title !== ""
-                // El sitio de la carátula se pliega con «Sonando» abierta.
-                property real hueco: Player.title === "" || root.sonando ? 0 : 1
-                Behavior on hueco { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.004 } }
             }
 
-            // Centrado entre lo que tiene a la izquierda (la carátula o el borde de la píldora) y el
-            // corazón: pegado a la izquierda, un nombre corto dejaba todo el hueco a un lado.
             Item {
                 id: textos
                 anchors.left: parent.left
-                anchors.leftMargin: 10 + 54 * disco.hueco
-                anchors.right: corazon.left
-                anchors.rightMargin: 6 * (1 - disco.hueco)
+                anchors.leftMargin: Player.title !== "" ? disco.width + 10 : 14
+                anchors.right: mandos.left
+                anchors.rightMargin: 4
                 anchors.verticalCenter: parent.verticalCenter
-                // Sin nada debajo (una canción sin artista), el nombre va también en el centro del alto.
+                // Sin nada debajo (una canción sin artista), el nombre va en el centro del alto.
                 height: titulo.height + (segunda.text !== "" || tiempos.visto ? segunda.height + 1 : 0)
                 Behavior on height { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
 
@@ -314,8 +317,9 @@ Item {
                     width: parent.width
                     text: Player.title !== "" ? Player.title : Theme.t("Nada sonando")
                     weight: Font.DemiBold
-                    align: Text.AlignHCenter
                     sentido: root.sentido
+                    // Un nombre largo se recorre al pasar el ratón.
+                    recorre: sobreCancion.hovered
                 }
                 // El artista (o el verso, o el error) y, con el ratón cerca, por dónde va la canción.
                 TextoVivo {
@@ -327,7 +331,6 @@ Item {
                         : root.verso !== "" ? root.verso : Player.artist
                     color: Player.error !== "" ? Theme.error : Theme.textMuted
                     pixelSize: Theme.fontSmall
-                    align: Text.AlignHCenter
                     sentido: root.sentido
                     Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
                 }
@@ -335,60 +338,22 @@ Item {
                     id: tiempos
                     readonly property bool visto: root.cerca && !Theme.liquid && Player.duration > 0 && Player.error === "" && !Player.loading
                     anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
                     text: Theme.mmss(Player.position) + " / " + Theme.mmss(Player.duration)
                     opacity: visto ? 1 : 0
                     visible: opacity > 0.01
                     Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
                 }
             }
+            Item {
+                anchors.left: parent.left
+                anchors.right: mandos.left
+                height: parent.height
+                HoverHandler { id: sobreCancion }
+            }
 
             HoverHandler { enabled: Player.title !== ""; cursorShape: Qt.PointingHandCursor }
 
-            IconButton {
-                id: corazon
-                anchors.right: mandos.left
-                anchors.verticalCenter: parent.verticalCenter
-                visible: Catalog.currentVideoId !== ""
-                property real late: 1
-                // Destello: nueve rayas del prisma, una sola vez.
-                property real chispa: 1
-                icon: Theme.iconHeart
-                filled: gustar.liked
-                foreground: gustar.liked ? (Theme.prismOn ? Theme.prismHeart : Theme.accent) : Theme.textMuted
-                label: gustar.liked ? Theme.t("Quitar «Me gusta»") : Theme.t("Me gusta")
-                transform: Scale { origin.x: 22; origin.y: 22; xScale: corazon.late; yScale: corazon.late }
-                onClicked: {
-                    const dar = !gustar.liked
-                    gustar.like()
-                    if (dar && !Theme.reducedMotion)
-                        fiesta.restart()
-                }
-                ParallelAnimation {
-                    id: fiesta
-                    SequentialAnimation {
-                        PropertyAction { target: corazon; property: "late"; value: 0.6 }
-                        SpringAnimation { target: corazon; property: "late"; to: 1; spring: 5; damping: 0.16; epsilon: 0.005 }
-                    }
-                    NumberAnimation { target: corazon; property: "chispa"; from: 0; to: 1; duration: 520; easing.type: Easing.OutCubic }
-                }
-                Repeater {
-                    model: corazon.chispa < 1 ? 9 : 0
-                    Rectangle {
-                        required property int index
-                        x: 21
-                        y: 17
-                        width: 3
-                        height: 9
-                        radius: width / 2
-                        color: Theme.prismAt(index / 8)
-                        opacity: corazon.chispa < 0.35 ? corazon.chispa / 0.35 : (1 - corazon.chispa) / 0.65
-                        transform: [Translate { y: -7 - 16 * corazon.chispa }, Rotation { origin.x: 1.5; origin.y: 4.5; angle: index * 40 }]
-                    }
-                }
-            }
-
-            // ---- Los mandos, en el centro exacto ----
+            // ---- Los mandos, en el centro exacto: tres botones a cada lado de la pausa ----
             // Lo que cae entre dos botones no abre «Sonando»: fallar por poco no hace nada.
             Item {
                 id: mandos
@@ -402,6 +367,49 @@ Item {
                     height: parent.height
                     spacing: 2
 
+                    IconButton {
+                        id: corazon
+                        anchors.verticalCenter: parent.verticalCenter
+                        // Apagado y no quitado: guarda su sitio, y con él el centro.
+                        enabled: Catalog.currentVideoId !== ""
+                        opacity: enabled ? 1 : 0
+                        property real late: 1
+                        // Destello: nueve rayas del prisma, una sola vez.
+                        property real chispa: 1
+                        icon: Theme.iconHeart
+                        filled: gustar.liked
+                        foreground: gustar.liked ? (Theme.prismOn ? Theme.prismHeart : Theme.accent) : Theme.textMuted
+                        label: gustar.liked ? Theme.t("Quitar «Me gusta»") : Theme.t("Me gusta")
+                        transform: Scale { origin.x: 22; origin.y: 22; xScale: corazon.late; yScale: corazon.late }
+                        onClicked: {
+                            const dar = !gustar.liked
+                            gustar.like()
+                            if (dar && !Theme.reducedMotion)
+                                fiesta.restart()
+                        }
+                        ParallelAnimation {
+                            id: fiesta
+                            SequentialAnimation {
+                                PropertyAction { target: corazon; property: "late"; value: 0.6 }
+                                SpringAnimation { target: corazon; property: "late"; to: 1; spring: 5; damping: 0.16; epsilon: 0.005 }
+                            }
+                            NumberAnimation { target: corazon; property: "chispa"; from: 0; to: 1; duration: 520; easing.type: Easing.OutCubic }
+                        }
+                        Repeater {
+                            model: corazon.chispa < 1 ? 9 : 0
+                            Rectangle {
+                                required property int index
+                                x: 21
+                                y: 17
+                                width: 3
+                                height: 9
+                                radius: width / 2
+                                color: Theme.prismAt(index / 8)
+                                opacity: corazon.chispa < 0.35 ? corazon.chispa / 0.35 : (1 - corazon.chispa) / 0.65
+                                transform: [Translate { y: -7 - 16 * corazon.chispa }, Rotation { origin.x: 1.5; origin.y: 4.5; angle: index * 40 }]
+                            }
+                        }
+                    }
                     Tenue {
                         activo: Catalog.queue.length > 2
                         IconButton {
@@ -440,6 +448,29 @@ Item {
                             onClicked: Player.cycleRepeat()
                         }
                     }
+                    // Con minutos puestos, los enseña en lugar de la luna: así no cambia de ancho.
+                    Tenue {
+                        puesto: Player.temporizador !== ""
+                        IconButton {
+                            id: luna
+                            readonly property bool cuenta: Player.temporizadorResta > 0
+                            icon: cuenta ? "" : Theme.iconMoon
+                            iconSize: 18
+                            solid: Player.temporizador !== ""
+                            foreground: solid ? Theme.accent : Theme.textMuted
+                            label: cuenta ? Theme.tf("Temporizador · {0} min", Player.temporizadorResta) : Theme.t("Temporizador de apagado")
+                            onClicked: cuerpo.Window.window.openTimerMenu(luna)
+                            Text {
+                                visible: luna.cuenta
+                                anchors.centerIn: parent
+                                text: Player.temporizadorResta
+                                color: Theme.accent
+                                font.pixelSize: Theme.fontSmall
+                                font.weight: Font.DemiBold
+                                font.features: ({ "tnum": 1 })
+                            }
+                        }
+                    }
                 }
             }
 
@@ -463,37 +494,6 @@ Item {
                 anchors.rightMargin: 8
                 height: parent.height
 
-                // Con el temporizador puesto crece hacia la izquierda, donde no hay nada.
-                Tenue {
-                    puesto: Player.temporizador !== ""
-                    IconButton {
-                        id: luna
-                        readonly property bool puesto: Player.temporizador !== ""
-                        width: Theme.hit + (resta.visible ? resta.implicitWidth + 2 : 0)
-                        icon: ""
-                        solid: puesto
-                        label: Player.temporizadorResta > 0 ? Theme.tf("Temporizador · {0} min", Player.temporizadorResta) : Theme.t("Temporizador de apagado")
-                        onClicked: cuerpo.Window.window.openTimerMenu(luna)
-                        Icon {
-                            x: 13
-                            anchors.verticalCenter: parent.verticalCenter
-                            path: Theme.iconMoon
-                            size: 18
-                            color: luna.puesto ? Theme.accent : Theme.textMuted
-                        }
-                        Text {
-                            id: resta
-                            visible: Player.temporizadorResta > 0
-                            x: 33
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Player.temporizadorResta
-                            color: Theme.text
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: Font.DemiBold
-                            font.features: ({ "tnum": 1 })
-                        }
-                    }
-                }
                 Tenue {
                     puesto: root.cola || root.sonando && root.colaVista
                     IconButton { icon: Theme.iconQueue; solid: root.cola || root.sonando && root.colaVista; label: Theme.t("Cola"); onClicked: root.sonando ? root.colaRequested() : root.cola = !root.cola }
@@ -505,24 +505,77 @@ Item {
                     IconButton { icon: Theme.iconMini; label: Theme.t("Mini reproductor"); onClicked: root.miniRequested() }
                 }
                 Tenue {
-                    puesto: Player.mudo
+                    puesto: Player.mudo || root.volumenVisto
                     IconButton {
+                        id: altavoz
                         icon: Player.mudo ? Theme.iconMute : Theme.iconVolume
                         iconSize: 18
                         foreground: Player.mudo ? Theme.accent : Theme.textMuted
                         label: Player.mudo ? Theme.t("Devolver el sonido") : Theme.t("Silenciar")
+                        // Encima sale la barra de volumen.
+                        conRotulo: false
                         onClicked: Player.alternarMudo()
-                    }
-                }
-                Tenue {
-                    VolumenElastico {
-                        id: volumen
-                        width: 66
-                        opacity: Player.mudo ? 0.4 : 1
-                        onMoved: value => Player.changeVolume(value * 100)
+                        HoverHandler { id: sobreAltavoz }
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.NoButton
+                            onWheel: wheel => volumen.mueve(wheel.angleDelta.y > 0 ? 0.04 : -0.04)
+                        }
                     }
                 }
             }
+        }
+    }
+
+    // ---- El volumen, sobre el altavoz: sale al acercarse a él y no mueve nada ----
+    readonly property bool quiereVolumen: sobreAltavoz.hovered || sobreVolumen.hovered || volumen.pressed || volumen.activeFocus || altavoz.activeFocus
+    property bool volumenVisto: false
+    onQuiereVolumenChanged: {
+        if (quiereVolumen) {
+            quitaVolumen.stop()
+            volumenVisto = true
+        } else {
+            quitaVolumen.restart()
+        }
+    }
+    // Lo que se tarda en ir del altavoz a la barra.
+    Timer { id: quitaVolumen; interval: 280; onTriggered: root.volumenVisto = false }
+
+    Rectangle {
+        // Sobre el altavoz, sin salirse de la píldora.
+        x: cuerpo.x + cuerpo.width - width - 8
+        y: cuerpo.y + cuerpo.height - Theme.capsuleHeight - height - 6 + (root.volumenVisto || Theme.reducedMotion ? 0 : 6)
+        z: 1
+        width: 190
+        height: Theme.hit
+        radius: height / 2
+        color: cuerpo.color
+        border.width: 1
+        border.color: Theme.glassBorder
+        opacity: root.volumenVisto ? 1 : 0
+        visible: opacity > 0.01
+        Behavior on y { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+        HoverHandler { id: sobreVolumen }
+        TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds }
+
+        VolumenElastico {
+            id: volumen
+            x: 18
+            width: 116
+            opacity: Player.mudo ? 0.4 : 1
+            function mueve(cuanto) { Player.changeVolume(Math.max(0, Math.min(1, value + cuanto)) * 100) }
+            onMoved: value => Player.changeVolume(value * 100)
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            text: Math.round(Player.volume)
+            opacity: volumen.opacity
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontSmall
+            font.features: ({ "tnum": 1 })
         }
     }
 
@@ -571,11 +624,9 @@ Item {
     }
 
     BurbujaTiempo {
-        readonly property bool volumenVisto: volumen.pressed
-        texto: volumenVisto ? Math.round(Player.volume) + " %" : ""
-        visto: volumenVisto || (Theme.liquid && root.abierta && (zonaBusca.containsMouse || zonaBusca.pressed))
+        visto: Theme.liquid && root.abierta && (zonaBusca.containsMouse || zonaBusca.pressed)
         segundos: zonaBusca.u * Player.duration
-        centro: volumenVisto ? volumen.mapToItem(root, volumen.width * volumen.value, 0).x : cuerpo.x + zonaBusca.mouseX
-        base: volumenVisto ? cuerpo.y + cuerpo.height - Theme.capsuleHeight + 4 : cuerpo.y - 6
+        centro: cuerpo.x + zonaBusca.mouseX
+        base: cuerpo.y - 6
     }
 }

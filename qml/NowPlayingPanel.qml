@@ -106,11 +106,18 @@ Glass {
     }
 
     // Con su pie discreto de retraso (`LyricsTiming`), como en «Sonando». Solo existe mientras se
-    // ve: una letra con tiempos por sílaba son miles de objetos, y el panel arranca oculto. Se
-    // crea poco a poco (`asynchronous`) para no trabar la animación al abrir el panel.
+    // ve, y un rato más por si se vuelve a abrir (`reciente`): crearla cada vez alargaba el primer
+    // fotograma. Se crea poco a poco (`asynchronous`).
+    property bool reciente: false
+    onVisibleChanged: {
+        reciente = !visible && lyricsLoader.item !== null
+        if (reciente)
+            olvida.restart()
+    }
+    Timer { id: olvida; interval: 20000; onTriggered: root.reciente = false }
     Loader {
         id: lyricsLoader
-        active: root.visible && root.tab === "letra"
+        active: (root.visible || root.reciente) && root.tab === "letra"
         asynchronous: true
         anchors.top: tabs.bottom
         anchors.topMargin: 12

@@ -12,14 +12,20 @@ Item {
     property int weight: Font.Normal
     property int sentido: 1
     property int align: Text.AlignLeft
+    // Si no cabe, se recorre entero una vez (y vuelve al dejar de pedirlo).
+    property bool recorre: false
+    readonly property real sobra: Math.max(0, visto.implicitWidth - width)
+    readonly property bool recorriendo: recorre && sobra > 1 && !Theme.reducedMotion && !cambio.running
+    onRecorriendoChanged: recorriendo ? paseo.restart() : paseo.stop()
 
     implicitWidth: visto.implicitWidth
     implicitHeight: visto.implicitHeight
-    clip: cambio.running
+    clip: cambio.running || recorriendo || vuelta.running
 
     onTextChanged: {
         if (visto.text === "" || Theme.reducedMotion || !visible) {
             cambio.stop()
+            vuelta.stop()
             visto.text = text
             visto.opacity = 1
             visto.x = 0
@@ -30,7 +36,7 @@ Item {
 
     Text {
         id: visto
-        width: root.width
+        width: root.recorriendo || vuelta.running ? implicitWidth : root.width
         color: root.color
         font.pixelSize: root.pixelSize
         font.weight: root.weight
@@ -40,6 +46,14 @@ Item {
         // llenando la caché de glifos y costaba ~70 MB; con curvas, ~14.
         renderType: /[\u3040-\u9fff\uac00-\ud7af]/.test(text) ? Text.CurveRendering : Text.QtRendering
     }
+
+    SequentialAnimation {
+        id: paseo
+        PauseAnimation { duration: Theme.animSheet }
+        NumberAnimation { target: visto; property: "x"; to: -root.sobra; duration: root.sobra * 22; easing.type: Easing.InOutSine }
+        onStopped: if (!root.recorriendo) vuelta.restart()
+    }
+    NumberAnimation { id: vuelta; target: visto; property: "x"; to: 0; duration: Theme.animNormal; easing.type: Easing.OutCubic }
 
     SequentialAnimation {
         id: cambio

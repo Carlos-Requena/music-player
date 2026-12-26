@@ -425,7 +425,8 @@ añadas más casos, y actualiza la lista.
   [detalle](areas/detalle.md)).
 - **Uso diario**: la app recuerda volumen, cola y posición; cerrar con música la deja sonando en la
   bandeja, con el icono **solo mientras está cerrada**; filtrar y ordenar en una **franja siempre a la
-  vista**; en la cápsula **nada se mueve de sitio** y la pausa está siempre en el centro
+  vista**; en la cápsula **nada se mueve de sitio**, la pausa está siempre en el centro
+  y es simétrica («Compacta»), con el volumen sobre el altavoz
   ([ADR-37](decisions/ADR-37-la-capsula-no-se-mueve.md)); temporizador de apagado en la **luna de la cápsula**; playlists en una **hoja centrada**; igualar
   el volumen, sin huecos, actualizar yt-dlp desde Opciones y pegar o copiar enlaces
   ([ventana](areas/ventana.md), [reproduccion](areas/reproduccion.md), [catalogo](areas/catalogo.md),

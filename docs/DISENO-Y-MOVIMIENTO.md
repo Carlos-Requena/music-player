@@ -65,7 +65,7 @@ ritmo homogéneo y centralizar el soporte de `Theme.reducedMotion`.
 | `Theme.shiftS` | `14 px` | `0 px` | Micro-deslizamiento direccional al cambiar de sección o pestaña en `SectionView` e `HistoriaView`. |
 | `Theme.rioContinuousFlow` | `true` (si `rioFlujo !== "no"`) | `false` | Flujo continuo sedoso (~18 Hz) del Río Cromático mientras Historia › Línea está visible. |
 | `Theme.easeOutCurve` | `[0.23, 1.0, 0.32, 1.0, 1.0, 1.0]` | — | `Easing.BezierSpline`: curva por defecto para entradas, pulsaciones e indicadores. |
-| `Theme.easeInOutCurve` | `[0.77, 0.0, 0.175, 1.0, 1.0, 1.0]` | — | `Easing.BezierSpline`: cambios de disposición simétricos (p. ej. panel lateral en «Sonando»). |
+| `Theme.easeInOutCurve` | `[0.77, 0.0, 0.175, 1.0, 1.0, 1.0]` | — | `Easing.BezierSpline`: cambios de disposición que nadie espera (p. ej. entrar en Zen). Nunca la respuesta a un botón: apenas se mueve el primer tercio y parece un atasco. |
 | `Theme.easeSheetCurve` | `[0.32, 0.72, 0.0, 1.0, 1.0, 1.0]` | — | `Easing.BezierSpline`: hojas grandes que suben o bajan desde un borde. |
 | `Theme.pressScale` | `0.97` | `1.0` | Compresión táctil en `pressed` de botones y tarjetas interactivas. |
 | `Theme.enterScale` | `0.96` | `1.0` | Escala inicial de popovers y menús (nunca `0`). |
