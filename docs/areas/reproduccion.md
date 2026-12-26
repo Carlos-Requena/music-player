@@ -25,13 +25,13 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   nada que esté en la cola, que haya sonado o que no guste. En la cola, la etiqueta «Parecido a …» dice dónde
   empieza. Repitiendo no se añade nada, y lo añadido que no ha sonado se quita. Sin red, para sin error.
 - **Salida de audio** (opción `salida`, [ADR-42](../decisions/ADR-42-salida-de-audio-y-ecualizador-por-salida.md)): la
-  del sistema (por defecto) o una de las que ve mpv, en Opciones, el clic derecho de lo que suena y la bandeja. Si
+  del sistema (por defecto) o una de las que ve mpv, en Opciones, el clic derecho de lo que suena (en «Sonido») y la bandeja. Si
   se desconecta, la música sigue por la del sistema y vuelve a ella cuando reaparece.
 - **Elegir una canción** la reproduce con su radio (o dentro de «Me gusta» si viene de ahí);
   **un álbum o playlist** usa su cola en caché o la pide y carga la primera pista.
 - **Una playlist larga se trae entera**: su cola llega por páginas de ~50 y el resto se pide a continuación
   (`trae_resto`). Es lo elegido: se repite y se baraja completa, y lo parecido empieza al acabarla.
-- **Qué hacer con la cola** (sobre ella, y «Vaciar» también en el clic derecho): **guardarla como playlist**, **vaciarla**
+- **Qué hacer con la cola** (sobre ella): **guardarla como playlist**, **vaciarla**
   (queda la que suena, con «Deshacer» en el aviso) y **volver a la anterior**, a su canción y su segundo, si se ha
   puesto otra cosa. Vaciada, no se llena sola hasta los últimos 45 s de la canción.
 - **Cola:** reproducir a continuación o al final (`Player.enqueue`; un álbum llega por la red y
@@ -89,10 +89,10 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   las que ya oías. **Tu historia:** una que oías mucho y hace cuatro meses o más que no; del mismo artista, de uno parecido o, si no hay,
   cualquiera (también sin red). Con la barra en vez de la cápsula y sin mascota, solo lo dice la marca de la cola. Se ven venir en las diez próximas, con su marca («gemela»).
 
-- **Velocidad y tono** (`Ritmo`; clic derecho en la cápsula › «Velocidad y tono…», y en Opciones › Plugins junto al ecualizador): de 0,5× a
+- **Velocidad y tono** (`Ritmo`; clic derecho en la cápsula › «Sonido» › «Velocidad y tono…», y en Opciones › Plugins junto al ecualizador): de 0,5× a
   2× sin cambiar el tono, y de −6 a +6 semitonos sin cambiar la velocidad, con lo normal en el centro. Hasta cerrar la app. Mientras no sean
   los normales, se ven junto a la calidad, en acento.
-- **Qué le pasa al sonido** (`HojaSonido`, `src/sonido.rs`; al pulsar la calidad o en el menú de la canción): de dónde viene, cada cambio y por
+- **Qué le pasa al sonido** (`HojaSonido`, `src/sonido.rs`; al pulsar la calidad o en «Sonido» del clic derecho): de dónde viene, cada cambio y por
   dónde sale, con una frase al final («Tal como viene», «Con 3 cambios tuyos»). Cada paso lleva a su opción.
 
 ## Reglas y decisiones

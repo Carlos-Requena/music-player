@@ -1166,7 +1166,7 @@ Window {
             text: needsLogin
                 ? Theme.tf("Inicia sesión para ver {0}.", Catalog.ownLabel(win.section))
                 : win.section === "playlists" && Catalog.categoria !== "" && Catalog.playlists.length > 0
-                ? Theme.tf("«{0}» está vacía. En «Todas», haz clic derecho en una playlist y elige «Añadir a {0}».", Catalog.categoria)
+                ? Theme.tf("«{0}» está vacía. En «Todas», haz clic derecho en una playlist › «Más» › «Categorías» y marca «{0}».", Catalog.categoria)
                 : !Catalog.filtrando && win.section !== "descargas" && (Library.loading || Library.searching) ? Theme.t("Cargando…")
                 : !Catalog.filtrando && win.section !== "descargas" && Library.error !== "" ? Library.error
                 : Catalog.filtro !== "" ? Theme.tf("Ninguna canción coincide con «{0}».", Catalog.filtro)

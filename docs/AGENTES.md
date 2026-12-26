@@ -325,6 +325,8 @@ añadas más casos, y actualiza la lista.
   ([reproduccion](areas/reproduccion.md)).
 - **Radio sin fin**: la cola de una canción elegida suelta pide más canciones al acercarse al
   final ([reproduccion](areas/reproduccion.md)).
+- **Clic derecho corto**: lo de siempre a la vista y el resto en «Más»; lo del sonido, junto en «Sonido». Una función nueva va en «Más»
+  ([ventana](areas/ventana.md)).
 - **Pulsar la carátula de «Sonando» la hace «latir»** (rebote y pulso de luz del fondo); ya no
   cierra la pantalla. Con el clic derecho, además, abre el menú de la canción («Relacionado»,
   álbum, artista) ([ventana](areas/ventana.md)).

@@ -88,7 +88,7 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 - **Seguir artistas y sus novedades:** «Seguir» en la página del artista lo sigue en la cuenta
   (`ytm::follow`). Lo nuevo de los que sigues es la primera fila de Álbumes, «De tus artistas» (elegido por
   el propietario), con un punto en la pestaña hasta que se abre.
-- **«No me gusta»** (clic derecho): la canción no vuelve a salir en la radio ni en las recomendaciones de la
+- **«No me gusta»** (clic derecho › «Más»): la canción no vuelve a salir en la radio ni en las recomendaciones de la
   app, y si suena, pasa a la siguiente. Se guarda en este equipo y, con sesión, también en la cuenta.
 - **Enlaces** (`enlaces.rs`): reconoce los de YouTube y YouTube Music (canción, lista, álbum, artista) y
   da el de cualquier elemento.

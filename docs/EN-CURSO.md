@@ -71,6 +71,8 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
   - **En Windows:** [ ] los doce pasos de [probar-windows](runbooks/probar-windows.md). La app entera no se ha compilado allí con
     estos cambios.
   - **En Linux:** [ ] nada de esta tanda se ha probado; lo primero, que `mpv` tenga `rubberband` y la lista de salidas.
+- **El clic derecho, más corto:** hecho. «siento que el click derecho ha escalado demasiado» (el propietario, 2026-12-26); de tres propuestas
+  (`propuestas/clic-derecho.html`) eligió la B, Lo de siempre y «Más» ([ventana](areas/ventana.md)).
 - **Cómo retomarla:** `git status`, este orden y la ficha del área de cada bloque. Nada tiene commit: se pide al
   propietario al terminar.
 

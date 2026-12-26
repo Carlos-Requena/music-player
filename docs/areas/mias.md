@@ -9,7 +9,7 @@ adr: [ADR-46]
 
 # Etiquetas y listas que se hacen solas
 
-Lo que el propietario escribe sobre su música, siempre en local. A las etiquetas se llega con clic derecho ›
+Lo que el propietario escribe sobre su música, siempre en local. A las etiquetas se llega con clic derecho › «Más» ›
 «Etiquetas…»; a las listas, en Playlists.
 
 ## Qué hace

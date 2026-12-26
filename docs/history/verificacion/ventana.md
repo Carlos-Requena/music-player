@@ -5,6 +5,20 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · el clic derecho, más corto (rama `feature/letra-viva`)
+
+- **Motivo:** «siento que el click derecho ha escalado demasiado» (el propietario). Con sesión daba 17 entradas en la que suena
+  (793 px de alto: no cabía en la ventana mínima), 16 en una de la cola, 15 en una canción, 12 en una playlist suya y 10 en un
+  álbum. Eligió «Lo de siempre y Más» entre tres: ahora 6, 7, 7, 6 y 6.
+- **Se quitaron** «Reproducir» en la que suena y «Vaciar la cola» (sigue sobre la cola). «Salida de audio», «Velocidad y tono…» y «Qué
+  le pasa al sonido…» van en «Sonido».
+- **Capturas** a 1120×720 con un servidor de pruebas y sesión inventada: canción de Inicio, la que suena, una de la cola, álbum, playlist
+  propia, canción de una playlist propia y lista con reglas; cada una con su «Más», y la canción también sin sesión. Con el teclado:
+  «Sonido» › «Salida de audio» y dos `Esc` de vuelta; «Más» › «Categorías». Con el ratón: «Más» › «Copiar enlace» encima de la cápsula, sin
+  que el clic la atraviese. Inglés y japonés, sin cortes.
+- **De paso:** los puntos de `iconMore`, más gordos, y «Reproducir» relleno en las listas con reglas.
+- **No se verificó:** con la cuenta del propietario, con ventana de verdad (capturas sin ella), Windows ni Linux.
+
 ## 2026-12-26 · las 19 funciones juntas (rama `feature/letra-viva`)
 
 - **Compilación y pruebas:** `cargo build --release` sin avisos, `cargo test` en verde y `docs.py check` limpio con todo dentro.

@@ -20,8 +20,8 @@ incluye ese archivo; los dibujos, con pruebas. Nada se ha visto en marcha.
 
 ## Lo demás de estas funciones
 
-9. **Velocidad y tono:** clic derecho en la cápsula › «Velocidad y tono…». Si el tono avisa de que este mpv no sabe cambiarlo, falta
+9. **Velocidad y tono:** clic derecho en la cápsula › «Sonido» › «Velocidad y tono…». Si el tono avisa de que este mpv no sabe cambiarlo, falta
    `rubberband` en el que se instala.
-10. **Salidas:** cambia de altavoces a auriculares desde el clic derecho, y desenchúfalos con música.
+10. **Salidas:** cambia de altavoces a auriculares desde el clic derecho en la cápsula › «Sonido», y desenchúfalos con música.
 11. **Fundido «Según la canción»** y la silueta de Horizonte: tras un rato, la línea de abajo enseña la canción entera.
 12. **Tus ajustes en otro equipo:** guarda una copia en el Mac y tráela en el PC.

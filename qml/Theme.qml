@@ -601,7 +601,7 @@ QtObject {
     readonly property string iconClose: "M6 6l12 12 M18 6L6 18"
     readonly property string iconDown: "M6 9l6 6 6-6"
     readonly property string iconUp: "M6 15l6-6 6 6"
-    readonly property string iconMore: "M5 12h.01 M12 12h.01 M19 12h.01"
+    readonly property string iconMore: "M5.6 12a.6 .6 0 1 1-1.2 0a.6 .6 0 0 1 1.2 0z M12.6 12a.6 .6 0 1 1-1.2 0a.6 .6 0 0 1 1.2 0z M19.6 12a.6 .6 0 1 1-1.2 0a.6 .6 0 0 1 1.2 0z"
     readonly property string iconRepeat: "M17 3l3 3-3 3 M4 12V10a4 4 0 0 1 4-4h12 M7 21l-3-3 3-3 M20 12v2a4 4 0 0 1-4 4H4"
     // Repetir una: el mismo bucle con un «1» en medio.
     readonly property string iconRepeatOne: iconRepeat + " M11 10.5l1.5-1v5"
