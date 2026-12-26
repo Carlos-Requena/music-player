@@ -4,7 +4,7 @@ titulo: Letra sincronizada
 resumen: Letra de LRCLIB, NetEase y Kugou, a elegir, palabra a palabra con los tiempos reales de cada sílaba, al estilo Better Lyrics, con tres calidades y retraso ajustable por canción.
 archivos: [src/lyrics.rs, qml/LyricsView.qml, qml/LyricsTiming.qml]
 opciones: [letraOrigen, letraTraduccion, letraSinTiempos, letraCalidad, letraTamano, letraFuente, letraPeso, letraAlineacion, letraAnimada, retraso:*, origen:*]
-adr: [ADR-13, ADR-18, ADR-26, ADR-29, ADR-31, ADR-33, ADR-41]
+adr: [ADR-13, ADR-18, ADR-26, ADR-29, ADR-31, ADR-33, ADR-41, ADR-49]
 ---
 
 # Letra sincronizada
@@ -70,6 +70,8 @@ retraso, bajo la propia letra.
   sigue 6 s o más, la letra se funde y en su sitio un punto se abre en una onda del color de la carátula que
   se mueve con la música. En los últimos segundos se calma y vuelve a ser un punto, que se apaga con la
   canción. Con la rueda vuelve la letra. En «Bajo» y con movimiento reducido, la onda está quieta.
+- **A otra velocidad** ([reproduccion](reproduccion.md)): el reloj de la letra va al `ritmo` de la canción y la cuenta atrás, en segundos de
+  verdad: siempre 3, 2 y 1.
 - **Retraso por canción** (`retraso:<videoId>`): «−» la adelanta y «+» la atrasa medio segundo;
   pulsar el texto la vuelve a poner en hora. Positivo: la letra va más tarde. Es un **pie
   discreto** centrado bajo la letra (`LyricsTiming`, diseño B elegido por el propietario entre
@@ -222,7 +224,7 @@ sílaba), en «Sonando» con la sección Buscar vacía detrás (×5 = % de un n�
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, la onda del final sin letra (entrada, rueda, saltos y cierre) con un audio con golpes; el 2026-12-25, el movimiento nuevo (abrir, volver, cambiar de pestaña, de canción, de tamaño y de alineación, minimizar, ocultar y saltar pinchando), la cuenta atrás de los silencios y la lectura con la rueda, medido fotograma a fotograma, y los tres modos, la skin Papel, el romaji y la traducción en capturas con una canción real sonando ([historial](../history/verificacion/letra.md)).
+- **Última verificación:** 2026-12-26, a 0,75× y 1,5×; antes, 2026-12-26, la onda del final sin letra (entrada, rueda, saltos y cierre) con un audio con golpes; el 2026-12-25, el movimiento nuevo (abrir, volver, cambiar de pestaña, de canción, de tamaño y de alineación, minimizar, ocultar y saltar pinchando), la cuenta atrás de los silencios y la lectura con la rueda, medido fotograma a fotograma, y los tres modos, la skin Papel, el romaji y la traducción en capturas con una canción real sonando ([historial](../history/verificacion/letra.md)).
 - **Pruebas:** `mod tests` de `src/lyrics.rs` (pausas e intro, LRC con palabras, KRC y YRC,
   romaji y traducción de NetEase y Kugou, créditos, limpieza del título, elección por duración,
   orden de las fuentes).

@@ -182,7 +182,9 @@ Item {
                 out.push({ id: "subir", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext })
             // Por dónde suena, a mano desde la cápsula y «Sonando».
             if (current)
-                out.push({ id: "page:salidas", label: Theme.t("Salida de audio"), icon: Theme.iconVolume, more: true })
+                out.push({ id: "page:salidas", label: Theme.t("Salida de audio"), icon: Theme.iconVolume, more: true },
+                         { id: "ritmo", label: Theme.t("Velocidad y tono…"), icon: Theme.iconRitmo, checked: Catalog.ritmo !== "" },
+                         { id: "sonido", label: Theme.t("Qué le pasa al sonido…"), icon: Theme.iconWaveform })
             if (!current)
                 out.push({ id: "quitar", label: Theme.t("Quitar de la cola"), icon: Theme.iconClose })
             if (Catalog.queue.length > 1)
@@ -305,6 +307,14 @@ Item {
         close()
         if (action.startsWith("elige:")) {
             target.elige(action.slice(6))
+            return
+        }
+        if (action === "ritmo") {
+            root.Window.window.abreRitmo()
+            return
+        }
+        if (action === "sonido") {
+            root.Window.window.abreSonido()
             return
         }
         if (action === "fijar") {

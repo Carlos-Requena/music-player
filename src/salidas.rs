@@ -80,6 +80,11 @@ impl Estado {
     }
 }
 
+/// Nombre de la salida por la que suena; vacío si es la del sistema.
+pub fn nombre() -> String {
+    ESTADO.lock().ok().and_then(|estado| estado.filas().into_iter().find(|fila| fila.activa)).map(|fila| fila.nombre).unwrap_or_default()
+}
+
 /// Las salidas de un solo motor de audio a partir de `audio-device-list`. mpv las repite por cada uno
 /// que sabe usar (`coreaudio/…` y `avfoundation/…`) en su orden de preferencia: vale el primero que
 /// tenga alguna. Las que no llevan `motor/` son «la que ese motor tenga por defecto»: es la del sistema.

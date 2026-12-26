@@ -2,7 +2,7 @@
 area: ventana
 titulo: Ventana y navegación
 resumen: Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho.
-archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml, qml/Viaje.qml, qml/Paleta.qml, qml/Bandeja.qml]
+archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml, qml/Viaje.qml, qml/Paleta.qml, qml/Bandeja.qml, src/barra_tareas.rs]
 opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada, zenRespiracion, zenRitmo, cerrar, avisoCancion]
 adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33, ADR-35, ADR-37, ADR-38, ADR-41]
 ---
@@ -175,6 +175,11 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   tecla Menú abren el menú de lo elegido, que se recorre con `↑ ↓`.
 - **Clic derecho en un artista:** verlo, «Mezclar con…» y tu historia con él.
 
+- **Botones en la barra de tareas de Windows** (`src/barra_tareas.rs`): al pasar por el icono, anterior, reproducir o pausar, siguiente y «Me
+  gusta», con los trazos de `Theme`, pintados al tamaño de cada pantalla y en claro u oscuro según la barra. Con la ventana en la bandeja no
+  hay icono, y al volver se ponen otra vez. Si algo falla, no hay botones y nada más. Cómo probarlos:
+  [probar-windows](../runbooks/probar-windows.md).
+
 ## Reglas y decisiones
 
 - **El nivel del audio lo pide solo `Main`** (`midiendo`): lo usan Zen y la silueta de Horizonte, y
@@ -323,7 +328,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 - **Última verificación:** 2026-12-26, menú de artista, menú con el teclado y tabulador en macOS; antes, 2026-12-25, «Sonando» se queda en «Letra» al cambiar de canción y late con la cuenta atrás de la letra ([letra](letra.md)); el 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** `mod tests` de `src/animada.rs` (incluye `url_local_valida_en_unix_y_windows`); capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
-- **Sin verificar:** el aviso del sistema al cambiar de canción; el aspecto del icono de la bandeja y su menú, volver con un clic en el Dock y ⌘Q con el teclado; la bandeja en Windows, KDE y GNOME; carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
+- **Sin verificar:** los botones de la barra de tareas en un Windows de verdad (solo compila `src/barra_tareas.rs`, suelto; ni la app entera ni verlos); el aviso del sistema al cambiar de canción; el aspecto del icono de la bandeja y su menú, volver con un clic en el Dock y ⌘Q con el teclado; la bandeja en Windows, KDE y GNOME; carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px
   mientras carga (en las capturas la grande ya estaba); que el teclado vuelva a la sección al
   cerrar «Sonando»; la carátula animada en Linux y en la app empaquetada, sin Qt Multimedia

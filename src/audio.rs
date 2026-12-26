@@ -44,6 +44,8 @@ pub enum Event {
     Level(f64),
     /// Salidas de audio que hay (id de mpv y nombre): al arrancar y al enchufar o quitar algo.
     Outputs(Vec<(String, String)>),
+    /// Respuesta a una de las preguntas de `Mpv::ask`: cuál y su valor (nulo si no lo tiene).
+    Answer(usize, Value),
     /// `false`: mpv no ha podido abrir la salida y sigue adelante en silencio.
     Audible(bool),
 }
@@ -60,6 +62,8 @@ pub struct Profile {
     pub gains: Vec<f64>,
     pub boost: f64,
     pub preamp: f64,
+    /// Modelo de esos auriculares.
+    pub model: String,
 }
 
 impl Profile {
@@ -68,11 +72,12 @@ impl Profile {
     pub fn new(eq: &str, bands: &str, boost: &str, headphones: &str) -> Self {
         let number = |text: &str| text.trim().parse::<f64>().ok().filter(|value| value.is_finite()).unwrap_or(0.0);
         let on = eq == "si";
-        let preamp = || serde_json::from_str::<Value>(headphones).ok()?.get("previo")?.as_f64();
+        let headphones = serde_json::from_str::<Value>(headphones).unwrap_or_default();
         Self {
             gains: if on { bands.split(',').map(number).collect() } else { Vec::new() },
             boost: number(boost),
-            preamp: if on { preamp().unwrap_or(0.0).clamp(-24.0, 0.0) } else { 0.0 },
+            preamp: if on { headphones["previo"].as_f64().unwrap_or(0.0).clamp(-24.0, 0.0) } else { 0.0 },
+            model: headphones["modelo"].as_str().filter(|_| on).unwrap_or_default().to_owned(),
         }
     }
 }
@@ -91,6 +96,46 @@ const NORMALIZE_UP: f64 = 6.0;
 
 pub fn set_normalize(on: bool) {
     NORMALIZE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Velocidad (centésimas) y tono (semitonos) de todo lo que suena. Son de la sesión: no se guardan.
+static SPEED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(100);
+static TONE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+/// Guarda la velocidad (0,5–2) y el tono (−6…+6); devuelve cómo quedan.
+pub fn set_pace(speed: f64, tone: i32) -> (f64, i32) {
+    let speed = if speed.is_finite() { (speed * 100.0).round().clamp(50.0, 200.0) } else { 100.0 };
+    SPEED.store(speed as u32, std::sync::atomic::Ordering::Relaxed);
+    TONE.store(tone.clamp(-6, 6), std::sync::atomic::Ordering::Relaxed);
+    pace()
+}
+
+pub fn pace() -> (f64, i32) {
+    (f64::from(SPEED.load(std::sync::atomic::Ordering::Relaxed)) / 100.0, TONE.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// ¿Sabe este mpv cambiar el tono? Uno compilado sin `rubberband` no abriría ninguna canción con él puesto. Lanza
+/// mpv la primera vez: desde un hilo.
+pub fn tone_supported() -> bool {
+    static KNOWN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *KNOWN.get_or_init(|| {
+        let path = search_path();
+        let help = which("mpv", &path).and_then(|mpv| command(mpv).args(["--no-config", "--af=help"]).env("PATH", &path).stdin(Stdio::null()).output().ok());
+        help.is_some_and(|out| String::from_utf8_lossy(&out.stdout).contains("rubberband"))
+    })
+}
+
+/// Lo que multiplica las frecuencias un cambio de tono.
+fn pitch_scale(tone: i32) -> f64 {
+    2f64.powf(f64::from(tone) / 12.0)
+}
+
+/// Los filtros que recibe mpv (`af`): los efectos, el medidor y, si hay cambio de tono, su filtro. Va el último
+/// porque también se queda con la velocidad, y a mpv se le va el tiempo si detrás queda un `lavfi`. Sin cambio de
+/// tono, los de siempre. La velocidad es una propiedad de mpv, no un filtro.
+pub fn full_chain(chain: &str, tone: i32) -> String {
+    let filters = with_meter(chain);
+    if tone == 0 { filters } else { format!("{filters},@tono:rubberband=pitch-scale={:.6}", pitch_scale(tone)) }
 }
 
 /// Segundos de fundido entre canciones (opción `fundido`); 0, ninguno.
@@ -172,7 +217,11 @@ pub fn level_from_db(db: f64) -> f64 {
 /// Las bandas a 0 no se añaden; si algo sube el nivel, un limitador al final evita la distorsión por
 /// saturación. La ganancia previa de unos auriculares va delante de las bandas: hace sitio a lo que
 /// ellas suben.
-pub fn effects_chain(Profile { gains, boost, preamp }: &Profile, normal_db: f64) -> String {
+///
+/// Si detrás se va a cambiar el tono (`tone`), las bandas se corren al revés, para que caigan en su sitio al salir:
+/// la corrección de unos auriculares es para lo que llega a ellos.
+pub fn effects_chain(Profile { gains, boost, preamp, .. }: &Profile, normal_db: f64, tone: i32) -> String {
+    let band = |freq: u32| if tone == 0 { freq.to_string() } else { format!("{:.0}", (f64::from(freq) / pitch_scale(tone)).min(20000.0)) };
     let mut filters = Vec::new();
     if *preamp <= -0.05 {
         filters.push(format!("volume=volume={preamp:.1}dB"));
@@ -183,7 +232,7 @@ pub fn effects_chain(Profile { gains, boost, preamp }: &Profile, normal_db: f64)
             .zip(gains)
             .map(|(freq, gain)| (freq, gain.clamp(-EQ_LIMIT, EQ_LIMIT)))
             .filter(|(_, gain)| gain.abs() >= 0.05)
-            .map(|(freq, gain)| format!("equalizer=f={freq}:t=o:w=1:g={gain:.1}")),
+            .map(|(freq, gain)| format!("equalizer=f={}:t=o:w=1:g={gain:.1}", band(*freq))),
     );
     let volume = boost.clamp(0.0, EQ_LIMIT) + normal_db;
     if volume.abs() >= 0.05 {
@@ -219,8 +268,13 @@ pub fn effects_differ(one: &str, other: &str) -> bool {
 /// La cadena de efectos vigente (ver `configure`) para una pista con la ganancia `normal_db`, en la
 /// salida por la que suena.
 pub fn effects(normal_db: f64) -> String {
+    effects_chain(&profile().0, normal_db, pace().1)
+}
+
+/// El ecualizador que toca en la salida por la que suena, y si es suyo o el general.
+pub fn profile() -> (Profile, bool) {
     let output = crate::salidas::efectiva();
-    EFFECTS.lock().map(|effects| effects_chain(profile_for(&effects, &output), normal_db)).unwrap_or_default()
+    EFFECTS.lock().map(|effects| (profile_for(&effects, &output).clone(), effects.1.contains_key(&output))).unwrap_or_default()
 }
 
 /// Rutas donde suelen vivir mpv y yt-dlp y que una app gráfica no hereda en su PATH.
@@ -454,6 +508,10 @@ impl Mpv {
         if silent {
             command.arg("--ao=null");
         }
+        let speed = pace().0;
+        if speed != 1.0 {
+            command.arg(format!("--speed={speed}"));
+        }
         let mut child = command.spawn()?;
 
         let socket = match connect(&socket_path, Duration::from_secs(5)) {
@@ -518,6 +576,26 @@ impl Mpv {
         self.command(json!(["playlist-clear"]))
     }
 
+    /// Velocidad de reproducción, con el tono de siempre (mpv lo corrige). Sigue puesta al cargar otra pista.
+    pub fn set_speed(&mut self, speed: f64) -> io::Result<()> {
+        self.command(json!(["set_property", "speed", speed]))
+    }
+
+    /// Cambia el tono con el filtro ya puesto, sin rehacer la cadena.
+    pub fn set_tone(&mut self, tone: i32) -> io::Result<()> {
+        self.command(json!(["af-command", "tono", "set-pitch", format!("{:.6}", pitch_scale(tone))]))
+    }
+
+    /// Pregunta estas propiedades; cada una contesta con `Event::Answer`.
+    pub fn ask(&mut self, properties: &[&str]) -> io::Result<()> {
+        for (i, property) in properties.iter().enumerate() {
+            let mut line = json!({ "command": ["get_property", property], "request_id": i + 1 }).to_string();
+            line.push('\n');
+            self.socket.write_all(line.as_bytes())?;
+        }
+        Ok(())
+    }
+
     /// Silencia o devuelve el sonido sin tocar el volumen.
     pub fn set_mute(&mut self, on: bool) -> io::Result<()> {
         self.command(json!(["set_property", "mute", on]))
@@ -540,7 +618,7 @@ impl Mpv {
     /// Pone los filtros de audio (`af`): la cadena de `effects_chain` (vacía si no hay efectos)
     /// y, siempre, el medidor de nivel detrás.
     pub fn set_effects(&mut self, chain: &str) -> io::Result<()> {
-        self.command(json!(["set_property", "af", with_meter(chain)]))
+        self.command(json!(["set_property", "af", full_chain(chain, pace().1)]))
     }
 
     /// Empieza o deja de mandar el nivel del audio (`Event::Level`). Mientras no se pide, mpv no
@@ -581,7 +659,7 @@ impl Drop for Mpv {
 /// global: así la ganancia de cada una cambia justo en el empalme. Con nombres y no por posición,
 /// que cambió de una versión de mpv a otra.
 fn loadfile(url: &str, flags: &str, start: f64, chain: &str) -> Value {
-    let mut options = json!({ "af": with_meter(chain) });
+    let mut options = json!({ "af": full_chain(chain, pace().1) });
     if start > 0.0 {
         options["start"] = json!(format!("{start:.2}"));
     }
@@ -669,6 +747,9 @@ struct Message<'a> {
     prefix: Option<&'a str>,
     #[serde(default)]
     text: Option<String>,
+    /// La de `Mpv::ask`; las demás órdenes no llevan (mpv contesta 0).
+    #[serde(default)]
+    request_id: Option<u64>,
 }
 
 fn read_events(socket: Ipc, on_event: impl Fn(Event)) {
@@ -688,6 +769,11 @@ fn read_events(socket: Ipc, on_event: impl Fn(Event)) {
         }
         let Ok(message) = serde_json::from_str::<Message>(&line) else { continue };
         match message.event {
+            None => {
+                if let Some(which) = message.request_id.filter(|id| *id > 0) {
+                    on_event(Event::Answer(which as usize - 1, message.data));
+                }
+            }
             Some("property-change") => {
                 let data = &message.data;
                 match message.name {
@@ -770,7 +856,7 @@ mod tests {
     use super::{level_from_db, loadfile, normal_gain, profile_for, with_meter, Message, Profile};
 
     fn effects_chain(gains: &[f64], boost: f64, normal_db: f64) -> String {
-        super::effects_chain(&Profile { gains: gains.to_vec(), boost, preamp: 0.0 }, normal_db)
+        super::effects_chain(&Profile { gains: gains.to_vec(), boost, ..Default::default() }, normal_db, 0)
     }
 
     #[test]
@@ -778,14 +864,14 @@ mod tests {
         let auriculares = r#"{"modelo":"X","previo":-5.8}"#;
         let perfil = Profile::new("si", "-4.3,0,6", "", auriculares);
         assert_eq!(
-            super::effects_chain(&perfil, 0.0),
+            super::effects_chain(&perfil, 0.0, 0),
             "lavfi=[volume=volume=-5.8dB,equalizer=f=31:t=o:w=1:g=-4.3,equalizer=f=125:t=o:w=1:g=6.0,alimiter=limit=0.97:level=disabled]"
         );
         // Con el ecualizador apagado no queda nada de ella; el amplificador es aparte.
-        assert_eq!(Profile::new("", "6", "3", auriculares), Profile { gains: vec![], boost: 3.0, preamp: 0.0 });
+        assert_eq!(Profile::new("", "6", "3", auriculares), Profile { gains: vec![], boost: 3.0, ..Default::default() });
         // Una ganancia previa que sube o que no es un número no cuenta.
         assert_eq!(Profile::new("si", "", "", r#"{"previo":9}"#).preamp, 0.0);
-        assert_eq!(Profile::new("si", "x,inf,2", "NaN", "roto"), Profile { gains: vec![0.0, 0.0, 2.0], boost: 0.0, preamp: 0.0 });
+        assert_eq!(Profile::new("si", "x,inf,2", "NaN", "roto"), Profile { gains: vec![0.0, 0.0, 2.0], ..Default::default() });
     }
 
     #[test]
@@ -837,6 +923,26 @@ mod tests {
         assert_eq!(effects_chain(&[], 0.0, -8.07), "lavfi=[volume=volume=-8.1dB]");
         assert_eq!(effects_chain(&[], 0.0, 3.0), "lavfi=[volume=volume=3.0dB,alimiter=limit=0.97:level=disabled]");
         assert_eq!(effects_chain(&[], 4.0, -4.0), "");
+    }
+
+    #[test]
+    fn a_velocidad_y_tono_normales_la_cadena_es_la_de_siempre() {
+        // Letra por letra lo que recibe mpv sin velocidad ni tono, con y sin efectos.
+        let con_todo = effects_chain(&[6.0, 0.0, -3.0], 4.0, -1.5);
+        assert_eq!(super::pace(), (1.0, 0));
+        for (cadena, af) in [
+            (String::new(), "@nivel:lavfi=[astats=metadata=1:reset=4:measure_perchannel=none:measure_overall=RMS_level]"),
+            (con_todo, "lavfi=[equalizer=f=31:t=o:w=1:g=6.0,equalizer=f=125:t=o:w=1:g=-3.0,volume=volume=2.5dB,alimiter=limit=0.97:level=disabled],@nivel:lavfi=[astats=metadata=1:reset=4:measure_perchannel=none:measure_overall=RMS_level]"),
+        ] {
+            let orden = loadfile("u", "replace", 0.0, &cadena);
+            assert_eq!(orden, serde_json::json!({ "name": "loadfile", "url": "u", "flags": "replace", "options": { "af": af } }));
+            assert_eq!(super::full_chain(&cadena, 0), af);
+        }
+        // Con tono, su filtro el último y las bandas corridas: una octava arriba, la de 1000 Hz se corrige en 500.
+        assert!(super::full_chain("lavfi=[x]", -6).starts_with("lavfi=[x],@nivel:"));
+        assert!(super::full_chain("", 6).ends_with(",@tono:rubberband=pitch-scale=1.414214"));
+        let perfil = Profile { gains: vec![0.0, 0.0, 0.0, 0.0, 0.0, 3.0], ..Default::default() };
+        assert!(super::effects_chain(&perfil, 0.0, 12).contains("equalizer=f=500:"));
     }
 
     #[test]

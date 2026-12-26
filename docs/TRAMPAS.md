@@ -141,6 +141,9 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
 
 ## YouTube, yt-dlp y mpv
 
+- **`rubberband` delante de un `lavfi` con otra velocidad:** mpv avisa «speed changing filters before libavfilter… can cause
+  desyncs». El filtro del tono va el último de `af` (`audio::full_chain`). Y el `rubberband` de `lavfi` no está en el ffmpeg de
+  Homebrew: con él no abre ninguna canción.
 - **No castigues a YouTube:** muchas peticiones seguidas y rechaza la IP un rato («Requested format
   is not available», 403, «Sign in to confirm you're not a bot»). Espera y compruébalo con `yt-dlp`
   directamente antes de culparte.

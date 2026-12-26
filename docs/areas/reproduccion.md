@@ -2,9 +2,9 @@
 area: reproduccion
 titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
-archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs, src/analisis.rs, src/dj.rs, qml/Dj.qml]
+archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs, src/analisis.rs, src/dj.rs, qml/Dj.qml, src/sonido.rs, qml/Ritmo.qml, qml/HojaSonido.qml]
 opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido, alAcabar, salida, salidaNombre, auriculares, ecualizadorSalida:*, dj, djCada]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43, ADR-45, ADR-47]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43, ADR-45, ADR-47, ADR-49]
 ---
 
 # Reproducción y cola
@@ -88,6 +88,12 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   entre las tuyas, una cada 1, 2, 3 o 5. **Gemela:** de la radio de la que acaba de sonar. **Del mismo:** otra del artista, primero de
   las que ya oías. **Tu historia:** una que oías mucho y hace cuatro meses o más que no; del mismo artista, de uno parecido o, si no hay,
   cualquiera (también sin red). Con la barra en vez de la cápsula y sin mascota, solo lo dice la marca de la cola. Se ven venir en las diez próximas, con su marca («gemela»).
+
+- **Velocidad y tono** (`Ritmo`; clic derecho en la cápsula › «Velocidad y tono…», y en Opciones › Plugins junto al ecualizador): de 0,5× a
+  2× sin cambiar el tono, y de −6 a +6 semitonos sin cambiar la velocidad, con lo normal en el centro. Hasta cerrar la app. Mientras no sean
+  los normales, se ven junto a la calidad, en acento.
+- **Qué le pasa al sonido** (`HojaSonido`, `src/sonido.rs`; al pulsar la calidad o en el menú de la canción): de dónde viene, cada cambio y por
+  dónde sale, con una frase al final («Tal como viene», «Con 3 cambios tuyos»). Cada paso lleva a su opción.
 
 ## Reglas y decisiones
 
@@ -179,6 +185,18 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   - Al repetir la cola, las suyas ya oídas se van y busca otras. Apagarlo quita las que no han sonado.
   - Nada de lo que está en la cola (tampoco en otra edición), de lo ya oído en ella ni de lo rechazado.
   - Tres búsquedas de una vez como mucho, y cada respuesta se guarda.
+
+- **El panel del sonido solo dice lo que contesta mpv** (`sonido::PREGUNTAS`): lo que la app cree haber puesto solo sirve para ponerle
+  nombre a un filtro, si coincide con el de mpv letra por letra; si no, lo cuenta sin dueño. El fundido es el que `Player` tiene calculado.
+  De una descarga no se guarda si era Premium, y no se dice. Pregunta al abrirse y cada segundo; cerrado, nada.
+- **Segundos de reloj y de canción** ([ADR-49](../decisions/ADR-49-la-velocidad-separa-el-reloj-de-la-cancion.md)), con otra velocidad:
+
+  | De reloj (`quedan`, `hasta`) | De canción |
+  |---|---|
+  | `EMPALME`, `RESERVA`, `ASENTADA` (DJ), `ULTIMO_INTENTO`, `RELEVO_MINIMO`, `ADELANTA`, `QUIETA` | Posición, duración, saltos y `APUNTA` |
+  | `VENTAJA`, `VENTAJA_SALTO`, `A_LA_PAR` y la demora aprendida del relevo | El análisis, la silueta y todo `Cruce` (`analisis::cruce`) |
+  | Los 3, 6 o 10 s de fundido elegidos (pasan a canción al hacer el `Cruce`) | El fundido «Según la canción» |
+  | El temporizador y `DESVANECE` | Lo escuchado: historia, Last.fm, ListenBrainz y YouTube |
 
 ## Cómo funciona
 
@@ -273,6 +291,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 
 | Situación | Medida | Fecha y máquina |
 |---|---|---|
+| CPU de mpv en 10 s: normal / a 1,5× / tono +2 / los dos | 0,55 / 0,71 / 1,30 / 1,52 s | 2026-12-26, M4 Pro, mpv solo, una vez cada una |
 | Analizar 4 min: ffmpeg / mpv | 0,28 s y 16 MB / 0,34 s y 116 MB, en su proceso | 2026-12-26, M4 Pro, audio sintético en mono |
 | Hasta tener la silueta: canción en el equipo / por la red | 3,1 / 14,5 s desde que suena | 2026-12-26, M4 Pro, release |
 | Sonando en Inicio, sin silueta (mide el nivel) / con ella (no lo mide) | 0,25 / 0,23 s de CPU de la app en 14 s, y mpv igual (0,54 / 0,55); 306 / 305 MB | 2026-12-26, M4 Pro, release |
@@ -313,6 +332,8 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Dónde va cada invitada del DJ | [`huecos`](../../src/dj.rs), [`repasa_dj`](../../src/player.rs), [`pon_invitadas`](../../src/player.rs) |
 | De dónde sale y por qué | [`busca`](../../src/dj.rs), [`Invitada`](../../src/dj.rs) |
 | Lo que dice de ella | [`frase`](../../qml/Dj.qml), [`marca`](../../qml/Dj.qml) |
+| Velocidad y tono, y llevarlos a todos los motores | [`pon_ritmo`](../../src/player.rs), [`motores`](../../src/player.rs), [`full_chain`](../../src/audio.rs) |
+| El camino del sonido | [`camino`](../../src/sonido.rs), [`mira_sonido`](../../src/player.rs), [`contesta`](../../src/player.rs) |
 | Seguir al acabar | [`toca_mas`](../../src/player.rs), [`Parecidas`](../../src/reanudar.rs), [`quita_parecidas`](../../src/player.rs) |
 | Resto de una playlist | [`trae_resto`](../../src/player.rs), [`QueuePage`](../../src/ytm.rs) |
 | Vaciar, deshacer y volver a la cola anterior | [`vaciar_cola`](../../src/player.rs), [`deshacer_vaciado`](../../src/player.rs), [`volver_a_la_anterior`](../../src/player.rs) |
@@ -372,12 +393,12 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   [letra](letra.md), [catalogo](catalogo.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, el DJ con un servidor de pruebas: las tres maneras, sin red, barajar, repetir, vaciar y deshacer, quitar y reabrir, fundido y empalme; antes, 2026-12-26, tramos de la cola: arrastrar entre dos, barajar y reabrir la app; antes, 2026-12-26, análisis, silueta entera y fundido según la canción; playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-26, velocidad, tono y panel del sonido; el DJ con YouTube de verdad, sin sesión; antes, 2026-12-26, el DJ con un servidor de pruebas: las tres maneras, sin red, barajar, repetir, vaciar y deshacer, quitar y reabrir, fundido y empalme; antes, 2026-12-26, tramos de la cola: arrastrar entre dos, barajar y reabrir la app; antes, 2026-12-26, análisis, silueta entera y fundido según la canción; playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.
-- **Sin verificar:** el fundido según la canción, de oído y con música de verdad; el análisis en Windows (el camino con mpv escribe a un archivo) y Linux; guardar la cola como playlist con una cuenta; desenchufar un aparato de verdad (se simuló la lista de mpv), las salidas en Windows y Linux y cómo suena una corrección; el relevo a Premium y el fundido, de oído y fuera del Mac; el empalme oído en unos altavoces (se midió en la salida de mpv y en la app con `--ao=null`), la sonoridad con Premium y el temporizador en Windows y Linux; en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
+- **Sin verificar:** la velocidad y el tono de oído, y con el relevo a Premium; el panel del sonido con una canción de internet y con salida de verdad; el fundido según la canción, de oído y con música de verdad; el análisis en Windows (el camino con mpv escribe a un archivo) y Linux; guardar la cola como playlist con una cuenta; desenchufar un aparato de verdad (se simuló la lista de mpv), las salidas en Windows y Linux y cómo suena una corrección; el relevo a Premium y el fundido, de oído y fuera del Mac; el empalme oído en unos altavoces (se midió en la salida de mpv y en la app con `--ao=null`), la sonoridad con Premium y el temporizador en Windows y Linux; en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
   controles multimedia con el HWND y que no se abran consolas; el sonido real del ecualizador y el amplificador (las pruebas van con
   `--ao=null`) y el corte al cambiarlos mientras suena; MPRIS en GNOME y KDE con Wayland; dar y quitar «Me gusta» y «Aleatorio» de
   la barra con sesión y música sonando; la app de macOS para distribuir descargada de verdad y

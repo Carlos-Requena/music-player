@@ -64,6 +64,8 @@ Hitos separados para no bloquear la salida de `v1.0.0`. En `v1.1.0`: la interfaz
 
 - **Versión para la TV (webOS)**: extraer el núcleo sin Qt a un crate aparte, servidor HTTP local,
   app web y empaquetado `.ipk` ([EN-CURSO.md](EN-CURSO.md)).
+- **Probar en Windows y con la cuenta** las 19 funciones de esta tanda: la lista, en [EN-CURSO.md](EN-CURSO.md); lo de Windows, paso a paso,
+  en [probar-windows](runbooks/probar-windows.md).
 - **Editor de disposición** **(decidir)**: arrastrar, ocultar y redimensionar paneles (letra, cola,
   barra, navegación) sobre la propia ventana, guardando en `opciones`
   ([personalizacion](areas/personalizacion.md)).

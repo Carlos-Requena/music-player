@@ -4,7 +4,7 @@ titulo: Plugins (Discord, Last.fm y ListenBrainz)
 resumen: Discord Rich Presence («Escuchando…»), scrobbling a Last.fm y escuchas en ListenBrainz, alimentados por los eventos del reproductor en un hilo propio.
 archivos: [src/plugins.rs, src/plugins/discord.rs, src/plugins/lastfm.rs, src/plugins/listenbrainz.rs]
 opciones: []
-adr: [ADR-15, ADR-19, ADR-24]
+adr: [ADR-15, ADR-19, ADR-24, ADR-49]
 ---
 
 # Plugins (Discord, Last.fm y ListenBrainz)

@@ -5,6 +5,14 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/l
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · a otra velocidad (rama `feature/letra-viva`)
+
+- Letra con tiempos por palabra y silencios, con trazas ya quitadas, unos 40 s a cada velocidad. Al encender cada verso, el
+  reloj de la letra se aparta de la posición de mpv entre 4 y 10 ms a 1×, entre 4 y 8 a 0,75× y entre 0 y 16 a 1,5×.
+- Entre versos pasa lo que toca: 3,5 s de canción son 4,67 a 0,75× y 2,33 a 1,5×. La cuenta atrás, a 3, 2 y 1 segundos de reloj
+  en las tres.
+- **No se verificó:** la onda del final a otra velocidad.
+
 ## 2026-12-26 · la onda del final sin letra (rama `feature/letra-viva`)
 
 - **Petición:** «cuando termina una cancion si sigue sin letra que haya algo chulo o que tenga algo visual». Entre

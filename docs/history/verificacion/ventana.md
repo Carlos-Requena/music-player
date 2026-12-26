@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · botones de la barra de tareas de Windows (rama `feature/letra-viva`)
+
+- `cargo check` y `cargo clippy` para `x86_64-pc-windows-msvc`, sin avisos, en un crate suelto que incluye
+  `src/barra_tareas.rs`. Los trazos (iguales a los de `Theme.qml`), su dibujo a varios tamaños y el estado de cada botón, con
+  pruebas de Rust.
+- **No se verificó:** nada en Windows, ni que la app entera compile allí.
+
 ## 2026-12-26 · menú de artista y teclado (rama `feature/letra-viva`)
 
 - Clic derecho en un artista de la búsqueda y en su página; `Mayús+F10` en el detalle y en Playlists, con flechas e `Intro`.

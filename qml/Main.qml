@@ -698,6 +698,9 @@ Window {
         // (minutos, con decimales, o «cancion»).
         if (arg("--enlace") !== "")
             abreEnlace(arg("--enlace"))
+        // `--ritmo velocidad,tono`.
+        if (arg("--ritmo") !== "")
+            Player.ponRitmo(parseFloat(arg("--ritmo").split(",")[0]), parseInt(arg("--ritmo").split(",")[1]) || 0)
         if (arg("--temporizador") !== "")
             Player.ponerTemporizador(arg("--temporizador"))
         settingsOpen = args.indexOf("--settings") >= 0 || args.indexOf("--settings-end") >= 0
@@ -799,7 +802,7 @@ Window {
     }
 
     // Escribiendo en el buscador: los atajos de una letra no cuentan.
-    readonly property bool escribiendo: searchField.editing || paletaLoader.active || hojaPlaylist.abierta || hojaEtiquetas.abierta || hojaMezcla.abierta || hojaReglas.abierta || ficha.abierta || franja.editing || detailView.filtrando
+    readonly property bool escribiendo: searchField.editing || paletaLoader.active || hojaPlaylist.abierta || hojaEtiquetas.abierta || hojaMezcla.abierta || hojaReglas.abierta || hojaRitmo.abierta || hojaSonido.abierta || ficha.abierta || franja.editing || detailView.filtrando
     Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
     Shortcut { sequence: "M"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
     Shortcut { sequence: "Shift+M"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing; onActivated: Player.alternarMudo() }
@@ -1529,6 +1532,22 @@ Window {
         dentro: mascota !== null && mascota.flash === "dj" && texto !== "" && !estorba && !win.settingsOpen && win.zenChrome === 1
     }
 
+    // Botones de la barra de tareas de Windows (`src/barra_tareas.rs`), con su «Me gusta» al día.
+    Loader {
+        active: Qt.platform.os === "windows"
+        sourceComponent: MeGusta {
+            id: gustarBarra
+            // Todo lo que cambia un botón: con cualquiera, se dicen otra vez.
+            readonly property var estado: [Player.title, Player.playing, liked, Account.signedIn, Catalog.currentVideoId, Theme.lang, win.visible]
+            onEstadoChanged: Player.barraDeTareas(liked, Account.signedIn && Catalog.currentVideoId !== "")
+            Component.onCompleted: Player.barraDeTareas(liked, Account.signedIn && Catalog.currentVideoId !== "")
+            Connections {
+                target: Player
+                function onGustarPedido() { gustarBarra.like() }
+            }
+        }
+    }
+
     // Mide, de una en una, el color de las carátulas que aún no lo tienen guardado.
     TintProbe {
         x: -width
@@ -1785,6 +1804,39 @@ Window {
                 win.calcula(lista.id, "abrir")
             else if (win.detailOpen && Catalog.detalle.kind === "regla")
                 win.closeDetail()
+        }
+    }
+
+    function abreRitmo() {
+        hojaRitmo.abierta = true
+    }
+    function abreSonido() {
+        hojaSonido.abre()
+    }
+    Hoja {
+        id: hojaRitmo
+        titulo: Theme.t("Velocidad y tono")
+        ancho: 480
+        anchors.fill: parent
+        z: 9
+        onAbiertaChanged: if (abierta) ritmo.enfoca()
+        onClosed: win.dejaHoja()
+        Ritmo { id: ritmo; width: parent.width }
+    }
+    HojaSonido {
+        id: hojaSonido
+        anchors.fill: parent
+        z: 9
+        onClosed: win.dejaHoja()
+        // Cada paso lleva a su sitio.
+        onOpcion: cual => {
+            cierra()
+            if (cual === "ritmo") {
+                win.abreRitmo()
+                return
+            }
+            settingsSheet.category = cual === "ecualizador" ? "plugins" : "reproduccion"
+            win.settingsOpen = true
         }
     }
 

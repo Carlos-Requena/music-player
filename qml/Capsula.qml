@@ -79,7 +79,7 @@ Item {
         }
     }
     readonly property bool asoma: siguiente !== null && !cola && !avisando
-        && (ensena || botonSiguiente.hovered || (Player.playing && Player.duration > 30 && Player.duration - Player.position < 12))
+        && (ensena || botonSiguiente.hovered || (Player.playing && Player.duration > 30 && (Player.duration - Player.position) / Player.velocidad < 12))
 
     // El artista deja sitio al verso que suena cuando nadie toca la cápsula.
     readonly property bool susurra: !abierta && !sonando && Player.playing && Catalog.lyrics.length > 0 && Player.position > 5

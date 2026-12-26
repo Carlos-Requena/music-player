@@ -38,6 +38,8 @@ const QML_FILES: &[&str] = &[
     "qml/Mascot.qml",
     "qml/QueueList.qml",
     "qml/ColaLista.qml",
+    "qml/Ritmo.qml",
+    "qml/HojaSonido.qml",
     "qml/GloboDj.qml",
     "qml/Accesos.qml",
     "qml/FilasInicio.qml",

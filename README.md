@@ -378,6 +378,10 @@ siguientes, unos 10 s.
 | Tus ajustes en otro equipo | Opciones › Cuenta: guarda una copia y tráela allí, por la carpeta compartida de la Historia o con un archivo. Lleva opciones, etiquetas y listas que se hacen solas (se suman a las que haya), lo fijado en Inicio, skins, mascotas y decorados; nunca tu cuenta ni tus claves |
 | Elegir por dónde suena | Clic derecho en la cápsula › «Salida de audio», la bandeja u Opciones › Reproducción. Si la desconectas, sigue por la del sistema y vuelve a ella cuando reaparece |
 | Ecualizador y auriculares | Opciones › Plugins › «Ecualizador». Busca tu modelo de auriculares para cargar su corrección, de [AutoEq](https://github.com/jaakkopasanen/AutoEq) (licencia MIT, © Jaakko Pasanen). «Solo para …» da a esa salida su propio ecualizador |
+| Velocidad y tono | Clic derecho en la cápsula › «Velocidad y tono…», o en Opciones › Plugins: de 0,5× a 2× y de −6 a +6 semitonos, cada uno por su lado. Al abrir la app, normal |
+| Qué le pasa al sonido | Pulsa la calidad en el panel de la letra, o clic derecho en la cápsula: de dónde viene la canción, qué cambios le haces y por dónde sale. Cada paso lleva a su opción |
+| La canción entera, de un vistazo | Acerca el ratón a la línea de abajo (Horizonte): sale la silueta de la canción, con lo que falta más tenue |
+| Botones en la barra de tareas (Windows) | Deja el ratón sobre el icono de la app: anterior, pausa, siguiente y «Me gusta» |
 | Versión nueva | La app avisa cuando la hay y, con un clic, se cambia y se abre donde estaba. En Linux abre la página de descarga. Opciones › Cuenta para buscarla al momento |
 | Buscar | `⌘F` / `Ctrl+F` o el campo «Buscar»: encuentra lo que ya está cargado y añade lo de YouTube Music. `↑ ↓` eligen e `Intro` abre |
 | Opciones | `⌘,` / `Ctrl+,` o el botón de ajustes |

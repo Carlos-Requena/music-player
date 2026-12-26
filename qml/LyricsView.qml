@@ -150,8 +150,11 @@ Item {
     // desplaza la vista (medio segundo antes, para que llegue cuando empieza). Las pone `mira`.
     property int current: -1
     property int scrollLine: -1
-    readonly property real leadLight: 0.1
-    readonly property real leadScroll: 0.5
+    // La letra va en segundos de canción y lo que se mueve en pantalla, en los del reloj: `ritmo` pasa de unos a
+    // otros cuando la canción va a otra velocidad.
+    readonly property real ritmo: Player.velocidad
+    readonly property real leadLight: 0.1 * ritmo
+    readonly property real leadScroll: 0.5 * ritmo
 
     // mpv da la posición diez veces por segundo. `ahora` calcula la de este instante a partir del
     // último aviso, y `clock` la persigue: avanza con el tiempo real y corrige la diferencia poco a
@@ -161,11 +164,16 @@ Item {
     property double heardAt: 0
     function ahora() {
         // Sin avisos (cargando, sin red) no se adelanta más de 0,4 s.
-        return Player.playing ? heard + Math.min(0.4, (Date.now() - heardAt) / 1000) : heard
+        return Player.playing ? heard + Math.min(0.4, (Date.now() - heardAt) / 1000) * ritmo : heard
     }
     function escucha() {
         heard = position
         heardAt = Date.now()
+    }
+    // Lo que ha corrido hasta el cambio ha sido al ritmo de antes.
+    onRitmoChanged: {
+        escucha()
+        programa()
     }
     onPositionChanged: {
         escucha()
@@ -181,12 +189,12 @@ Item {
     function advance(seconds) {
         const now = ahora()
         const error = now - clock
-        if (Math.abs(error) > 0.4)
+        if (Math.abs(error) > 0.4 * Math.max(1, ritmo))
             setClock(now)
         else if (fresh)
             setClock(Math.max(clock, now))
         else
-            setClock(clock + Math.max(0, seconds + error * Math.min(1, 6 * seconds)))
+            setClock(clock + Math.max(0, seconds * ritmo + error * Math.min(1, 6 * seconds)))
         fresh = false
         if (outro)
             hear(seconds)
@@ -236,7 +244,7 @@ Item {
     // ── Silencios ──
     // Nadie canta y queda un verso por venir. `remaining`: segundos hasta que se enciende.
     readonly property bool resting: current >= 0 && current + 1 < lines.length && lines[current].text === ""
-    readonly property real remaining: resting ? starts[current + 1] - leadLight - clock : 0
+    readonly property real remaining: resting ? (starts[current + 1] - leadLight - clock) / ritmo : 0
     // La cuenta atrás: 0 esperando y 1, 2 y 3 en los tres últimos segundos.
     readonly property int counting: !resting || remaining > 3 ? 0 : remaining > 2 ? 1 : remaining > 1 ? 2 : 3
     // Un punto que se enciende (1) o la voz que entra (algo más). Solo si la canción pasa por ahí, no al
@@ -258,10 +266,10 @@ Item {
     readonly property real minOutro: 6
     readonly property bool ended: lines.length > 1 && current === lines.length - 1 && lines[current].text === ""
     readonly property real songEnd: Player.duration - Catalog.lyricsDelay
-    readonly property real sinceVoice: ended ? clock - starts[current] : 0
-    readonly property real toEnd: ended ? Math.max(0, songEnd - clock) : 0
+    readonly property real sinceVoice: ended ? (clock - starts[current]) / ritmo : 0
+    readonly property real toEnd: ended ? Math.max(0, songEnd - clock) / ritmo : 0
     // Leyendo con la rueda vuelve la letra.
-    readonly property bool outro: ended && songEnd - starts[current] >= minOutro && sinceVoice > 0.5 && !reading
+    readonly property bool outro: ended && (songEnd - starts[current]) / ritmo >= minOutro && sinceVoice > 0.5 && !reading
     property real veil: outro ? 1 : 0
     Behavior on veil { NumberAnimation { duration: root.outro ? Theme.animSheet * 3 : Theme.animNormal; easing.type: Easing.OutQuad } }
     // Fuerza de la música: el nivel que mide mpv (`Player.nivel`, que se lo pide la ventana mientras
@@ -293,6 +301,7 @@ Item {
             left = starts[scrollLine + 1] - leadScroll - ahora()
         if (current + 1 < starts.length)
             left = Math.min(left, starts[current + 1] - leadLight - ahora())
+        left /= ritmo
         if (left > 0 && left < 0.3) {
             wake.interval = Math.ceil(left * 1000) + 1
             wake.start()

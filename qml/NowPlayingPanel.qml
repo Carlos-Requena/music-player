@@ -49,12 +49,39 @@ Glass {
             elide: Text.ElideRight
         }
 
-        // Formato real del audio, informado por mpv.
-        SectionLabel {
-            visible: Player.calidad !== ""
-            topPadding: 4
-            text: Player.calidad
-            color: Theme.textFaint
+        // Formato real del audio, informado por mpv, y la velocidad y el tono si no son los normales. Al pulsarlo,
+        // el camino del sonido (`HojaSonido`).
+        Item {
+            id: calidad
+            visible: Player.calidad !== "" || Catalog.ritmo !== ""
+            width: Math.min(parent.width, etiqueta.implicitWidth)
+            height: etiqueta.implicitHeight
+            activeFocusOnTab: visible
+            Accessible.role: Accessible.Button
+            Accessible.name: Theme.tf("Ver qué le pasa al sonido: {0}", etiqueta.text)
+            Accessible.onPressAction: abre()
+            Keys.onReturnPressed: abre()
+            Keys.onSpacePressed: abre()
+            function abre() {
+                root.Window.window.abreSonido()
+            }
+            SectionLabel {
+                id: etiqueta
+                width: parent.width
+                topPadding: 4
+                text: [Player.calidad, Catalog.ritmo].filter(x => x !== "").join(" · ")
+                color: sobreCalidad.hovered || calidad.activeFocus ? Theme.text : Catalog.ritmo !== "" ? Theme.accent : Theme.textFaint
+                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+            }
+            // Con sitio de sobra para acertar.
+            Item {
+                anchors.centerIn: parent
+                width: parent.width + 24
+                height: Theme.hit - 12
+                HoverHandler { id: sobreCalidad; cursorShape: Qt.PointingHandCursor }
+                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: calidad.abre() }
+            }
+            FocusRing { shown: calidad.activeFocus; corner: Theme.radiusS }
         }
     }
 

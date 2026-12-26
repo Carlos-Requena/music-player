@@ -283,12 +283,24 @@ QtObject {
             return inicio
         return filasInicio.filter(f => !f.oculta).map(f => f.zona)
     }
+    // La zona que se acaba de mover o devolver, para que el Muro la deje a la vista.
+    property var filaMovida: null
     // `que`: `sube`, `baja`, `oculta` o `muestra`, con la de sitio `cual` en `filasInicio`.
     function cambiaFila(cual, que) {
         const nuevo = Library.cambiaFilas(inicioFilasJson, AppSettings.opcion("inicioFilas", AppSettings.revision), cual, que)
-        if (nuevo !== "")
+        if (nuevo !== "") {
+            filaMovida = que === "oculta" ? null : filasInicio[cual].zona
             AppSettings.setOpcion("inicioFilas", nuevo)
+            filaMovida = null
+        }
         return nuevo !== ""
+    }
+
+    // Velocidad y tono, si no son los normales: «1,5× · +2». Vacío, si lo son.
+    readonly property string ritmo: (Player.velocidad !== 1 ? Theme.breve(Player.velocidad) + "×" : "")
+                                    + (Player.velocidad !== 1 && Player.tono !== 0 ? " · " : "") + (Player.tono !== 0 ? tonoTexto(Player.tono) : "")
+    function tonoTexto(t) {
+        return (t > 0 ? "+" + t : t < 0 ? "−" + -t : "0")
     }
 
     // Etiquetas del propietario (`[{ nombre, cuantas }]`) y sus listas con reglas.

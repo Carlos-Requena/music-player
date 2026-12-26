@@ -68,6 +68,10 @@ QtObject {
         const texto = valor.toFixed(decimales)
         return lang === "es" ? texto.replace(".", ",") : texto
     }
+    // «1,25», «1,5», «2»: sin ceros de sobra.
+    function breve(valor) {
+        return numero(Number(valor.toFixed(2)), 2).replace(/[.,]?0+$/, "")
+    }
     // Cuánto ocupa algo, en MB o GB.
     function tamano(bytes) {
         const megas = bytes / 1048576
@@ -636,6 +640,7 @@ QtObject {
     readonly property string iconDownload: "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M6 19.5h12"
     readonly property string iconExport: "M12 15V4 M8 8l4-4 4 4 M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"
     readonly property string iconIncognito: "M3 11h18 M6 11l1.5-5.5a1 1 0 0 1 1-.7h7a1 1 0 0 1 1 .7L18 11 M10.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M18.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M10.5 16.5h3"
+    readonly property string iconRitmo: "M4.5 17a8.5 8.5 0 1 1 15 0 M12 14l4-5 M12 14h.01"
     readonly property string iconDj: "M4 15v-3a8 8 0 0 1 16 0v3 M4 14h3v6H5.5A1.5 1.5 0 0 1 4 18.5z M20 14h-3v6h1.5a1.5 1.5 0 0 0 1.5-1.5z"
     readonly property string iconPin: "M9 4h6 M10 4v6l-3 4h10l-3-4V4 M12 14v6"
     readonly property string iconTag: "M4 4h8l8 8-8 8-8-8z M8.4 8.4h.01"

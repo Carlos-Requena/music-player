@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · ordenar Inicio sin perder el sitio (rama `feature/letra-viva`)
+
+- Con Inicio bajado con la rueda: bajar «Últimos lanzamientos», ocultarla y deshacerlo; la vista se queda y la fila movida
+  sigue a la vista. Con ocho accesos y arriba del todo, ocultar la primera la deja arriba.
+- **No se verificó:** subir una fila, ni cambiar de sección justo después de ordenar.
+
 ## 2026-12-26 · lo tuyo en Inicio (rama `feature/letra-viva`)
 
 - **Accesos:** ocho, uno y ninguno; arrastrar, `Alt+→`, flechas, `Intro`, doble clic, fijar una mezcla, el noveno (avisa) y un valor ilegible

@@ -5,6 +5,21 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · velocidad, tono y panel del sonido (rama `feature/letra-viva`)
+
+- **Cadena:** con velocidad 1 y tono 0, la orden `loadfile` es la de antes, letra por letra (prueba de Rust).
+- **mpv a un archivo**, con un seno de 440 Hz y 6 s: +2 semitonos da 494 Hz y 6,09 s; a 1,5× y +2, 494 Hz y 4,08 s; a 0,75×,
+  440 Hz y 8,0 s. El tono tarda 35 ms en arrancar.
+- **En la app, con canciones de 75 s y fundido de 3 s:** a 1× empieza en el segundo 72,1 y la historia apunta 72 s; a 2×, en el
+  69,0 (6 de canción, 3 de reloj) y apunta 69 s; las dos, completas. Con canciones de 14 s a 2× y −2 semitonos, empalmes seguidos sin
+  aviso de mpv, que sí se quejaba con el filtro del tono delante: ahora va el último.
+- **Panel del sonido:** pruebas de Rust con Premium, guardada, descargada, ecualizador de una salida, fundido según la canción,
+  conversión de frecuencia, mpv sin contestar y una cadena que no es la esperada. En la app, una descarga (en tres idiomas) y un
+  archivo de prueba con auriculares, amplificador, velocidad, tono y fundido, e ir a la opción del fundido.
+- **Mover los dos deslizadores con música** y «Volver a lo normal»: sigue sonando, sin errores ni avisos de mpv.
+- **No se verificó:** de oído; el panel con una canción de internet (la única prueba con YouTube dio con una que pide cuenta), con
+  volumen igualado ni con salida de verdad (va con `--ao=null`); el relevo a Premium a otra velocidad; Discord y el Centro de control a la vista; Windows ni Linux.
+
 ## 2026-12-26 · DJ invitado (rama `feature/letra-viva`)
 
 - **Pruebas puras** por caso: lo parecido, la radio que crece, barajar, repetir, vaciar y deshacer, reabrir con una vetada, y cerca del final.
@@ -13,7 +28,9 @@ Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` enc
   el menú; entrar en una suya con empalme y con fundido de 3 s; épocas en la cola a la vez.
 - **Arreglado de paso:** `mezclas::intercala` dejaba fuera las canciones sin artista, y al cambiar de edición la que suena
   (`replace_video_id`) no se apuntaba como oída.
-- **No se verificó:** con YouTube de verdad, el relevo a Premium con una suya, Windows ni Linux.
+- **Con YouTube de verdad, sin sesión** (lo probó el agente que revisa): cola de cinco con «gemela» cada una; metió 三原色,
+  Crossing Field, ルル y 怪物, cada una tras la suya, y saltar a una de ellas arrancó en 125 ms.
+- **No se verificó:** el relevo a Premium con una suya, Windows ni Linux.
 
 ## 2026-12-26 · tramos de la cola (rama `feature/letra-viva`)
 

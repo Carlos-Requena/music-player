@@ -2487,7 +2487,7 @@ Item {
                         }
                     }
                     function igual(unas, otras) {
-                        return unas.every((g, i) => Math.abs(g - otras[i]) < 0.05)
+                        return unas !== undefined && unas.every((g, i) => Math.abs(g - otras[i]) < 0.05)
                     }
                     // Guarda en el de esta salida o en el general, y lo pone en lo que suena.
                     function guarda(cambios) {
@@ -2580,6 +2580,10 @@ Item {
                             })
                         }
                     }
+                }
+
+                Ritmo {
+                    width: Math.min(parent.width, 560)
                 }
 
                 Toggle {

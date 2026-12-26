@@ -6,6 +6,8 @@ FocusScope {
     id: root
 
     property var zonas: []
+    // Las que se pintan: las de `zonas`, puestas por `cambiaZonas` para saber antes dónde estaba la vista.
+    property var puestas: []
     // Opciones › Disposición › Carátulas del Muro.
     property int cols: {
         const size = AppSettings.opcion("caratulas", AppSettings.revision)
@@ -46,8 +48,8 @@ FocusScope {
     // Cada zona se parte en filas de `cols`; solo la primera fila lleva el título.
     readonly property var rows: {
         const out = []
-        for (let z = 0; z < zonas.length; ++z) {
-            const zona = zonas[z]
+        for (let z = 0; z < puestas.length; ++z) {
+            const zona = puestas[z]
             let i = 0
             if (protagonista && out.length === 0 && cols >= 4 && zona.items.length >= cols) {
                 out.push({ titulo: zona.titulo, zona: z, items: zona.items.slice(0, heroCount), hero: true })
@@ -77,12 +79,75 @@ FocusScope {
     // El puntero entra (`on`) o sale de un elemento: la ventana lo precarga si se queda en él.
     signal hinted(var item, bool on)
 
-    onZonasChanged: {
-        acceso = -1
-        row = 0
-        col = 0
+    onZonasChanged: cambiaZonas()
+    onRowChanged: if (!recolocando) reveal()
+
+    // Otra sección o zonas recién llegadas empiezan arriba. Si son las mismas filas en otro orden, con una menos o
+    // con una más (Inicio ordenado a mano), la vista se queda donde estaba y la elegida es la misma carátula.
+    property bool recolocando: false
+    function cambiaZonas() {
+        const antes = puestas, ahora = zonas
+        const mismas = antes.length > 0 && ahora.length > 0 && (ahora.every(z => antes.indexOf(z) >= 0) || antes.every(z => ahora.indexOf(z) >= 0))
+        if (!mismas) {
+            puestas = ahora
+            acceso = -1
+            row = 0
+            col = 0
+            return
+        }
+        // Lo de siempre: ha cambiado una opción que no tiene que ver.
+        if (antes.length === ahora.length && antes.every((z, i) => z === ahora[i]))
+            return
+        const elegida = rows.length ? rows[Math.min(row, rows.length - 1)] : null
+        const zona = elegida ? antes[elegida.zona] : null, item = elegida ? elegida.items[Math.min(col, elegida.items.length - 1)] : null
+        let y = flick.contentY
+        const arriba = flick.indexAt(1, Math.max(0, flick.contentY)), primera = arriba >= 0 ? flick.itemAtIndex(arriba) : null
+        if (primera)
+            y = cima(arriba) + flick.contentY - primera.y
+        recolocando = true
+        puestas = ahora
+        // La que se ha movido sigue a la vista, con su rótulo.
+        const movida = rows.findIndex(r => ahora[r.zona] === Catalog.filaMovida)
+        if (movida >= 0) {
+            const techo = cima(movida) - 12, suelo = cima(movida) + alto(movida) + reach + 8 - flick.height + bottomInset
+            y = techo < y ? techo : Math.min(techo, Math.max(y, suelo))
+        }
+        const ultima = rows.length - 1, fondo = cima(ultima) + alto(ultima) + gap + (flick.footerItem ? flick.footerItem.height : 0) + flick.bottomMargin - flick.height
+        coloca(Math.min(y, Math.max(0, fondo)))
+        // La elegida; si se ha ocultado, la primera de lo que se ve.
+        let r = rows.findIndex(f => ahora[f.zona] === zona && f.items.indexOf(item) >= 0)
+        const c = r >= 0 ? rows[r].items.indexOf(item) : 0
+        if (r < 0)
+            r = Math.max(0, rows.findIndex((f, i) => cima(i) + alto(i) / 2 > y))
+        row = r
+        col = c
+        recolocando = false
     }
-    onRowChanged: reveal()
+    // Alto de una fila y dónde empieza, sin depender de que exista: la lista solo crea las cercanas y lo demás lo
+    // estima.
+    function alto(i) {
+        return (rows[i].titulo !== "" ? 20 + reach + 8 : 0) + (rows[i].hero ? 2 * tile + gap : tile)
+    }
+    function cima(i) {
+        let y = 0
+        for (let k = 0; k < i; ++k)
+            y += alto(k) + gap
+        return y
+    }
+    function coloca(y) {
+        if (y <= 0) {
+            flick.positionViewAtBeginning()
+            flick.contentY = flick.originY - flick.topMargin + Math.max(0, y + flick.topMargin + flick.headerItem.height)
+            return
+        }
+        let i = 0
+        while (i < rows.length - 1 && cima(i + 1) <= y)
+            ++i
+        flick.positionViewAtIndex(i, ListView.Beginning)
+        const fila = flick.itemAtIndex(i)
+        if (fila)
+            flick.contentY = fila.y + y - cima(i)
+    }
     // Arriba del todo, con lo fijado a la vista.
     function alPrincipio() {
         flick.contentY = flick.originY - flick.topMargin
@@ -203,7 +268,7 @@ FocusScope {
         model: root.rows
 
         Behavior on contentY {
-            enabled: !Theme.reducedMotion
+            enabled: !Theme.reducedMotion && !root.recolocando
             NumberAnimation {
                 duration: Theme.animMove
                 easing.type: Easing.BezierSpline

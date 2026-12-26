@@ -29,7 +29,8 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
      [ADR-46](decisions/ADR-46-etiquetas-y-listas-son-datos-del-propietario.md)).
   5. ~~Un DJ que mete canciones entre las tuyas · Fijar lo tuyo y ordenar Inicio.~~ Hecho
      ([ADR-47](decisions/ADR-47-el-dj-marca-lo-suyo-y-no-toca-lo-tuyo.md), [ADR-48](decisions/ADR-48-lo-tuyo-en-inicio-y-filas-que-se-reconocen.md)).
-  6. Botones en la barra de tareas de Windows · Velocidad y tono · Ver qué le pasa al sonido.
+  6. ~~Botones en la barra de tareas de Windows · Velocidad y tono · Ver qué le pasa al sonido.~~ Hecho
+     ([ADR-49](decisions/ADR-49-la-velocidad-separa-el-reloj-de-la-cancion.md), [probar-windows](runbooks/probar-windows.md)).
 - **Aspecto, elegido por el propietario** (`propuestas/tres-decisiones.html`, 2026-12-26):
   - **Reglas de las listas: una frase.** «Canciones que he oído [más de 10 veces], pero no [en 3 meses]…»: se
     pulsa lo resaltado y se cambia, con «+ otra regla» y, debajo, carátulas y cuántas canciones salen ahora.
@@ -45,6 +46,31 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
     `--audio-device=help` da las salidas.
   - **Sugerencias en las listas propias:** YouTube Music las pone bajo la lista; `ytm::playlist_page` las deja fuera.
   - **De qué anime es una canción:** `api.animethemes.moe` contesta 503 a las peticiones automáticas.
+- **Falta:** que el propietario recorra esta lista (lo que no se ha podido probar sin él) y dé el visto bueno al commit.
+  - **De oído, con música de verdad:**
+    - [ ] Seguir con algo parecido al acabar un disco, y el fundido «Según la canción».
+    - [ ] La corrección de sus auriculares y un ecualizador solo para una salida.
+    - [ ] Desenchufar los auriculares con música: sigue por los altavoces y vuelve al enchufarlos.
+    - [ ] Velocidad a 0,75× y 1,5×, y el tono; moverlos mientras suena.
+    - [ ] La silueta de Horizonte con canciones suyas.
+  - **Con su cuenta:**
+    - [ ] «Encajarían aquí» al pie de una playlist suya: que salgan, añadir una y «Otras».
+    - [ ] Guardar la cola y una lista que se hace sola como playlist.
+    - [ ] Premium: lo que vas oyendo guardado y sustituido por la Premium; el relevo con una canción del DJ y a otra velocidad.
+    - [ ] Inicio con sus filas («Vuelve a escucharlo»…): ordenarlas, ocultar alguna y ver al día siguiente que sigue igual.
+  - **Con su historia:**
+    - [ ] «De entonces a hoy», las listas con reglas (que los números cuadren) y el DJ en «Tu historia».
+  - **En la app:**
+    - [ ] El DJ con su mascota: no tiene pose `dj` y usa la sustituta. También con el mini abierto.
+    - [ ] El panel del sonido con una canción de internet y su salida: calidad, decibelios igualados y frecuencia.
+    - [ ] Discord y el Centro de control a otra velocidad: que el tiempo cuadre.
+    - [ ] «Salida de audio» en el menú de la bandeja, y el selector de archivos al guardar y traer los ajustes.
+    - [ ] Lo que vas oyendo en incógnito (no se guarda) y con el disco lleno.
+    - [ ] Los textos en japonés, con alguien que lo hable: la frase de las listas, el DJ y el panel del sonido.
+  - **Entre sus dos equipos:** [ ] traer los ajustes del Mac en el PC, con etiquetas, listas y lo fijado en Inicio.
+  - **En Windows:** [ ] los doce pasos de [probar-windows](runbooks/probar-windows.md). La app entera no se ha compilado allí con
+    estos cambios.
+  - **En Linux:** [ ] nada de esta tanda se ha probado; lo primero, que `mpv` tenga `rubberband` y la lista de salidas.
 - **Cómo retomarla:** `git status`, este orden y la ficha del área de cada bloque. Nada tiene commit: se pide al
   propietario al terminar.
 

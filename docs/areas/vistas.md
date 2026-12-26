@@ -44,6 +44,8 @@ vuelven (`Onda`). En el Muro, las filas que llegan a un borde se alejan (`hundid
   flechas pasan de ellas a las carátulas. Sin nada fijado no ocupan. Una lista con reglas borrada deja de salir.
 - **Orden de las filas** (opción `inicioFilas`): clic derecho en el nombre de la fila, o el botón que asoma a su lado, la sube, la baja o la
   oculta. En Opciones › Vistas están todas (`FilasInicio`), con las ocultas. Las nuevas salen donde las pone YouTube.
+- Al cambiar las filas la vista no se mueve: la que se ha movido sigue a la vista y la elegida es la misma carátula. Otra sección o filas
+  recién llegadas empiezan arriba (`cambiaZonas`).
 - Lo guardado que no se entiende no se toca: Inicio sale como venga y fijar avisa.
 
 La protagonista es la primera de la primera fila a la vista.
@@ -227,6 +229,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 | Brillo e inclinación de la carátula bajo el ratón en el Muro | [`lit`](../../qml/CartaViva.qml), [`giro`](../../qml/CartaViva.qml) |
 | Reconocer y ordenar las filas de Inicio | [`clave_de_fila`](../../src/ytm.rs), [`ordena`](../../src/inicio.rs), [`cambia`](../../src/inicio.rs) |
 | Fijar, soltar y mover un acceso | [`fija`](../../qml/Catalog.qml), [`mueveAcceso`](../../qml/Catalog.qml) |
+| Cambiar las filas sin perder el sitio | [`cambiaZonas`](../../qml/MuroView.qml), [`cima`](../../qml/MuroView.qml) |
 | Fila de la protagonista | [`heroCount`](../../qml/MuroView.qml) |
 | Mosaico de Explorar | [`sitios`](../../qml/CategoriasView.qml) |
 | Lo que asoma el disco | [`fuera`](../../qml/MesaView.qml) |

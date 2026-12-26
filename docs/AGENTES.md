@@ -448,6 +448,10 @@ añadas más casos, y actualiza la lista.
   tocar lo tuyo ([reproduccion](areas/reproduccion.md), [ADR-47](decisions/ADR-47-el-dj-marca-lo-suyo-y-no-toca-lo-tuyo.md)).
 - **Lo tuyo en Inicio, arriba**: hasta ocho accesos, y las filas se suben, bajan y ocultan ([vistas](areas/vistas.md),
   [ADR-48](decisions/ADR-48-lo-tuyo-en-inicio-y-filas-que-se-reconocen.md)).
+- **Velocidad y tono de la sesión**, cada uno por su lado y sin botones nuevos en la cápsula; y **ver qué le pasa al sonido** al pulsar la
+  calidad, solo con lo que es verdad ([reproduccion](areas/reproduccion.md),
+  [ADR-49](decisions/ADR-49-la-velocidad-separa-el-reloj-de-la-cancion.md)).
+- **Botones en la barra de tareas de Windows**, sin el progreso en el icono ([ventana](areas/ventana.md)).
 - **Idiomas y traducción de la letra (para 1.0)**: interfaz traducible a español, inglés y japonés;
   la traducción y el romaji de la letra (NetEase y Kugou) aparecen solo cuando el idioma de la
   interfaz está en español ([ROADMAP](ROADMAP.md)).

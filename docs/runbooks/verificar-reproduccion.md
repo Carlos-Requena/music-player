@@ -59,3 +59,5 @@ not available» o «Sign in to confirm you're not a bot», para unos minutos y c
 
 - Comprueba que no quedan procesos de prueba: `pgrep -fl "mpv --idle"` y `pgrep -fl ytdlp_daemon`;
   cierra solo los que lanzaste tú (los del propietario, si tiene la app abierta, no).
+
+**Velocidad y tono:** `--ritmo 1.5,-2` arranca a 1,5× y dos semitonos por debajo.
