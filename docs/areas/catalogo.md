@@ -31,7 +31,7 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 - **Sin sesión:** Inicio, Explorar, Álbumes (novedades), «Ánimo y géneros» y búsqueda de
   canciones, álbumes, playlists y artistas.
 - **Explorar sale de ListenBrainz** ([ADR-19](../decisions/ADR-19-explorar-con-listenbrainz.md))
-  o, si se elige en Opciones › Vistas › «Fuente de Explorar» (opción `explorarFuente`:
+  o, si se elige en Opciones › Pantallas › «Fuente de Explorar» (opción `explorarFuente`:
   vacío = ListenBrainz, `youtube`), del Explorar de YouTube Music
   ([ADR-20](../decisions/ADR-20-fuente-de-explorar-a-elegir.md)). Con el usuario de ListenBrainz conectado en [plugins](plugins.md):
   «Hecho para ti» (Exploración semanal, Jams semanales y Jams diarias, las listas que Troi genera

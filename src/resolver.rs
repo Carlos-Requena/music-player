@@ -17,7 +17,7 @@ use std::{
 
 use crate::audio::{search_path, which};
 
-/// Opciones › Disposición › «Calidad del audio» = Premium.
+/// Opciones › Sonido › «Calidad del audio» = Premium.
 static PREMIUM: AtomicBool = AtomicBool::new(false);
 
 /// Cambia la calidad pedida; las URLs ya resueltas se descartan.

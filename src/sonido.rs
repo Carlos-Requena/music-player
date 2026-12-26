@@ -154,7 +154,7 @@ pub fn camino(mpv: &[Value], origen: Origen, puesto: &Puesto, paso: Option<Paso>
             if !puesto.modelo.is_empty() && (bandas > 0 || puesto.perfil.preamp <= -0.05) {
                 cambios += 1;
                 let previo = if puesto.perfil.preamp <= -0.05 { i18n::tf("{0} dB antes, para hacer sitio", &[&cifra(puesto.perfil.preamp)]) } else { String::new() };
-                pon("auriculares", i18n::tf("Corrección para {0}", &[&puesto.modelo]), junta(&[previo, propio]), "ecualizador");
+                pon("auriculares", i18n::tf("Corrección para {0}", &[&puesto.modelo]), junta(&[previo, propio]), "auriculares");
             } else if bandas > 0 {
                 cambios += 1;
                 let cuantas = if bandas == 1 { i18n::t("1 banda") } else { i18n::tf("{0} bandas", &[&bandas.to_string()]) };
@@ -162,7 +162,7 @@ pub fn camino(mpv: &[Value], origen: Origen, puesto: &Puesto, paso: Option<Paso>
             }
             if puesto.perfil.boost >= 0.05 {
                 cambios += 1;
-                pon("amplificador", i18n::tf("Amplificador: {0} dB", &[&con_signo(puesto.perfil.boost.min(audio::EQ_LIMIT))]), String::new(), "ecualizador");
+                pon("amplificador", i18n::tf("Amplificador: {0} dB", &[&con_signo(puesto.perfil.boost.min(audio::EQ_LIMIT))]), String::new(), "amplificador");
             }
         } else {
             // Filtros que no son los de ahora: se dice lo que hay, sin ponerle dueño.

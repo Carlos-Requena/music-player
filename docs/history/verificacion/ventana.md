@@ -15,6 +15,8 @@ Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` enc
   cola, álbum, playlist propia, canción de una playlist propia y lista con reglas; y las páginas «Guardar en…», «Ir a…», «Cambiar…» y
   «Sonido», abiertas con las flechas. Con el ratón: el nombre del icono en el título, un clic en un icono y otro en una línea de una
   página, encima de la cápsula, sin que la atraviesen. Inglés y japonés, sin cortes.
+- **Comparado por programa** con el menú de antes y el de la versión publicada, en diecisiete sitios, con y sin sesión: solo faltaba «Copiar
+  enlace» en un artista (se perdió al añadir «Mezclar con…»), ya devuelto, además de lo quitado a propósito.
 - **De paso:** «Reproducir» relleno en las listas con reglas, y los puntos de `iconMore`, más gordos.
 - **No se verificó:** con la cuenta del propietario, con ventana de verdad (capturas sin ella), Windows ni Linux.
 

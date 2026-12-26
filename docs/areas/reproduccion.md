@@ -2,7 +2,7 @@
 area: reproduccion
 titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
-archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs, src/analisis.rs, src/dj.rs, qml/Dj.qml, src/sonido.rs, qml/Ritmo.qml, qml/HojaSonido.qml]
+archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs, src/analisis.rs, src/dj.rs, qml/Dj.qml, src/sonido.rs, qml/Ritmo.qml, qml/HojaSonido.qml, qml/Ecualizador.qml, qml/AjustesEcualizador.qml, qml/AjustesAuriculares.qml]
 opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido, alAcabar, salida, salidaNombre, auriculares, ecualizadorSalida:*, dj, djCada]
 adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43, ADR-45, ADR-47, ADR-49, ADR-50]
 ---
@@ -46,7 +46,7 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   órdenes llegan a `on_media_command`. Viven aquí y no en [plugins](plugins.md) porque en macOS van
   en el hilo principal.
 - **Calidad real:** mpv informa del códec y la tasa (`Player.calidad`).
-- **Ecualizador y amplificador de volumen** (Opciones › Plugins, por petición del propietario):
+- **Ecualizador y amplificador de volumen** (Opciones › Sonido, por petición del propietario):
   diez bandas de 31 Hz a 16 kHz (±12 dB, con preajustes Plano, Graves, Voz, Agudos y
   Electrónica) y hasta +12 dB de ganancia. Son filtros de mpv (`af`, `lavfi`): `equalizer` por
   cada banda que no esté a 0, `volume` y, si algo sube el nivel, `alimiter` para que no sature.
@@ -87,12 +87,12 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
 - **Tramos en la cola:** una pista puede llevar `seccion` (un mes o una semana, de «De entonces a hoy», [historia](historia.md)) y la
   primera de cada tramo la enseña encima. Al moverla toma la de su sitio; barajar las quita.
 
-- **DJ invitado** (`dj.rs`, apagado por defecto; botón de los auriculares en la cola, u Opciones › Reproducción): mete canciones suyas
+- **DJ invitado** (`dj.rs`, apagado por defecto; botón de los auriculares en la cola, u Opciones › Escuchar): mete canciones suyas
   entre las tuyas, una cada 1, 2, 3 o 5. **Gemela:** de la radio de la que acaba de sonar. **Del mismo:** otra del artista, primero de
   las que ya oías. **Tu historia:** una que oías mucho y hace cuatro meses o más que no; del mismo artista, de uno parecido o, si no hay,
   cualquiera (también sin red). Con la barra en vez de la cápsula y sin mascota, solo lo dice la marca de la cola. Se ven venir en las diez próximas, con su marca («gemela»).
 
-- **Velocidad y tono** (`Ritmo`; clic derecho en la cápsula › «Sonido» › «Velocidad y tono…», y en Opciones › Plugins junto al ecualizador): de 0,5× a
+- **Velocidad y tono** (`Ritmo`; clic derecho en la cápsula › «Sonido» › «Velocidad y tono…», y en Opciones › Sonido junto al ecualizador): de 0,5× a
   2× sin cambiar el tono, y de −6 a +6 semitonos sin cambiar la velocidad, con lo normal en el centro. Hasta cerrar la app. Mientras no sean
   los normales, se ven junto a la calidad, en acento.
 - **Qué le pasa al sonido** (`HojaSonido`, `src/sonido.rs`; al pulsar la calidad o en «Sonido» del clic derecho): de dónde viene, cada cambio y por
@@ -283,7 +283,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   ([interfaz-comun](interfaz-comun.md)): la que suena, con el título en acento y ▸ sobre la
   miniatura. Clic derecho abre su menú (lleva `queueIndex`) y arrastrar reordena; un `MouseArea`
   con `preventStealing: true` impide que la lista se quede el gesto.
-- **Clic en una canción** (opción `clic`, Opciones › Reproducción), a elegir por el propietario
+- **Clic en una canción** (opción `clic`, Opciones › Escuchar), a elegir por el propietario
   ([ADR-23](../decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md)): «Doble clic»
   (por defecto: un clic la elige, en vidrio claro, y el doble la hace sonar) o «Un clic» (suena
   al momento). Vale en el detalle, la cola, la temporal y el Muro ([vistas](vistas.md))
@@ -319,6 +319,8 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | `qml/BotonPlay.qml` | Reproducir que se transforma en pausa |
 | `qml/VolumenElastico.qml` | Volumen que se estira |
 | `qml/BurbujaTiempo.qml` | Tiempo y verso al buscar un punto |
+| `qml/Ecualizador.qml` | Ecualizador, corrección y amplificador: lo guardado, lo que se edita y ponerlo |
+| `qml/AjustesEcualizador.qml`, `qml/AjustesAuriculares.qml` | Las bandas, y buscar la corrección de unos auriculares |
 | `qml/MeGusta.qml` | Estado y petición de «Me gusta», compartidos por la barra y la cápsula |
 | `shaders/liquida.frag` | Relleno de la Líquida (+ `.qsb`); se compila con `scripts/shaders.sh` |
 | `src/reanudar.rs` | La sesión en disco: `reproduccion.json` y `cola.json` |
@@ -342,7 +344,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Vaciar, deshacer y volver a la cola anterior | [`vaciar_cola`](../../src/player.rs), [`deshacer_vaciado`](../../src/player.rs), [`volver_a_la_anterior`](../../src/player.rs) |
 | Salida de audio | [`efectiva`](../../src/salidas.rs), [`aplica_salida`](../../src/player.rs), [`eligeSalida`](../../qml/Catalog.qml) |
 | Ecualizador de cada salida | [`output_profiles`](../../src/settings.rs), [`profile_for`](../../src/audio.rs) |
-| Corrección de auriculares | [`busca`](../../src/autoeq.rs), [`lee`](../../src/autoeq.rs), [`corrige`](../../qml/SettingsSheet.qml) |
+| Corrección de auriculares | [`busca`](../../src/autoeq.rs), [`lee`](../../src/autoeq.rs), [`corrige`](../../qml/Ecualizador.qml) |
 | Elegir algo para reproducir | [`play_item`](../../src/player.rs) |
 | Barajar | [`baraja_cola`](../../src/player.rs), [`shuffle_tracks`](../../src/player.rs) |
 | Colas en caché | [`QUEUES`](../../src/player.rs) |
@@ -358,7 +360,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Cerrar a los hijos en Windows | [`kill_children_on_exit`](../../src/tuberia.rs) |
 | Cadena de filtros del ecualizador | [`effects_chain`](../../src/audio.rs), [`configure`](../../src/audio.rs) |
 | Aplicar los efectos a mpv | [`apply_effects`](../../src/player.rs), [`set_effects`](../../src/audio.rs) |
-| Interfaz del ecualizador | [`effects`](../../qml/SettingsSheet.qml) |
+| Estado del ecualizador y su interfaz | [`guarda`](../../qml/Ecualizador.qml), [`band`](../../qml/AjustesEcualizador.qml) |
 | Cerrar mpv al salir | [`Drop for Mpv`](../../src/audio.rs) |
 | Señales de terminar → salir de Qt | [`musicplayer_handle_signals`](../../src/signals.cpp) |
 | Arrastrar en la cola | [`startDrag`](../../qml/ColaLista.qml) |

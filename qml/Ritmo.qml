@@ -2,7 +2,7 @@ import QtQuick
 import app.musicplayer
 
 // Velocidad y tono de lo que suena, cada uno por su lado: lo normal, en el centro. En su hoja (menú de la canción
-// que suena) y en Opciones › Plugins, junto al ecualizador. No se guardan: al abrir la app, normal.
+// que suena) y en Opciones › Sonido, junto al ecualizador. No se guardan: al abrir la app, normal.
 Column {
     id: root
     spacing: 14

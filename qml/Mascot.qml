@@ -1,7 +1,7 @@
 import QtQuick
 import app.musicplayer
 
-// Mascota (Opciones › Mascota): una imagen que cambia de pose según lo que pasa en el
+// Mascota (Opciones › Aspecto › Mascota): una imagen que cambia de pose según lo que pasa en el
 // reproductor y da un saltito al cambiar. Las poses son PNG con transparencia de la carpeta de
 // la mascota. De más a menos prioridad:
 //

@@ -9,7 +9,7 @@ adr: [ADR-26, ADR-33, ADR-47]
 
 # Mascotas
 
-Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas/<id>/` (un
+Opciones › Aspecto › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas/<id>/` (un
 `mascota.json` y los PNG de las poses). El formato, para quien usa la app:
 [README](../../README.md#mascotas).
 
@@ -33,13 +33,13 @@ Opciones › Mascota. Van aparte de las skins, en `<config>/musicplayer/mascotas
   estaba haciendo.
 - **Con la cápsula** ([ADR-33](../decisions/ADR-33-interfaz-vuelo.md)) está de pie a su izquierda, más pequeña (`factor`); mira hacia el lado en
   que está el ratón (`mira`) y da un saltito con cada clic en una carátula (`salta`).
-- **No tapa el contenido** (opción `mascotaContenido`, Opciones › Apariencia): con **Se aparta**
+- **No tapa el contenido** (opción `mascotaContenido`, Opciones › Aspecto): con **Se aparta**
   (por defecto) se agacha tras la barra en cuanto el ratón entra en su sitio y solo asoma la
   cabeza (un tercio de su alto, 44 px como mínimo), que se sigue pudiendo pinchar; se levanta
   0,9 s después de irse el ratón. **Asomada**: siempre agachada. **De pie**: siempre entera.
   En Opciones va siempre de pie (allí no tapa nada).
 - Si una pose no existe en la carpeta se usa la que la sustituye (tabla `fallback`).
-- **En Opciones › Apariencia** cada mascota sale en su recuadro con la pose `reposo`
+- **En Opciones › Aspecto** cada mascota sale en su recuadro con la pose `reposo`
   ([personalizacion](personalizacion.md)).
 
 ## Reglas y decisiones

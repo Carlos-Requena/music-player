@@ -8,7 +8,7 @@ FocusScope {
     property var zonas: []
     // Las que se pintan: las de `zonas`, puestas por `cambiaZonas` para saber antes dónde estaba la vista.
     property var puestas: []
-    // Opciones › Disposición › Carátulas del Muro.
+    // Opciones › Pantallas › Carátulas del Muro.
     property int cols: {
         const size = AppSettings.opcion("caratulas", AppSettings.revision)
         return size === "pequenas" ? 8 : size === "grandes" ? 4 : 6

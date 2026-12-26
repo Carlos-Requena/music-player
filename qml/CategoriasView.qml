@@ -31,7 +31,7 @@ FocusScope {
 
     // Alto que tapa la cápsula por abajo.
     property real bottomInset: 0
-    // Opciones › Carátulas del Muro.
+    // Opciones › Pantallas › Carátulas del Muro.
     readonly property int cols: {
         const size = AppSettings.opcion("caratulas", AppSettings.revision)
         return size === "pequenas" ? 5 : size === "grandes" ? 3 : 4

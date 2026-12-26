@@ -115,7 +115,7 @@ Item {
         if (item.kind === "artist") {
             const out = [{ id: "abrir", label: Theme.t("Ver artista"), icon: Theme.iconArtist }, { id: "mezclar", label: Theme.t("Mezclar con…"), icon: Theme.iconShuffle },
                          { id: "historiaDe", label: Theme.t("Tu historia con este artista"), icon: Theme.iconWaveform }]
-            return (item.abierto ? out.slice(1) : out).concat(fijar)
+            return (item.abierto ? out.slice(1) : out).concat(fijar, item.browseId ? [{ id: "enlace", label: Theme.t("Copiar enlace"), icon: Theme.iconLink }] : [])
         }
         if (item.kind === "mezcla")
             return [{ id: "abrir", label: Theme.t("Abrir"), icon: Theme.iconAlbum }].concat(item.pistas ? [{ id: "playMezcla", label: Theme.t("Reproducir"), icon: Theme.iconPlay }] : [], fijar)

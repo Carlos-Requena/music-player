@@ -689,7 +689,7 @@ FocusScope {
                     placeholder: false
                 }
 
-                // Nada sonando: el decorado (Opciones › Apariencia) llena el hueco de la carátula,
+                // Nada sonando: el decorado (Opciones › Aspecto) llena el hueco de la carátula,
                 // recortado por luz sobre el recuadro vacío; se suelta al empezar una canción.
                 Decorado {
                     anchors.fill: parent
@@ -852,6 +852,19 @@ FocusScope {
             HoverHandler { id: zenHover }
         }
 
+        // Los ajustes de esta pantalla, junto a «Zen».
+        IconButton {
+            visible: Player.title !== "" && !root.zen
+            anchors.right: zenButton.left
+            anchors.rightMargin: 8
+            y: 20
+            icon: Theme.iconSettings
+            iconSize: 18
+            solid: true
+            label: Theme.t("Ajustes de «Sonando»")
+            onClicked: Window.window.ajustaAqui("sonando", this)
+        }
+
         // ---- Derecha: pestañas Letra (solo si la hay) y Cola ----
 
         // Pestañas de navegación (regla de dos: lo elegido, en blanco).
@@ -924,7 +937,7 @@ FocusScope {
             border.color: Theme.glassBorder
 
             // Sin nada sonando ni en cola: el decorado ocupa el recuadro vacío (Opciones ›
-            // Apariencia; se suelta al empezar una canción).
+            // Aspecto; se suelta al empezar una canción).
             Decorado {
                 anchors.fill: parent
                 anchors.margins: 12

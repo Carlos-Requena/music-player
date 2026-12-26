@@ -300,12 +300,11 @@ cuando la ventana reaparece (\cod{onVisibilityChanged} en \archivo{Main.qml} y
   elegida. Las listas largas (dónde guardar una canción) van en una \emph{subpágina}
   (\cod{page}). También hospeda el aviso breve que sale tras una acción
   (\cod{notify(texto)}).
-  \item[\archivo{SettingsSheet.qml}] Opciones, la hoja más grande (más de mil líneas) porque
-  casi todo es datos. Tiene una barra lateral de cinco categorías (cuenta, reproducción,
-  apariencia, vistas, plugins) y una lista \cod{optionRows}: cada opción simple es un objeto
-  \cod{{cat, key, label, hint, fallback, options}} y la hoja las dibuja todas con el mismo
-  código. Añadir una opción es añadir una fila (capítulo~\ref{cap:recetas}). Lo que no cabe en
-  una fila (cuenta, skins, mascotas, plugins) está escrito a mano.
+  \item[\archivo{SettingsSheet.qml}] Opciones: una portada con siete secciones y, en cada una, una línea por opción
+  (\archivo{LineaOpcion.qml}). Cuáles hay está en \archivo{Ajustes.qml}, en \cod{lista}: cada opción simple es
+  un objeto \cod{{cat, key, label, hint, fallback, options}} y todas se dibujan con el mismo código. Añadir una
+  opción es añadir una entrada (capítulo~\ref{cap:recetas}). Lo que no es elegir un valor (cuenta, skins,
+  ecualizador) tiene su archivo, que se carga al abrir su línea.
   \item[\archivo{Mascot.qml}] Una imagen que cambia de pose según el estado: error, cargando,
   recién empezada, sonando, navegando, en pausa, reposo, y reacciones breves (pincharla, pasar
   canción, guardar en una playlist). Cada pose, si falta, usa otra por una tabla de
@@ -325,7 +324,7 @@ qué hace un clic en una carátula & \texttt{Main.qml}, función \texttt{choose}
 cómo se ve una vista (Muro, Lomos, Cubeta) & \texttt{MuroView}, \texttt{LomosView}, \texttt{CubetaView} \\
 qué secciones o vistas existen & \texttt{Catalog.qml} (\texttt{sections}, \texttt{views}) \\
 un color & la skin (\texttt{skins/*.json}) y \texttt{Theme.pick} \\
-una opción nueva & \texttt{SettingsSheet.qml} (\texttt{optionRows}) y quien la lea \\
+una opción nueva & \texttt{Ajustes.qml} (\texttt{lista}) y quien la lea \\
 qué se puede hacer con el clic derecho & \texttt{ContextMenu.qml} (\texttt{entries}, \texttt{run}) \\
 la barra de reproducción & \texttt{PlayerBar.qml} \\
 la letra y su animación & \texttt{LyricsView.qml} (y \texttt{Catalog} para los datos) \\

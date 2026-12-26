@@ -117,7 +117,7 @@ Cada archivo de `src/`, `qml/`, `skins/` y `login/src/` pertenece a **una sola**
   usa tokens de `Theme.qml` (`animPress` … `animSheet`, curvas `ease*Curve`, `pressScale`,
   `enterScale`), respeta `Theme.reducedMotion` y mantiene 0 % CPU y 0 fotogramas en reposo.
 - **Opciones nuevas:** `AppSettings.opcion("clave")` (vacío = valor por defecto) y `setOpcion`,
-  leídas con `AppSettings.revision` como segundo argumento; su fila en `optionRows` de `SettingsSheet.qml`
+  leídas con `AppSettings.revision` como segundo argumento; su entrada en `Ajustes.lista` (`qml/Ajustes.qml`)
   y la clave en el `opciones:` de la ficha de su área
   ([runbooks/nueva-opcion.md](runbooks/nueva-opcion.md)).
 - **Accesibilidad:** botones con 44 px de área como mínimo, `Accessible.name` en los de solo
@@ -246,7 +246,7 @@ añadas más casos, y actualiza la lista.
 - **Ventana de vidrio con la navegación superior**; el panel de letra y cola, oculto al arrancar,
   a la derecha por defecto y movible ([ventana](areas/ventana.md)).
 - **Vistas por sección**: Inicio, Explorar, Me gusta, Historial y Búsqueda fijas en Muro (sin
-  selector superior ni tecla `V`); Playlists y Álbumes eligen en Opciones › Vistas
+  selector superior ni tecla `V`); Playlists y Álbumes eligen en Opciones › Pantallas
   (`vistaColecciones`) entre **Mesa de luz** (por defecto), **Baldas** (pared de hasta tres baldas
   de lomos con atril lateral para no tapar nunca ningún otro disco) y **Lomos**, compartiendo la
   caché persistente de tintes en `<caché>/musicplayer/tintes.json`
@@ -343,7 +343,7 @@ añadas más casos, y actualiza la lista.
   en japonés es 「おすすめ」) ([vistas](areas/vistas.md), [catalogo](areas/catalogo.md),
   [ADR-22](decisions/ADR-22-explorar-por-categorias-con-recomendados.md)). El mismo brillo al pasar
   el ratón en el Muro de todas las secciones, desactivable en Opciones (`brillo`) ([vistas](areas/vistas.md)).
-- **Ecualizador y amplificador de volumen como plugin** (Opciones › Plugins), con filtros de mpv
+- **Ecualizador y amplificador de volumen** (Opciones › Sonido), con filtros de mpv
   ([reproduccion](areas/reproduccion.md)).
 - **Carátula animada de Apple Music en «Sonando»** (opción, desactivada por defecto): el vídeo se
   descarga una vez a la caché y se reproduce con Qt Multimedia ([ventana](areas/ventana.md),
@@ -368,8 +368,6 @@ añadas más casos, y actualiza la lista.
   también elegibles) ([detalle](areas/detalle.md)).
 - **Rueda del ratón de PC**: baja lo mismo que en el Mac (120 px por muesca)
   ([interfaz-comun](areas/interfaz-comun.md)).
-- **Opciones compactas**: un segmento «Normal / Compacta» junto a la × quita las descripciones de
-  las filas (salen en el pie al pasar el ratón) ([personalizacion](areas/personalizacion.md)).
 - **Iniciar sesión con una ventana propia** (WebKit del sistema en macOS, WebView2 en Windows, Qt
   WebEngine opcional en Linux) y, como alternativa, importar del navegador; sin disfrazar el agente
   de usuario ([sesion](areas/sesion.md)).
@@ -418,10 +416,9 @@ añadas más casos, y actualiza la lista.
   mantiene ejecutables sin firma de pago ([ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md)),
   incluye `ffmpeg` en el instalador y el `.zip` portátil de Windows para la carátula animada, y deja
   la versión de TV (webOS) como hito independiente posterior a 1.0 ([ROADMAP](ROADMAP.md)).
-- **Opciones simplificadas (Propuesta A: Esencial + Avanzado)**: 6 categorías laterales (`Cuenta`,
-  `Reproducción`, `Apariencia`, `Vistas`, `Letra`, `Plugins`), buscador instantáneo global en la
-  cabecera, solo lo esencial visible de entrada y acordeones «Avanzado» / «Ajustes del decorado»
-  plegados por defecto; Mesa de luz como vista por defecto de Álbumes y Playlists
+- **Opciones sin agobio** ([ADR-51](decisions/ADR-51-opciones-portada-y-una-linea-por-opcion.md)): al entrar, una **portada** con buscador y
+  tarjetas que dicen cómo está todo; dentro, **una línea por opción**, sin «Avanzado» y sin enseñar lo que no hace nada; y un botón de
+  ajustes en «Sonando», en la letra y en Álbumes y Playlists. Ninguna opción se quita: las usa. Mesa de luz como vista por defecto de Álbumes y Playlists
   (`vistaColecciones`) y estilo visual `Píldoras` (`FocalTrackPill`) elegible en detalle de álbumes
   y playlists ([personalizacion](areas/personalizacion.md), [vistas](areas/vistas.md),
   [detalle](areas/detalle.md)).

@@ -1,27 +1,10 @@
 import QtQuick
 import app.musicplayer
 
-// Las filas de Inicio en Opciones › Vistas: subirlas, bajarlas, ocultarlas y devolver las ocultas.
+// Las filas de Inicio en Opciones › Pantallas: subirlas, bajarlas, ocultarlas y devolver las ocultas.
 Column {
     id: root
     spacing: 2
-
-    Text {
-        width: parent.width
-        text: Theme.t("Filas de Inicio")
-        color: Theme.text
-        font.pixelSize: Theme.fontBody
-        font.weight: Font.DemiBold
-    }
-    Text {
-        width: parent.width
-        text: Catalog.accesos.length ? Theme.t("El orden en que salen. YouTube las cambia: las nuevas aparecen donde él las ponga.")
-                                     : Theme.t("El orden en que salen. YouTube las cambia: las nuevas aparecen donde él las ponga. Y con clic derecho › «Guardar en…» › «Fijar en Inicio» pones lo tuyo encima de todas.")
-        color: Theme.textMuted
-        font.pixelSize: Theme.fontSmall
-        wrapMode: Text.WordWrap
-        bottomPadding: 6
-    }
 
     Repeater {
         // Por número: al mover una, los botones (y el foco) se quedan donde están.

@@ -17,9 +17,9 @@ La pieza que hace que una pista suene al hacer clic. Lo que pasa después (mpv, 
 - Da la URL de audio de un `videoId` en ~0,3 s (vía rápida) o 2–4 s (yt-dlp).
 - La **precarga** resuelve por adelantado lo que probablemente se va a pedir, y al hacer clic la
   URL ya está.
-- **Calidad** (Opciones › Reproducción): «Alta» da Opus 160k (itag 251) y, si no, AAC 128k (140).
+- **Calidad** (Opciones › Sonido): «Alta» da Opus 160k (itag 251) y, si no, AAC 128k (140).
   «Premium · 256 kbps», con sesión, invierte el orden: yt-dlp con las cookies primero.
-- **«Actualizar yt-dlp»** (Opciones › Reproducción, con la versión en uso): baja el oficial y lo usa por
+- **«Actualizar yt-dlp»** (Opciones › La app, con la versión en uso): baja el oficial y lo usa por
   delante del instalado ([ADR-36](../decisions/ADR-36-yt-dlp-que-actualiza-la-app.md)).
 - **Sonoridad:** la respuesta de `/player` trae la de cada pista; con yt-dlp o una descarga se pide aparte
   (`stream::measure`). La usa [reproduccion](reproduccion.md) para igualar el volumen.

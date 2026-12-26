@@ -2,9 +2,9 @@
 area: interfaz-comun
 titulo: Piezas comunes de la interfaz
 resumen: Vidrio, carátula, icono, botones, deslizador, pestañas y campo de texto que usan todas las pantallas.
-archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml, qml/ToastStack.qml, qml/CartaViva.qml, qml/Camara.qml, qml/Onda.qml, qml/Rebote.qml, qml/Resalte.qml, qml/TextoVivo.qml, qml/Cifras.qml, qml/CaratulaGiro.qml, qml/Vinilo.qml, qml/Hoja.qml, qml/CercoFoco.qml, qml/ChoiceRow.qml]
+archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml, qml/ToastStack.qml, qml/CartaViva.qml, qml/Camara.qml, qml/Onda.qml, qml/Rebote.qml, qml/Resalte.qml, qml/TextoVivo.qml, qml/Cifras.qml, qml/CaratulaGiro.qml, qml/Vinilo.qml, qml/Hoja.qml, qml/CercoFoco.qml, qml/ChoiceRow.qml, qml/Interruptor.qml]
 opciones: []
-adr: [ADR-23, ADR-26, ADR-33]
+adr: [ADR-23, ADR-26, ADR-33, ADR-51]
 ---
 
 # Piezas comunes de la interfaz
@@ -129,6 +129,7 @@ esta ficha), no se copia con otro nombre.
 | `qml/Cifras.qml` | Cifras que ruedan |
 | `qml/CaratulaGiro.qml` | Volteo al cambiar de canción |
 | `qml/Vinilo.qml` | Disco tras una carátula |
+| `qml/Interruptor.qml` | Sí o no, a un clic; en acento si no es lo de fábrica |
 
 ## Dependencias
 

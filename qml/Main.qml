@@ -65,7 +65,7 @@ Window {
     // En ventanas estrechas el panel se oculta para que quepa la navegación.
     readonly property bool showPanel: lyricsOn && width >= 1280
     readonly property real panelWidth: 344
-    // Opciones › Disposición: el panel de letra a la derecha (por defecto) o a la izquierda.
+    // Opciones › Pantallas: el panel de letra a la derecha (por defecto) o a la izquierda.
     readonly property bool panelLeft: AppSettings.opcion("panel", AppSettings.revision) === "izquierda"
     readonly property real panelX: panelLeft ? Theme.gap : width - panelWidth - Theme.gap
     readonly property real stageX: showPanel && panelLeft ? panelWidth + 2 * Theme.gap : 0
@@ -257,7 +257,7 @@ Window {
         if (!Catalog.cambiaFila(cual, que))
             avisa(Theme.t("El orden guardado de Inicio no se puede leer: no se cambia nada."), "inicio", true)
         else if (que === "oculta")
-            toastStack.show(Theme.t("Fila oculta: está en Opciones › Vistas"), "inicio", false, Theme.t("Deshacer"),
+            toastStack.show(Theme.t("Fila oculta: está en Opciones › Pantallas"), "inicio", false, Theme.t("Deshacer"),
                             () => Catalog.cambiaFila(Catalog.filasInicio.findIndex(f => f.oculta && f.titulo === fila.titulo), "muestra"))
     }
     function menuDeFila(zona, donde) {
@@ -704,9 +704,9 @@ Window {
         if (arg("--temporizador") !== "")
             Player.ponerTemporizador(arg("--temporizador"))
         settingsOpen = args.indexOf("--settings") >= 0 || args.indexOf("--settings-end") >= 0
-            || args.indexOf("--settings-at") >= 0 || args.indexOf("--settings-cat") >= 0
+            || args.indexOf("--settings-at") >= 0
         if (arg("--settings-cat") !== "")
-            settingsSheet.category = arg("--settings-cat")
+            abreOpciones(arg("--settings-cat"))
         // Con un retraso: la hoja recoloca su contenido al hacerse visible.
         if (args.indexOf("--settings-end") >= 0)
             settingsScroll.start()
@@ -803,9 +803,9 @@ Window {
 
     // Escribiendo en el buscador: los atajos de una letra no cuentan.
     readonly property bool escribiendo: searchField.editing || paletaLoader.active || hojaPlaylist.abierta || hojaEtiquetas.abierta || hojaMezcla.abierta || hojaReglas.abierta || hojaRitmo.abierta || hojaSonido.abierta || ficha.abierta || franja.editing || detailView.filtrando
-    Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
-    Shortcut { sequence: "M"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
-    Shortcut { sequence: "Shift+M"; enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing; onActivated: Player.alternarMudo() }
+    Shortcut { sequence: "Space"; enabled: !win.settingsOpen && !ajustesAqui.abierto && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition")); onActivated: Player.toggle() }
+    Shortcut { sequence: "M"; enabled: !win.settingsOpen && !ajustesAqui.abierto && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen; onActivated: win.showMini() }
+    Shortcut { sequence: "Shift+M"; enabled: !win.settingsOpen && !ajustesAqui.abierto && !win.escribiendo && !win.historiaEditing; onActivated: Player.alternarMudo() }
     Shortcut {
         sequences: [StandardKey.Paste]
         enabled: !win.settingsOpen && !win.escribiendo && !win.historiaEditing && !win.tuAnoOpen && !(win.activeFocusItem && win.activeFocusItem.hasOwnProperty("cursorPosition"))
@@ -829,7 +829,7 @@ Window {
     Shortcut { sequences: [StandardKey.Find]; enabled: !win.settingsOpen && !win.tuAnoOpen; onActivated: searchField.edit() }
     Shortcut { sequences: [StandardKey.Preferences]; onActivated: win.settingsOpen = true }
     Shortcut { sequence: "Escape"; enabled: win.settingsOpen; onActivated: settingsSheet.handleEscape() }
-    Shortcut { sequence: "Escape"; enabled: win.capsula !== null && win.capsula.cola && !win.settingsOpen && !win.nowOpen; onActivated: win.capsula.cola = false }
+    Shortcut { sequence: "Escape"; enabled: win.capsula !== null && win.capsula.cola && !win.settingsOpen && !ajustesAqui.abierto && !win.nowOpen; onActivated: win.capsula.cola = false }
     Shortcut { sequence: "Escape"; enabled: win.tuAnoOpen && !win.settingsOpen; onActivated: win.tuAnoOpen = false }
     // En Zen, Esc sale primero de Zen; la siguiente pulsación cierra «Sonando».
     Shortcut {
@@ -919,7 +919,7 @@ Window {
             scale: Theme.reducedMotion ? 1 : 1 - 0.035 * detailView.shown
             opacity: Theme.reducedMotion ? (win.detailOpen ? 0 : 1) : 1 - 0.35 * detailView.shown
 
-        // Decorado (Opciones › Apariencia). Cuando la sección no tiene nada que enseñar (vacía,
+        // Decorado (Opciones › Aspecto). Cuando la sección no tiene nada que enseñar (vacía,
         // cargando al arrancar, sin sesión, sin red, búsqueda sin texto o sin resultados), entero
         // en la mitad derecha (o el lado elegido sin mascota), lejos del aviso y de la mascota.
         // Al llegar el contenido se retira: muy tenue detrás de él (zona «fondo») o fuera. Debajo
@@ -1176,8 +1176,7 @@ Window {
             action: needsLogin ? Theme.t("Iniciar sesión") : ""
             actionIcon: Theme.iconAccount
             onTriggered: {
-                settingsSheet.category = "cuenta"
-                win.settingsOpen = true
+                win.abreOpciones("cuenta")
             }
         }
         } // fin stageContent
@@ -1469,7 +1468,7 @@ Window {
     // Modo Zen: la barra y la mascota se apagan con él (solo queda la carátula).
     readonly property real zenChrome: 1 - nowPlayingView.zenShown
 
-    // Mascota (Opciones › Mascota), asomada sobre el borde izquierdo de la barra. Con las
+    // Mascota (Opciones › Aspecto › Mascota), asomada sobre el borde izquierdo de la barra. Con las
     // opciones abiertas se pasa a la esquina inferior izquierda de su panel, bajo las
     // categorías (la misma mascota: no pierde lo que estaba haciendo). Sobre la barra, la capa
     // recorta por el borde de esta: cuando se agacha para no tapar el contenido
@@ -1835,8 +1834,7 @@ Window {
                 win.abreRitmo()
                 return
             }
-            settingsSheet.category = cual === "ecualizador" ? "plugins" : "reproduccion"
-            win.settingsOpen = true
+            win.abreOpciones(cual)
         }
     }
 
@@ -1875,6 +1873,36 @@ Window {
         focus: win.settingsOpen
         backdrop: stage
         onClosed: win.closeSettings()
-        onUpdateRequested: win.actualiza()
+    }
+
+    // Los ajustes de «Sonando», de la letra y de Álbumes y Playlists, desde su botón.
+    function ajustaAqui(que, boton, sinTapar) {
+        ajustesAqui.abre(que, boton, sinTapar)
+    }
+    // Opciones, en una sección (`Ajustes.secciones`) o en una opción, ya desplegada.
+    function abreOpciones(que) {
+        settingsSheet.abre(que)
+        settingsOpen = true
+    }
+    AjustesAqui {
+        id: ajustesAqui
+        anchors.fill: parent
+        z: 9
+        onTodas: seccion => win.abreOpciones(seccion)
+        onCerrado: win.dejaHoja()
+    }
+    // Arriba a la derecha en Álbumes y Playlists, también con uno abierto.
+    IconButton {
+        id: ajustesColecciones
+        readonly property string abierto: win.detailOpen && Catalog.detalle ? Catalog.detalle.kind || "" : ""
+        anchors.right: parent.right
+        anchors.rightMargin: win.width - win.stageX - win.stageWidth + Theme.margin
+        y: nav.y + nav.height + 12
+        visible: !win.nowOpen && (win.detailOpen ? abierto === "album" || abierto === "playlist" : win.section === "albumes" || win.section === "playlists")
+        icon: Theme.iconSettings
+        iconSize: 18
+        foreground: Theme.textMuted
+        label: Theme.t("Ajustes de Álbumes y Playlists")
+        onClicked: win.ajustaAqui("colecciones", this)
     }
 }

@@ -5,6 +5,23 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · Opciones, en portada y a una línea por opción (rama `feature/letra-viva`)
+
+- **Motivo:** «da hasta cosa entrar de lo cargado que esta» (el propietario). La hoja tenía 61 opciones, 162 botones y unas 1.300 palabras de
+  explicación. De tres propuestas eligió **Portada**, con ajustes en cada pantalla.
+- **Nada perdido:** comparado por programa con la hoja anterior, las sesenta claves con todos sus valores y su valor de fábrica, y ninguna
+  llamada a `AppSettings`, `Account`, `Plugins`, `Player`, `Catalog` o `Historia` de menos. Sin textos sin traducir.
+- **Capturas** a 1440×900 y 1120×720, con la mascota y el decorado del propietario copiados a otro `HOME`: la portada, las siete secciones, «Lo
+  tuyo», la búsqueda, las líneas de skin, decorado, zonas, ecualizador y cuenta abiertas, y los ajustes de «Sonando», de la letra y de
+  Álbumes (también con uno abierto). La portada en inglés y japonés.
+- **Con teclado y ratón simulados:** entrar, recorrer, abrir, cambiar un interruptor (guardado en `settings.json`) y `Esc` hasta cerrar.
+- **Memoria**, alternando la versión de antes y la de ahora, dos veces, sin ventana: cerradas, 93 y 93 MB antes y 94 y 93 ahora; abiertas, 93 y
+  100 antes (Reproducción) y 93–97 ahora (portada y Aspecto). Sin CPU en reposo.
+- **De paso:** el ecualizador, la corrección de auriculares y el amplificador dejan de estar en «Plugins», y la corrección se ve sin
+  encender antes el ecualizador.
+- **No se verificó:** con ventana de verdad (el desenfoque), conectar Last.fm o ListenBrainz ni importar la sesión del navegador desde la hoja
+  nueva (el código es el mismo, movido), los selectores de archivo y carpeta, Windows ni Linux.
+
 ## 2026-12-26 · lo de Inicio en la copia (rama `feature/letra-viva`)
 
 - Una copia sin lo fijado, o con un valor ilegible, no lo borra (prueba de Rust). Entre dos equipos de prueba: con uno fijado llegan los

@@ -21,7 +21,7 @@ sistema de medidas y piezas comunes de
 4. **Fidelidad en reposo**: el movimiento refuerza el tacto y la continuidad espacial sin alterar
    la distribución, las skins ni la regla de dos de [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md).
 5. **Accesibilidad y movimiento reducido**: toda transición decorativa, escala de pulsación,
-   cascada o elevación respeta `Theme.reducedMotion` (opción `movimiento` en Opciones › Apariencia).
+   cascada o elevación respeta `Theme.reducedMotion` (opción `movimiento` en Opciones › Aspecto).
    Con `movimiento: "reducido"`, los cambios pasan a ser instantáneos o a un fundido mínimo sin
    desplazamiento ni escala.
 

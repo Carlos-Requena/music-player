@@ -2,15 +2,15 @@
 area: personalizacion
 titulo: Opciones, skins y aspecto
 resumen: Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente.
-archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json, skins/papel.json, qml/Tintes.qml, src/actualizar.rs, src/copia.rs, qml/AvisoVersion.qml]
-opciones: [idioma, ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma, inclinacion, actualizar, actualizarOmitida, versionVista]
-adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31, ADR-33, ADR-36, ADR-38, ADR-44, ADR-46, ADR-48]
+archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json, skins/papel.json, qml/Tintes.qml, src/actualizar.rs, src/copia.rs, qml/AvisoVersion.qml, qml/Ajustes.qml, qml/LineaOpcion.qml, qml/AjustesAqui.qml, qml/AjustesSkin.qml, qml/AjustesImagenes.qml, qml/AjustesZonas.qml, qml/AjustesCopia.qml, qml/AjustesAcerca.qml, qml/AroElegida.qml]
+opciones: [idioma, ambiente, ambienteMovimiento, desenfoque, esquinas, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma, inclinacion, actualizar, actualizarOmitida, versionVista]
+adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31, ADR-33, ADR-36, ADR-38, ADR-44, ADR-46, ADR-48, ADR-51]
 ---
 
 # Opciones, skins y aspecto
 
-Opciones (el engranaje), por categorías en una barra lateral: Cuenta, Reproducción, Apariencia,
-Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [README](../../README.md#crear-una-skin).
+Opciones (el botón de los deslizadores), con una portada y siete secciones: Sonido, Escuchar, Aspecto, Pantallas,
+Letra, La app y Cuenta. Cómo crear una skin o una mascota, para quien usa la app: [README](../../README.md#crear-una-skin).
 
 ## Qué hace
 
@@ -19,7 +19,7 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   Los diccionarios `i18n/en.json` e `i18n/ja.json` van incrustados en `src/i18n.rs` (coste cero en
   español). `AppSettings.traducciones(idioma)` entrega el JSON a `Theme.qml` (`Theme.lang`,
   `Theme.t`, `Theme.tf`) y `i18n::t`/`i18n::tf` traducen los avisos de Rust.
-- **Tus ajustes en otro equipo** (Cuenta, [ADR-44](../decisions/ADR-44-los-ajustes-viajan-con-un-clic.md)): «Guardar una
+- **Tus ajustes en otro equipo** (Opciones › La app, [ADR-44](../decisions/ADR-44-los-ajustes-viajan-con-un-clic.md)): «Guardar una
   copia» y «Traer», con la carpeta compartida de la Historia (ofrece las de los otros equipos, con su fecha) o con un
   archivo. Lleva las opciones, las etiquetas y listas con reglas ([mias](mias.md), que se suman), lo fijado en Inicio y el orden de sus filas (si la copia no los trae, se quedan los de aquí) y las skins, mascotas y decorados; nunca la cuenta, las claves ni lo propio del equipo
   (`VIAJAN` y `SE_QUEDAN`, en `src/copia.rs`: **una opción nueva se clasifica allí** o falla `cargo test`). Se aplica sin
@@ -33,7 +33,7 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   (`Ambient.qml`), el velo (`scrim`, clave opcional `velo`), el pozo (`well`, clave `pozo`), el
   relleno (`placeholder`, clave `relleno`) y las sombras (`shadow`, clave `sombra`). Cambiar de skin
   no necesita reiniciar.
-- **Acerca de y diagnóstico** (en Opciones › Cuenta): muestra `AppSettings.appVersion`, ofrece copia
+- **Versión y diagnóstico** (en Opciones › La app): muestra `AppSettings.appVersion`, ofrece copia
   de diagnóstico sin credenciales ni rutas privadas (`AppSettings.diagnostico`) y buscar
   una versión nueva al momento.
 - **La app se actualiza sola** ([ADR-38](../decisions/ADR-38-la-app-se-actualiza-sola.md)): una pastilla
@@ -67,7 +67,7 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   petición del propietario cuando crecieron las opciones: sin descripciones en las filas (la de
   la fila bajo el ratón sale en un pie de la hoja con fundido suave, sin mover nada), filas y
   huecos más bajos y miniaturas de skin (seis por fila) y mascota más pequeñas.
-- **Movimiento** (`movimiento`, Opciones › Apariencia): «Normal» (por defecto) o «Reducido»
+- **Movimiento** (`movimiento`, Opciones › Aspecto): «Normal» (por defecto) o «Reducido»
   (`Theme.reducedMotion`). En «Reducido», las duraciones de movimiento de `Theme` pasan a `0` y se
   desactivan escalas táctiles, desplazamientos de entrada, cascadas de la letra y micro-latidos
   ([DISENO-Y-MOVIMIENTO](../DISENO-Y-MOVIMIENTO.md),
@@ -99,7 +99,7 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   Derecha, Centro solo en los vacíos, Izquierda; con mascota, siempre a la derecha), Modo nocturno
   (`decoradoNocturno`: de 22:00 a 07:00, un escalón más de presencia) y Escucha tranquila
   (`decoradoTranquila`: No, 30 s, 45 s, 2 min).
-- **Imagen por zona** (`decoradoZona:<zona>`, sección plegable «Personalizar cada zona», abierta
+- **Imagen por zona** (`decoradoZona:<zona>`, línea «Personalizar cada zona», abierta
   sola con Personalizado): vacío = el principal (si el perfil enciende la zona), `ninguno` = sin
   imagen en esa zona, o el id de otro decorado de la carpeta (con su propia mezcla y umbral; también
   enciende la zona fuera del perfil). Un `decorado.json` puede traer además `imagenes:
@@ -114,8 +114,6 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   (M8), el filo de la búsqueda (M9), la línea de los avisos (M10), el aro del tirador al arrastrar
   (M11), las bandas del ecualizador, el canto del CD, el suelo de Lomos, el borde del mini sonando,
   «Recomendados» y la barra de «Tu año». Aros con `qml/Prisma.qml` (una `Shape` sin textura).
-- **Opciones › Reproducción** reúne además «Igualar el volumen», «Al abrir la app», «Al cerrar la ventana» y
-  «Actualizar yt-dlp» (una fila con botón, `kind: "ytdlp"` en `optionRows`).
 
 ## Reglas y decisiones
 
@@ -141,7 +139,7 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   armonización por skin (`harmonizeRiverColor`, `isGrafito`, `isNeon`, `isMedianoche`). Todos los
   iconos de la aplicación son trazos SVG en caja `24×24` declarados en `Theme.qml` (cero emojis).
   En `SettingsSheet`, la hoja entra con opacidad y un desplazamiento corto sin escalar el `Glass`
-  con `backdrop` activo, `SkinPreview` se eleva levemente al pasar el ratón y Apariencia incluye
+  con `backdrop` activo, `SkinPreview` se eleva levemente al pasar el ratón y Aspecto incluye
   la fila `Flujo del Río Cromático` (`rioFlujo`, área [historia](historia.md)).
 - **Opción nueva**: [runbooks/nueva-opcion.md](../runbooks/nueva-opcion.md). Vacío = valor por
   defecto (`fallback` de su fila).
@@ -184,26 +182,27 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
 
 ## Interfaz
 
-`SettingsSheet.qml`: barra lateral de categorías (pestañas en columna: la elegida, en blanco,
-porque dice dónde estás); las filas sueltas se declaran en `optionRows` (`cat`, `key`, `label`,
-`hint`, `fallback`, `options`); las de Cuenta y Plugins son bloques propios. Los valores se eligen
-con `Segmented` (`Tabs` en vidrio claro: regla de dos, [interfaz-comun](interfaz-comun.md)). Si las opciones no
-caben en segmentos (salidas de audio, modelos de auriculares) van en columna con `ChoiceRow`.
-`--settings-cat id` abre una categoría para capturarla.
+`SettingsSheet.qml` ([ADR-51](../decisions/ADR-51-opciones-portada-y-una-linea-por-opcion.md)) se abre en la **portada**: el buscador (escribir
+sin más ya busca) y ocho tarjetas, siete secciones y «Lo tuyo» (lo que no está como de fábrica). Cada una dice cómo está lo suyo
+(`Ajustes.resumen`). Dentro, una **línea por opción** (`LineaOpcion`): nombre y valor, o un interruptor; al pulsarla se abre ahí
+mismo. `Esc` cierra la búsqueda, vuelve a la portada y cierra, por ese orden.
 
-En Apariencia, diseño elegido por el propietario con sus muestras:
+- **Qué opciones hay** está en `Ajustes.lista` (`cat`, `key`, `label`, `hint`, `fallback`, `options`, `grupo`). Las que no son elegir un
+  valor llevan `kind`: qué enseñan cerradas lo dice `Ajustes` y qué enseñan abiertas, `LineaOpcion.partes`, que se carga al abrirlas.
+- **Lo que depende de otra** y ahora no hace nada no se ve (`Ajustes.sale`): cada cuántas entra el DJ, sin DJ; el estilo de la barra, con
+  la cápsula; las fichas, con las canciones en lista…
+- **En su pantalla** (`AjustesAqui`, `Ajustes.pantallas`): «Sonando» (junto a «Zen»), la letra (en su pie) y Álbumes y Playlists (arriba a la
+  derecha, también con uno abierto). Sin velo: lo que se cambia se ve detrás al momento.
+- **La mascota** se apoya abajo a la izquierda: las líneas van centradas y no a todo lo ancho, y no tapa ninguna.
+- **Con el teclado:** `↑ ↓` de línea en línea, `Intro` la abre, la barra espaciadora cambia un interruptor, y las flechas recorren las tarjetas.
+- `Main.abreOpciones(que)` lleva a una sección o a una opción, ya desplegada; `--settings-cat que`, lo mismo para capturarla.
 
-- **Skin**: cuatro tarjetas por fila con una miniatura pintada con los colores de cada skin
-  (`SkinPreview`: barra de arriba, cuatro carátulas, barra de reproducción con su acento; las de
-  carpeta con fondo lo muestran detrás), el nombre debajo y un aro en la elegida (`ChosenRing`).
-  Debajo, la descripción de la elegida.
-- **Mascota**: recuadros con su pose de reposo, «Ninguna» vacío y «Añadir…» (borde discontinuo),
-  que abre la carpeta de mascotas.
-- **Decorado**: recuadros con la imagen recortada como en la app (la miniatura es otro
-  `Decorado`, solo con la hoja abierta en Apariencia), «Ninguno» con una × y «Añadir…», que abre la
-  carpeta de decorados. Debajo, el nombre del elegido y su autor.
-- **Encabezados con dos botones** (`FolderHeading`): abrir la carpeta del usuario (se crea si
-  falta) y recargar.
+Skins, mascotas y decorados se eligen por su dibujo, dentro de su línea, con «Abrir su carpeta» y «Recargar»:
+
+- **Skin** (`AjustesSkin`): cinco por fila, con una miniatura pintada con los colores de cada una (`SkinPreview`; las de carpeta con fondo lo
+  muestran detrás) y la descripción de la elegida.
+- **Mascota** y **Decorado** (`AjustesImagenes`): recuadros con su pose de reposo o la imagen recortada como en la app, el de no poner
+  ninguno, y «Añadir…» (borde discontinuo), que abre su carpeta. Debajo, el autor del decorado.
 
 Los datos de las miniaturas salen de `skins_list` (Rust): `colores`, `radio` e `imagen` (fondo de la
 skin o pose `reposo` de la mascota, con la ruta de su carpeta).
@@ -219,6 +218,7 @@ skin o pose `reposo` de la mascota, con la ruta de su carpeta).
 | «Fluido» quieto, en Inicio | 0,08 s de CPU en 25 s; 196 MB | 2026-11-16, M4 Pro, release |
 | «Fluido» moviéndose (15 Hz): Inicio / «Sonando» | 2,2 s (~9 %), 317 MB / 2,2 s, 301 MB | 2026-11-16, M4 Pro, release |
 | Búsqueda vacía con decorado (En toda la app) / con «Ninguno» (2880×1800), máximo residente | 302 MB / 296 MB a los 8 s; CPU 0,86 s / 0,79 s a los 8 s y 0,89 s / 0,82 s a los 28 s (0 % en reposo) | 2026-12-04, M4 Pro, release |
+| Opciones abiertas en la portada / en Aspecto / cerradas (1440×900, sin ventana) | 93 / 97 / 93 MB; sin CPU en reposo | 2026-12-26, M4 Pro, release |
 | «Sonando» con música y margen libre / con «Ninguno» | 382 MB / 372 MB máximo residente a los 15 s | 2026-12-04, M4 Pro, release |
 
 Estas medidas se tomaron quitando a mano la condición de que suene música (YouTube pedía sesión).
@@ -230,7 +230,13 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | `src/settings.rs` | Singleton `AppSettings`: vistas, skin, mascota, opciones y traducciones; skins incluidas y del usuario |
 | `src/i18n.rs` | Internacionalización (`es`, `en`, `ja`) compartida entre QML y Rust con `i18n/en.json` e `i18n/ja.json` |
 | `qml/Theme.qml` | Tokens visuales, idioma (`lang`, `t`, `tf`), colores de la skin, medidas comunes (letra, margen, radios), opciones de aspecto, iconos, `renderEpoch` |
-| `qml/SettingsSheet.qml` | Hoja de Opciones |
+| `qml/SettingsSheet.qml` | Hoja de Opciones: portada, secciones y búsqueda |
+| `qml/Ajustes.qml` | Qué opciones hay, en qué sección, cómo está cada una y qué se dice de ella |
+| `qml/LineaOpcion.qml` | Una opción en una línea, que se abre en su sitio |
+| `qml/AjustesAqui.qml` | Los ajustes de una pantalla, junto a su botón |
+| `qml/AjustesSkin.qml`, `qml/AjustesImagenes.qml`, `qml/AjustesZonas.qml` | Elegir skin, mascota, decorado y el de cada zona |
+| `qml/AjustesCopia.qml`, `qml/AjustesAcerca.qml` | Llevarse los ajustes; versión y diagnóstico |
+| `qml/AroElegida.qml` | Aro de la skin, mascota o decorado elegido |
 | `qml/Ambient.qml` | Modo ambiente |
 | `qml/TintProbe.qml` | Color dominante de una carátula |
 | `src/tintes.rs` | Caché de tintes de carátula (sesión y `<caché>/musicplayer/tintes.json`, tope de 2000), para la regleta de Mesa de luz |
@@ -256,16 +262,18 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | Acerca de, diagnóstico y comprobación de versión | [`diagnostico`](../../src/settings.rs), [`comprobar_actualizacion`](../../src/settings.rs), [`semver`](../../src/actualizar.rs) |
 | Actualizarse: buscar, si toca, instalar y borrar la anterior | [`busca`](../../src/actualizar.rs), [`toca`](../../src/actualizar.rs), [`instala`](../../src/actualizar.rs), [`limpia`](../../src/actualizar.rs) |
 | Radio de una carátula (opción `esquinas`) | [`coverRadius`](../../qml/Theme.qml) |
-| Pie de descripciones de la hoja compacta | [`showHint`](../../qml/SettingsSheet.qml) |
 | Imagen de una skin de carpeta | [`skinImage`](../../qml/Theme.qml) |
 | Copia de los ajustes | [`guarda`](../../src/copia.rs), [`trae`](../../src/copia.rs), [`deshace`](../../src/copia.rs), [`pon_ajustes`](../../src/settings.rs) |
-| Filas de Opciones | [`optionRows`](../../qml/SettingsSheet.qml) |
+| Las opciones, y cuáles se ven | [`lista`](../../qml/Ajustes.qml), [`sale`](../../qml/Ajustes.qml) |
+| Qué dice cada tarjeta de la portada | [`resumen`](../../qml/Ajustes.qml) |
+| Lo que enseña abierta la que no es elegir un valor | [`partes`](../../qml/LineaOpcion.qml) |
+| Ir a una sección o a una opción | [`abre`](../../qml/SettingsSheet.qml), [`abreOpciones`](../../qml/Main.qml) |
 | Fondo «Fluido» y su fundido | [`fluid`](../../qml/Ambient.qml), [`fluido.frag`](../../shaders/fluido.frag) |
 | Datos de las miniaturas | [`skins_list`](../../src/settings.rs), [`preview_image`](../../src/settings.rs) |
-| Miniatura de una skin | [`SkinPreview`](../../qml/SettingsSheet.qml) |
+| Miniatura de una skin | [`SkinPreview`](../../qml/AjustesSkin.qml) |
 | Decorados de la carpeta y su lista | [`decorados_en`](../../src/settings.rs), [`decorados_list`](../../src/settings.rs), [`elegir_decorado`](../../src/settings.rs) |
 | Decorado elegido, perfil y zonas | [`decor`](../../qml/Theme.qml), [`decorProfile`](../../qml/Theme.qml), [`decorZoneMap`](../../qml/Theme.qml), [`decoradoFor`](../../qml/Theme.qml), [`decoradoOpacidad`](../../qml/Theme.qml) |
-| Selector «Personalizar cada zona» | [`decorOptions`](../../qml/SettingsSheet.qml) |
+| Selector «Personalizar cada zona» | [`elecciones`](../../qml/AjustesZonas.qml) |
 | Aro prismático | [`lineWidth`](../../qml/Prisma.qml), [`conical`](../../qml/Prisma.qml) |
 | Imágenes por zona de un decorado | [`zone_images`](../../src/settings.rs) |
 | Pieza del decorado | [`Decorado`](../../qml/Decorado.qml), [`arte.frag`](../../shaders/arte.frag) |
@@ -281,12 +289,12 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 - **[resolucion](resolucion.md)** (`resolver::set_premium`, `daemon::set_enabled`): aplicar
   `calidad` e `ytdlp`.
 - **[historial](historial.md)** (`history::set_enabled`): aplicar `historial`.
-- **[historia](historia.md)** (`historia::set_activa`): aplicar `historia` (guardar la historia
+- **[historia](historia.md)** (`historia::set_activa`, `CarpetaCompartida`): aplicar `historia` (guardar la historia
   local de escuchas).
-- **[sesion](sesion.md)** (`Account`): la pestaña Cuenta.
-- **[reproduccion](reproduccion.md)** (`Player.playing`): la deriva del ambiente solo avanza
-  mientras suena.
-- **[plugins](plugins.md)** (`Plugins`): la pestaña Plugins.
+- **[sesion](sesion.md)** (`Account`, `AjustesCuenta`): la cuenta, en su línea.
+- **[reproduccion](reproduccion.md)** (`Player.playing`, `Ecualizador`, `Ritmo`): la deriva del ambiente solo avanza
+  mientras suena; ecualizador, auriculares, velocidad y tono en Sonido.
+- **[plugins](plugins.md)** (`Plugins`, `AjustesConexion`): las conexiones de Cuenta.
 - **[catalogo](catalogo.md)** (`Catalog`): `Catalog.parse` para listas JSON de skins, mascotas y decorados en Opciones.
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, `Tabs`, botones): la rueda y los controles de la hoja de Opciones.
 - **[ventana](ventana.md)** (`animada::file_url`): convierte rutas de carpetas de skins, mascotas y decorados en URLs `file:///` válidas también en Windows.
@@ -295,12 +303,12 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, guardar una copia, traerla y deshacer entre dos carpetas de usuario de prueba; antes, 2026-12-24, filas nuevas de Reproducción y las dos de `kind` propio; captura con `--settings-cat reproduccion` ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-26, la portada, las siete secciones, la búsqueda y los ajustes en cada pantalla; antes, 2026-12-26, guardar una copia, traerla y deshacer entre dos carpetas de usuario de prueba; antes, 2026-12-24, filas nuevas de Reproducción y las dos de `kind` propio; captura con `--settings-cat reproduccion` ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta`,
   `preferencias_antiguas_sin_decorado` y `compara_versiones_semver_y_skin_clara_papel` en `cargo test`;
   capturas con `--settings-cat` y `--set-skin`; `--set clave valor` cambia una opción en marcha y la
   línea `opciones:` dice si se aplicó.
-- **Sin verificar:** la copia entre un Mac y un Windows de verdad, y el selector de archivos; «Fluido» en skins claras y en Linux/Windows; la deriva con música sonando de
+- **Sin verificar:** la hoja nueva con ventana de verdad (el desenfoque), y conectar Last.fm o ListenBrainz e importar la sesión desde ella; la copia entre un Mac y un Windows de verdad, y el selector de archivos; «Fluido» en skins claras y en Linux/Windows; la deriva con música sonando de
   verdad; «Plano» en una pantalla antigua; la miniatura de una skin de carpeta con fondo; abrir la
   carpeta en Linux (`xdg-open`); actualizarse desde una publicación real de GitHub, en
   `/Applications` y en Windows; el botón «Copiar diagnóstico» con clic real en Windows y Linux.

@@ -1,7 +1,7 @@
 ---
 area: vistas
 titulo: Vistas de las secciones
-resumen: Muro fijo en la mayoría de secciones; Playlists y Álbumes eligen en Opciones › Vistas entre Mesa de luz (por defecto), Baldas y Lomos.
+resumen: Muro fijo en la mayoría de secciones; Playlists y Álbumes eligen en Opciones › Pantallas entre Mesa de luz (por defecto), Baldas y Lomos.
 archivos: [qml/SectionView.qml, qml/MuroView.qml, qml/CategoriasView.qml, qml/LomosView.qml, qml/BaldasView.qml, qml/MesaView.qml, qml/CubetaView.qml, qml/ViewSwitcher.qml, qml/Accesos.qml, qml/FilasInicio.qml, src/inicio.rs]
 opciones: [vistaColecciones, caratulas, brillo, inicioProtagonista, inicioAccesos, inicioFilas]
 adr: [ADR-14, ADR-22, ADR-23, ADR-26, ADR-33, ADR-48]
@@ -11,7 +11,7 @@ adr: [ADR-14, ADR-22, ADR-23, ADR-26, ADR-33, ADR-48]
 
 Cómo se recorre cada sección. Inicio, Explorar, Me gusta, Historial y Búsqueda usan **Muro** fijo
 (sin selector superior ni tecla `V`); Playlists y Álbumes eligen entre **Mesa de luz** (por
-defecto), **Baldas** y **Lomos** en Opciones › Vistas (`vistaColecciones`, `FIXED_VIEWS` en
+defecto), **Baldas** y **Lomos** en Opciones › Pantallas (`vistaColecciones`, `FIXED_VIEWS` en
 `src/settings.rs`).
 
 ## Qué hace
@@ -19,8 +19,8 @@ defecto), **Baldas** y **Lomos** en Opciones › Vistas (`vistaColecciones`, `FI
 | Vista | Qué es | Sección |
 |---|---|---|
 | **Muro** | Cuadrícula de carátulas por zonas, la enfocada ampliada; en Explorar, una tarjeta por categoría | Inicio, Explorar, Me gusta, Historial, Búsqueda |
-| **Baldas** | Pared de hasta tres baldas iluminadas de lomos 3D a la derecha con atril protagonista a la izquierda (sin tapar jamás ningún otro lomo) y regleta de colores con caché debajo | Playlists, Álbumes (opción en Opciones › Vistas) |
-| **Lomos** | Estantería 3D: la elegida de frente y más grande, sus vecinas giradas hacia ella, el resto como lomos; reflejo en el suelo y halo de color | Playlists, Álbumes (opción en Opciones › Vistas) |
+| **Baldas** | Pared de hasta tres baldas iluminadas de lomos 3D a la derecha con atril protagonista a la izquierda (sin tapar jamás ningún otro lomo) y regleta de colores con caché debajo | Playlists, Álbumes (opción en Opciones › Pantallas) |
+| **Lomos** | Estantería 3D: la elegida de frente y más grande, sus vecinas giradas hacia ella, el resto como lomos; reflejo en el suelo y halo de color | Playlists, Álbumes (opción en Opciones › Pantallas) |
 | **Mesa de luz** | Carátulas esparcidas en dos filas al tresbolillo sobre una mesa en perspectiva, centrada en vertical: la elegida se levanta hacia la cámara con halo de color y las demás le abren un claro, de modo que la anterior y la siguiente se ven enteras; debajo, su nombre, Reproducir y Abrir, y la regleta de colores | Playlists, Álbumes (por defecto, `vistaColecciones`) |
 | **Cubeta** | Discos de uno en uno, como en una caja de tienda | Solo `--set-vista cubeta` |
 
@@ -43,7 +43,7 @@ vuelven (`Onda`). En el Muro, las filas que llegan a un borde se alejan (`hundid
   canciones, álbumes, playlists, artistas, listas con reglas y mezclas; se quitan igual. Se ordenan arrastrando o con `Alt+← →`, y las
   flechas pasan de ellas a las carátulas. Sin nada fijado no ocupan. Una lista con reglas borrada deja de salir.
 - **Orden de las filas** (opción `inicioFilas`): clic derecho en el nombre de la fila, o el botón que asoma a su lado, la sube, la baja o la
-  oculta. En Opciones › Vistas están todas (`FilasInicio`), con las ocultas. Las nuevas salen donde las pone YouTube.
+  oculta. En Opciones › Pantallas están todas (`FilasInicio`), con las ocultas. Las nuevas salen donde las pone YouTube.
 - Al cambiar las filas la vista no se mueve: la que se ha movido sigue a la vista y la elegida es la misma carátula. Otra sección o filas
   recién llegadas empiezan arriba (`cambiaZonas`).
 - Lo guardado que no se entiende no se toca: Inicio sale como venga y fijar avisa.
@@ -53,7 +53,7 @@ La protagonista es la primera de la primera fila a la vista.
 **Protagonista** (opción `inicioProtagonista`, Inicio): la primera recomendación ocupa 2 × 2 y las
 demás la rodean. Hace falta una zona con tantos elementos como columnas.
 
-**Brillo al pasar el ratón** (opción `brillo`, Opciones › Vistas; vacío = activado, `no`): en el
+**Brillo al pasar el ratón** (opción `brillo`, Opciones › Aspecto; vacío = activado, `no`): en el
 Muro de cualquier sección, la carátula bajo el ratón crece un 4,5 %, pierde el velo oscuro y brilla
 con el color de su carátula (halo, borde y reflejo); en Explorar, igual en las tarjetas.
 Desactivado, el ratón no cambia nada. Lo elegido con el teclado lleva siempre el aro blanco
@@ -87,7 +87,7 @@ skin.
   en GPU con `tnum` en su contador.
 - **Vistas por sección**, preferencia del propietario ([AGENTES §11](../AGENTES.md#11-cómo-trabajar-con-el-propietario)):
   `FIXED_VIEWS` en `src/settings.rs` fija Muro en Inicio, Explorar, Me gusta, Historial y Búsqueda
-  sin selector rápido en la barra ni tecla `V`; Playlists y Álbumes eligen en Opciones › Vistas
+  sin selector rápido en la barra ni tecla `V`; Playlists y Álbumes eligen en Opciones › Pantallas
   (`vistaColecciones`) entre **Mesa de luz** (por defecto), **Baldas** y **Lomos** (`set_vista`
   queda solo en memoria para pruebas con `--set-vista`).
 - **Contrato de una vista:** propiedad `zonas`, `currentItem` y `signal activated(var item)`; si

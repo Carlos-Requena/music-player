@@ -8,9 +8,10 @@ una nueva no toca Rust salvo que Rust tenga que reaccionar a ella. Explicado con
 
 1. **¿De qué área es?** Su ficha en [docs/areas/](../areas/). La clave, en `camelCase` y en
    español (`letraTamano`).
-2. **La fila**, en `optionRows` de `qml/SettingsSheet.qml`, con su categoría (`cat`:
-   `reproduccion`, `apariencia` o `vistas`), `label`, `hint` si hace falta, `fallback` (el valor por
-   defecto) y `options`.
+2. **La entrada**, en `lista` de `qml/Ajustes.qml`, donde deba salir: `cat` (`sonido`, `escuchar`, `aspecto`, `pantallas`, `letra`,
+   `app` o `cuenta`), `key`, `label`, `grupo` si va bajo un rótulo, `hint` si hace falta, `fallback` (el valor por defecto) y
+   `options`. Con dos («Activado» y «Desactivado», o «Sí» y «No») sale como interruptor. Si no hace nada sin otra, un caso en
+   `sale`; si es de una pantalla con ajustes propios, su clave en `pantallas`.
 3. **Leerla** donde se use, pasando `AppSettings.revision` como segundo argumento para que el
    enlace se actualice al cambiarla (sin él, QML da error: el argumento es obligatorio):
 
@@ -24,7 +25,7 @@ una nueva no toca Rust salvo que Rust tenga que reaccionar a ella. Explicado con
 5. **Documentarla:** la clave en el `opciones:` de la ficha y su comportamiento en «Qué hace».
    Una clave con sufijo variable se escribe `prefijo:*` (como `retraso:*`).
 6. **Comprobar:** `python3 scripts/docs.py index` y `check` (falla si la clave del código no está en
-   ninguna ficha), y una captura con `--settings-cat <categoría>` y otra con la opción puesta
+   ninguna ficha), y una captura con `--settings-cat <clave>` y otra con la opción puesta
    ([verificar-interfaz](verificar-interfaz.md#aislar-las-pruebas)).
 
 ## Errores habituales

@@ -140,7 +140,7 @@ def option_keys() -> dict[str, list[str]]:
         found = set()
         for pat in patterns:
             found.update(re.findall(pat, text))
-        if f == "qml/SettingsSheet.qml":
+        if f == "qml/Ajustes.qml":
             found.update(re.findall(r'\{\s*cat:\s*"\w+",\s*key:\s*"(\w+)"', text))
         for k in found:
             k = k + "*" if k.endswith(":") else k
@@ -150,7 +150,7 @@ def option_keys() -> dict[str, list[str]]:
 
 def option_rows() -> dict[str, tuple[str, str]]:
     """Filas de Opciones: clave → (categoría, etiqueta)."""
-    text = read(ROOT / "qml/SettingsSheet.qml")
+    text = read(ROOT / "qml/Ajustes.qml")
     return {m[1]: (m[0], m[2]) for m in re.findall(r'\{\s*cat:\s*"(\w+)",\s*key:\s*"(\w+)",\s*label:\s*"([^"]+)"', text)}
 
 
@@ -164,6 +164,8 @@ SINGLETONS = {
     "Historia": "src/historia.rs",
     "Catalog": "qml/Catalog.qml",
     "Theme": "qml/Theme.qml",
+    "Ajustes": "qml/Ajustes.qml",
+    "Ecualizador": "qml/Ecualizador.qml",
 }
 
 # Lo que usa casi todo: no hace falta citarlo en «Dependencias».

@@ -24,7 +24,7 @@ use crate::{
 /// en `SE_QUEDAN`; si no, falla una prueba.
 const VIAJAN: &[&str] = &[
     "actualizar", "alAcabar", "ambiente", "ambienteMovimiento", "amplificador", "auriculares", "avisoCancion", "barra", "brillo",
-    "calidad", "cancionesDetalle", "caratulaAnimada", "caratulaCalidad", "caratulas", "categorias", "cerrar", "clic", "compacto",
+    "calidad", "cancionesDetalle", "caratulaAnimada", "caratulaCalidad", "caratulas", "categorias", "cerrar", "clic",
     "decoradoLado", "decoradoNocturno", "decoradoPresencia", "decoradoSitios", "decoradoTamano", "decoradoTranquila",
     "decoradoZona:", "descargaEfecto", "desenfoque", "detalleAlbum", "dj", "djCada", "ecualizador", "ecualizadorBandas", "esquinas",
     "explorarFuente", "fichasAlbum", "fichasPlaylist", "fundido", "historia", "historial", "idioma", "inclinacion",
@@ -532,7 +532,7 @@ mod tests {
                 // El código de las pruebas inventa claves.
                 let texto = texto.split("#[cfg(test)]\nmod tests").next().unwrap_or_default();
                 let mut marcas = vec!["opcion(\"", "setOpcion(\"", "opciones.get(\""];
-                if ruta.ends_with("SettingsSheet.qml") {
+                if ruta.ends_with("Ajustes.qml") {
                     marcas.push(" key: \"");
                 }
                 for marca in marcas {

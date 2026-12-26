@@ -143,7 +143,7 @@ MUSICPLAYER_SILENT=1 MUSICPLAYER_DEBUG_CLICK="1224,576,draghold,10000,1224,700" 
   ./target/release/musicplayer --shot /tmp/cola.png --delay 11500 --autoplay --tab cola
 ```
 
-Para las opciones, `--settings-cat apariencia` abre directamente esa categoría.
+Para las opciones, `--settings-cat aspecto` abre directamente esa sección, y `--settings-cat skin`, esa opción.
 
 ### Pruebas
 
@@ -462,7 +462,7 @@ Main.qml (la ventana)
 ├── DetailView         detalle de álbum/playlist/artista
 ├── InspectView        modo inspeccionar (caja 3D)
 ├── ContextMenu        menú de clic derecho, con subpáginas («Guardar en una playlist ›»)
-├── SettingsSheet      opciones, por categorías en una barra lateral
+├── SettingsSheet      opciones: portada, secciones y una línea por opción
 └── MiniPlayer         (otra ventana)
 ```
 
@@ -576,16 +576,16 @@ Si entiendes este recorrido, entiendes el proyecto: todo lo demás son variacion
 
 Ejemplo: una opción «Mostrar segundos en la barra» (sí/no).
 
-1. En [qml/SettingsSheet.qml](../qml/SettingsSheet.qml), añade a la lista `optionRows` una
-   entrada como las que hay. `cat` dice en qué categoría de la barra lateral aparece
-   (`reproduccion`, `apariencia` o `vistas`):
+1. En [qml/Ajustes.qml](../qml/Ajustes.qml), añade a `lista` una entrada como las que hay, en el sitio
+   donde deba salir. `cat` dice en qué sección (`sonido`, `escuchar`, `aspecto`, `pantallas`, `letra`,
+   `app` o `cuenta`) y `grupo`, bajo qué rótulo:
    ```qml
-   { cat: "vistas", key: "segundos", label: "Mostrar segundos", fallback: "si",
+   { cat: "pantallas", grupo: "Sonando", key: "segundos", label: "Mostrar segundos", fallback: "si",
      options: [{ id: "si", label: "Sí" }, { id: "no", label: "No" }] },
    ```
    Con eso ya aparece la fila y se guarda sola (en `settings.json`, vía
    `AppSettings.setOpcion`). No hace falta tocar Rust. Compruébalo con
-   `--shot /tmp/o.png --settings-cat vistas`.
+   `--shot /tmp/o.png --settings-cat segundos`.
 2. Léela donde la uses. El segundo argumento, `AppSettings.revision`, hace que el binding se
    recalcule cuando cambie cualquier opción (Rust no lo usa: está para que QML lo lea):
    ```qml
@@ -694,7 +694,7 @@ fn quita_el_numero_de_reproducciones() {
 | Una canción no suena | `--probe fast ID` (¿qué dice YouTube?), `--probe playable ID`, y las líneas de stderr del resolvedor |
 | Un clic «atraviesa» a lo de debajo | `gesturePolicy: TapHandler.ReleaseWithinBounds` ([TRAMPAS](TRAMPAS.md#qt-quick-y-qml)) |
 | Arrastrar dentro de una lista la desplaza en vez de mover la fila | La lista se queda el gesto. Un `MouseArea` con `preventStealing: true` lo impide (así lo hace `QueueList`) |
-| Lo escuchado no aparece en el historial de YouTube Music | Las líneas `historial:` de la terminal dicen por qué; la opción está en Opciones › Reproducción |
+| Lo escuchado no aparece en el historial de YouTube Music | Las líneas `historial:` de la terminal dicen por qué; la opción está en Opciones › Cuenta |
 | «Guardar en una playlist» falla | La línea `guardar en …` de la terminal; solo funciona con playlists tuyas y con sesión |
 
 - En QML: `console.log("valor", algo)` escribe en la terminal.

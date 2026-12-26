@@ -76,6 +76,11 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 - **Canciones guardadas en japonés:** hecho ([ADR-50](decisions/ADR-50-la-edicion-de-aqui-por-el-disco.md)). «canciones japonesas de hoyo-mix no
   funcionan […] en mi playlist la guarde en japones» (el propietario, 2026-12-26).
   - [ ] Con su cuenta y Premium: poner su playlist en japonés, que suene, que siga con la siguiente y que pase a Premium.
+- **Lo que sigue:** «Mi intencion es en este chat pulir todos los detalles de esta app» (el propietario, 2026-12-26).
+- **Opciones, sin agobio:** hecho ([ADR-51](decisions/ADR-51-opciones-portada-y-una-linea-por-opcion.md)). «da hasta cosa entrar de lo cargado que
+  esta» (el propietario, 2026-12-26); de tres propuestas (`propuestas/opciones.html`) eligió la B, Portada, con ajustes en cada pantalla.
+  - [ ] Que la recorra él: conectar Last.fm o ListenBrainz, la carpeta compartida y guardar una copia desde la hoja nueva.
+  - [ ] El manual: `docs/guia/capitulos/` está al día, pero `docs/guia/guia.pdf` hay que volver a generarlo (aquí no hay LaTeX).
 - **Cómo retomarla:** `git status`, este orden y la ficha del área de cada bloque. Nada tiene commit: se pide al
   propietario al terminar.
 

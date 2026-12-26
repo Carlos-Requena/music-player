@@ -25,6 +25,9 @@ Row {
         Catalog.setLyricsDelay(Math.round((delay + seconds) * 10) / 10)
     }
 
+    // El mismo hueco que los ajustes, al otro lado: el retraso sigue en el centro.
+    Item { width: Theme.hit; height: Theme.hit }
+
     IconButton {
         icon: "M6 12h12"
         iconSize: 14
@@ -152,5 +155,13 @@ Row {
         foreground: root.tone
         label: Theme.t("Atrasar la letra medio segundo")
         onClicked: root.change(0.5)
+    }
+
+    IconButton {
+        icon: Theme.iconSettings
+        iconSize: 14
+        foreground: Theme.textFaint
+        label: Theme.t("Ajustes de la letra")
+        onClicked: Window.window.ajustaAqui("letra", this, root.parent)
     }
 }

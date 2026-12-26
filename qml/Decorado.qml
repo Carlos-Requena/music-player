@@ -1,7 +1,7 @@
 import QtQuick
 import app.musicplayer
 
-// Decorado: la ilustración que el usuario elige en Opciones › Apariencia
+// Decorado: la ilustración que el usuario elige en Opciones › Aspecto
 // (`<config>/musicplayer/decorados/<id>/`), pintada con `shaders/arte.frag`: en la mezcla «luz» su
 // fondo negro se vuelve transparente y la figura queda sobre la skin, sin rectángulo.
 //

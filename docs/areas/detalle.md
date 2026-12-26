@@ -25,7 +25,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   más escuchadas con jerarquía orbital, estado «sonando ahora» y micro-inclinación 2.5D en GPU; al
   bajar, los tres planos (foto, anillo y tarjetas) hacen paralaje ligado al scroll hacia la lista de
   canciones y la discografía.
-- **Álbum en dos disposiciones a elegir en Opciones › Vistas** (opción `detalleAlbum`, sin selector
+- **Álbum en dos disposiciones a elegir en Opciones › Pantallas** (opción `detalleAlbum`, sin selector
   rápido sobre el álbum):
   - **Clásica** (por defecto): la carátula y su información a la izquierda y la cuadrícula de
     canciones a la derecha (la misma que en playlists).

@@ -2,7 +2,7 @@ import QtQuick
 import app.musicplayer
 
 // Una pestaña o un segmento, con la regla de dos (ADR-23): lo que dice dónde estás (`navigate`:
-// secciones, categorías, Letra/Cola/Temporal, categorías de Opciones) se marca en blanco y es una
+// secciones, categorías, Letra/Cola/Temporal) se marca en blanco y es una
 // píldora; un valor que eliges (`navigate: false`, los segmentos de Opciones) se marca en vidrio
 // claro, con el radio M de la skin. La agrupa `Tabs`; `CategoryBar` la usa suelta.
 Item {
@@ -12,7 +12,7 @@ Item {
     property string icon: ""
     property bool chosen: false
     property bool navigate: true
-    // Icono y texto a la izquierda (barra lateral de Opciones) en vez de centrados.
+    // Icono y texto a la izquierda, en vez de centrados.
     property bool alignLeft: false
     // Cuando `Tabs` pinta un único indicador deslizante detrás, este botón no pinta su fondo activo.
     property bool externalIndicator: false

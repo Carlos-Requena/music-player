@@ -40,7 +40,7 @@ import app.musicplayer
 Item {
     id: root
 
-    // Tamaño base; Opciones › Apariencia lo escala.
+    // Tamaño base; Opciones › Letra lo escala.
     property real baseSize: 24
     readonly property real fontSize: Math.round(baseSize * Theme.lyricsScale)
     // Traducción y romaji (NetEase y Kugou): por instrucción del propietario (ADR-31), solo se

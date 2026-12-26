@@ -24,6 +24,20 @@ const QML_FILES: &[&str] = &[
     "qml/LyricsView.qml",
     "qml/PlayerBar.qml",
     "qml/SettingsSheet.qml",
+    "qml/AjustesAcerca.qml",
+    "qml/AjustesAqui.qml",
+    "qml/AjustesAuriculares.qml",
+    "qml/AjustesConexion.qml",
+    "qml/AjustesCopia.qml",
+    "qml/AjustesCuenta.qml",
+    "qml/AjustesEcualizador.qml",
+    "qml/AjustesImagenes.qml",
+    "qml/AjustesSkin.qml",
+    "qml/AjustesZonas.qml",
+    "qml/LineaOpcion.qml",
+    "qml/Interruptor.qml",
+    "qml/AroElegida.qml",
+    "qml/CarpetaCompartida.qml",
     "qml/PillButton.qml",
     "qml/ArtistHero.qml",
     "qml/AlbumFocalHero.qml",
@@ -108,7 +122,7 @@ const QML_FILES: &[&str] = &[
 ];
 
 /// Singletons QML (tema y datos de ejemplo).
-const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml", "qml/Onda.qml", "qml/Camara.qml", "qml/Tintes.qml", "qml/Reglas.qml", "qml/Dj.qml"];
+const QML_SINGLETONS: &[&str] = &["qml/Theme.qml", "qml/Catalog.qml", "qml/Onda.qml", "qml/Camara.qml", "qml/Tintes.qml", "qml/Reglas.qml", "qml/Dj.qml", "qml/Ajustes.qml", "qml/Ecualizador.qml"];
 
 /// Sombreadores ya compilados con `scripts/shaders.sh` (qsb). Van en el repositorio para que
 /// compilar no necesite qsb; en QML: `qrc:/qt/qml/app/musicplayer/shaders/<nombre>.qsb`.

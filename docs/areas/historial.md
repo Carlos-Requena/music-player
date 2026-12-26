@@ -9,7 +9,7 @@ adr: [ADR-12]
 
 # Registro de escuchas
 
-Opciones › Reproducción › «Registrar en YouTube Music» (activado por defecto). Solo con sesión.
+Opciones › Cuenta › «Registrar en YouTube Music» (activado por defecto). Solo con sesión.
 
 ## Qué hace
 

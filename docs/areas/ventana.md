@@ -4,7 +4,7 @@ titulo: Ventana y navegación
 resumen: Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho.
 archivos: [src/main.rs, src/window.cpp, src/animada.rs, qml/Main.qml, qml/TopNav.qml, qml/SearchField.qml, qml/NowPlayingPanel.qml, qml/NowPlayingView.qml, qml/MotionCover.qml, qml/MiniPlayer.qml, qml/ContextMenu.qml, qml/Viaje.qml, qml/Paleta.qml, qml/Bandeja.qml, src/barra_tareas.rs]
 opciones: [panel, sonando, sonandoTitulo, caratulaCalidad, caratulaAnimada, zenRespiracion, zenRitmo, cerrar, avisoCancion]
-adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33, ADR-35, ADR-37, ADR-38, ADR-41]
+adr: [ADR-10, ADR-21, ADR-23, ADR-26, ADR-29, ADR-33, ADR-35, ADR-37, ADR-38, ADR-41, ADR-51]
 ---
 
 # Ventana y navegación
@@ -40,14 +40,14 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   la navegación.
 - **«Sonando»** (`NowPlayingView`): sube desde la barra al pulsar en ella (fuera de los
   controles); carátula grande sobre el fondo ambiente de sus colores, letra y cola. Dos
-  disposiciones a elegir en Opciones › Vistas (opción `sonando`), por petición del propietario:
+  disposiciones a elegir en Opciones › Pantallas (opción `sonando`), por petición del propietario:
   - **Grande** (por defecto): la carátula sola, sin título (ya está en la barra), todo lo grande
     que deje el alto; a su derecha, letra y cola estrechas (380–460 px) y a la misma altura. El
     conjunto va centrado, con el mismo margen a los dos lados.
   - **Clásica**: la carátula con su título y artista debajo, con el borde derecho algo pasado el
     centro, y letra y cola anchas, del borde de arriba a la barra.
 
-  **Título bajo la carátula** (opción `sonandoTitulo`, Opciones › Vistas), por petición del
+  **Título bajo la carátula** (opción `sonandoTitulo`, Opciones › Pantallas), por petición del
   propietario: Automático (por defecto: solo en la Clásica), Siempre o Nunca. En la Grande con
   título, la carátula se encoge lo que ocupa el título (`titleSpace`) para que todo quepa sobre la
   barra. Sin etiqueta de número de escucha («Primera escucha» / «N.ª escucha») bajo la carátula ni
@@ -80,7 +80,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   el nivel del audio (`Player.nivel`, suavizado en `energy`, con un leve `pulse` en los golpes):
   mpv lo mide con un filtro fijo al final de `af` (`@nivel`, `audio::with_meter`), sin cambiar `af`
   en caliente, y solo lo manda por el socket mientras Zen respira (`Player.medirNivel`). Opciones
-  (Opciones › Apariencia): **Respiración en Zen** (`zenRespiracion`: **Suave**, por defecto, ±1,2 %
+  (Opciones › Pantallas): **Respiración en Zen** (`zenRespiracion`: **Suave**, por defecto, ±1,2 %
   y de ~8 s a ~4 s por respiro; **Marcada**, ±3 % y de ~6 s a ~2 s; **No**, quieta) y **Ritmo de
   la respiración** (`zenRitmo`: **Con la música**, por defecto, o **Pausado**, ritmo fijo y lento
   sin medir el nivel). Un `Timer` a 20 Hz que solo corre con Zen a la vista, la ventana visible y
@@ -95,7 +95,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   que «Volver» del detalle (arriba a la izquierda, en el margen de página); sus pestañas Letra y
   Cola son `Tabs` de navegación (la elegida, en blanco).
 
-  **Calidad de la carátula** (opción `caratulaCalidad`, Opciones › Apariencia): **Máxima** (por
+  **Calidad de la carátula** (opción `caratulaCalidad`, Opciones › Pantallas): **Máxima** (por
   defecto, elegido por el propietario) la pide al tamaño que ocupa en pantalla en píxeles
   físicos, entre 1200 y 2400 px y en escalones de 400 (`bigPixels`); **Alta**, a 1200 px. El
   servidor de carátulas no agranda: si el original es menor (suelen ser de 1400 a 4000 px), llega
@@ -104,7 +104,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
   (`i.ytimg.com`) piden su fotograma `hq720` (1280×720) en vez de la miniatura pequeña con bandas
   negras; si no lo tienen, queda la miniatura.
 
-  **Carátula animada** (opción `caratulaAnimada`, Opciones › Apariencia; **No** por defecto), por
+  **Carátula animada** (opción `caratulaAnimada`, Opciones › Pantallas; **No** por defecto), por
   petición del propietario: si el álbum de lo que suena tiene en Apple Music una carátula en vídeo
   («motion artwork», como *DELTARUNE Piano Collections*), se ve en bucle en lugar de la fija, con
   un fundido al aparecer, y se queda quieta mientras la música está en pausa

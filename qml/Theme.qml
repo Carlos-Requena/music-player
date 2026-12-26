@@ -97,7 +97,7 @@ QtObject {
              : minutos < 48 * 60 ? tf("hace {0} h", Math.round(minutos / 60)) : tf("hace {0} días", Math.round(minutos / 1440))
     }
 
-    // Opciones de disposición que afectan al aspecto (Opciones › Disposición).
+    // Opciones de disposición que afectan al aspecto (Opciones › Aspecto).
     readonly property bool blur: AppSettings.opcion("desenfoque", AppSettings.revision) !== "no"
     // Letra: tamaño (factor), familia y grosor, de Opciones › Letra.
     readonly property real lyricsScale: {
@@ -114,7 +114,7 @@ QtObject {
     }
     readonly property int lyricsWeight: AppSettings.opcion("letraPeso", AppSettings.revision) === "normal" ? Font.Medium : Font.Bold
 
-    // Estilo de la barra de reproducción (Opciones › Apariencia): «islas» (tres piezas
+    // Estilo de la barra de reproducción (Opciones › Aspecto): «islas» (tres piezas
     // sueltas), «clasica» (una barra, la posición bajo los botones) o «compacta» (más baja, la
     // posición como una línea arriba). La usan `PlayerBar` y el alto que reserva `Main`.
     readonly property string barStyle: {
@@ -180,7 +180,7 @@ QtObject {
     readonly property string backdrop: skinImage(skin.fondo)
     readonly property real backdropOpacity: skin.fondoOpacidad !== undefined ? skin.fondoOpacidad : 1
     readonly property real backdropVeil: skin.fondoVelo !== undefined ? skin.fondoVelo : 0
-    // Mascota elegida en Opciones › Mascota, independiente de la skin
+    // Mascota elegida en Opciones › Aspecto › Mascota, independiente de la skin
     // (`<config>/musicplayer/mascotas/<id>/mascota.json`); `null` si no hay ninguna.
     readonly property var mascot: {
         try {
@@ -195,7 +195,7 @@ QtObject {
         return name && mascot && mascot.carpeta ? mascot.carpeta + name : ""
     }
 
-    // Decorado elegido en Opciones › Apariencia (`<config>/musicplayer/decorados/<id>/decorado.json`):
+    // Decorado elegido en Opciones › Aspecto (`<config>/musicplayer/decorados/<id>/decorado.json`):
     // una ilustración quieta, aparte de skin y mascota, que se ve en los vacíos y en Opciones
     // (`qml/Decorado.qml`). `null` si es «Ninguno».
     readonly property var decor: {
@@ -419,9 +419,9 @@ QtObject {
     readonly property int hit: 44
 
     // ── Movimiento e interacción (ADR-26) ────────────────────────────────────────────────
-    // Opción `movimiento` (Opciones › Apariencia): «normal» (por defecto) o «reducido».
+    // Opción `movimiento` (Opciones › Aspecto): «normal» (por defecto) o «reducido».
     readonly property bool reducedMotion: AppSettings.opcion("movimiento", AppSettings.revision) === "reducido"
-    // Flujo continuo del Río Cromático (opción `rioFlujo`, Opciones › Apariencia): «continuo»
+    // Flujo continuo del Río Cromático (opción `rioFlujo`, Opciones › Pantallas): «continuo»
     // (por defecto) o «no» (solo al interactuar, 0 % CPU en reposo). Con movimiento reducido se
     // apaga siempre.
     readonly property bool rioContinuousFlow: !reducedMotion && AppSettings.opcion("rioFlujo", AppSettings.revision) !== "no"
@@ -533,9 +533,6 @@ QtObject {
     // Clic en una fila de canción (opción `clic`): «doble» (por defecto: un clic la elige y el
     // doble la hace sonar) o «uno» (un clic la hace sonar). Detalle, cola y temporal.
     readonly property bool singleClick: AppSettings.opcion("clic", AppSettings.revision) === "uno"
-
-    // Hoja de Opciones compacta (su interruptor «Compacto»): sin descripciones a la vista.
-    readonly property bool compactSettings: AppSettings.opcion("compacto", AppSettings.revision) === "si"
 
     // Velo de lo que tapa el escenario (detalle, Opciones, Inspeccionar), pozo de pestañas y
     // campos, relleno de carátulas en carga y sombra de paneles flotantes; se adaptan a skins claras
