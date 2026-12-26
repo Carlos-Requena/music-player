@@ -2,9 +2,9 @@
 area: resolucion
 titulo: Resolución del audio y arranque instantáneo
 resumen: Obtiene la URL de audio de cada pista (vía rápida, yt-dlp residente o yt-dlp) con caché y precarga, para que suene en décimas de segundo.
-archivos: [src/stream.rs, src/resolver.rs, src/daemon.rs, src/ytdlp_daemon.py, src/ytdlp.rs]
+archivos: [src/stream.rs, src/resolver.rs, src/daemon.rs, src/ytdlp_daemon.py, src/ytdlp.rs, src/ediciones.rs]
 opciones: [calidad, ytdlp]
-adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25, ADR-30, ADR-34, ADR-36, ADR-39, ADR-43]
+adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25, ADR-30, ADR-34, ADR-36, ADR-39, ADR-43, ADR-50]
 ---
 
 # Resolución del audio y arranque instantáneo
@@ -37,19 +37,18 @@ La pieza que hace que una pista suene al hacer clic. Lo que pasa después (mpv, 
 - **Pistas reservadas a cuentas** (`UNPLAYABLE`, muchas «Art Tracks»): sin sesión se avisa al
   momento (`NEEDS_SESSION`, ~0,3 s) en vez de probar yt-dlp. Con sesión van directas a yt-dlp con
   el cliente `web_music` y las cookies, y se recuerdan.
-- **Ediciones de otra región:** con la sesión, YouTube Music puede dar la edición de otro país
-  de una canción (la japonesa de un single de HOYO-MiX, por ejemplo). Solo la da yt-dlp con las
-  cookies (Premium); la vía rápida, sin la cuenta, la ve no disponible. Si una pista no se resuelve
-  (calidad normal, o yt-dlp roto), `alternative` busca la canción **sin
-  la cuenta** (`ytm::search_songs_anonymous`, título y artista principal) y suena el primer
-  resultado que sea la misma canción (`same_song`): un título compatible y, o el mismo artista
-  principal y la duración a ±3 s, o (artista traducido, «物語シリーズ» y «MONOGATARI Series») la
-  duración a ±1 s; o, con el título traducido («終焉のフィナーレ» y «Caelestinum Finale
-  Termini»), el mismo artista principal y la duración a ±1 s entre los cinco primeros resultados.
-  Nunca una versión distinta (instrumental, remix, en directo…). La cola apunta a esa edición
-  (`Player::replace_video_id`) y se recuerda. Lo que la vía rápida y yt-dlp dan por no
-  disponible se apunta (`UNAVAILABLE`): no se reintenta ni se vuelve a pedir, y como la precarga
-  ya lo averigua, el clic va directo a la otra edición.
+- **Guardada en la edición de otro país** ([ADR-50](../decisions/ADR-50-la-edicion-de-aqui-por-el-disco.md)): una canción de
+  una playlist, de Takeout o de la cuenta puede ser la japonesa de un disco (muchos de HOYO-MiX y de anime), que aquí no suena por
+  ninguna vía. `ediciones::busca` pide su ficha y su disco, encuentra el mismo disco publicado aquí (el del mismo artista con las
+  mismas duraciones en los mismos puestos: primero los de los resultados del buscador, después los que sacó ese año) y toma la de
+  su puesto. Empareja el disco entero y lo recuerda en `<caché>/musicplayer/ediciones.json`.
+- **Sin disco que comparar** (un single, un recopilatorio): el primer resultado que sea la misma canción (`same_song`), con la duración de
+  su ficha: un título compatible y, o el mismo artista principal y la duración a ±3 s, o la duración a ±1 s (artista traducido); o, con
+  el título traducido, el mismo artista y ±1 s entre los cinco primeros. Nunca otra versión (instrumental, remix, en directo…).
+- **Solo se busca lo que no se puede escuchar aquí** (`not_here`). Con un rechazo pasajero (YouTube pide verificación, sin red) otra
+  edición fallaría igual, y el aviso es el de ese rechazo. Lo que no tiene pareja no se repite en la sesión.
+- **La precarga también la busca** (`adelanta`), de una en una, y con Premium se busca mientras yt-dlp contesta. Lo que las dos vías
+  dan por no disponible se apunta (`UNAVAILABLE`) y no se vuelve a pedir.
 - **Premium se aparca si yt-dlp falla:** si la vía Premium falla con una pista que la vía rápida
   sí da y yt-dlp no dice «no disponible», el fallo es de yt-dlp (p. ej. una versión que ya no
   resuelve los retos de YouTube): durante 10 min (`PREMIUM_PAUSE`) se usa la vía rápida y después
@@ -118,6 +117,7 @@ guion que lanza ese mismo Python ([ADR-30](../decisions/ADR-30-publicar-en-githu
 | Vía rápida, sin precarga, con la app ya abierta | 209–246 ms | 2026-12-24, M4 Pro, release |
 | Premium, con precarga: suena ya en Premium | 261 ms | 2026-12-24, M4 Pro, release |
 | Premium, sin precarga: suena / pasa a Premium desde que su URL llega | 207–264 ms / ~0,4 s | 2026-12-24, M4 Pro, release |
+| Canción de otro país: la primera de su disco / otra del mismo | 1,7–3 s / 0,4 s (emparejar y resolver) | 2026-12-26, M4 Pro, release, sin sesión |
 | Premium: resolver con el residente en caliente / la primera / en un proceso | 0,7 s / 2,5–3,4 s / 2,9–3,4 s | 2026-12-24, M4 Pro, release |
 | Memoria del residente | ~120 MB mientras vive | 2026-11-13, M4 Pro |
 | Windows: vía rápida | ~0,1 s (la primera, 0,3–0,7 s) | 2026-11-22, PC del propietario, Windows 11, release |
@@ -136,6 +136,7 @@ La vía rápida sirve unas 9 de cada 10 pistas.
 | `src/daemon.rs` | yt-dlp residente: lanzarlo, pedirle, cerrarlo |
 | `src/ytdlp_daemon.py` | El servidor de yt-dlp (Python) |
 | `src/ytdlp.rs` | El yt-dlp que actualiza la app: bajarlo, comprobarlo y decidir cuál se usa |
+| `src/ediciones.rs` | La edición de aquí de una canción de otro país: emparejar discos y recordarlos |
 
 ### Dónde está cada cosa
 
@@ -148,7 +149,9 @@ La vía rápida sirve unas 9 de cada 10 pistas.
 | Clientes de yt-dlp | [`ytdlp_clients`](../../src/resolver.rs) |
 | Prefijo `lavf://` | [`run_ytdlp`](../../src/resolver.rs) |
 | Pistas que exigen cuenta | [`NEEDS_SESSION`](../../src/resolver.rs) |
-| Otra edición de una pista no disponible | [`alternative`](../../src/resolver.rs), [`same_song`](../../src/resolver.rs) |
+| Otra edición de una pista no disponible | [`alternative`](../../src/resolver.rs), [`busca`](../../src/ediciones.rs), [`same_song`](../../src/ediciones.rs) |
+| Emparejar dos discos por sus duraciones | [`empareja`](../../src/ediciones.rs), [`por_disco`](../../src/ediciones.rs) |
+| Ficha, disco y discografía sin la cuenta | [`ficha`](../../src/ytm.rs), [`disco`](../../src/ytm.rs), [`discografia`](../../src/ytm.rs) |
 | Premium aparcado tras un fallo de yt-dlp | [`premium_paused`](../../src/resolver.rs) |
 | Sonar por la vía rápida mientras llega Premium | [`fast_meanwhile`](../../src/resolver.rs), [`is_premium`](../../src/resolver.rs) |
 | Lo que recuerda el residente | [`remember`](../../src/ytdlp_daemon.py), [`RECORDADO`](../../src/daemon.rs) |
@@ -164,17 +167,18 @@ La vía rápida sirve unas 9 de cada 10 pistas.
 - **[sesion](sesion.md)** (`account::cookies_copy`, `account::with_session`): cookies para yt-dlp
   y la vía con cuenta.
 - **[reproduccion](reproduccion.md)** (`audio::which`): encontrar `yt-dlp` en el `PATH` ampliado.
-- **[catalogo](catalogo.md)** (`ytm::http`): el cliente HTTP común para la vía rápida.
+- **[catalogo](catalogo.md)** (`ytm::http`, `ytm::ficha`, `ytm::disco`, `ytm::discografia`): el cliente HTTP común, y las fichas y
+  discos con los que se busca otra edición.
 - **La usan:** [reproduccion](reproduccion.md) (todas las cargas y precargas),
   [personalizacion](personalizacion.md) (las opciones `calidad` y `ytdlp`).
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, Premium con la cuenta del propietario y los auxiliares de la app instalada (255–267 kbps), su respaldo sin certificados, y actualizar yt-dlp ([historial](../history/verificacion/resolucion.md)).
+- **Última verificación:** 2026-12-26, canciones guardadas en la edición japonesa, sin sesión; antes, 2026-12-24, Premium con la cuenta del propietario y los auxiliares de la app instalada (255–267 kbps), su respaldo sin certificados, y actualizar yt-dlp ([historial](../history/verificacion/resolucion.md)).
 - **Pruebas:** `mod tests` de `src/stream.rs` (elección del mejor audio) y de `src/resolver.rs`
-  (misma canción en otra edición, artista principal, «no disponible», traducción de errores a
-  avisos, caducidad `expire=` y caché en memoria). El resto, con
+  («no disponible», traducción de errores a avisos, caducidad `expire=` y caché en memoria) y de
+  `src/ediciones.rs` (mismo disco, misma canción, artista principal y lo recordado). El resto, con
   `--probe fast`, `--probe resolve` (solo el residente) y `--probe playable` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)).
-- **Sin verificar:** actualizar yt-dlp en Windows, en Linux y en la app de macOS para distribuir, y sin Python (el ejecutable autónomo); Premium 256 kbps con una cuenta Premium real en Linux; en Windows, el
+- **Sin verificar:** las canciones de otro país con la cuenta del propietario y Premium; actualizar yt-dlp en Windows, en Linux y en la app de macOS para distribuir, y sin Python (el ejecutable autónomo); Premium 256 kbps con una cuenta Premium real en Linux; en Windows, el
   residente con sesión (`web_music` y cookies), desde la app instalada y con la ventana abierta, y
   las ediciones de otra región y la pausa de Premium; el residente de la app de macOS para
   distribuir con sesión y Premium.

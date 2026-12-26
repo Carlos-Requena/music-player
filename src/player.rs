@@ -1462,7 +1462,12 @@ impl qobject::Player {
             let next = at + step;
             let next = if next < len { next } else if *self.repetir() && len > 0 { next % len } else { break };
             if next != at {
-                resolver::prefetch(&self.tracks[next].video_id);
+                // Si aquí solo suena otra edición, la cola la apunta ya: empalma y se funde como cualquiera.
+                let (esta, qt) = (self.tracks[next].video_id.clone(), self.qt_thread());
+                let para = esta.clone();
+                resolver::prefetch_or(&esta, move |otra| {
+                    let _ = qt.queue(move |player| player.cambia_edicion(&para, &otra));
+                });
             }
         }
     }
@@ -2506,12 +2511,26 @@ impl qobject::Player {
         self.as_mut().set_error(QString::from(message));
     }
 
+    /// Las que quedan por sonar de `esta` pasan a la edición de aquí (`ediciones.rs`), con su título de siempre.
+    fn cambia_edicion(mut self: Pin<&mut Self>, esta: &str, otra: &str) {
+        let suena = *self.index() as usize;
+        let toca = |(sitio, track): (usize, &Track)| sitio != suena && track.video_id == esta;
+        if !self.tracks.iter().enumerate().any(toca) {
+            return;
+        }
+        let mut tracks = self.tracks.clone();
+        for (_, track) in tracks.iter_mut().enumerate().filter(|(sitio, track)| toca((*sitio, track))) {
+            track.pasa_a(otra);
+        }
+        self.as_mut().set_tracks(tracks);
+    }
+
     /// La pista `index` suena con otra edición (`resolver::alternative`): la cola la apunta para
     /// que «Me gusta», el historial y los plugins vayan a la que suena.
     fn replace_video_id(mut self: Pin<&mut Self>, index: usize, video_id: &str) {
         let mut tracks = self.tracks.clone();
         let Some(track) = tracks.get_mut(index) else { return };
-        track.video_id = video_id.to_owned();
+        track.pasa_a(video_id);
         let track = track.clone();
         self.as_mut().rust_mut().oidas.insert(track.video_id.clone());
         self.as_mut().rust_mut().oyendo = Some(track);
@@ -2908,6 +2927,14 @@ impl qobject::Player {
         Some(track)
     }
 
+    /// Si de la pista `index` ya se sabe que aquí solo suena otra edición, la pone antes de cargarla.
+    fn pon_edicion(mut self: Pin<&mut Self>, index: usize) {
+        let Some(otra) = self.tracks.get(index).and_then(|track| resolver::known_alternative(&track.video_id)) else { return };
+        let mut tracks = self.tracks.clone();
+        tracks[index].pasa_a(&otra);
+        self.as_mut().set_tracks(tracks);
+    }
+
     /// Carga la pista `index` y la hace sonar desde `desde` segundos.
     fn load_at(mut self: Pin<&mut Self>, index: usize, desde: f64) {
         let defer_lyrics = std::mem::take(&mut self.as_mut().rust_mut().defer_lyrics);
@@ -2916,6 +2943,7 @@ impl qobject::Player {
         }
         self.as_mut().corta_fundido();
         analisis::arranca_pista();
+        self.as_mut().pon_edicion(index);
         let Some(track) = self.as_mut().entra(index, desde) else { return };
         self.as_mut().set_loading(true);
         self.as_mut().rust_mut().pedida = Some(Instant::now());
@@ -2926,25 +2954,32 @@ impl qobject::Player {
             Some(url) => self.as_mut().start_stream(Some(&url), &track.video_id),
             None => {
                 if resolver::fast_meanwhile(&track.video_id) && self.sin_mientras.as_deref() != Some(&track.video_id) {
-                    self.as_mut().suena_mientras(&track.video_id, token);
+                    self.as_mut().suena_mientras(index, &track, token);
                 }
                 let qt = self.qt_thread();
                 let video_id = track.video_id.clone();
-                let (title, artist, duration) = (track.title.clone(), track.artist.clone(), track.duration);
+                let pista = track.clone();
                 thread::spawn(move || {
-                    // Si ya se sabe que esta edición no está disponible, directa a la otra.
-                    let (mut result, mut replacement) = match resolver::known_alternative(&video_id) {
-                        Some(other) => (resolver::resolve(&other), Some(other)),
-                        None => (resolver::resolve(&video_id), None),
-                    };
-                    // No suena por ninguna vía (p. ej. la edición de otra región que da la
-                    // cuenta): otra edición de la misma canción.
-                    if result.is_err() {
-                        if let Some((other, url)) =
-                            resolver::alternative(&video_id, &title, &artist, duration)
-                        {
-                            result = Ok(url);
-                            replacement = Some(other);
+                    let mut result = resolver::resolve(&video_id);
+                    let mut replacement = None;
+                    if result.as_ref().is_err_and(|error| resolver::not_here(&video_id, error)) {
+                        let otra = if pista.edicion_de.is_empty() {
+                            // Guardada en la edición de otro país: la de aquí.
+                            resolver::alternative(&video_id, &pista.title, &pista.artist, pista.duration)
+                        } else {
+                            // La que se puso en su lugar ha dejado de valer (la han retirado, o estás en el
+                            // país de la que se eligió): vuelve a la elegida.
+                            crate::ediciones::olvida(&pista.edicion_de);
+                            resolver::resolve(&pista.edicion_de).map(|url| (pista.edicion_de.clone(), url))
+                        };
+                        match otra {
+                            Ok((other, url)) => {
+                                result = Ok(url);
+                                replacement = Some(other);
+                            }
+                            // Sin sesión puede ser de las que solo da a cuentas: ese aviso es más útil.
+                            Err(error) if !resolver::unavailable(&error) => result = Err(error),
+                            Err(_) => {}
                         }
                     }
                     let _ = qt.queue(move |mut player| {
@@ -2954,8 +2989,11 @@ impl qobject::Player {
                         // Ya suena en calidad normal: la Premium la releva; otra cosa no mejora nada.
                         if player.provisional {
                             player.as_mut().avisa_premium();
+                            // La misma grabación: esta edición, o la que ya suena en su lugar.
+                            let puesta = player.tracks.get(index).map(|track| track.video_id.clone());
+                            let la_misma = replacement.is_none() || replacement == puesta;
                             if let Ok(url) = result {
-                                if resolver::is_premium(&url) && replacement.is_none() {
+                                if resolver::is_premium(&url) && la_misma {
                                     player.mejora(url);
                                     return;
                                 }
@@ -2966,6 +3004,11 @@ impl qobject::Player {
                         match &result {
                             Err(error) if error == resolver::NEEDS_SESSION => {
                                 player.fail(&resolver::user_error(error, false));
+                                return;
+                            }
+                            // Ni aquí ni en otra edición: mpv pediría lo mismo y tardaría en decirlo.
+                            Err(error) if resolver::unavailable(error) => {
+                                player.fail(&resolver::user_error(error, true));
                                 return;
                             }
                             Err(error) => {
@@ -2997,17 +3040,28 @@ impl qobject::Player {
 
     /// Pide la pista por la vía rápida para que suene mientras llega la Premium. Si llega antes la
     /// Premium, no hace nada.
-    fn suena_mientras(mut self: Pin<&mut Self>, video_id: &str, token: u64) {
+    fn suena_mientras(mut self: Pin<&mut Self>, index: usize, track: &Track, token: u64) {
         self.as_mut().prepara_suplente(token);
-        let video_id = video_id.to_owned();
+        let track = track.clone();
         let qt = self.qt_thread();
         thread::spawn(move || {
             // Si esta vía no la da, se espera a la otra: el aviso, si toca, lo dará ella.
             // Lo que ya se guardó al oírla es más rápido todavía, y suena sin red.
-            let guardada = crate::oidas::archivo(&video_id).map(|(ruta, _)| ruta);
-            let Some(url) = guardada.or_else(|| crate::stream::resolve(&video_id).ok()) else { return };
+            let guardada = crate::oidas::archivo(&track.video_id).map(|(ruta, _)| Ok(ruta));
+            let suena = match guardada.unwrap_or_else(|| crate::stream::resolve(&track.video_id)) {
+                Ok(url) => Some((track.video_id.clone(), url)),
+                // De otro país: la edición de aquí se busca ya, sin esperar a que yt-dlp diga lo mismo.
+                Err(error) if resolver::unavailable(&error) => {
+                    resolver::alternative(&track.video_id, &track.title, &track.artist, track.duration).ok()
+                }
+                Err(_) => None,
+            };
+            let Some((video_id, url)) = suena else { return };
             let _ = qt.queue(move |mut player| {
                 if player.load_token == token && player.cargada.is_empty() {
+                    if video_id != track.video_id {
+                        player.as_mut().replace_video_id(index, &video_id);
+                    }
                     player.as_mut().start_stream(Some(&url), &video_id);
                     player.as_mut().rust_mut().provisional = true;
                 }

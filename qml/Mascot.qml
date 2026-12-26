@@ -130,7 +130,7 @@ Item {
             react("enfado")
             return
         }
-        const id = Catalog.currentVideoId
+        const id = Catalog.currentLikeId
         if (likes && Player.playing && id !== "") {
             if (likedId !== id) {
                 likedId = id

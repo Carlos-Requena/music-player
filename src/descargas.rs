@@ -360,8 +360,13 @@ fn baja_cancion(pista: &Track, avance: &mut dyn FnMut(f64) -> bool) -> Result<Gu
             return Ok(guardada);
         }
     }
-    let resuelta = resolver::resolve(id).or_else(|error| {
-        resolver::alternative(id, &pista.title, &pista.artist, pista.duration).map(|(_, url)| url).ok_or(error)
+    // De otro país: se guarda el audio de la edición de aquí, con el nombre de la que se eligió.
+    let otra = resolver::known_alternative(id);
+    let resuelta = resolver::resolve(otra.as_deref().unwrap_or(id)).or_else(|error| {
+        if otra.is_some() || !resolver::not_here(id, &error) {
+            return Err(error);
+        }
+        resolver::alternative(id, &pista.title, &pista.artist, pista.duration).map(|(_, url)| url)
     });
     let url = resuelta.map_err(|error| {
         if error == resolver::NEEDS_SESSION || resolver::unavailable(&error) {

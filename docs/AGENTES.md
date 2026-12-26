@@ -325,8 +325,8 @@ añadas más casos, y actualiza la lista.
   ([reproduccion](areas/reproduccion.md)).
 - **Radio sin fin**: la cola de una canción elegida suelta pide más canciones al acercarse al
   final ([reproduccion](areas/reproduccion.md)).
-- **Clic derecho corto**: lo de siempre a la vista y el resto en «Más»; lo del sonido, junto en «Sonido». Una función nueva va en «Más»
-  ([ventana](areas/ventana.md)).
+- **Clic derecho con los botones arriba**: una fila de iconos con lo más usado y debajo tres o cuatro líneas; lo demás, detrás de «Guardar en…»,
+  «Ir a…», «Cambiar…» o «Sonido». Una función nueva va detrás de una de ellas ([ventana](areas/ventana.md)).
 - **Pulsar la carátula de «Sonando» la hace «latir»** (rebote y pulso de luz del fondo); ya no
   cierra la pantalla. Con el clic derecho, además, abre el menú de la canción («Relacionado»,
   álbum, artista) ([ventana](areas/ventana.md)).
@@ -438,6 +438,8 @@ añadas más casos, y actualiza la lista.
 - **Premium en cuanto esté**: con precarga, desde el principio; si no, empieza en calidad normal y la Premium
   toma el relevo sin corte y sin esperas añadidas
   ([ADR-39](decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md)).
+- **Lo guardado en japonés suena**: si una canción guardada es la edición de otro país, suena la de aquí con el título que se guardó, sin tocar
+  la playlist ([resolucion](areas/resolucion.md), [ADR-50](decisions/ADR-50-la-edicion-de-aqui-por-el-disco.md)).
 - **Selección múltiple**: al marcar canciones, **la franja cambia** y ofrece qué hacer con ellas; novedades de
   los artistas que sigues, en la **primera fila de Álbumes**; «No me gusta», y fundido y aviso del sistema al
   cambiar de canción como opciones desactivadas ([catalogo](areas/catalogo.md),

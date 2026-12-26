@@ -191,6 +191,11 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   página de un álbum encuentra antes el carrusel lateral («otras versiones») que la cabecera, y en
   la cabecera `straplineThumbnail` (la foto del artista) antes que `thumbnail`. Busca dentro del
   nodo que toca (`header_thumb`, la cabecera de `album_info`), no en toda la página.
+- **`gl` y `hl` no cambian de país lo que se puede escuchar:** con `gl=JP`, `/player` da el mismo `UNPLAYABLE`; cuenta la dirección
+  de red. Lo que sí contestan `next` y `browse` de una canción o un disco bloqueados: título, duraciones y orden, en gris
+  (`musicItemRendererDisplayPolicy: …GREY_OUT`).
+- **Tras unas decenas de `/player` sin sesión, YouTube contesta `LOGIN_REQUIRED` a todo**, también a lo que sonaba: no
+  es la canción. Con el buscador, un 403 a todo.
 - **La sesión cambia el `videoId` de una canción:** con la cuenta, YouTube Music puede dar la
   edición de otra región (p. ej. la japonesa de un single), que solo suena con yt-dlp y las
   cookies; la vía rápida (sin cuenta) responde `UNPLAYABLE`. Sin sesión, la misma fila trae la

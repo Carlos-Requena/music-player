@@ -72,7 +72,10 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
     estos cambios.
   - **En Linux:** [ ] nada de esta tanda se ha probado; lo primero, que `mpv` tenga `rubberband` y la lista de salidas.
 - **El clic derecho, más corto:** hecho. «siento que el click derecho ha escalado demasiado» (el propietario, 2026-12-26); de tres propuestas
-  (`propuestas/clic-derecho.html`) eligió la B, Lo de siempre y «Más» ([ventana](areas/ventana.md)).
+  (`propuestas/clic-derecho.html`) se queda con la A, Botones arriba, tras probar la B, Lo de siempre y «Más» ([ventana](areas/ventana.md)).
+- **Canciones guardadas en japonés:** hecho ([ADR-50](decisions/ADR-50-la-edicion-de-aqui-por-el-disco.md)). «canciones japonesas de hoyo-mix no
+  funcionan […] en mi playlist la guarde en japones» (el propietario, 2026-12-26).
+  - [ ] Con su cuenta y Premium: poner su playlist en japonés, que suene, que siga con la siguiente y que pase a Premium.
 - **Cómo retomarla:** `git status`, este orden y la ficha del área de cada bloque. Nada tiene commit: se pide al
   propietario al terminar.
 

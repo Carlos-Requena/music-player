@@ -4,7 +4,7 @@ titulo: Catálogo de YouTube Music
 resumen: Secciones (Inicio, Explorar, Álbumes, Playlists, Me gusta, Historial), búsqueda, detalle abierto y categorías de playlists, pedidos a InnerTube (Explorar, a ListenBrainz si se elige) y publicados como JSON.
 archivos: [src/ytm.rs, src/library.rs, src/listenbrainz.rs, qml/Catalog.qml, qml/CategoryBar.qml, src/enlaces.rs, qml/FranjaFiltro.qml, qml/HojaPlaylist.qml, qml/Seleccion.qml, src/novedades.rs, src/rechazadas.rs, src/mezclas.rs, qml/HojaMezcla.qml]
 opciones: [categoria, categorias, explorarFuente, orden:*]
-adr: [ADR-04, ADR-06, ADR-09, ADR-19, ADR-20, ADR-22, ADR-34, ADR-48]
+adr: [ADR-04, ADR-06, ADR-09, ADR-19, ADR-20, ADR-22, ADR-34, ADR-48, ADR-50]
 ---
 
 # Catálogo de YouTube Music
@@ -88,7 +88,7 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 - **Seguir artistas y sus novedades:** «Seguir» en la página del artista lo sigue en la cuenta
   (`ytm::follow`). Lo nuevo de los que sigues es la primera fila de Álbumes, «De tus artistas» (elegido por
   el propietario), con un punto en la pestaña hasta que se abre.
-- **«No me gusta»** (clic derecho › «Más»): la canción no vuelve a salir en la radio ni en las recomendaciones de la
+- **«No me gusta»** (clic derecho): la canción no vuelve a salir en la radio ni en las recomendaciones de la
   app, y si suena, pasa a la siguiente. Se guarda en este equipo y, con sesión, también en la cuenta.
 - **Enlaces** (`enlaces.rs`): reconoce los de YouTube y YouTube Music (canción, lista, álbum, artista) y
   da el de cualquier elemento.

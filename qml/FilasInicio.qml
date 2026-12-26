@@ -16,7 +16,7 @@ Column {
     Text {
         width: parent.width
         text: Catalog.accesos.length ? Theme.t("El orden en que salen. YouTube las cambia: las nuevas aparecen donde él las ponga.")
-                                     : Theme.t("El orden en que salen. YouTube las cambia: las nuevas aparecen donde él las ponga. Y con clic derecho › «Más» › «Fijar en Inicio» pones lo tuyo encima de todas.")
+                                     : Theme.t("El orden en que salen. YouTube las cambia: las nuevas aparecen donde él las ponga. Y con clic derecho › «Guardar en…» › «Fijar en Inicio» pones lo tuyo encima de todas.")
         color: Theme.textMuted
         font.pixelSize: Theme.fontSmall
         wrapMode: Text.WordWrap

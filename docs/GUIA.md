@@ -647,10 +647,10 @@ Ejemplo: «Mover al final» en las canciones de la cola.
 
 1. En [qml/ContextMenu.qml](../qml/ContextMenu.qml), la propiedad `entries` construye la lista
    según lo que se ha pulsado. Las pistas de la cola llegan con `queueIndex` (lo añade
-   `QueueList`), así que dentro de `if (inQueue)`. A la vista (`out`) va solo lo de siempre; una
-   función nueva, en la página «Más» (`resto`):
+   `QueueList`), así que dentro de `if (inQueue)`. A la vista solo va lo de
+   siempre; una función nueva, detrás de una puerta (`guardar`, `ir`…):
    ```qml
-   resto.push({ id: "final", label: "Mover al final", icon: Theme.iconAddQueue })
+   ir.push({ id: "final", label: "Mover al final", icon: Theme.iconAddQueue })
    ```
 2. En `run(action)`, qué hace:
    ```qml

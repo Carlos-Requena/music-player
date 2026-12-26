@@ -167,7 +167,7 @@ Glass {
             width: parent.width
             topPadding: 18
             icon: Theme.iconTemporal
-            text: Theme.t("Haz clic derecho en una canción, un álbum o una playlist y elige «Más» › «Añadir a la lista temporal» para escucharlas juntas en bucle.")
+            text: Theme.t("Haz clic derecho en una canción, un álbum o una playlist y elige «Guardar en…» › «Añadir a la lista temporal» para escucharlas juntas en bucle.")
         }
 
         Row {

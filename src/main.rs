@@ -10,6 +10,7 @@ mod autoeq;
 mod copia;
 mod daemon;
 mod descargas;
+mod ediciones;
 mod enlaces;
 mod historia;
 mod history;
@@ -93,6 +94,25 @@ fn probe(args: &[String]) -> bool {
                     }
                 }
                 Err(error) => eprintln!("{error}"),
+            }
+            return true;
+        }
+        // La edición de aquí de cada canción (`id1,id2,…`) que solo hay en la de otro país.
+        "edicion" => {
+            for id in argument.split(',').filter(|id| !id.is_empty()) {
+                let start = std::time::Instant::now();
+                match ytm::ficha(id) {
+                    Ok(ficha) => println!("{id}: «{}» de {} · {} ({}) · {} s", ficha.pista.title, ficha.pista.artist, ficha.titulo_disco, ficha.ano, ficha.pista.duration),
+                    Err(error) => println!("{id}: {error}"),
+                }
+                match resolver::alternative(id, "", "", 0.0) {
+                    Ok((otra, _)) => println!(
+                        "  → {otra} «{}», en {} ms",
+                        ytm::ficha(&otra).map(|ficha| ficha.pista.title).unwrap_or_default(),
+                        start.elapsed().as_millis()
+                    ),
+                    Err(error) => println!("  → pareja {:?}; {}, en {} ms", ediciones::de(id), resolver::user_error(&error, false), start.elapsed().as_millis()),
+                }
             }
             return true;
         }

@@ -39,7 +39,7 @@ vuelven (`Onda`). En el Muro, las filas que llegan a un borde se alejan (`hundid
 
 **Lo tuyo en Inicio** ([ADR-48](../decisions/ADR-48-lo-tuyo-en-inicio-y-filas-que-se-reconocen.md)):
 
-- **Accesos** (`Accesos`, opción `inicioAccesos`): hasta ocho fichas bajas sobre la primera fila. Clic derecho › «Más» › «Fijar en Inicio» en
+- **Accesos** (`Accesos`, opción `inicioAccesos`): hasta ocho fichas bajas sobre la primera fila. Clic derecho › «Guardar en…» › «Fijar en Inicio» en
   canciones, álbumes, playlists, artistas, listas con reglas y mezclas; se quitan igual. Se ordenan arrastrando o con `Alt+← →`, y las
   flechas pasan de ellas a las carátulas. Sin nada fijado no ocupan. Una lista con reglas borrada deja de salir.
 - **Orden de las filas** (opción `inicioFilas`): clic derecho en el nombre de la fila, o el botón que asoma a su lado, la sube, la baja o la

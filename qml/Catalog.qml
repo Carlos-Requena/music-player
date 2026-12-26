@@ -351,6 +351,8 @@ QtObject {
     // Pista que suena (de la cola) y su retraso de letra, en segundos, guardado por canción en
     // las opciones (`retraso:<videoId>`). Positivo: la letra va más tarde.
     readonly property string currentVideoId: Player.index >= 0 && Player.index < queue.length ? queue[Player.index].videoId : ""
+    // La que lleva su «Me gusta».
+    readonly property string currentLikeId: currentVideoId !== "" ? idMeGusta(queue[Player.index]) : ""
     readonly property real lyricsDelay: {
         const stored = currentVideoId !== "" ? AppSettings.opcion("retraso:" + currentVideoId, AppSettings.revision) : ""
         return stored !== "" ? parseFloat(stored) : 0
@@ -509,6 +511,12 @@ QtObject {
         }
     }
 
+    // Si suena la edición de aquí de una canción de otro país (`edicionDe`) y la que gusta es la elegida, el
+    // corazón es el de esa.
+    function idMeGusta(pista) {
+        const elegida = pista.edicionDe || ""
+        return elegida !== "" && megusta.some(zona => zona.items.some(item => item.videoId === elegida)) ? elegida : pista.videoId
+    }
     function isLiked(videoId) {
         if (!videoId)
             return false

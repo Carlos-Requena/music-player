@@ -4,7 +4,7 @@ titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
 archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs, src/analisis.rs, src/dj.rs, qml/Dj.qml, src/sonido.rs, qml/Ritmo.qml, qml/HojaSonido.qml]
 opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido, alAcabar, salida, salidaNombre, auriculares, ecualizadorSalida:*, dj, djCada]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43, ADR-45, ADR-47, ADR-49]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43, ADR-45, ADR-47, ADR-49, ADR-50]
 ---
 
 # Reproducción y cola
@@ -37,6 +37,9 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
 - **Cola:** reproducir a continuación o al final (`Player.enqueue`; un álbum llega por la red y
   se inserta al recibirlo), reordenar arrastrando (`moveInQueue`, la que suena conserva su índice)
   y quitar (`removeFromQueue`).
+- **Canción de otro país** ([ADR-50](../decisions/ADR-50-la-edicion-de-aqui-por-el-disco.md)): las tres siguientes que aquí no suenan pasan
+  en la cola a su edición de aquí (`cambia_edicion`), con el título que se guardó, así que empalman y se funden como las demás. Si la
+  guardada está en «Me gusta», el corazón es el suyo (`Catalog.idMeGusta`).
 - **Lista temporal:** canciones sueltas reunidas con el clic derecho, para oírlas en bucle.
 - **Aleatorio:** baraja la lista en Rust (`shuffle_tracks`) y la reproduce entera.
 - **Controles del sistema** (souvlaki: MPNowPlayingInfoCenter en macOS, MPRIS en Linux): sus

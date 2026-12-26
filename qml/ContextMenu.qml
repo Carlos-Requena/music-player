@@ -4,9 +4,9 @@ import app.musicplayer
 
 // Menú contextual (clic derecho) de una canción, álbum o playlist.
 // Se abre con `show(item, x, y)`; `item` es una tarjeta del catálogo, una pista de la cola
-// (lleva `queueIndex`) o una pestaña de categoría. A la vista va lo de siempre (siete u ocho
-// líneas) y el resto, en la página «Más» (`corta`); las listas largas (playlists donde guardar,
-// categorías) tienen la suya. Los avisos breves los
+// (lleva `queueIndex`) o una pestaña de categoría. Arriba, una fila de iconos con lo que más se
+// usa (`boton`; su nombre sale en el título al pasar por él) y debajo tres o cuatro líneas: lo demás va
+// detrás de una «puerta» («Guardar en…», «Ir a…», «Sonido»), que abre su página. Los avisos breves los
 // emite por `notified` hacia `ToastStack` en `Main.qml`.
 Item {
     id: root
@@ -14,9 +14,9 @@ Item {
     property var item: null
     property bool opened: false
     property Item backdrop: null
-    // Páginas abiertas, de fuera adentro («Más» › «Categorías»): «Volver» y Esc cierran la última.
+    // Páginas abiertas, de fuera adentro («Sonido» › «Salida de audio»): «Volver» y Esc cierran la última.
     property var pages: []
-    // "" el menú principal, "mas" lo que no va a la vista, "listas" las playlists donde guardar…
+    // "" el menú principal, "guardar", "ir", "cambiar", "sonido"…
     readonly property string page: pages.length > 0 ? pages[pages.length - 1] : ""
     // Punto donde se pidió el menú: al cambiar su alto (las entradas se crean después de
     // abrirlo) se vuelve a colocar desde aquí para que no se salga por abajo.
@@ -82,11 +82,22 @@ Item {
 
     readonly property var volver: ({ id: "volver", label: Theme.t("Volver"), icon: Theme.iconBack })
 
-    // Lo de siempre a la vista y el resto en «Más». Una sola cosa no merece una página.
-    function corta(aLaVista, resto) {
-        if (page === "mas")
-            return [volver].concat(resto)
-        return aLaVista.concat(resto.length > 1 ? [{ id: "page:mas", label: Theme.t("Más"), icon: Theme.iconMore, more: true }] : resto)
+    // Una entrada de la fila de iconos.
+    function boton(entrada) {
+        return Object.assign({ boton: true }, entrada)
+    }
+    // Una línea que abre la página `id`, con lo que hay `dentro`. Una sola cosa no merece una página.
+    function puerta(id, label, icon, dentro, checked) {
+        return dentro.length > 1 ? [{ id: "page:" + id, label: label, icon: icon, more: true, checked: checked === true }] : dentro
+    }
+    // Las playlists donde guardar, detrás de `antes`.
+    function donde(antes) {
+        const listas = canSave ? [{ id: "nuevaLista", label: Theme.t("Nueva playlist…"), icon: Theme.iconSaveList, linea: antes.length > 0 }] : []
+        if (canSave)
+            for (const list of Catalog.editablePlaylists)
+                if (list.playlistId !== item.playlistId || isSong || item.kind === "varias")
+                    listas.push({ id: "lista:" + list.playlistId, label: list.title, icon: Theme.iconPlus })
+        return antes.concat(listas)
     }
 
     readonly property var entries: {
@@ -111,14 +122,17 @@ Item {
         if (item.kind === "regla") {
             if (page === "borrarRegla")
                 return [volver, { id: "regla:borrar", label: Theme.t("Borrar la lista"), icon: Theme.iconTrash }]
-            return corta([
-                { id: "regla:play", label: Theme.t("Reproducir"), icon: Theme.iconPlay },
-                { id: "regla:siguiente", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext },
-                { id: "regla:cola", label: Theme.t("Añadir a la cola"), icon: Theme.iconAddQueue },
+            const guardar = (canSave ? [{ id: "regla:guardar", label: Theme.t("Guardar como playlist…"), icon: Theme.iconSaveList }] : [])
+                .concat({ id: "regla:temporal", label: Theme.t("Añadir a la lista temporal"), icon: Theme.iconTemporal }, fijar)
+            if (page === "guardar")
+                return [volver].concat(guardar)
+            return [
+                boton({ id: "regla:play", label: Theme.t("Reproducir"), icon: Theme.iconPlay }),
+                boton({ id: "regla:siguiente", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext }),
+                boton({ id: "regla:cola", label: Theme.t("Añadir a la cola"), icon: Theme.iconAddQueue }),
                 { id: "regla:editar", label: Theme.t("Cambiar las reglas…"), icon: Theme.iconEdit }
-            ], (canSave ? [{ id: "regla:guardar", label: Theme.t("Guardar como playlist…"), icon: Theme.iconSaveList }] : []).concat(
-                { id: "regla:temporal", label: Theme.t("Añadir a la lista temporal"), icon: Theme.iconTemporal }, fijar,
-                { id: "page:borrarRegla", label: Theme.t("Borrar la lista"), icon: Theme.iconTrash, more: true }))
+            ].concat(puerta("guardar", Theme.t("Guardar en…"), Theme.iconSaveList, guardar),
+                     { id: "page:borrarRegla", label: Theme.t("Borrar la lista"), icon: Theme.iconTrash, more: true })
         }
         // Varias canciones elegidas (`Seleccion`).
         if (item.kind === "varias" && page === "confirmarVarias")
@@ -155,13 +169,8 @@ Item {
                 id: "apagar:" + t.id, label: t.label, checked: t.id !== "" && t.id === Player.temporizador,
                 icon: t.id === "" ? Theme.iconClose : t.id === Player.temporizador ? Theme.iconCheck : ""
             }))
-        if (page === "listas") {
-            const out = [volver, { id: "nuevaLista", label: Theme.t("Nueva playlist…"), icon: Theme.iconSaveList }]
-            for (const list of Catalog.editablePlaylists)
-                if (list.playlistId !== item.playlistId || isSong || item.kind === "varias")
-                    out.push({ id: "lista:" + list.playlistId, label: list.title, icon: Theme.iconPlus, extra: list.title })
-            return out
-        }
+        if (page === "listas")
+            return [volver].concat(donde([]))
         // Lo del sonido, junto: solo en la que suena (la cápsula y «Sonando»).
         if (page === "sonido")
             return [volver, { id: "page:salidas", label: Theme.t("Salida de audio"), icon: Theme.iconVolume, more: true },
@@ -186,87 +195,80 @@ Item {
             return out
         }
 
-        const play = { id: "play", label: Theme.t("Reproducir"), icon: Theme.iconPlay }
-        const listas = canSave ? [{ id: "page:listas", label: Theme.t("Guardar en una playlist"), icon: Theme.iconSaveList, more: true }] : []
+        const suena = inQueue && item.queueIndex === Player.index
         const enlace = item.videoId || item.playlistId || item.browseId ? [{ id: "enlace", label: Theme.t("Copiar enlace"), icon: Theme.iconLink }] : []
-        const out = [], resto = []
-        if (inQueue) {
+        const botones = suena ? [] : [boton({ id: "play", label: Theme.t("Reproducir"), icon: Theme.iconPlay })]
+        if (!inQueue) {
+            botones.push(boton({ id: "siguiente", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext }),
+                         boton({ id: "cola", label: Theme.t("Añadir a la cola"), icon: Theme.iconAddQueue }))
+        } else if (!suena) {
             // Pista de la cola: se reordena o se quita (la que suena se queda).
-            if (item.queueIndex !== Player.index) {
-                if (item.queueIndex !== Player.index + 1)
-                    out.push({ id: "subir", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext })
-                out.push({ id: "quitar", label: Theme.t("Quitar de la cola"), icon: Theme.iconClose })
-            }
-        } else {
-            out.push({ id: "siguiente", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext },
-                     { id: "cola", label: Theme.t("Añadir a la cola"), icon: Theme.iconAddQueue })
+            if (item.queueIndex !== Player.index + 1)
+                botones.push(boton({ id: "subir", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext }))
+            botones.push(boton({ id: "quitar", label: Theme.t("Quitar de la cola"), icon: Theme.iconClose }))
         }
 
+        // Álbum o playlist.
         if (!isSong) {
-            // Álbum o playlist.
-            out.unshift(play)
-            if (canSave && item.kind === "album" && item.playlistId) {
-                const saved = Catalog.isSavedAlbum(item)
-                out.push({ id: "guardarAlbum", label: saved ? Theme.t("Quitar de tu biblioteca") : Theme.t("Guardar álbum en biblioteca"),
-                           icon: saved ? Theme.iconCheck : Theme.iconPlus, checked: saved })
-            }
-            if (item.playlistId)
-                out.push({ id: "descargar", label: Theme.t("Descargar todo"), icon: Theme.iconDownload })
-            if (ownList)
-                out.push({ id: "editarLista", label: Theme.t("Editar playlist…"), icon: Theme.iconEdit })
-            // Se busca al elegirlo (`Library.openRelated`).
-            if (item.kind === "album" && item.browseId)
-                resto.push({ id: "artista", label: Theme.t("Ver artista"), icon: Theme.iconArtist })
-            resto.push(...listas, { id: "temporal", label: Theme.t("Añadir todo a la lista temporal"), icon: Theme.iconTemporal })
-            // Playlists de la cuenta: categorías y portada.
+            const guardar = donde([{ id: "temporal", label: Theme.t("Añadir todo a la lista temporal"), icon: Theme.iconTemporal }].concat(fijar))
+            const cambiar = ownList ? [{ id: "editarLista", label: Theme.t("Editar playlist…"), icon: Theme.iconEdit }] : []
             if (Catalog.isOwnPlaylist(item)) {
                 const count = Catalog.categorias.filter(c => c.ids.indexOf(item.playlistId) >= 0).length
-                resto.push({ id: "page:categorias", label: count ? Theme.t("Categorías") + " · " + count : Theme.t("Categorías"), icon: Theme.iconFolder, more: true },
-                           { id: "portada", label: Theme.t("Cambiar portada…"), icon: Theme.iconImage })
+                cambiar.push({ id: "portada", label: Theme.t("Cambiar portada…"), icon: Theme.iconImage },
+                             { id: "page:categorias", label: count ? Theme.t("Categorías") + " · " + count : Theme.t("Categorías"), icon: Theme.iconFolder, more: true })
             }
-            resto.push(...fijar, ...enlace)
             if (ownList)
-                resto.push({ id: "page:borrarLista", label: Theme.t("Borrar la playlist"), icon: Theme.iconTrash, more: true })
-            return corta(out, resto)
+                cambiar.push({ id: "page:borrarLista", label: Theme.t("Borrar la playlist"), icon: Theme.iconTrash, more: true })
+            if (page === "guardar")
+                return [volver].concat(guardar)
+            if (page === "cambiar")
+                return [volver].concat(cambiar)
+            if (canSave && item.kind === "album" && item.playlistId) {
+                const saved = Catalog.isSavedAlbum(item)
+                botones.push(boton({ id: "guardarAlbum", label: saved ? Theme.t("Quitar de tu biblioteca") : Theme.t("Guardar álbum en biblioteca"),
+                                     icon: saved ? Theme.iconCheck : Theme.iconPlus, checked: saved }))
+            }
+            if (item.playlistId)
+                botones.push(boton({ id: "descargar", label: Theme.t("Descargar todo"), icon: Theme.iconDownload }))
+            // «Ver artista» se busca al elegirlo (`Library.openRelated`).
+            return botones.concat(puerta("guardar", Theme.t("Guardar en…"), Theme.iconSaveList, guardar),
+                                  puerta("cambiar", Theme.t("Cambiar…"), Theme.iconEdit, cambiar),
+                                  item.kind === "album" && item.browseId ? [{ id: "artista", label: Theme.t("Ver artista"), icon: Theme.iconArtist }] : [], enlace)
         }
 
-        const suena = inQueue && item.queueIndex === Player.index
-        if (item.videoId && canSave) {
-            const liked = Catalog.isLiked(item.videoId)
-            out.push({ id: "megusta", label: liked ? Theme.t("Quitar «Me gusta»") : Theme.t("Me gusta"), icon: Theme.iconHeart, checked: liked })
-        }
-        out.push(...listas)
+        const guardar = donde([{ id: "temporal", label: Theme.t("Añadir a la lista temporal"), icon: Theme.iconTemporal }]
+            .concat(item.videoId ? [{ id: "etiquetas", label: Theme.t("Etiquetas…"), icon: Theme.iconTag }] : [], fijar))
+        // Lo que rodea a la canción; «Relacionado» es la pestaña de YouTube Music.
+        const ir = (item.videoId ? [{ id: "album", label: Theme.t("Ir al álbum"), icon: Theme.iconAlbum },
+                                    { id: "artista", label: Theme.t("Ver artista"), icon: Theme.iconArtist },
+                                    { id: "relacionado", label: Theme.t("Relacionado"), icon: Theme.iconRelated }] : [])
+            .concat(item.title ? [{ id: "historia", label: Theme.t("Tu historia con ella"), icon: Theme.iconWaveform }] : [])
+        if (page === "guardar")
+            return [volver].concat(guardar)
+        if (page === "ir")
+            return [volver].concat(ir)
+        const lineas = []
         if (item.videoId) {
-            if (Catalog.descargadas[item.videoId])
-                out.push({ id: "page:quitarDescarga", label: Theme.t("Quitar la descarga"), icon: Theme.iconDownload, checked: true, more: true })
-            else if (Catalog.pendientes[item.videoId])
-                out.push({ id: "borrarDescarga", label: Theme.t("Dejar de descargar"), icon: Theme.iconClose })
-            else
-                out.push({ id: "descargar", label: Theme.t("Descargar"), icon: Theme.iconDownload })
-            out.push({ id: "artista", label: Theme.t("Ver artista"), icon: Theme.iconArtist })
+            if (canSave) {
+                const liked = Catalog.isLiked(Catalog.idMeGusta(item))
+                botones.push(boton({ id: "megusta", label: liked ? Theme.t("Quitar «Me gusta»") : Theme.t("Me gusta"), icon: Theme.iconHeart, checked: liked }))
+            }
+            const rechazada = Catalog.rechazadas[item.videoId] === true
+            const nomegusta = { id: "nomegusta", label: rechazada ? Theme.t("Quitar «No me gusta»") : Theme.t("No me gusta"), icon: Theme.iconDislike, checked: rechazada }
+            suena ? botones.push(boton(nomegusta)) : lineas.push(nomegusta)
+            botones.push(boton(Catalog.descargadas[item.videoId] ? { id: "page:quitarDescarga", label: Theme.t("Quitar la descarga"), icon: Theme.iconDownload, checked: true }
+                             : Catalog.pendientes[item.videoId] ? { id: "borrarDescarga", label: Theme.t("Dejar de descargar"), icon: Theme.iconClose }
+                             : { id: "descargar", label: Theme.t("Descargar"), icon: Theme.iconDownload }))
         }
         if (item.enPlaylist)
-            out.push({ id: "quitarDeLista", label: Theme.t("Quitar de esta playlist"), icon: Theme.iconTrash })
-        if (suena)
-            out.push({ id: "page:sonido", label: Theme.t("Sonido"), icon: Theme.iconVolume, more: true, checked: Catalog.ritmo !== "" })
-        else
-            resto.push(play)
-        // Ir a lo que rodea a la canción; «Relacionado» es la pestaña de YouTube Music.
-        if (item.videoId)
-            resto.push({ id: "album", label: Theme.t("Ir al álbum"), icon: Theme.iconAlbum },
-                       { id: "relacionado", label: Theme.t("Relacionado"), icon: Theme.iconRelated })
-        if (item.title)
-            resto.push({ id: "historia", label: Theme.t("Tu historia con ella"), icon: Theme.iconWaveform })
-        if (item.videoId) {
-            const rechazada = Catalog.rechazadas[item.videoId] === true
-            resto.push({ id: "nomegusta", label: rechazada ? Theme.t("Quitar «No me gusta»") : Theme.t("No me gusta"), icon: Theme.iconDislike, checked: rechazada })
-        }
-        resto.push({ id: "temporal", label: Theme.t("Añadir a la lista temporal"), icon: Theme.iconTemporal })
-        if (item.videoId)
-            resto.push({ id: "etiquetas", label: Theme.t("Etiquetas…"), icon: Theme.iconTag })
-        resto.push(...fijar, ...enlace)
-        return corta(out, resto)
+            lineas.push({ id: "quitarDeLista", label: Theme.t("Quitar de esta playlist"), icon: Theme.iconTrash })
+        return botones.concat(suena ? enlace.map(boton).concat({ id: "page:sonido", label: Theme.t("Sonido"), icon: Theme.iconVolume, more: true, checked: Catalog.ritmo !== "" }) : [],
+                              puerta("guardar", Theme.t("Guardar en…"), Theme.iconSaveList, guardar),
+                              puerta("ir", Theme.t("Ir a…"), Theme.iconAlbum, ir), lineas, suena ? [] : enlace)
     }
+
+    // Lo que dice el título mientras se pasa por un botón de la fila.
+    property string nombreBoton: ""
 
     // Quien tenía el foco lo recupera al cerrar un menú de elegir un valor.
     property Item antes: null
@@ -276,6 +278,7 @@ Item {
         haciaArriba = target.haciaArriba === true
         item = target
         pages = target.pagina ? [target.pagina] : []
+        nombreBoton = ""
         opened = true
         anchorPoint = Qt.point(px, py)
         place(px, py)
@@ -298,10 +301,18 @@ Item {
         antes = null
     }
 
-    // Con las flechas, de una entrada a otra.
-    function mueve(delta) {
-        const ahora = Array.from({ length: filas.count }, (x, i) => filas.itemAt(i)).findIndex(f => f && f.activeFocus)
-        const va = filas.itemAt(ahora < 0 ? (delta > 0 ? 0 : filas.count - 1) : Math.max(0, Math.min(filas.count - 1, ahora + delta)))
+    // Con las flechas, de una entrada a otra: `↑ ↓` entre la fila de iconos y las líneas, `← →` por la fila.
+    function mueve(dx, dy) {
+        const de = repetidor => Array.from({ length: repetidor.count }, (x, i) => repetidor.itemAt(i)).filter(f => f)
+        const arriba = de(botonera), abajo = de(filas)
+        const enBoton = arriba.findIndex(f => f.activeFocus), enFila = abajo.findIndex(f => f.activeFocus)
+        let va = null
+        if (enBoton >= 0)
+            va = dy > 0 ? abajo[0] : dy < 0 ? null : arriba[Math.max(0, Math.min(arriba.length - 1, enBoton + dx))]
+        else if (enFila >= 0)
+            va = dy === 0 ? null : enFila + dy < 0 ? arriba[0] : abajo[Math.min(abajo.length - 1, enFila + dy)]
+        else
+            va = dy < 0 ? abajo[abajo.length - 1] : arriba[0] || abajo[0]
         if (va)
             va.forceActiveFocus()
     }
@@ -317,6 +328,7 @@ Item {
         // Cambiar de página no cierra el menú.
         if (action.startsWith("page:") || action === "volver") {
             pages = action === "volver" ? pages.slice(0, -1) : pages.concat(action.slice(5))
+            nombreBoton = ""
             scroller.contentY = 0
             // La subpágina puede ser más alta: se recoloca para que quepa.
             Qt.callLater(() => root.place(anchorPoint.x, anchorPoint.y))
@@ -434,7 +446,8 @@ Item {
         } else if (action === "historia") {
             root.Window.window.abreFicha("song", target)
         } else if (action === "megusta") {
-            Library.like(target.videoId, target.title, !Catalog.isLiked(target.videoId))
+            const id = Catalog.idMeGusta(target)
+            Library.like(id, target.title, !Catalog.isLiked(id))
         } else if (action === "nomegusta") {
             const rechazar = Catalog.rechazadas[target.videoId] !== true
             if (rechazar)
@@ -562,8 +575,10 @@ Item {
         tint: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.94)
         onHeightChanged: if (root.opened) root.place(root.anchorPoint.x, root.anchorPoint.y)
 
-        Keys.onDownPressed: root.mueve(1)
-        Keys.onUpPressed: root.mueve(-1)
+        Keys.onDownPressed: root.mueve(0, 1)
+        Keys.onUpPressed: root.mueve(0, -1)
+        Keys.onLeftPressed: root.mueve(-1, 0)
+        Keys.onRightPressed: root.mueve(1, 0)
         Keys.onEscapePressed: {
             if (root.page !== "")
                 root.run("volver")
@@ -609,26 +624,100 @@ Item {
                     topPadding: 6
                     bottomPadding: 6
                     text: !root.item ? ""
-                        : root.page === "listas" ? Theme.tf("Guardar «{0}» en…", root.item.title)
+                        : root.nombreBoton !== "" ? root.nombreBoton
+                        : root.page === "listas" || root.page === "guardar" ? Theme.tf("Guardar «{0}» en…", root.item.title)
                         : root.page === "quitarDescarga" ? Theme.tf("¿Borrar «{0}» de este equipo?", root.item.title)
                         : root.page === "confirmarVarias" ? (root.item.origen === "descargas" ? Theme.tf("¿Borrar {0} canciones de este equipo?", root.item.pistas.length)
                                                                                               : Theme.tf("¿Quitar {0} canciones?", root.item.pistas.length))
-                        : root.page === "mas" ? Theme.t("Más")
+                        : root.page === "ir" ? Theme.t("Ir a…")
                         : root.page === "sonido" ? Theme.t("Sonido")
                         : root.page === "salidas" ? Theme.t("Salida de audio")
                         : root.page === "borrarRegla" ? Theme.tf("¿Borrar «{0}»? No se puede deshacer.", root.item.title)
                         : root.page === "borrarLista" ? Theme.tf("¿Borrar «{0}»? No se puede deshacer.", root.item.title)
                         : root.page === "categorias" ? Theme.tf("Categorías de «{0}»", root.item.title)
                         : root.item.title
-                    color: Theme.textMuted
+                    color: root.nombreBoton !== "" ? Theme.text : Theme.textMuted
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
 
+                // Lo que más se usa, en iconos.
+                Row {
+                    id: iconos
+                    width: parent.width
+                    height: visible ? 50 : 0
+                    visible: botonera.count > 0
+
+                    Repeater {
+                        id: botonera
+                        model: root.entries.filter(e => e.boton === true)
+
+                        Item {
+                            id: icono
+                            required property var modelData
+                            readonly property bool senalado: iconoHover.hovered || activeFocus
+                            width: iconos.width / botonera.count
+                            height: 48
+                            activeFocusOnTab: true
+                            onSenaladoChanged: {
+                                if (senalado)
+                                    root.nombreBoton = modelData.label
+                                else if (root.nombreBoton === modelData.label)
+                                    root.nombreBoton = ""
+                            }
+
+                            Accessible.role: Accessible.MenuItem
+                            Accessible.name: modelData.label
+                            Accessible.onPressAction: root.run(modelData.id)
+                            Keys.onReturnPressed: root.run(modelData.id)
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Theme.radiusS
+                                color: icono.activeFocus ? Theme.control : "transparent"
+                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                            }
+                            Icon {
+                                anchors.centerIn: parent
+                                path: icono.modelData.icon
+                                size: 20
+                                filled: icono.modelData.icon === Theme.iconPlay || (icono.modelData.id === "megusta" && icono.modelData.checked === true)
+                                color: icono.modelData.checked ? Theme.accent : Theme.text
+                            }
+                            HoverHandler {
+                                id: iconoHover
+                                cursorShape: Qt.PointingHandCursor
+                                onHoveredChanged: hovered ? resalte.entra(icono) : resalte.sale(icono)
+                            }
+                            TapHandler {
+                                id: iconoTap
+                                gesturePolicy: TapHandler.ReleaseWithinBounds
+                                onTapped: root.run(icono.modelData.id)
+                            }
+                            scale: !Theme.reducedMotion && iconoTap.pressed ? Theme.pressScale : 1
+                            Behavior on scale {
+                                enabled: !Theme.reducedMotion
+                                NumberAnimation { duration: Theme.animPress; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOutCurve }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    visible: iconos.visible
+                    width: parent.width
+                    height: 1
+                    color: Theme.control
+                }
+                Item {
+                    visible: iconos.visible
+                    width: 1
+                    height: 5
+                }
+
                 Repeater {
                     id: filas
-                    model: root.entries
+                    model: root.entries.filter(e => e.boton !== true)
 
                     Item {
                         id: entry
@@ -649,6 +738,14 @@ Item {
                             color: entry.activeFocus ? Theme.control : "transparent"
 
                             Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                        }
+
+                        // Separa las playlists de lo demás donde guardar.
+                        Rectangle {
+                            visible: entry.modelData.linea === true
+                            width: parent.width
+                            height: 1
+                            color: Theme.control
                         }
 
                         Icon {
@@ -710,7 +807,7 @@ Item {
                 // S25: bajo las playlists donde guardar, la figura entera del decorado (zona
                 // «guardar»), fundida con el fondo del menú. Solo en esa página.
                 Item {
-                    readonly property bool active: root.page === "listas" && root.opened && Theme.decoradoActivoEn("guardar")
+                    readonly property bool active: (root.page === "listas" || root.page === "guardar") && root.opened && Theme.decoradoActivoEn("guardar")
                     width: parent.width
                     height: active ? Math.round(150 * Theme.decorScale) : 0
                     visible: active

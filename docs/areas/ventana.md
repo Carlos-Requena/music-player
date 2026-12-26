@@ -168,9 +168,11 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **Enlaces de YouTube Music**: `⌘V`/`Ctrl+V` fuera de un campo de texto, o pegarlo en la paleta, abre la
   canción, el álbum, la playlist o el artista (`Main.abreEnlace`); «Copiar enlace» está en el menú de clic
   derecho ([catalogo](catalogo.md)).
-- **El clic derecho es corto** (lo eligió el propietario): a la vista, lo de siempre (siete líneas u ocho como mucho), y el resto en
-  «Más» (`corta`). En la que suena, lo del sonido va junto en «Sonido», sin «Reproducir». **Una función nueva va en «Más»**, no a la
-  vista. Las páginas se apilan (`pages`): «Volver» y `Esc` cierran la última.
+- **El clic derecho, con los botones arriba** (lo eligió el propietario): una fila de iconos con lo que más se usa (`boton`), cuyo nombre
+  sale en el título al pasar por ellos, y debajo tres o cuatro líneas. Lo demás va tras una puerta (`puerta`): «Guardar en…» (lista
+  temporal, etiquetas, Inicio y tus playlists), «Ir a…» (álbum, artista, «Relacionado» y tu historia), «Cambiar…» en una playlist
+  tuya y «Sonido» en la que suena. **Una función nueva va detrás de una puerta**, no a la vista. Las páginas se apilan (`pages`):
+  «Volver» y `Esc` cierran la última. Con el teclado, `← →` por los iconos y `↑ ↓` entre ellos y las líneas.
 - **El menú de clic derecho sirve también de menú de botón** (`kind: "orden"` y `kind: "temporizador"`),
   con `haciaArriba` para los que salen de la cápsula.
 
@@ -331,7 +333,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **La usan:** ninguna (es la raíz).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, el clic derecho corto en siete sitios, con teclado y ratón; antes, 2026-12-26, menú de artista, menú con el teclado y tabulador en macOS; antes, 2026-12-25, «Sonando» se queda en «Letra» al cambiar de canción y late con la cuenta atrás de la letra ([letra](letra.md)); el 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-26, el clic derecho con los botones arriba en siete sitios, con teclado y ratón; antes, 2026-12-26, menú de artista, menú con el teclado y tabulador en macOS; antes, 2026-12-25, «Sonando» se queda en «Letra» al cambiar de canción y late con la cuenta atrás de la letra ([letra](letra.md)); el 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** `mod tests` de `src/animada.rs` (incluye `url_local_valida_en_unix_y_windows`); capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** los botones de la barra de tareas en un Windows de verdad (solo compila `src/barra_tareas.rs`, suelto; ni la app entera ni verlos); el aviso del sistema al cambiar de canción; el aspecto del icono de la bandeja y su menú, volver con un clic en el Dock y ⌘Q con el teclado; la bandeja en Windows, KDE y GNOME; carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px

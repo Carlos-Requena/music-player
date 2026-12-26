@@ -33,6 +33,7 @@ HOME="$PRUEBA" MUSICPLAYER_SILENT=1 ./target/release/musicplayer \
 | `--probe premium [ID]` | Con la sesión guardada, qué da yt-dlp y si la URL se deja leer; su salida se puede compartir. La del propietario, solo con su permiso |
 | `--probe ytdlp [actualiza]` | Qué yt-dlp se usa; con `actualiza`, como el botón de Opciones |
 | `--probe salud [local]` | Si están y funcionan yt-dlp, deno, mpv y sus certificados (`local`: sin red); acaba con error si algo falla |
+| `--probe edicion id1,id2` | Canciones que solo hay en la edición de otro país: su ficha, su pareja de aquí y lo que tarda |
 | `--probe playable ID` | Qué dice YouTube Music de la pista |
 | `--probe account` | Si YouTube reconoce la sesión guardada |
 

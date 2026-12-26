@@ -5,6 +5,24 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · canciones guardadas en la edición de otro país (rama `feature/letra-viva`)
+
+- **Motivo:** «canciones japonesas de hoyo-mix no funcionan» y «en mi playlist la guarde en japones […] pero si busco solo hay en
+  ingles» (el propietario).
+- **Causa:** lo importado de Takeout no trae la duración, y sin ella `same_song` no acepta un título traducido. YouTube da `UNPLAYABLE`
+  a la japonesa con `gl=ES` y con `gl=JP`.
+- **Comprobación previa:** el disco japonés «真珠の歌Vol.6» y «The Shimmering Voyage Vol. 6» tienen 92 canciones con la misma duración en el
+  mismo puesto.
+- **Con quince canciones suyas** (solo leídas de su historia; Genshin Impact y Honkai: Star Rail; `--probe edicion`, sin sesión y con otro
+  `HOME`): las quince, emparejadas; once discos reconocidos y más de seiscientas parejas recordadas.
+- **De paso:** un rechazo pasajero ya no se cuenta como «no disponible» ni lanza búsquedas.
+- **Audio de verdad:** tres de ellas, hasta abrir la dirección de la edición de aquí (1,7 y 2,1 s la primera de su disco; 0,4 s otra del
+  mismo). Con las demás, YouTube pidió verificación por tantas pruebas sin sesión, también para lo que sonaba.
+- **En la app** (cuatro japonesas en la cola, sin duración; parejas reales, sin red y un tono de prueba en el lugar de cada edición de aquí):
+  la que suena empieza en 23 ms, la cola pasa entera a las de aquí con sus títulos en japonés y empalma con la siguiente.
+- **No se verificó:** con su cuenta y Premium (el relevo, y que yt-dlp diga «no disponible» de la japonesa), una descarga de una de
+  estas, el corazón con la japonesa en «Me gusta», volver a la elegida estando en Japón, Windows ni Linux.
+
 ## 2026-12-24 · Windows: yt-dlp y mpv dentro del instalador
 
 - **Fallo:** `scripts/comprobar-app.ps1`, en su primera pasada en GitHub, paró la 1.2.0: en la app instalada no

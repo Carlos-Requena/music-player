@@ -357,20 +357,21 @@ siguientes, unos 10 s.
 | Volver donde lo dejaste | Al abrir están el volumen, la cola y la canción en su punto, en pausa. Opciones › Reproducción › «Al abrir la app» |
 | Temporizador de apagado | La luna de la cápsula o de la barra: de 15 a 90 minutos o al acabar la canción |
 | Filtrar y ordenar | La franja sobre una playlist abierta, «Me gusta» y Descargas, o `Mayús+⌘F` / `Ctrl+Mayús+F`. Elegir otra vez el mismo orden le da la vuelta; se recuerda en cada lista |
-| Enlaces de YouTube Music | `⌘V` / `Ctrl+V` abre el que tengas copiado (también en «Buscar»). Clic derecho › «Más» › «Copiar enlace» da el de cualquier canción, álbum o playlist |
-| Tus playlists | «Nueva playlist» en la barra de Playlists o en «Guardar en una playlist». Clic derecho en una tuya para editarla o borrarla, y en una de sus canciones para quitarla |
+| Enlaces de YouTube Music | `⌘V` / `Ctrl+V` abre el que tengas copiado (también en «Buscar»). Clic derecho › «Copiar enlace» da el de cualquier canción, álbum o playlist |
+| Tus playlists | «Nueva playlist» en la barra de Playlists o en «Guardar en…» del clic derecho. Clic derecho en una tuya para editarla o borrarla, y en una de sus canciones para quitarla |
 | Varias canciones a la vez | `⌘`/`Ctrl` y clic marca una, `Mayús` y clic un tramo, `⌘A` todas y `Esc` ninguna. La franja de arriba y el clic derecho dicen qué hacer con ellas: reproducir, a la cola, guardar, descargar o quitar |
 | Ordenar una playlist tuya | Arrastra una canción (o las marcadas) a su sitio, o `Alt+↑ ↓`. Con la lista en su orden y sin filtrar |
 | Canciones que encajan en tu playlist | Al final de una tuya, «Encajarían aquí»: `+` la añade y «Otras» trae más |
 | Listas que se hacen solas | En Playlists, el botón de la estrella: una frase con reglas («que he oído más de 10 veces, pero no en 3 meses»). Pulsa lo resaltado para cambiarlo. Se calculan con tu historia cada vez que las abres |
-| Etiquetas tuyas | Clic derecho en una canción › «Más» › «Etiquetas…» (con varias elegidas, a la vista). Se filtra por ellas en la franja y sirven de regla en las listas |
+| Etiquetas tuyas | Clic derecho en una canción › «Guardar en…» › «Etiquetas…» (con varias elegidas, a la vista). Se filtra por ellas en la franja y sirven de regla en las listas |
 | DJ invitado | El botón de los auriculares en la cola: mete canciones suyas entre las tuyas (parecidas, del mismo artista o de tu historia), una cada 1, 2, 3 o 5. Van marcadas y tu mascota dice por qué. Si quitas una, no la repone |
-| Fijar en Inicio | Clic derecho › «Más» › «Fijar en Inicio» en una canción, álbum, playlist, artista, lista o mezcla: hasta ocho, arriba. Se ordenan arrastrando o con `Alt+← →` |
+| Fijar en Inicio | Clic derecho › «Guardar en…» › «Fijar en Inicio» en una canción, álbum, playlist, artista, lista o mezcla: hasta ocho, arriba. Se ordenan arrastrando o con `Alt+← →` |
 | Ordenar Inicio | Clic derecho en el nombre de una fila: subir, bajar u ocultar. Las ocultas, en Opciones › Vistas |
 | Mezclar artistas | Clic derecho en un artista › «Mezclar con…», o la última tarjeta de las mezclas en Historia › Hoy: de dos a cinco, con los que se les parecen |
 | De entonces a hoy | La primera mezcla de Historia › Hoy: de lo primero que oías a lo de ahora, en orden; la cola dice la época |
 | Seguir a un artista | «Seguir» en su página. Lo nuevo de los que sigues sale en la primera fila de Álbumes, con un punto en la pestaña |
-| «No me gusta» | Clic derecho en una canción › «Más»: no vuelve a salir en la radio |
+| Canciones de otro país | Si guardaste la edición japonesa de una canción (HOYO-MiX, anime) y aquí no se puede escuchar, suena la misma grabación de la edición de aquí, con tu título |
+| «No me gusta» | Clic derecho en una canción: no vuelve a salir en la radio |
 | Fundido entre canciones | Opciones › Reproducción › «Fundido»: según la canción (escucha cómo acaba cada una) o 3, 6 o 10 segundos. Las de un mismo disco van seguidas, sin hueco |
 | Que la música siga | Al acabar un disco, una lista o tus descargas continúa con música parecida a la última canción; en la cola, «Parecido a …» dice dónde empieza. Opciones › Reproducción › «Al acabar la cola» para que pare |
 | Volver a oír sin conexión | Lo que escuchas se guarda solo (hasta 2 GB; Opciones › Reproducción › «Guardar lo que vas oyendo»). Está en la sección «Descargas», aparte de tus descargas, con «Vaciar» |
@@ -391,13 +392,13 @@ siguientes, unos 10 s.
 | Pantalla «Sonando» | Se abre con un clic en la cápsula: la carátula en grande sobre sus colores, y a la derecha la letra (si la hay) y la cola. Se cierra con la flecha o `Esc`; un clic en la carátula la hace «latir» |
 | Letra | Al estilo de Better Lyrics: la línea que suena, grande y brillante a un tercio de la altura, con sus palabras rellenándose al cantarse; las demás, atenuadas, y en las pausas instrumentales tres puntos. Clic en una línea salta a ese momento. Si en «Sonando» no quieres letra ni cola, el botón del panel de la barra las quita y centra la carátula. Opciones › Apariencia › «Calidad de la letra»: Calidad (todo a 60 Hz, ~32 % de CPU), Equilibrado (~20 %, por defecto) o Bajo (~14 %, lo mismo que con la cola a la vista) |
 | Letra desincronizada | Bajo la letra: `−` la adelanta y `+` la atrasa medio segundo; se guarda para esa canción. Clic en el texto la deja en hora. Si no encaja, prueba otra fuente: pulsa su nombre («· NetEase ↻») y pasa a la siguiente (también se recuerda). Origen preferido, tamaño, tipo de letra y grosor en Opciones › Apariencia |
-| Lista temporal | Clic derecho en una canción, álbum o playlist › «Más» › «Añadir a la lista temporal». Se ve en la pestaña «Temporal» del panel: «Reproducir en bucle», quitar canciones o vaciarla. No se guarda al cerrar la app |
+| Lista temporal | Clic derecho en una canción, álbum o playlist › «Guardar en…» › «Añadir a la lista temporal». Se ve en la pestaña «Temporal» del panel: «Reproducir en bucle», quitar canciones o vaciarla. No se guarda al cerrar la app |
 | Repetir | Botón de repetir junto a «Siguiente»: cada pulsación pasa de desactivado a repetir la cola y a repetir solo la canción (el icono lleva un «1»), y vuelta a desactivado. «Siguiente» sigue saltando de canción |
-| Categorías de playlists | En Playlists, pestañas bajo la navegación (Todas, las tuyas y «+»). ↑/↓ o RePág/AvPág cambian de pestaña. Clic derecho en una playlist › «Más» › «Categorías» › marca las suyas o «Nueva categoría…»; clic derecho en una pestaña para renombrarla o borrarla. Se guardan en este ordenador (YouTube Music no tiene carpetas) |
+| Categorías de playlists | En Playlists, pestañas bajo la navegación (Todas, las tuyas y «+»). ↑/↓ o RePág/AvPág cambian de pestaña. Clic derecho en una playlist › «Cambiar…» › «Categorías» › marca las suyas o «Nueva categoría…»; clic derecho en una pestaña para renombrarla o borrarla. Se guardan en este ordenador (YouTube Music no tiene carpetas) |
 | Cola | Clic derecho en una canción, álbum o playlist › «Reproducir a continuación» (justo detrás de la que suena) o «Añadir a la cola» (al final). En la pestaña «Cola» (panel o «Sonando») arrastra una canción para cambiarla de sitio; su clic derecho la sube a la siguiente o la quita |
-| Guardar en una playlist | Con sesión: clic derecho › «Guardar en una playlist» › elige una de tus playlists. Se guarda en tu cuenta (sin duplicar si ya estaba); un álbum o playlist añade todas sus canciones |
+| Guardar en una playlist | Con sesión: clic derecho › «Guardar en…» › elige una de tus playlists. Se guarda en tu cuenta (sin duplicar si ya estaba); un álbum o playlist añade todas sus canciones |
 | Registrar escuchas | Con sesión, lo que escuchas cuenta en YouTube Music: historial, recomendaciones y reproducciones para el artista. Opciones › Reproducción › «Registrar en YouTube Music» lo desactiva. YouTube puede pausar otro dispositivo que suene a la vez con tu cuenta |
-| Portada de una playlist | Clic derecho en una playlist tuya › «Más» › «Cambiar portada…» (JPG o PNG de 360 × 360 o más). Se sube a tu cuenta y se ve también en la app del móvil |
+| Portada de una playlist | Clic derecho en una playlist tuya › «Cambiar…» › «Cambiar portada…» (JPG o PNG de 360 × 360 o más). Se sube a tu cuenta y se ve también en la app del móvil |
 
 Las descargas se guardan en `~/Library/Application Support/musicplayer/descargas/` (macOS),
 `~/.local/share/musicplayer/descargas/` (Linux) o `%APPDATA%\musicplayer\descargas\` (Windows).

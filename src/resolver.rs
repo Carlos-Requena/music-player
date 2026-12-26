@@ -297,89 +297,87 @@ fn resolve_with(video_id: &str, urgent: bool) -> Result<String, String> {
 /// cambia nada.
 pub fn unavailable(error: &str) -> bool {
     // «Requested format is not available» no cuenta: es yt-dlp sin formatos, no la pista.
-    ["no está disponible", "Video unavailable", "video is not available"].iter().any(|text| error.contains(text))
+    ["no está disponible", "Video unavailable", "video is not available", "available in your country"].iter().any(|text| error.contains(text))
 }
 
-/// Edición equivalente de cada pista que no se pudo resolver (`videoId` original → otro).
-static ALTERNATIVES: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
-
-/// Otra edición ya encontrada para `video_id`, si se buscó antes.
+/// Edición de aquí ya conocida de `video_id` (`ediciones.rs`), si hace falta: lo que está en el equipo
+/// suena sea de donde sea.
 pub fn known_alternative(video_id: &str) -> Option<String> {
-    ALTERNATIVES.lock().ok().and_then(|map| map.get(video_id).cloned())
+    let otra = crate::ediciones::de(video_id)?;
+    (crate::descargas::archivo(video_id).is_none() && crate::oidas::archivo(video_id).is_none()).then_some(otra)
 }
 
-/// Otra edición de la misma canción que sí suena, para una pista que no se pudo resolver.
+/// La misma canción en otra edición que sí suena, para una que no se pudo resolver: `(videoId, URL)`.
 ///
-/// Con la sesión, YouTube Music puede dar la edición de otra región (la japonesa de un single
-/// de HOYO-MiX, por ejemplo), que solo suena con yt-dlp y las cookies: en calidad normal, o si
-/// yt-dlp falla, no suena. Se busca la canción sin la cuenta y se toma el primer resultado que
-/// sea la misma canción (`same_song`) y que sí se resuelva. Devuelve `(videoId, URL)`.
-/// Bloquea (una búsqueda y una o varias resoluciones): desde un hilo de trabajo.
-pub fn alternative(video_id: &str, title: &str, artist: &str, duration: f64) -> Option<(String, String)> {
-    if let Some(other) = known_alternative(video_id) {
-        return resolve(&other).ok().map(|url| (other, url));
-    }
-    let first_artist = main_artist(artist);
-    let found = crate::ytm::search_songs_anonymous(&format!("{title} {first_artist}"))
-        .map_err(|error| eprintln!("otra edición de {video_id}: {error}"))
-        .ok()?;
-    // Con el título traducido solo cuentan los primeros resultados: más abajo, la misma
-    // duración y el mismo artista pueden ser otra canción del mismo disco.
-    let matches = found
-        .iter()
-        .enumerate()
-        .filter(|(index, track)| track.video_id != video_id && same_song(title, artist, duration, track, *index < 5))
-        .map(|(_, track)| track);
-    for candidate in matches.take(3) {
-        if let Ok(url) = resolve(&candidate.video_id) {
-            eprintln!("{video_id} no está disponible: suena otra edición, {}", candidate.video_id);
-            if let Ok(mut map) = ALTERNATIVES.lock() {
-                map.insert(video_id.to_owned(), candidate.video_id.clone());
-            }
-            return Some((candidate.video_id.clone(), url));
+/// Pasa con lo guardado en la edición de otro país (la japonesa de un disco de HOYO-MiX, por ejemplo). Si la
+/// hay pero ahora no se deja abrir (YouTube pide verificación, sin red), el error es el suyo.
+/// Bloquea (varias peticiones y una o varias resoluciones): desde un hilo de trabajo.
+pub fn alternative(video_id: &str, title: &str, artist: &str, duration: f64) -> Result<(String, String), String> {
+    if let Some(otra) = crate::ediciones::de(video_id) {
+        match resolve(&otra) {
+            Ok(url) => return Ok((otra, url)),
+            Err(error) if unavailable(&error) => crate::ediciones::olvida(video_id),
+            Err(error) => return Err(error),
         }
     }
-    eprintln!("{video_id} no está disponible y no se encontró otra edición");
-    None
-}
-
-/// Palabras de un título o artista, en minúsculas y sin signos (los kanji y kana cuentan).
-fn words(text: &str) -> Vec<String> {
-    text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).map(str::to_owned).collect()
-}
-
-/// Primer artista de «A y B», «A & B», «A, B» o «A feat. B».
-fn main_artist(artist: &str) -> &str {
-    [" y ", " & ", ", ", " feat", " ft.", " x "]
-        .iter()
-        .filter_map(|separator| artist.find(separator))
-        .min()
-        .map_or(artist, |end| &artist[..end])
-        .trim()
-}
-
-/// Si `candidate` es la misma canción, sin que una sea otra versión (instrumental, remix…):
-/// - las palabras de un título dentro de las del otro («さざ波 La vaguelette» y «La vaguelette»)
-///   y, o el mismo artista principal con la duración a ±3 s, o, si el artista viene traducido
-///   («物語シリーズ» y «MONOGATARI Series»), la duración a ±1 s;
-/// - o, con el título traducido («終焉のフィナーレ» y «Caelestinum Finale Termini»), el mismo
-///   artista principal y la duración a ±1 s, solo entre los primeros resultados (`top`).
-fn same_song(title: &str, artist: &str, duration: f64, candidate: &crate::ytm::Track, top: bool) -> bool {
-    let (ours, theirs) = (words(title), words(&candidate.title));
-    let variants = ["instrumental", "inst", "remix", "live", "karaoke", "acoustic", "cover", "sped", "slowed"];
-    if variants.iter().any(|variant| ours.iter().any(|w| w == variant) != theirs.iter().any(|w| w == variant)) {
-        return false;
+    let mut fallo = "no está disponible y no hay otra edición".to_owned();
+    if crate::ediciones::sin_otra(video_id) {
+        return Err(fallo);
     }
-    let difference = (duration > 0.0 && candidate.duration > 0.0).then(|| (duration - candidate.duration).abs());
-    let exact = difference.is_some_and(|d| d <= 1.0);
-    let same_artist = words(main_artist(artist)) == words(main_artist(&candidate.artist));
-    let (short, long) = if ours.len() <= theirs.len() { (&ours, &theirs) } else { (&theirs, &ours) };
-    let same_title = !short.is_empty() && short.iter().all(|word| long.contains(word));
-    if same_title {
-        exact || (same_artist && difference.is_none_or(|d| d <= 3.0))
-    } else {
-        top && same_artist && exact
+    for otra in crate::ediciones::busca(video_id, title, artist, duration) {
+        match resolve(&otra) {
+            Ok(url) => {
+                eprintln!("{video_id} no está disponible: suena otra edición, {otra}");
+                crate::ediciones::apunta([(video_id.to_owned(), otra.clone())]);
+                return Ok((otra, url));
+            }
+            Err(error) if unavailable(&error) => {}
+            Err(error) => fallo = error,
+        }
     }
+    eprintln!("{video_id}: {fallo}");
+    Err(fallo)
+}
+
+/// Lo que la vía rápida da por no disponible aquí, aunque el error que llega al final sea otro (sin la
+/// sesión, `NEEDS_SESSION`; con ella, lo que diga yt-dlp).
+static NOT_HERE: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
+
+/// Merece la pena buscar otra edición de `video_id`, que falló con `error`: no se puede escuchar aquí. Con
+/// un rechazo pasajero (YouTube pide verificación, sin red) otra edición fallaría igual.
+pub fn not_here(video_id: &str, error: &str) -> bool {
+    unavailable(error) || NOT_HERE.lock().is_ok_and(|set| set.contains(video_id))
+}
+
+/// Vía rápida, apuntando lo que no se puede escuchar aquí.
+fn fast(video_id: &str) -> Result<String, String> {
+    crate::stream::resolve(video_id).inspect_err(|error| {
+        if unavailable(error) {
+            if let Ok(mut set) = NOT_HERE.lock() {
+                set.insert(video_id.to_owned());
+            }
+        }
+    })
+}
+
+/// Las precargas buscan otra edición de una en una: cada búsqueda son varias peticiones.
+static UNA_A_UNA: Mutex<()> = Mutex::new(());
+
+/// Resuelve por adelantado y, si no está disponible aquí, encuentra y resuelve la edición que sí: el clic
+/// (o el cambio de canción) ya no espera. Devuelve la otra, si la hay.
+fn adelanta(video_id: &str) -> Option<String> {
+    if let Some(otra) = known_alternative(video_id) {
+        if cached(&otra).is_none() {
+            let _ = resolve_with(&otra, false);
+        }
+        return Some(otra);
+    }
+    let error = resolve_with(video_id, false).err()?;
+    if !not_here(video_id, &error) {
+        return None;
+    }
+    let _turno = UNA_A_UNA.lock();
+    alternative(video_id, "", "", 0.0).ok().map(|(otra, _)| otra)
 }
 
 /// Última pista que la interfaz pidió precargar y si hay un hilo atendiéndolas.
@@ -408,12 +406,17 @@ pub fn hint(video_id: &str) {
             },
             Err(_) => return,
         };
-        let _ = resolve_with(&next, false);
+        adelanta(&next);
     });
 }
 
 /// Resuelve en segundo plano ya, si no está hecho o en curso (p. ej. la pista siguiente).
 pub fn prefetch(video_id: &str) {
+    prefetch_or(video_id, |_| ());
+}
+
+/// Como `prefetch`; si aquí solo suena otra edición, la da a `otra` (desde el hilo de trabajo).
+pub fn prefetch_or(video_id: &str, otra: impl FnOnce(String) + Send + 'static) {
     if video_id.is_empty() || cached(video_id).is_some() {
         return;
     }
@@ -424,7 +427,9 @@ pub fn prefetch(video_id: &str) {
     }
     let video_id = video_id.to_owned();
     thread::spawn(move || {
-        let _ = resolve_with(&video_id, false);
+        if let Some(edicion) = adelanta(&video_id) {
+            otra(edicion);
+        }
     });
 }
 
@@ -442,6 +447,9 @@ fn run_ytdlp(video_id: &str) -> Result<String, String> {
 pub fn user_error(raw: &str, signed_in: bool) -> String {
     if raw == NEEDS_SESSION {
         return crate::i18n::t("YouTube solo deja escuchar esta canción con tu cuenta. Inicia sesión en Opciones › Cuenta.");
+    }
+    if unavailable(raw) {
+        return crate::i18n::t("Esta canción no está disponible en tu país y no hay otra edición que lo esté.");
     }
     let lower = raw.to_lowercase();
     if lower.contains("no se encuentra yt-dlp") {
@@ -503,7 +511,7 @@ fn fast_or_ytdlp(video_id: &str) -> Result<(String, bool), String> {
     // Calidad normal: 1) la API del reproductor (~0,3 s, Opus ~160 kbps, lo máximo sin
     // Premium). Premium: los formatos de 256 kbps solo llegan con la sesión, vía yt-dlp.
     if !session_first {
-        let fast_error = match crate::stream::resolve(video_id) {
+        let fast_error = match fast(video_id) {
             Ok(url) => return Ok((url, false)),
             // Algunas pistas (muchas «Art Tracks» de sellos japoneses, por ejemplo) YouTube
             // solo las da con sesión: ni la web de YouTube Music las reproduce sin ella. Sin
@@ -537,7 +545,7 @@ fn fast_or_ytdlp(video_id: &str) -> Result<(String, bool), String> {
     // da la pista: con «no disponible», la cuenta no la ve (esa pista irá por la vía rápida);
     // con otro error, el fallo es de yt-dlp y Premium se aparca un rato para que las siguientes
     // no esperen a otro yt-dlp fallido.
-    let fast = crate::stream::resolve(video_id).map(|url| (url, false));
+    let fast = fast(video_id).map(|url| (url, false));
     match &fast {
         Ok(_) if premium && unavailable(&ytdlp_error) => {
             if let Ok(mut set) = FAST_ONLY.lock() {
@@ -664,11 +672,6 @@ pub fn probe_premium(video_id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ytm::Track;
-
-    fn track(title: &str, artist: &str, duration: f64) -> Track {
-        Track { title: title.into(), artist: artist.into(), duration, ..Default::default() }
-    }
 
     #[test]
     fn un_video_no_es_premium() {
@@ -678,39 +681,10 @@ mod tests {
     }
 
     #[test]
-    fn reconoce_otra_edicion_de_la_misma_cancion() {
-        let original = ("さざ波 La vaguelette", "HOYO-MiX y Cécilia Cara", 150.0);
-        let same = |candidate: &Track| same_song(original.0, original.1, original.2, candidate, true);
-        assert!(same(&track("La vaguelette", "HOYO-MiX y Cécilia Cara", 150.0)));
-        assert!(same(&track("La vaguelette", "HOYO-MiX", 151.0)));
-        // Otra canción, otra duración, otro artista u otra versión: no.
-        assert!(!same(&track("Comme il vous plaira", "HOYO-MiX", 115.0)));
-        assert!(!same(&track("La vaguelette", "HOYO-MiX", 180.0)));
-        assert!(!same(&track("La vaguelette", "Otro", 155.0)));
-        assert!(!same(&track("La vaguelette (Instrumental)", "HOYO-MiX", 150.0)));
-        // Artista traducido: vale con la misma duración, no con otra.
-        assert!(same_song("リスキーな真似", "物語シリーズ", 160.0, &track("リスキーな真似 - Risukina Mane", "MONOGATARI Series", 160.0), false));
-        assert!(!same_song("リスキーな真似", "物語シリーズ", 160.0, &track("リスキーな真似", "MONOGATARI Series", 175.0), true));
-        assert!(!same_song("Intro", "Uno", 0.0, &track("Intro", "Otro", 90.0), true));
-        // Título traducido: mismo artista y duración, y solo entre los primeros resultados.
-        let finale = track("Caelestinum Finale Termini", "Yu-Peng Chen y HOYO-MiX", 208.0);
-        assert!(same_song("終焉のフィナーレ", "Yu-Peng Chen", 208.0, &finale, true));
-        assert!(!same_song("終焉のフィナーレ", "Yu-Peng Chen", 208.0, &finale, false));
-        assert!(!same_song("終焉のフィナーレ", "Yu-Peng Chen", 215.0, &finale, true));
-        assert!(!same_song("終焉のフィナーレ", "HOYO-MiX", 208.0, &finale, true));
-    }
-
-    #[test]
-    fn artista_principal() {
-        assert_eq!(main_artist("HOYO-MiX y Cécilia Cara"), "HOYO-MiX");
-        assert_eq!(main_artist("Yu-Peng Chen & HOYO-MiX"), "Yu-Peng Chen");
-        assert_eq!(main_artist("HOYO-MiX"), "HOYO-MiX");
-    }
-
-    #[test]
     fn no_disponible() {
         assert!(unavailable("player (UNPLAYABLE): Este vídeo no está disponible"));
         assert!(unavailable("yt-dlp: ERROR: [youtube] x: Video unavailable. This video is not available"));
+        assert!(unavailable("yt-dlp: ERROR: [youtube] x: The uploader has not made this video available in your country"));
         assert!(!unavailable("yt-dlp: ERROR: HTTP Error 403"));
         assert!(!unavailable("yt-dlp: ERROR: [youtube] x: Requested format is not available. Use --list-formats"));
     }
@@ -722,6 +696,7 @@ mod tests {
         assert!(user_error("yt-dlp: ERROR: Sign in to confirm you're not a bot", false).contains("verificación temporal"));
         assert!(user_error("yt-dlp: ERROR: Requested format is not available", false).contains("actualizar yt-dlp"));
         assert!(user_error("no se encuentra yt-dlp", false).contains("No se encuentra yt-dlp"));
+        assert!(user_error("yt-dlp: ERROR: [youtube] x: Video unavailable. This video is not available", true).contains("en tu país"));
         assert_eq!(user_error("", false), "No se pudo reproducir esta pista.");
     }
 

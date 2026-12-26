@@ -9,7 +9,7 @@ Item {
 
     property var likeOverride: ({ id: "", gusta: false })
     readonly property bool liked: {
-        const id = Catalog.currentVideoId
+        const id = Catalog.currentLikeId
         if (id === "")
             return false
         if (id === likeOverride.id)
@@ -25,7 +25,7 @@ Item {
     // a la vez podrían llegar en desorden y dejar la cuenta al revés que el corazón.
     property string likePending: ""
     function like() {
-        const id = Catalog.currentVideoId
+        const id = Catalog.currentLikeId
         if (id === "" || likePending === id)
             return
         const gusta = !liked
