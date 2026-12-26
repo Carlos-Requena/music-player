@@ -5,6 +5,17 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · las 19 funciones juntas (rama `feature/letra-viva`)
+
+- **Compilación y pruebas:** `cargo build --release` sin avisos, `cargo test` en verde y `docs.py check` limpio con todo dentro.
+- **YouTube real, sin sesión:** «Never Gonna Give You Up» a 1,25×, con volumen igualado y fundido de 6 s: arranca en 351 ms, la cola
+  sigue con 49 parecidas, se guarda en `oidas/` y el panel del sonido lo cuenta bien (Opus 119 kbps, −1 dB, tres cambios).
+- **Medida, alternando la versión de antes y la de ahora, dos veces** (1440×900 Retina, servidor de pruebas, M4 Pro): Inicio 217 y
+  210 MB antes, 226 y 216 ahora, con 0,04 s de CPU en 12 s las dos; sonando, 316 y 319 MB antes, 324 y 331 ahora, con 0,20–0,22 s.
+- **Fundido:** pausar antes, pausar en medio, saltar con el segundo motor abierto y saltar en medio; en los cuatro queda un solo
+  motor, con su volumen.
+- **No se verificó:** con sesión, de oído, Windows ni Linux.
+
 ## 2026-12-26 · botones de la barra de tareas de Windows (rama `feature/letra-viva`)
 
 - `cargo check` y `cargo clippy` para `x86_64-pc-windows-msvc`, sin avisos, en un crate suelto que incluye

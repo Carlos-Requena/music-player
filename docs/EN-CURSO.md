@@ -62,7 +62,7 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
     - [ ] «De entonces a hoy», las listas con reglas (que los números cuadren) y el DJ en «Tu historia».
   - **En la app:**
     - [ ] El DJ con su mascota: no tiene pose `dj` y usa la sustituta. También con el mini abierto.
-    - [ ] El panel del sonido con una canción de internet y su salida: calidad, decibelios igualados y frecuencia.
+    - [ ] El panel del sonido con una canción Premium y su salida de verdad (con una normal de internet, ya visto).
     - [ ] Discord y el Centro de control a otra velocidad: que el tiempo cuadre.
     - [ ] «Salida de audio» en el menú de la bandeja, y el selector de archivos al guardar y traer los ajustes.
     - [ ] Lo que vas oyendo en incógnito (no se guarda) y con el disco lleno.

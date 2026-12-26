@@ -574,6 +574,7 @@ Item {
             clip: contentHeight > height
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
+            WheelScroll { view: scroller }
 
             Resalte {
                 id: resalte

@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/i
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · la rueda en el menú y en las hojas (rama `feature/letra-viva`)
+
+- `ContextMenu` y `Hoja` llevan `WheelScroll`: el menú de la que suena no cabe en 960×600 y con tres muescas bajaba unos 70 px.
+- **No se verificó:** con una rueda de verdad.
+
 ## 2026-12-26 · hojas y foco (rama `feature/letra-viva`)
 
 - `Hoja`, `ChoiceRow` y `CercoFoco`: diez tabulaciones en la hoja de etiquetas no salen de ella; en Opciones, el foco entra.

@@ -248,6 +248,8 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 |---|---|---|
 | Inicio, Álbumes y Explorar quietos, con la cápsula | 222 / 220 / 210 MB y 0,06–0,07 s de CPU en 20 s (versión anterior, misma prueba: 222 / 220 / 200 MB) | 2026-12-23, M4 Pro, release |
 | «Sonando» con letra, con la cápsula | 426 MB; 4,0 s de CPU en 20 s (versión anterior: 424 MB; 3,2 s) | 2026-12-23, M4 Pro, release |
+| Inicio quieto, con las 19 funciones de esta tanda y sin ellas (dos pasadas alternas) | 221 / 214 MB de media; 0,04 s de CPU en 12 s las dos | 2026-12-26, M4 Pro, release |
+| Lo mismo, sonando | 328 / 318 MB de media; 0,21 s de CPU en 12 s las dos | 2026-12-26, M4 Pro, release |
 | Ventana lista | ~0,75 s | 2026-11-13, M4 Pro, release |
 | Ocultar para el mini reproductor | 213 → 148 MB | 2026-11-13, M4 Pro, release |
 | «Sonando» abierta, Grande con cola (1440×900, Retina) | 252–264 MB, igual que la Clásica con dos capas (254–273 MB; ruido ±10 MB) | 2026-11-16, M4 Pro, release |

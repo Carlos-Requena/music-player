@@ -117,6 +117,7 @@ FocusScope {
             clip: contentHeight > height
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
+            WheelScroll { view: rollo }
 
             Column {
                 id: dentro
