@@ -155,6 +155,18 @@ pub fn cached(video_id: &str) -> Option<String> {
     if let Some(path) = crate::descargas::archivo(video_id) {
         return Some(path);
     }
+    // Lo guardado al oírlo, salvo que ahora se pida Premium y no lo sea: entonces suena mientras llega ella
+    // (`Player::suena_mientras`).
+    if let Some((path, premium)) = crate::oidas::archivo(video_id) {
+        if premium || !fast_meanwhile(video_id) {
+            return Some(path);
+        }
+    }
+    fresca(video_id)
+}
+
+/// URL de la red ya resuelta y vigente, sin mirar lo que hay en el equipo.
+pub fn fresca(video_id: &str) -> Option<String> {
     let state = STATE.0.lock().ok()?;
     match state.entries.get(video_id) {
         Some(Entry::Ready { url, until }) if *until > now() => Some(url.clone()),
@@ -165,7 +177,7 @@ pub fn cached(video_id: &str) -> Option<String> {
 /// Lo que `video_id` se aparta de la sonoridad de referencia (dB), si ya se sabe: la guardada con su
 /// descarga o la que dio `/player`.
 pub fn loudness(video_id: &str) -> Option<f64> {
-    crate::descargas::sonoridad(video_id).or_else(|| crate::stream::loudness(video_id))
+    crate::descargas::sonoridad(video_id).or_else(|| crate::oidas::sonoridad(video_id)).or_else(|| crate::stream::loudness(video_id))
 }
 
 /// Averigua en segundo plano la sonoridad que falte, sin retrasar la pista: si no llega a tiempo de

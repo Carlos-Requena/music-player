@@ -146,6 +146,8 @@ Item {
                 out.push({ id: "page:salidas", label: Theme.t("Salida de audio"), icon: Theme.iconVolume, more: true })
             if (!current)
                 out.push({ id: "quitar", label: Theme.t("Quitar de la cola"), icon: Theme.iconClose })
+            if (Catalog.queue.length > 1)
+                out.push({ id: "vaciarCola", label: Theme.t("Vaciar la cola"), icon: Theme.iconTrash })
         } else {
             out.push({ id: "siguiente", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext })
             out.push({ id: "cola", label: Theme.t("Añadir a la cola"), icon: Theme.iconAddQueue })
@@ -314,6 +316,8 @@ Item {
         } else if (action === "quitar") {
             Player.removeFromQueue(target.queueIndex)
             notify(Theme.tf("«{0}» quitada de la cola", target.title))
+        } else if (action === "vaciarCola") {
+            root.Window.window.vaciaCola()
         } else if (action === "album" || action === "artista" || action === "relacionado") {
             root.relatedRequested(target, action === "album" ? "album" : action === "artista" ? "artist" : "related")
         } else if (action === "historia") {

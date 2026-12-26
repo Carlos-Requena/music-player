@@ -83,9 +83,15 @@ pub struct Cola {
     pub contexto: (String, String),
     /// Continuación de la radio, para que siga sin fin.
     pub radio: Option<String>,
+    /// Lo que falta por traer de una lista larga.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resto: Option<String>,
     /// Desde dónde es música añadida al acabar lo elegido.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parecidas: Option<Parecidas>,
+    /// Se vació a propósito: no se llena sola hasta el final de la canción.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub quieta: bool,
 }
 
 /// El tramo final de la cola que ha añadido la app para seguir con música parecida: va de `desde` al

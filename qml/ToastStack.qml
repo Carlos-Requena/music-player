@@ -17,17 +17,24 @@ Item {
     implicitHeight: stack.implicitHeight
     visible: toastModel.count > 0
 
-    function show(text, id, error) {
+    // Qué hace el botón de cada aviso que lo tiene, por su `toastId`.
+    property var acciones: ({})
+
+    // `accion` y `hacer`: un botón con ese texto («Deshacer»); el aviso dura más.
+    function show(text, id, error, accion, hacer) {
         if (!text || text === "")
             return
         const key = id || ""
         const isError = !!error
+        if (accion)
+            acciones[key] = hacer
         if (key !== "") {
             for (let i = 0; i < toastModel.count; ++i) {
                 const entry = toastModel.get(i)
                 if (entry.toastId === key && !entry.closing) {
                     toastModel.setProperty(i, "text", text)
                     toastModel.setProperty(i, "error", isError)
+                    toastModel.setProperty(i, "accion", accion || "")
                     toastModel.setProperty(i, "rev", entry.rev + 1)
                     return
                 }
@@ -37,6 +44,7 @@ Item {
             toastId: key !== "" ? key : ("toast-" + (++seq)),
             text: text,
             error: isError,
+            accion: accion || "",
             closing: false,
             rev: 1
         })
@@ -93,6 +101,7 @@ Item {
                 required property string toastId
                 required property string text
                 required property bool error
+                required property string accion
                 required property bool closing
                 required property int rev
 
@@ -160,7 +169,7 @@ Item {
                 // Solo corre mientras este aviso está en pantalla; el ratón o el arrastre lo pausan.
                 Timer {
                     id: autoHide
-                    interval: root.defaultDuration
+                    interval: card.accion !== "" ? 3 * root.defaultDuration : root.defaultDuration
                     running: !card.closing && !itemHover.hovered && !card.dragging
                     onTriggered: root.beginClose(card.toastId)
                 }
@@ -258,11 +267,23 @@ Item {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, root.width - (card.error ? 52 : toastSeal.active ? 74 : 34))
+                            width: Math.min(implicitWidth, root.width - (card.error ? 52 : toastSeal.active ? 74 : 34) - (boton.visible ? boton.width + 10 : 0))
                             text: card.text
                             color: Theme.text
                             font.pixelSize: Theme.fontBase
                             elide: Text.ElideRight
+                        }
+
+                        PillButton {
+                            id: boton
+                            visible: card.accion !== ""
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: card.accion
+                            onClicked: {
+                                const hacer = root.acciones[card.toastId]
+                                root.beginClose(card.toastId)
+                                hacer()
+                            }
                         }
                     }
                 }
@@ -273,8 +294,10 @@ Item {
                 }
 
                 // Arrastre 1:1 hacia abajo para descartar; al soltar decide por distancia o impulso.
+                // Por debajo, para que el botón del aviso reciba su clic.
                 MouseArea {
                     id: dragArea
+                    z: -1
                     anchors.fill: parent
                     preventStealing: true
 

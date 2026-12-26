@@ -2,9 +2,9 @@
 area: personalizacion
 titulo: Opciones, skins y aspecto
 resumen: Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente.
-archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json, skins/papel.json, qml/Tintes.qml, src/actualizar.rs, qml/AvisoVersion.qml]
+archivos: [src/settings.rs, src/tintes.rs, src/i18n.rs, qml/Theme.qml, qml/SettingsSheet.qml, qml/Decorado.qml, qml/Prisma.qml, qml/Ambient.qml, qml/TintProbe.qml, skins/vidrio.json, skins/medianoche.json, skins/grafito.json, skins/neon.json, skins/papel.json, qml/Tintes.qml, src/actualizar.rs, src/copia.rs, qml/AvisoVersion.qml]
 opciones: [idioma, ambiente, ambienteMovimiento, desenfoque, esquinas, compacto, movimiento, decoradoSitios, decoradoPresencia, decoradoTamano, decoradoLado, decoradoNocturno, decoradoTranquila, decoradoZona:*, prisma, inclinacion, actualizar, actualizarOmitida, versionVista]
-adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31, ADR-33, ADR-36, ADR-38]
+adr: [ADR-11, ADR-17, ADR-23, ADR-26, ADR-29, ADR-31, ADR-33, ADR-36, ADR-38, ADR-44]
 ---
 
 # Opciones, skins y aspecto
@@ -19,6 +19,11 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
   Los diccionarios `i18n/en.json` e `i18n/ja.json` van incrustados en `src/i18n.rs` (coste cero en
   español). `AppSettings.traducciones(idioma)` entrega el JSON a `Theme.qml` (`Theme.lang`,
   `Theme.t`, `Theme.tf`) y `i18n::t`/`i18n::tf` traducen los avisos de Rust.
+- **Tus ajustes en otro equipo** (Cuenta, [ADR-44](../decisions/ADR-44-los-ajustes-viajan-con-un-clic.md)): «Guardar una
+  copia» y «Traer», con la carpeta compartida de la Historia (ofrece las de los otros equipos, con su fecha) o con un
+  archivo. Lleva las opciones y las skins, mascotas y decorados; nunca la cuenta, las claves ni lo propio del equipo
+  (`VIAJAN` y `SE_QUEDAN`, en `src/copia.rs`: **una opción nueva se clasifica allí** o falla `cargo test`). Se aplica sin
+  reiniciar y se puede deshacer.
 - **Vista inclinada** (`inclinacion`, [ADR-33](../decisions/ADR-33-interfaz-vuelo.md)): cuánto se dobla hacia el ratón lo que responde a él:
   **Muy suave** (por defecto), **Suave**, **Marcada** o **No** (`Theme.bend`). Los focos del ambiente
   también se desplazan un poco, cada uno a su distancia («Capas»).
@@ -253,6 +258,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 | Radio de una carátula (opción `esquinas`) | [`coverRadius`](../../qml/Theme.qml) |
 | Pie de descripciones de la hoja compacta | [`showHint`](../../qml/SettingsSheet.qml) |
 | Imagen de una skin de carpeta | [`skinImage`](../../qml/Theme.qml) |
+| Copia de los ajustes | [`guarda`](../../src/copia.rs), [`trae`](../../src/copia.rs), [`deshace`](../../src/copia.rs), [`pon_ajustes`](../../src/settings.rs) |
 | Filas de Opciones | [`optionRows`](../../qml/SettingsSheet.qml) |
 | Fondo «Fluido» y su fundido | [`fluid`](../../qml/Ambient.qml), [`fluido.frag`](../../shaders/fluido.frag) |
 | Datos de las miniaturas | [`skins_list`](../../src/settings.rs), [`preview_image`](../../src/settings.rs) |
@@ -269,6 +275,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Dependencias
 
+- **[descargas](descargas.md)** (`oidas::set_tope`): el tope de lo que se guarda al oírlo.
 - **[resolucion](resolucion.md)** (`resolver::set_premium`, `daemon::set_enabled`): aplicar
   `calidad` e `ytdlp`.
 - **[historial](historial.md)** (`history::set_enabled`): aplicar `historial`.
@@ -286,12 +293,12 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, filas nuevas de Reproducción y las dos de `kind` propio; captura con `--settings-cat reproduccion` ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-26, guardar una copia, traerla y deshacer entre dos carpetas de usuario de prueba; antes, 2026-12-24, filas nuevas de Reproducción y las dos de `kind` propio; captura con `--settings-cat reproduccion` ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta`,
   `preferencias_antiguas_sin_decorado` y `compara_versiones_semver_y_skin_clara_papel` en `cargo test`;
   capturas con `--settings-cat` y `--set-skin`; `--set clave valor` cambia una opción en marcha y la
   línea `opciones:` dice si se aplicó.
-- **Sin verificar:** «Fluido» en skins claras y en Linux/Windows; la deriva con música sonando de
+- **Sin verificar:** la copia entre un Mac y un Windows de verdad, y el selector de archivos; «Fluido» en skins claras y en Linux/Windows; la deriva con música sonando de
   verdad; «Plano» en una pantalla antigua; la miniatura de una skin de carpeta con fondo; abrir la
   carpeta en Linux (`xdg-open`); actualizarse desde una publicación real de GitHub, en
   `/Applications` y en Windows; el botón «Copiar diagnóstico» con clic real en Windows y Linux.

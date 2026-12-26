@@ -153,7 +153,7 @@ Window {
         // Desde Descargas suena toda la lista, a partir de la elegida: nada de lo que sigue pide red. Y
         // desde «Me gusta» filtrada u ordenada, lo que se ve y en ese orden.
         const lista = item.kind !== "song" || detailOpen ? null
-                    : section === "descargas" ? Catalog.descargasVista
+                    : section === "descargas" ? (Catalog.descargadas[item.videoId] ? Catalog.descargasVista : Catalog.oidasVista)
                     : section === "megusta" && Catalog.megustaArreglada ? Catalog.megustaVista : null
         const at = lista ? lista.findIndex(d => d.videoId === item.videoId) : -1
         if (at >= 0) {
@@ -1124,8 +1124,8 @@ Window {
     Row {
         id: cabecera
         readonly property bool enDescargas: win.section === "descargas"
-        readonly property bool conBarra: enDescargas && (Catalog.descargas.length > 0 || Catalog.colaDescargas.length > 0)
-        readonly property bool conFranja: enDescargas ? Catalog.descargas.length > 1
+        readonly property bool conBarra: enDescargas && (Catalog.descargas.length > 0 || Catalog.colaDescargas.length > 0 || Catalog.oidas.length > 0)
+        readonly property bool conFranja: enDescargas ? Catalog.descargas.length + Catalog.oidas.length > 1
                                                       : win.section === "megusta" && Account.signedIn && Catalog.megusta.length > 0
         readonly property bool conAlgo: conBarra || conFranja
         x: win.stageX + (win.stageWidth - width) / 2
@@ -1145,13 +1145,41 @@ Window {
             clave: cabecera.enDescargas || win.section === "megusta" ? win.section : ""
             deSerie: Theme.t("Más recientes")
             seleccion: elegidas
-            total: cabecera.enDescargas ? Catalog.descargas.length : Catalog.megustaTodas.length
-            visibles: cabecera.enDescargas ? Catalog.descargasVista.length : Catalog.megustaVista.length
+            total: cabecera.enDescargas ? Catalog.descargas.length + Catalog.oidas.length : Catalog.megustaTodas.length
+            visibles: cabecera.enDescargas ? Catalog.descargasVista.length + Catalog.oidasVista.length : Catalog.megustaVista.length
             cargando: !cabecera.enDescargas && Library.megustaLoading
             onPreparar: if (win.section === "megusta") Library.loadMegustaTodas()
             onDone: sectionView.forceActiveFocus()
         }
         Binding { target: Catalog; property: "filtro"; value: cabecera.conFranja ? franja.texto.trim() : "" }
+    }
+
+    // Lo guardado al oírlo solo se lee con la sección a la vista: pueden ser cientos.
+    readonly property bool mirandoOidas: section === "descargas"
+    onMirandoOidasChanged: Descargas.mirarOidas(mirandoOidas)
+
+    // ---- La cola: guardarla y vaciarla (`QueueList` y el menú) ----
+    function guardaCola() {
+        if (!Account.signedIn) {
+            avisa(Theme.t("Hace falta iniciar sesión para crear una playlist."), "playlist", true)
+            return
+        }
+        hojaPlaylist.crea({ title: Theme.tf("{0} canciones", Catalog.queue.length), pistas: Catalog.queue })
+    }
+    function vaciaCola() {
+        Player.vaciarCola()
+        toastStack.show(Theme.t("Cola vaciada"), "cola", false, Theme.t("Deshacer"), () => Player.deshacerVaciado())
+    }
+    Connections {
+        target: AppSettings
+        function onCopiaHecha(mensaje, error, cambiados, traida) {
+            if (cambiados)
+                Player.applyEffects()
+            if (cambiados && traida)
+                toastStack.show(mensaje, "copia", false, Theme.t("Deshacer"), () => AppSettings.deshacerCopia())
+            else
+                toastStack.show(mensaje, "copia", error)
+        }
     }
 
     // «Descargar» del menú: la carátula vuela a su pestaña.

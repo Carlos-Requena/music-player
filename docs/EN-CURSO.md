@@ -20,7 +20,8 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 - **Bloques, en orden** (se tacha aquí al terminar cada uno):
   1. ~~Que la música no se pare al acabar · Elegir por dónde suena (con su ecualizador) · Corrección para auriculares.~~
      Hecho ([reproduccion](areas/reproduccion.md), [ADR-42](decisions/ADR-42-salida-de-audio-y-ecualizador-por-salida.md)).
-  2. Guardar lo que vas oyendo · Llevarte los ajustes a otro equipo · Guardar y vaciar la cola.
+  2. ~~Guardar lo que vas oyendo · Llevarte los ajustes a otro equipo · Guardar y vaciar la cola.~~ Hecho
+     ([ADR-43](decisions/ADR-43-lo-que-oyes-se-guarda-solo.md), [ADR-44](decisions/ADR-44-los-ajustes-viajan-con-un-clic.md)).
   3. Analizar cada canción una vez · La forma de la canción en la barra · Fundido que escucha cada final.
   4. Sugerencias al pie de tus listas · Mezcla de los artistas que elijas · Radio de tu propia historia · Etiquetas
      tuyas · Listas que se hacen solas con tus reglas.

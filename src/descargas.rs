@@ -49,6 +49,9 @@ pub mod qobject {
         #[qproperty(QString, activa)]
         /// Parte ya bajada de `activa`, de 0 a 1.
         #[qproperty(f64, progreso)]
+        /// Lo que se ha guardado solo al oírlo, lo último primero (JSON de `Guardada`); solo mientras se mira
+        /// (`mirar_oidas`).
+        #[qproperty(QString, oidas)]
         type Descargas = super::DescargasRust;
 
         /// Lee lo guardado y sigue con lo que quedó a medias.
@@ -71,6 +74,14 @@ pub mod qobject {
         /// Vacía la espera y deja la que se está bajando. No borra lo guardado.
         #[qinvokable]
         fn cancelar(self: Pin<&mut Descargas>);
+
+        /// La interfaz enseña o deja de enseñar lo guardado al oírlo (`oidas`); mientras, está al día.
+        #[qinvokable]
+        fn mirar_oidas(self: Pin<&mut Descargas>, mira: bool);
+
+        /// Borra todo lo guardado al oírlo.
+        #[qinvokable]
+        fn vaciar_oidas(self: Pin<&mut Descargas>);
 
         /// Abre la carpeta de las descargas.
         #[qinvokable]
@@ -142,7 +153,7 @@ pub fn carpeta() -> Option<PathBuf> {
 }
 
 /// Un `videoId` va en el nombre de un archivo: solo letras, números, guion y subrayado.
-fn valido(video_id: &str) -> bool {
+pub fn valido(video_id: &str) -> bool {
     !video_id.is_empty() && video_id.len() <= 64 && video_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
@@ -156,7 +167,7 @@ fn lee<T: Default + for<'a> Deserialize<'a>>(path: &Path) -> T {
     })
 }
 
-fn escribe(path: &Path, texto: &[u8]) -> std::io::Result<()> {
+pub fn escribe(path: &Path, texto: &[u8]) -> std::io::Result<()> {
     let parcial = path.with_extension("nuevo");
     fs::write(&parcial, texto)?;
     fs::rename(&parcial, path)
@@ -232,7 +243,11 @@ pub fn miniatura_publica(video_id: &str, thumb: &str) -> String {
     if !thumb.starts_with("file:") {
         return thumb.to_owned();
     }
-    con_estado(|e| e.donde.get(video_id).map(|&i| e.guardadas[i].thumb.clone())).flatten().unwrap_or_default()
+    con_estado(|e| e.donde.get(video_id).map(|&i| e.guardadas[i].thumb.clone()))
+        .flatten()
+        .or_else(|| crate::oidas::miniatura(video_id))
+        // Se borró sola: la del vídeo.
+        .unwrap_or_else(|| format!("https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"))
 }
 
 /// Tipo de archivo según el `mime` de la URL de YouTube.
@@ -253,9 +268,11 @@ fn total_de(rango: &str) -> Option<u64> {
 static LENTA: LazyLock<Option<Duration>> =
     LazyLock::new(|| std::env::var("MUSICPLAYER_DESCARGA_LENTA").ok()?.parse().ok().map(Duration::from_millis));
 
-enum Fallo {
+pub enum Fallo {
     /// YouTube no la da: insistir no sirve.
     Imposible(String),
+    /// No se puede escribir: disco lleno o sin permiso.
+    SinSitio(String),
     /// La red u otro tropiezo: se vuelve a intentar.
     Pasajero(String),
 }
@@ -263,7 +280,7 @@ enum Fallo {
 /// Baja `url` a `destino` a trozos; `avance` recibe la parte hecha (0–1) y dice si sigue.
 fn baja(url: &str, destino: &Path, avance: &mut dyn FnMut(f64) -> bool) -> Result<(u64, String), Fallo> {
     let pasajero = |error: &dyn std::fmt::Display| Fallo::Pasajero(error.to_string());
-    let mut salida = fs::File::create(destino).map_err(|e| Fallo::Imposible(format!("no se puede escribir: {e}")))?;
+    let mut salida = fs::File::create(destino).map_err(|e| Fallo::SinSitio(format!("no se puede escribir: {e}")))?;
     let (mut hecho, mut total, mut tipo) = (0u64, u64::MAX, String::new());
     while hecho < total {
         let hasta = hecho + TROZO - 1;
@@ -292,7 +309,7 @@ fn baja(url: &str, destino: &Path, avance: &mut dyn FnMut(f64) -> bool) -> Resul
             if leidos == 0 {
                 break;
             }
-            salida.write_all(&trozo[..leidos]).map_err(|e| Fallo::Imposible(format!("no se puede escribir: {e}")))?;
+            salida.write_all(&trozo[..leidos]).map_err(|e| Fallo::SinSitio(format!("no se puede escribir: {e}")))?;
             hecho += leidos as u64;
             if let Some(pausa) = *LENTA {
                 thread::sleep(pausa);
@@ -305,7 +322,7 @@ fn baja(url: &str, destino: &Path, avance: &mut dyn FnMut(f64) -> bool) -> Resul
             return Err(Fallo::Pasajero("la descarga se cortó".into()));
         }
     }
-    salida.sync_all().map_err(|e| Fallo::Imposible(format!("no se puede escribir: {e}")))?;
+    salida.sync_all().map_err(|e| Fallo::SinSitio(format!("no se puede escribir: {e}")))?;
     if hecho != total {
         return Err(Fallo::Pasajero(format!("llegaron {hecho} bytes de {total}")));
     }
@@ -317,6 +334,15 @@ fn baja_cancion(pista: &Track, avance: &mut dyn FnMut(f64) -> bool) -> Result<Gu
     let dir = carpeta().ok_or_else(|| Fallo::Imposible("no hay carpeta de datos".into()))?;
     fs::create_dir_all(&dir).map_err(|e| Fallo::Imposible(format!("{}: {e}", dir.display())))?;
     let id = &pista.video_id;
+    // Ya guardada por haberla oído: se muda. Si ahora se pide Premium y no lo es, se baja la buena.
+    if !resolver::premium_mode() || crate::oidas::es_premium(id) == Some(true) {
+        if let Some(mut guardada) = crate::oidas::cede(id, &dir) {
+            guardada.fecha = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            avance(1.0);
+            baja_adornos(pista, &dir);
+            return Ok(guardada);
+        }
+    }
     let resuelta = resolver::resolve(id).or_else(|error| {
         resolver::alternative(id, &pista.title, &pista.artist, pista.duration).map(|(_, url)| url).ok_or(error)
     });
@@ -327,30 +353,23 @@ fn baja_cancion(pista: &Track, avance: &mut dyn FnMut(f64) -> bool) -> Result<Gu
             Fallo::Pasajero(error)
         }
     })?;
-    let url = url.strip_prefix("lavf://").unwrap_or(&url).to_owned();
+    // La URL pudo caducar: el siguiente intento pide otra.
+    let mut guardada = baja_audio(pista, &url, &dir, avance).inspect_err(|_| resolver::forget(id))?;
+    guardada.sonoridad = crate::stream::measure(id);
+    baja_adornos(pista, &dir);
+    Ok(guardada)
+}
+
+/// Baja el audio de `url` a `dir` con el nombre de la canción. A medias no cuenta: hasta estar entero no
+/// tiene su nombre.
+pub fn baja_audio(pista: &Track, url: &str, dir: &Path, avance: &mut dyn FnMut(f64) -> bool) -> Result<Guardada, Fallo> {
+    let id = &pista.video_id;
+    let url = url.strip_prefix("lavf://").unwrap_or(url);
     let parcial = dir.join(format!("{id}.parcial"));
-    let (bytes, tipo) = baja(&url, &parcial, avance).inspect_err(|_| {
+    let (bytes, tipo) = baja(url, &parcial, avance).inspect_err(|_| {
         let _ = fs::remove_file(&parcial);
-        // La URL pudo caducar: el siguiente intento pide otra.
-        resolver::forget(id);
     })?;
-
-    // Carátula y letra: si fallan, la canción vale igual.
-    let miniatura = pista.thumb.replace("w544-h544", "w1200-h1200");
-    if miniatura.starts_with("https://") {
-        let imagen = ytm::http().get(&miniatura).call().ok().and_then(|mut r| r.body_mut().with_config().limit(12 * 1024 * 1024).read_to_vec().ok());
-        if let Some(imagen) = imagen.filter(|i| i.len() > 100) {
-            let _ = escribe(&dir.join(format!("{id}.jpg")), &imagen);
-        }
-    }
-    let busca = lyrics::Query::new(&pista.title, &pista.artist, pista.duration);
-    let mut letras: Vec<_> = lyrics::SOURCES.into_iter().filter_map(|fuente| lyrics::fetch(fuente, &busca)).collect();
-    if !letras.is_empty() {
-        lyrics::rank(&mut letras);
-        let _ = escribe(&dir.join(format!("{id}.letra.json")), &serde_json::to_vec(&letras).unwrap_or_default());
-    }
-
-    let nombre = format!("{id}.{}", extension(&url, &tipo));
+    let nombre = format!("{id}.{}", extension(url, &tipo));
     fs::rename(&parcial, dir.join(&nombre)).map_err(|e| Fallo::Imposible(format!("no se puede guardar: {e}")))?;
     Ok(Guardada {
         video_id: id.clone(),
@@ -362,8 +381,33 @@ fn baja_cancion(pista: &Track, avance: &mut dyn FnMut(f64) -> bool) -> Result<Gu
         archivo: nombre,
         bytes,
         fecha: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()),
-        sonoridad: crate::stream::measure(id),
+        sonoridad: crate::stream::loudness(id),
     })
+}
+
+pub fn baja_imagen(url: &str, destino: &Path) {
+    let imagen = ytm::http().get(url).call().ok().and_then(|mut r| r.body_mut().with_config().limit(12 * 1024 * 1024).read_to_vec().ok());
+    if let Some(imagen) = imagen.filter(|i| i.len() > 100) {
+        let _ = escribe(destino, &imagen);
+    }
+}
+
+/// Carátula en grande y letra: si fallan, la canción vale igual.
+fn baja_adornos(pista: &Track, dir: &Path) {
+    let id = &pista.video_id;
+    let miniatura = pista.thumb.replace("w544-h544", "w1200-h1200");
+    if miniatura.starts_with("https://") {
+        baja_imagen(&miniatura, &dir.join(format!("{id}.jpg")));
+    }
+    if dir.join(format!("{id}.letra.json")).is_file() {
+        return;
+    }
+    let busca = lyrics::Query::new(&pista.title, &pista.artist, pista.duration);
+    let mut letras: Vec<_> = lyrics::SOURCES.into_iter().filter_map(|fuente| lyrics::fetch(fuente, &busca)).collect();
+    if !letras.is_empty() {
+        lyrics::rank(&mut letras);
+        let _ = escribe(&dir.join(format!("{id}.letra.json")), &serde_json::to_vec(&letras).unwrap_or_default());
+    }
 }
 
 /// Borra los archivos de una canción (solo los suyos).
@@ -401,6 +445,9 @@ pub struct DescargasRust {
     pendientes: QString,
     activa: QString,
     progreso: f64,
+    oidas: QString,
+    /// Cambia al empezar o dejar de mirar `oidas`: el hilo que las sigue acaba con ella.
+    mirando: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl qobject::Descargas {
@@ -419,6 +466,7 @@ impl qobject::Descargas {
         // Leer el índice toca el disco: en un hilo.
         thread::spawn(move || {
             let _ = con_estado(|_| ());
+            crate::oidas::carga();
             let _ = qt.queue(|mut d| {
                 d.as_mut().publica();
                 d.trabaja();
@@ -475,6 +523,7 @@ impl qobject::Descargas {
                 {
                     continue;
                 }
+                pista.thumb = crate::oidas::miniatura(&pista.video_id).filter(|_| pista.thumb.starts_with("file:")).unwrap_or(pista.thumb);
                 if pista.thumb.starts_with("file:") {
                     pista.thumb.clear();
                 }
@@ -571,7 +620,7 @@ impl qobject::Descargas {
                         });
                         return;
                     }
-                    Err(Fallo::Imposible(error)) => {
+                    Err(Fallo::Imposible(error) | Fallo::SinSitio(error)) => {
                         intento = 0;
                         termina(None);
                         let titulo = pista.title.clone();
@@ -615,6 +664,37 @@ impl qobject::Descargas {
         self.publica();
     }
 
+    fn mirar_oidas(mut self: Pin<&mut Self>, mira: bool) {
+        use std::sync::atomic::Ordering;
+        let mirando = self.mirando.clone();
+        let turno = mirando.fetch_add(1, Ordering::Relaxed) + 1;
+        if !mira {
+            crate::oidas::avisa();
+            self.as_mut().set_oidas(QString::default());
+            return;
+        }
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let mut version = 0;
+            loop {
+                version = crate::oidas::espera_cambio(version);
+                if mirando.load(Ordering::Relaxed) != turno {
+                    return;
+                }
+                let lista = crate::oidas::json();
+                let _ = qt.queue(move |d| {
+                    if d.mirando.load(Ordering::Relaxed) == turno {
+                        d.set_oidas(QString::from(&lista));
+                    }
+                });
+            }
+        });
+    }
+
+    fn vaciar_oidas(self: Pin<&mut Self>) {
+        thread::spawn(crate::oidas::vacia);
+    }
+
     fn abrir_carpeta(&self) {
         let Some(dir) = carpeta() else { return };
         let _ = fs::create_dir_all(&dir);
@@ -640,7 +720,7 @@ pub fn sonda(video_id: &str) {
     let destino = std::env::temp_dir().join(format!("musicplayer-descarga-{}", std::process::id()));
     match baja(url.strip_prefix("lavf://").unwrap_or(&url), &destino, &mut |_| true) {
         Ok((bytes, tipo)) => println!("{bytes} bytes, {tipo}, .{} ({:.1} s)", extension(&url, &tipo), inicio.elapsed().as_secs_f64()),
-        Err(Fallo::Imposible(error) | Fallo::Pasajero(error)) => println!("error: {error}"),
+        Err(Fallo::Imposible(error) | Fallo::Pasajero(error) | Fallo::SinSitio(error)) => println!("error: {error}"),
     }
     let _ = fs::remove_file(destino);
 }

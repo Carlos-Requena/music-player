@@ -2,9 +2,9 @@
 area: reproduccion
 titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
-archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs]
+archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/ColaLista.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs]
 opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido, alAcabar, salida, salidaNombre, auriculares, ecualizadorSalida:*]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42, ADR-43]
 ---
 
 # Reproducción y cola
@@ -29,6 +29,11 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   se desconecta, la música sigue por la del sistema y vuelve a ella cuando reaparece.
 - **Elegir una canción** la reproduce con su radio (o dentro de «Me gusta» si viene de ahí);
   **un álbum o playlist** usa su cola en caché o la pide y carga la primera pista.
+- **Una playlist larga se trae entera**: su cola llega por páginas de ~50 y el resto se pide a continuación
+  (`trae_resto`). Es lo elegido: se repite y se baraja completa, y lo parecido empieza al acabarla.
+- **Qué hacer con la cola** (sobre ella, y «Vaciar» también en el clic derecho): **guardarla como playlist**, **vaciarla**
+  (queda la que suena, con «Deshacer» en el aviso) y **volver a la anterior**, a su canción y su segundo, si se ha
+  puesto otra cosa. Vaciada, no se llena sola hasta los últimos 45 s de la canción.
 - **Cola:** reproducir a continuación o al final (`Player.enqueue`; un álbum llega por la red y
   se inserta al recibirlo), reordenar arrastrando (`moveInQueue`, la que suena conserva su índice)
   y quitar (`removeFromQueue`).
@@ -134,6 +139,9 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   sesión). Mover, quitar o insertar corren su principio; «Añadir a la cola» entra delante de él; barajar mezcla lo
   elegido sin tocarlo; y en la historia cuenta como radio, no como el disco. Todo lo que cambie la cola o el
   índice llama a `extend_radio`, y `toca_mas` decide.
+- **La cola anterior es una y solo vive en memoria** (`Dejada`); la guarda `new_request`, por donde pasa todo lo que pone
+  otra cola.
+- **Al cerrar una escucha la cola ya puede ser otra:** la canción que acaba está en `oyendo`, no en `tracks`.
 - **Nunca se le da a mpv una salida que no está**: la daría por error y perdería la canción. Con
   `--audio-fallback-to-null` sigue en silencio hasta que `aplica_salida` pone otra (en todos los motores).
 - **De cada salida vale un solo motor de audio**, el primero de la lista de mpv (`salidas::filtra`): las repite por
@@ -254,7 +262,8 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | `src/tuberia.rs` | Windows: tuberías con nombre «overlapped» (mpv, Discord) y el «job» que cierra a los hijos |
 | `src/signals.cpp` | SIGTERM, SIGINT y SIGHUP cierran la app de forma ordenada (y con ella, mpv); en Windows, nada |
 | `qml/PlayerBar.qml` | Barra de reproducción en tres estilos (Islas, Clásica, Compacta) |
-| `qml/QueueList.qml` | Lista de la cola, con arrastrar para reordenar |
+| `qml/QueueList.qml` | La cola: cuántas son, guardarla, vaciarla, volver a la anterior, y sus filas |
+| `qml/ColaLista.qml` | Las filas de la cola, con arrastrar para reordenar |
 | `qml/Capsula.qml` | Cápsula: la canción, los mandos fijos, las herramientas, la cola, los avisos y la siguiente |
 | `qml/Horizonte.qml` | Progreso en el borde de la ventana, con silueta |
 | `qml/BotonPlay.qml` | Reproducir que se transforma en pausa |
@@ -273,6 +282,8 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Estilo de la barra y su alto | [`barStyle`](../../qml/Theme.qml), [`barHeight`](../../qml/Theme.qml) |
 | Radio sin fin | [`extend_radio`](../../src/player.rs), [`RADIO_MARGIN`](../../src/player.rs) |
 | Seguir al acabar | [`toca_mas`](../../src/player.rs), [`Parecidas`](../../src/reanudar.rs), [`quita_parecidas`](../../src/player.rs) |
+| Resto de una playlist | [`trae_resto`](../../src/player.rs), [`QueuePage`](../../src/ytm.rs) |
+| Vaciar, deshacer y volver a la cola anterior | [`vaciar_cola`](../../src/player.rs), [`deshacer_vaciado`](../../src/player.rs), [`volver_a_la_anterior`](../../src/player.rs) |
 | Salida de audio | [`efectiva`](../../src/salidas.rs), [`aplica_salida`](../../src/player.rs), [`eligeSalida`](../../qml/Catalog.qml) |
 | Ecualizador de cada salida | [`output_profiles`](../../src/settings.rs), [`profile_for`](../../src/audio.rs) |
 | Corrección de auriculares | [`busca`](../../src/autoeq.rs), [`lee`](../../src/autoeq.rs), [`corrige`](../../qml/SettingsSheet.qml) |
@@ -294,7 +305,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | Interfaz del ecualizador | [`effects`](../../qml/SettingsSheet.qml) |
 | Cerrar mpv al salir | [`Drop for Mpv`](../../src/audio.rs) |
 | Señales de terminar → salir de Qt | [`musicplayer_handle_signals`](../../src/signals.cpp) |
-| Arrastrar en la cola | [`startDrag`](../../qml/QueueList.qml) |
+| Arrastrar en la cola | [`startDrag`](../../qml/ColaLista.qml) |
 | Forma del reproductor y si es cápsula | [`player`](../../qml/Theme.qml), [`capsule`](../../qml/Theme.qml) |
 | Cápsula abierta, avisos y siguiente | [`abierta`](../../qml/Capsula.qml), [`avisar`](../../qml/Capsula.qml), [`siguiente`](../../qml/Capsula.qml) |
 | Silueta de lo oído | [`niveles`](../../qml/Horizonte.qml) |
@@ -326,12 +337,12 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   [letra](letra.md), [catalogo](catalogo.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-26, playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.
-- **Sin verificar:** desenchufar un aparato de verdad (se simuló la lista de mpv), las salidas en Windows y Linux y cómo suena una corrección; el relevo a Premium y el fundido, de oído y fuera del Mac; el empalme oído en unos altavoces (se midió en la salida de mpv y en la app con `--ao=null`), la sonoridad con Premium y el temporizador en Windows y Linux; en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
+- **Sin verificar:** guardar la cola como playlist con una cuenta; desenchufar un aparato de verdad (se simuló la lista de mpv), las salidas en Windows y Linux y cómo suena una corrección; el relevo a Premium y el fundido, de oído y fuera del Mac; el empalme oído en unos altavoces (se midió en la salida de mpv y en la app con `--ao=null`), la sonoridad con Premium y el temporizador en Windows y Linux; en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
   controles multimedia con el HWND y que no se abran consolas; el sonido real del ecualizador y el amplificador (las pruebas van con
   `--ao=null`) y el corte al cambiarlos mientras suena; MPRIS en GNOME y KDE con Wayland; dar y quitar «Me gusta» y «Aleatorio» de
   la barra con sesión y música sonando; la app de macOS para distribuir descargada de verdad y

@@ -47,6 +47,9 @@ QtObject {
     // `videoId` como clave en `descargadas` y `pendientes`.
     readonly property var descargas: parse(Descargas.lista)
     readonly property var colaDescargas: parse(Descargas.pendientes)
+    // Lo que se ha guardado solo al oírlo, lo último primero; vacío mientras no se mira la sección.
+    readonly property var oidas: parse(Descargas.oidas)
+    readonly property var oidasVista: filtro !== "" || ordenDescargas !== "" ? arregla(oidas, filtro, ordenDescargas) : oidas
     readonly property var descargadas: porId(descargas)
     readonly property var pendientes: porId(colaDescargas)
     // La última en llegar y cuándo.
@@ -73,6 +76,8 @@ QtObject {
             out.push({ titulo: Theme.t("Bajando"), items: colaDescargas.map(tarjeta) })
         if (descargasVista.length)
             out.push({ titulo: Theme.t("En este equipo"), items: descargasVista.map(tarjeta) })
+        if (oidasVista.length)
+            out.push({ titulo: Theme.t("Lo que vas oyendo"), items: oidasVista.map(tarjeta) })
         return out
     }
 

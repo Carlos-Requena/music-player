@@ -37,6 +37,7 @@ const QML_FILES: &[&str] = &[
     "qml/CategoryBar.qml",
     "qml/Mascot.qml",
     "qml/QueueList.qml",
+    "qml/ColaLista.qml",
     "qml/LyricsTiming.qml",
     "qml/Tabs.qml",
     "qml/TabButton.qml",

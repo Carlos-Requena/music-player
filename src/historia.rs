@@ -235,6 +235,11 @@ pub fn activar_demo() {
     DEMO.store(true, Ordering::Relaxed);
 }
 
+/// Lo que suena no debe dejar rastro: incógnito, una muestra o la demostración.
+pub fn privada() -> bool {
+    INCOGNITO.load(Ordering::Relaxed) || demo_activa() || MUESTRA.load(Ordering::Relaxed) || CAPTURA.lock().is_ok_and(|captura| captura.incognito)
+}
+
 pub fn demo_activa() -> bool {
     DEMO.load(Ordering::Relaxed) || std::env::var("MUSICPLAYER_DEMO_HISTORIA").is_ok_and(|v| v == "1")
 }
@@ -251,7 +256,14 @@ pub fn activa() -> bool {
     ACTIVA.load(Ordering::Relaxed)
 }
 
-fn carpeta_compartida_actual() -> Option<PathBuf> {
+/// Este equipo, tal como firma sus diarios. Toca el disco.
+pub fn este_equipo() -> Option<almacen::Equipo> {
+    let dir = directorio()?;
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(almacen::Equipo::cargar(&dir))
+}
+
+pub fn carpeta_compartida_actual() -> Option<PathBuf> {
     CARPETA_COMPARTIDA.lock().ok().and_then(|g| g.clone())
 }
 

@@ -63,6 +63,23 @@ QtObject {
         return out
     }
 
+    // Un número con decimales, con la coma o el punto del idioma.
+    function numero(valor, decimales) {
+        const texto = valor.toFixed(decimales)
+        return lang === "es" ? texto.replace(".", ",") : texto
+    }
+    // Cuánto ocupa algo, en MB o GB.
+    function tamano(bytes) {
+        const megas = bytes / 1048576
+        return megas >= 1000 ? numero(megas / 1024, 1) + " GB" : Math.round(megas) + " MB"
+    }
+    // Hace cuánto de `segundos` (desde 1970), en corto.
+    function hace(segundos) {
+        const minutos = Math.max(0, Math.round((Date.now() / 1000 - segundos) / 60))
+        return minutos < 1 ? t("ahora mismo") : minutos < 60 ? tf("hace {0} min", minutos)
+             : minutos < 48 * 60 ? tf("hace {0} h", Math.round(minutos / 60)) : tf("hace {0} días", Math.round(minutos / 1440))
+    }
+
     // Opciones de disposición que afectan al aspecto (Opciones › Disposición).
     readonly property bool blur: AppSettings.opcion("desenfoque", AppSettings.revision) !== "no"
     // Letra: tamaño (factor), familia y grosor, de Opciones › Letra.

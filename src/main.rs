@@ -6,6 +6,7 @@ mod actualizar;
 mod animada;
 mod audio;
 mod autoeq;
+mod copia;
 mod daemon;
 mod descargas;
 mod enlaces;
@@ -16,6 +17,7 @@ mod library;
 mod listenbrainz;
 mod lyrics;
 mod novedades;
+mod oidas;
 mod player;
 mod plugins;
 mod reanudar;
@@ -224,7 +226,7 @@ fn probe(args: &[String]) -> bool {
             let mut page = ytm::queue_page(argument, "");
             for n in 0..=pages {
                 match page {
-                    Ok((tracks, more)) => {
+                    Ok(ytm::QueuePage { tracks, radio: more, .. }) => {
                         let new = tracks.iter().filter(|t| seen.insert(t.video_id.clone())).count();
                         let first = tracks.first().map(|t| format!("{} — {}", t.title, t.artist)).unwrap_or_default();
                         println!("página {n}: {} pistas ({new} nuevas), primera: {first}", tracks.len());

@@ -2,9 +2,9 @@
 area: descargas
 titulo: Descargas
 resumen: Guarda canciones, álbumes y playlists en el equipo (audio, carátula y letra) para oírlos sin conexión o aunque YouTube los retire, con un efecto propio mientras bajan.
-archivos: [src/descargas.rs, qml/Descarga.qml, qml/DescargasBar.qml]
-opciones: [descargaEfecto]
-adr: [ADR-34]
+archivos: [src/descargas.rs, src/oidas.rs, qml/Descarga.qml, qml/DescargasBar.qml]
+opciones: [descargaEfecto, guardarOido]
+adr: [ADR-34, ADR-43]
 ---
 
 # Descargas
@@ -30,6 +30,10 @@ el botón con la flecha. Lo guardado está en la sección **Descargas** de la na
   no esté en YouTube). La franja de la sección dice cuántas hay y cuánto ocupan, deja las que faltan y
   abre la carpeta.
 - **Filtrar y ordenar** con la franja de [catalogo](catalogo.md), junto a la de lo que ocupan.
+- **Lo que vas oyendo** ([ADR-43](../decisions/ADR-43-lo-que-oyes-se-guarda-solo.md), opción `guardarOido`: No, 1, 2 por
+  defecto, 5 o 10 GB): lo escuchado de verdad se guarda solo y la próxima vez suena al momento y sin red. Tiene su
+  zona en la sección, sin marca en la carátula; la franja dice cuántas son y cuánto ocupan, con «Vaciar» (dos
+  pulsaciones). «Descargar» una la muda a las descargas.
 - Cada canción guarda su sonoridad, para igualar el volumen también sin conexión
   ([reproduccion](reproduccion.md)).
 
@@ -44,6 +48,12 @@ el botón con la flecha. Lo guardado está en la sección **Descargas** de la na
 - **De una en una, a trozos de 1 MB y con 1,2 s entre canciones** (`TROZO`, `RESPIRO`): googlevideo
   frena las peticiones sin rango y YouTube rechaza las ráfagas.
 - **Un archivo a medias nunca cuenta**: se baja como `.parcial`, se comprueba el tamaño y se renombra.
+- **`oidas/` es caché, no datos**: al arrancar se borra lo que no esté entero o no salga en su índice, y la que mpv no
+  puede abrir se borra y va por la red. Con el disco lleno deja de intentarlo hasta cambiar el tope, vaciar o reabrir.
+- **Solo se guarda con la URL que ya hay** (`resolver::fresca`) y 4 s después de acabar la canción: la siguiente
+  va primero.
+- **La lista de `oidas` solo pasa a QML con la sección a la vista** (`mirarOidas`), y lo que se añade mientras se mira
+  no la mueve.
 - **El efecto va por detrás de la descarga**: una canción llega en menos de un segundo, y `nivel` tarda
   algo más de uno en llenarse. Sin descargas no crea nada; con movimiento reducido, sin oleaje.
 - **Discord, Last.fm y la historia reciben la miniatura de internet** (`miniatura_publica`), no la ruta
@@ -65,6 +75,7 @@ baja una a una carpeta temporal y la borra.
 | Situación | Medida | Fecha y máquina |
 |---|---|---|
 | Bajar el audio de una canción de 4 min (3,8 MB), con su resolución | 0,7 s | 2026-12-23, M4 Pro, release |
+| Inicio, sin nada guardado al oírlo / con 500 canciones / con ellas a la vista en Descargas | 197 / 201 / 212 MB; 0,01–0,02 s de CPU en 8 s | 2026-12-26, M4 Pro, release |
 | Sección Descargas con cinco canciones, quieta | 201 MB; 0,07 s de CPU en 20 s | 2026-12-23, M4 Pro, release |
 
 ## Archivos
@@ -72,6 +83,7 @@ baja una a una carpeta temporal y la borra.
 | Archivo | Contenido |
 |---|---|
 | `src/descargas.rs` | Singleton `Descargas`: espera, descarga, índice, borrar y sonda |
+| `src/oidas.rs` | Lo que se guarda al oírlo: cuándo, con qué tope y qué se borra |
 | `qml/Descarga.qml` | Efecto y marca sobre una carátula |
 | `qml/DescargasBar.qml` | Franja de la sección: cuánto hay, qué baja, dejarlo y abrir la carpeta |
 | `shaders/descarga.frag` (+ `.qsb`) | Los tres efectos y el destello; se compila con `scripts/shaders.sh` |
@@ -82,6 +94,8 @@ baja una a una carpeta temporal y la borra.
 |---|---|
 | Ruta de una canción guardada | [`archivo`](../../src/descargas.rs) |
 | Bajar a trozos | [`baja`](../../src/descargas.rs), [`TROZO`](../../src/descargas.rs) |
+| Guardar lo oído y borrar lo que sobra | [`escuchada`](../../src/oidas.rs), [`sobran`](../../src/oidas.rs), [`guarda_oida`](../../src/player.rs) |
+| Mudar una guardada a las descargas | [`cede`](../../src/oidas.rs) |
 | El hilo que baja la espera | [`trabaja`](../../src/descargas.rs), [`REINTENTOS`](../../src/descargas.rs) |
 | Nivel que se ve y destello | [`nivel`](../../qml/Descarga.qml), [`destello`](../../qml/Descarga.qml) |
 
@@ -98,9 +112,9 @@ baja una a una carpeta temporal y la borra.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, franja de filtro y orden junto a la de lo que ocupan (captura con un índice falso) ([historial](../history/verificacion/descargas.md)).
-- **Pruebas:** `mod tests` de `src/descargas.rs` (nombres seguros, tipo y tamaño, índice roto).
-- **Sin verificar:** con sesión (Premium y canciones que solo da la cuenta); una playlist larga; cortar la
+- **Última verificación:** 2026-12-26, lo que vas oyendo: guardar, sonar sin red, archivo roto, vaciar y descargar una guardada; antes, 2026-12-24, franja de filtro y orden junto a la de lo que ocupan (captura con un índice falso) ([historial](../history/verificacion/descargas.md)).
+- **Pruebas:** `mod tests` de `src/descargas.rs` (nombres seguros, tipo y tamaño, índice roto) y de `src/oidas.rs` (tope, qué se borra, solo lo entero).
+- **Sin verificar:** lo que vas oyendo con Premium (el relevo desde el archivo y su sustitución), en incógnito, con el disco lleno y en Windows; con sesión (Premium y canciones que solo da la cuenta); una playlist larga; cortar la
   red a mitad de una descarga; borrar la que está sonando, sobre todo en Windows (el archivo está en uso y
   puede quedarse en la carpeta); Linux y Windows.
 - **Historial:** [docs/history/verificacion/descargas.md](../history/verificacion/descargas.md).

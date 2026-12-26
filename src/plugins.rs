@@ -13,6 +13,8 @@ mod discord;
 mod lastfm;
 mod listenbrainz;
 
+pub use lastfm::should_scrobble;
+
 use std::{
     fs,
     path::PathBuf,

@@ -118,7 +118,8 @@ fn post_client(endpoint: &str, mut body: Value, session: bool, extra: Value) -> 
             eprintln!("ytm/{endpoint}: {error} (sesión caducada)");
             "Tu sesión de YouTube Music ha caducado. Vuelve a iniciar sesión en Opciones › Cuenta.".to_owned()
         } else {
-            format!("YouTube Music no responde: {error}")
+            eprintln!("ytm/{endpoint}: {error}");
+            crate::i18n::t("YouTube Music no responde. Prueba otra vez en un momento.")
         }
     })?;
     let json: Value = response
@@ -126,7 +127,10 @@ fn post_client(endpoint: &str, mut body: Value, session: bool, extra: Value) -> 
         .with_config()
         .limit(32 * 1024 * 1024)
         .read_json()
-        .map_err(|error| format!("Respuesta de YouTube Music ilegible: {error}"))?;
+        .map_err(|error| {
+            eprintln!("ytm/{endpoint}: respuesta ilegible: {error}");
+            crate::i18n::t("YouTube Music no responde. Prueba otra vez en un momento.")
+        })?;
     if signed && matches!(json.pointer("/error/code").and_then(Value::as_i64), Some(401 | 403)) {
         return Err("Tu sesión de YouTube Music ha caducado. Vuelve a iniciar sesión en Opciones › Cuenta.".to_owned());
     }
@@ -1300,13 +1304,22 @@ fn track_row(row: &Value, album_artist: &str, album_thumb: &str, album_title: &s
 
 /// Cola de reproducción: la radio de una canción o las pistas de un álbum o playlist.
 pub fn queue(video_id: &str, playlist_id: &str) -> Result<Vec<Track>> {
-    queue_page(video_id, playlist_id).map(|(tracks, _)| tracks)
+    queue_page(video_id, playlist_id).map(|page| page.tracks)
 }
 
-/// Como `queue`, con la continuación de la radio (`nextRadioContinuationData`) si la hay: con
-/// ella, `queue_more` trae las siguientes canciones, como hace YouTube Music al acercarse al
-/// final de la cola.
-pub fn queue_page(video_id: &str, playlist_id: &str) -> Result<(Vec<Track>, Option<String>)> {
+/// Una página de la cola que da YouTube Music.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct QueuePage {
+    pub tracks: Vec<Track>,
+    /// Cómo seguir una radio, que no se acaba (`nextRadioContinuationData`).
+    pub radio: Option<String>,
+    /// Cómo traer el resto de una lista, si no cabe en la página (`nextContinuationData`).
+    pub rest: Option<String>,
+}
+
+/// Como `queue`, con la continuación si la hay: con ella, `queue_more` trae las siguientes canciones,
+/// como hace YouTube Music al acercarse al final de la cola.
+pub fn queue_page(video_id: &str, playlist_id: &str) -> Result<QueuePage> {
     let mut body = json!({ "isAudioOnly": true, "enablePersistentPlaylistPanel": true });
     if !video_id.is_empty() {
         body["videoId"] = json!(video_id);
@@ -1322,8 +1335,8 @@ pub fn queue_page(video_id: &str, playlist_id: &str) -> Result<(Vec<Track>, Opti
     Ok(panels.first().map(|panel| panel_tracks(panel)).unwrap_or_default())
 }
 
-/// Las siguientes canciones de una radio a partir de su continuación, y la continuación nueva.
-pub fn queue_more(continuation: &str) -> Result<(Vec<Track>, Option<String>)> {
+/// Las siguientes canciones de una radio o de una lista a partir de su continuación, con la nueva.
+pub fn queue_more(continuation: &str) -> Result<QueuePage> {
     let page = post(
         "next",
         json!({ "continuation": continuation, "isAudioOnly": true, "enablePersistentPlaylistPanel": true }),
@@ -1396,7 +1409,7 @@ fn panel_track(renderer: &Value) -> Track {
 }
 
 /// Pistas de un panel de cola (`playlistPanelRenderer` o su continuación) y su continuación.
-fn panel_tracks(panel: &Value) -> (Vec<Track>, Option<String>) {
+fn panel_tracks(panel: &Value) -> QueuePage {
     // Cada elemento es una pista o un envoltorio con la pista (`primaryRenderer`) y su
     // versión en vídeo (`counterpart`): solo cuenta la principal, o saldría duplicada.
     let tracks = panel
@@ -1408,11 +1421,9 @@ fn panel_tracks(panel: &Value) -> (Vec<Track>, Option<String>) {
         .map(panel_track)
         .filter(|track| !track.video_id.is_empty())
         .collect();
-    let continuation = panel
-        .pointer("/continuations/0/nextRadioContinuationData/continuation")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    (tracks, continuation)
+    let continuation =
+        |kind: &str| panel.pointer(&format!("/continuations/0/{kind}/continuation")).and_then(Value::as_str).map(str::to_owned);
+    QueuePage { tracks, radio: continuation("nextRadioContinuationData"), rest: continuation("nextContinuationData") }
 }
 
 /// Álbum en el `longBylineText` de una pista del panel de cola (`playlistPanelVideoRenderer`).
@@ -1549,7 +1560,7 @@ mod tests {
                 }
             }]
         });
-        let (tracks, _) = panel_tracks(&panel);
+        let tracks = panel_tracks(&panel).tracks;
         assert_eq!(tracks.len(), 1);
         assert_eq!(tracks[0].album, "THE BOOK 3");
         assert!(!all_songs(&[Item { kind: "album".into(), ..Item::default() }]));
@@ -1706,10 +1717,13 @@ mod tests {
             ],
             "continuations": [{ "nextRadioContinuationData": { "continuation": "CONT_RADIO_1" } }]
         });
-        let (tracks, more) = panel_tracks(&panel);
+        let QueuePage { tracks, radio, rest } = panel_tracks(&panel);
         assert_eq!(tracks.len(), 1);
         assert_eq!((tracks[0].video_id.as_str(), tracks[0].artist.as_str(), tracks[0].album.as_str()), ("vid1", "LiSA", "LEO-NiNE"));
-        assert_eq!(more.as_deref(), Some("CONT_RADIO_1"));
+        assert_eq!((radio.as_deref(), rest), (Some("CONT_RADIO_1"), None));
+        // La de una lista es otra: no es una radio, es lo que falta de ella.
+        let lista = json!({ "contents": [], "continuations": [{ "nextContinuationData": { "continuation": "RESTO" } }] });
+        assert_eq!(panel_tracks(&lista), QueuePage { rest: Some("RESTO".into()), ..Default::default() });
 
         let mut links = Links::default();
         collect_links(panel.pointer("/contents/0/playlistPanelVideoWrapperRenderer/primaryRenderer/playlistPanelVideoRenderer/longBylineText/runs"), &mut links);

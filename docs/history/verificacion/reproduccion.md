@@ -5,6 +5,18 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · playlist larga, barajar por tramos y la cola (rama `feature/letra-viva`)
+
+- **Playlist larga:** la continuación de una lista es `nextContinuationData` (comprobado con YouTube: 50 + 49 + 1, sin
+  repetir). En la app, con un servidor falso de cuatro páginas: la cola pasó de 5 a 20 sin etiqueta, también con
+  «Parar», y barajada tras la primera página quedó mezclada entera, sin cambiar la que suena.
+- **Con lo parecido en la cola:** barajar mezcló las tres elegidas y dejó las seis añadidas en su sitio; quitar una y «No
+  me gusta» la sacaron sin mover la etiqueta.
+- **La cola:** vaciar dejó la que suena y no pidió nada hasta los 30 s de una canción de 75; «Deshacer» devolvió las nueve;
+  poner otra cosa y volver recuperó la cola, la canción y su segundo. Sin sesión, guardar dice que hace falta.
+- **Fallo encontrado:** el botón de un aviso no recibía el clic: el arrastre de `ToastStack` estaba por encima.
+- **Sin verificar:** guardar la cola como playlist con una cuenta (no se ha usado la del propietario).
+
 ## 2026-12-26 · seguir al acabar, salida de audio y corrección de auriculares (rama `feature/letra-viva`)
 
 - **Seguir al acabar** (audio local de 14 s y un servidor de YouTube Music de pega): un disco pasó de la última a la

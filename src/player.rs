@@ -117,6 +117,8 @@ pub mod qobject {
         #[qproperty(QString, parecidas_a)]
         /// Salidas de audio (JSON de `[salidas::Fila]`); la primera, la del sistema.
         #[qproperty(QString, salidas)]
+        /// Hay una cola anterior a la que volver.
+        #[qproperty(bool, hay_anterior)]
         type Player = super::PlayerRust;
 
         /// Reproduce un elemento del catálogo (JSON de `ytm::Item`): una canción con
@@ -187,6 +189,19 @@ pub mod qobject {
         /// Vuelve a aplicar el ecualizador y el amplificador (tras cambiarlos en Opciones).
         #[qinvokable]
         fn apply_effects(self: Pin<&mut Player>);
+
+        /// Deja en la cola solo la que suena, que sigue sonando.
+        #[qinvokable]
+        fn vaciar_cola(self: Pin<&mut Player>);
+
+        /// Devuelve lo que quitó `vaciar_cola`, alrededor de lo que suene ahora.
+        #[qinvokable]
+        fn deshacer_vaciado(self: Pin<&mut Player>);
+
+        /// Vuelve a la cola que había antes de elegir otra cosa, a su canción y su segundo; la de ahora
+        /// pasa a ser la anterior.
+        #[qinvokable]
+        fn volver_a_la_anterior(self: Pin<&mut Player>);
 
         /// Pasa a la salida de audio elegida en Opciones (`salida`), con su ecualizador.
         #[qinvokable]
@@ -333,6 +348,11 @@ pub struct PlayerRust {
     radio_vacias: u8,
     /// Cambia con cada petición de música; descarta la que ya no hace falta.
     radio_token: u64,
+    /// Continuación de la lista elegida, si no ha llegado entera: es suya, no algo parecido.
+    resto: Option<String>,
+    resto_cargando: bool,
+    /// Se barajó antes de tener la lista entera: lo que falta entra mezclado.
+    resto_mezclado: bool,
     /// La cola de la canción que suena aún no ha llegado: no hay que buscarle otra.
     cola_pendiente: bool,
     /// Lo añadido al acabar lo elegido (`parecidas_desde` y `parecidas_a` son su copia para QML).
@@ -344,6 +364,15 @@ pub struct PlayerRust {
     /// `load_token` de la última pista en la que se hizo el último intento (`ULTIMO_INTENTO`).
     ultimo_intento: u64,
     salidas: QString,
+    hay_anterior: bool,
+    /// La que suena, para guardarla al acabar: entonces la cola ya puede ser otra.
+    oyendo: Option<Track>,
+    /// La cola que había antes de elegir otra cosa.
+    anterior: Option<Dejada>,
+    /// Lo que quitó `vaciar_cola`.
+    vaciada: Option<Dejada>,
+    /// La cola se vació a propósito: no se llena sola hasta que la canción está por acabar.
+    quieta: bool,
     /// La salida que tienen los motores (`salidas::efectiva`).
     salida_puesta: String,
     /// mpv suena en silencio porque no pudo abrir ninguna salida.
@@ -442,8 +471,30 @@ impl PlayerRust {
     /// Apunta en disco la cola, si se va a recuperar al abrir.
     fn apunta_cola(&self) {
         if self.recuperado && !self.tracks.is_empty() && reanudar::modo() != Modo::No {
-            reanudar::guarda_cola(Cola { pistas: self.tracks.clone(), contexto: self.contexto.clone(), radio: self.radio_more.clone(), parecidas: self.parecidas.clone() });
+            reanudar::guarda_cola(self.cola());
         }
+    }
+
+    fn cola(&self) -> Cola {
+        Cola {
+            pistas: self.tracks.clone(),
+            contexto: self.contexto.clone(),
+            radio: self.radio_more.clone(),
+            resto: self.resto.clone(),
+            parecidas: self.parecidas.clone(),
+            quieta: self.quieta,
+        }
+    }
+
+    /// La cola de ahora, con la canción y el segundo en los que está.
+    fn deja(&self) -> Option<Dejada> {
+        (!self.tracks.is_empty()).then(|| Dejada {
+            cola: self.cola(),
+            oidas: self.oidas.clone(),
+            index: self.index.max(0) as usize,
+            posicion: self.en_espera.unwrap_or(self.position),
+            repetir: self.repetir,
+        })
     }
 
     /// La pista `index` la añadió la app al acabar lo elegido.
@@ -481,6 +532,15 @@ struct Relevo {
     codec: String,
     kbps: f64,
     url: String,
+}
+
+/// Una cola tal como estaba, para volver a ella.
+struct Dejada {
+    cola: Cola,
+    oidas: HashSet<String>,
+    index: usize,
+    posicion: f64,
+    repetir: bool,
 }
 
 /// Escucha en curso que se registra en la cuenta. Los tramos escuchados se envían cada 30 s,
@@ -565,6 +625,50 @@ fn baraja_cola(tracks: &[Track], actual: usize, oidas: &HashSet<String>) -> Opti
     antes.push(suena.clone());
     antes.extend(mezcla);
     Some((antes, sitio))
+}
+
+/// Lo que se quitó al vaciar la cola (`antes`, con la que sonaba en `index`) alrededor de lo que hay ahora:
+/// si sigue la misma canción, tal como estaba; si no, lo de ahora entra tras ella.
+fn repon(antes: &[Track], index: usize, ahora: &[Track], actual: usize) -> Option<(Vec<Track>, usize)> {
+    let sonaba = antes.get(index)?;
+    let mut pistas = antes.to_vec();
+    // Al vaciar quedó la primera; lo demás se ha añadido después.
+    let (primera, nuevas) = ahora.split_first()?;
+    let nuevas = if primera.video_id == sonaba.video_id { nuevas } else { ahora };
+    let salto = ahora.len() - nuevas.len();
+    let sitio = if actual < salto { index } else { index + 1 + actual - salto };
+    pistas.splice(index + 1..index + 1, nuevas.iter().cloned());
+    Some((pistas, sitio))
+}
+
+/// Baraja sin mezclar lo elegido con lo que añadió la app detrás (`corte`: dónde empieza): solo el tramo
+/// que suena. Si en lo elegido no queda nada que mezclar, se mezcla lo añadido.
+fn baraja_por_tramos(tracks: &[Track], actual: usize, corte: Option<usize>, oidas: &HashSet<String>) -> Option<(Vec<Track>, usize)> {
+    let corte = corte.unwrap_or(tracks.len()).min(tracks.len());
+    let tramo = if actual < corte { 0..corte } else { corte..tracks.len() };
+    let mut cola = tracks.to_vec();
+    match baraja_cola(tracks.get(tramo.clone())?, actual - tramo.start, oidas) {
+        Some((barajadas, sitio)) => {
+            let sitio = sitio + tramo.start;
+            cola.splice(tramo, barajadas);
+            Some((cola, sitio))
+        }
+        None if actual < corte && tracks.len() - corte > 1 => {
+            shuffle_tracks(&mut cola[corte..]);
+            Some((cola, actual))
+        }
+        None => None,
+    }
+}
+
+/// Añade a la cola la página siguiente de su lista. Con la cola barajada (`desde`), mezclada con lo que
+/// queda a partir de ese sitio: la siguiente ya está dicha y no cambia.
+fn con_resto(mut tracks: Vec<Track>, llegan: Vec<Track>, desde: Option<usize>) -> Vec<Track> {
+    tracks.extend(llegan);
+    if let Some(desde) = desde.filter(|desde| *desde < tracks.len()) {
+        shuffle_tracks(&mut tracks[desde..]);
+    }
+    tracks
 }
 
 /// Lo que añade la radio a la cola: sin lo que ya está puesto, lo que ya ha sonado (`oidas`) ni nada dos
@@ -744,6 +848,9 @@ impl Default for PlayerRust {
             radio_loading: false,
             radio_vacias: 0,
             radio_token: 0,
+            resto: None,
+            resto_cargando: false,
+            resto_mezclado: false,
             cola_pendiente: false,
             parecidas: None,
             parecidas_desde: -1,
@@ -751,6 +858,11 @@ impl Default for PlayerRust {
             espera_mas: false,
             ultimo_intento: 0,
             salidas: QString::from(&salidas::json()),
+            hay_anterior: false,
+            oyendo: None,
+            anterior: None,
+            vaciada: None,
+            quieta: false,
             salida_puesta: salidas::efectiva(),
             sin_salida: false,
             nivel: 0.0,
@@ -835,23 +947,25 @@ impl qobject::Player {
         let qt = self.qt_thread();
         thread::spawn(move || {
             // La radio de una canción (sin playlist) sigue sin fin: guarda su continuación.
-            let (result, more) = if started {
+            let (result, more, resto) = if started {
                 match ytm::queue_page(&item.video_id, &item.playlist_id) {
-                    Ok((mut tracks, more)) if item.playlist_id.is_empty() => {
-                        rechazadas::filtra(&mut tracks, &item.video_id);
-                        (Ok(tracks), more)
+                    Ok(mut page) if item.playlist_id.is_empty() => {
+                        rechazadas::filtra(&mut page.tracks, &item.video_id);
+                        (Ok(page.tracks), page.radio, None)
                     }
-                    Ok((tracks, more)) => (Ok(tracks), more.filter(|_| item.playlist_id.is_empty())),
-                    Err(error) => (Err(error), None),
+                    // La cola de una lista llega por páginas: el resto se pide a continuación.
+                    Ok(page) => (Ok(page.tracks), None, page.rest),
+                    Err(error) => (Err(error), None, None),
                 }
             } else {
-                (album_queue(&item.playlist_id), None)
+                (album_queue(&item.playlist_id), None, None)
             };
             let _ = qt.queue(move |mut player| {
                 if player.request != request {
                     return;
                 }
                 player.as_mut().rust_mut().radio_more = more;
+                player.as_mut().rust_mut().resto = resto;
                 player.as_mut().rust_mut().cola_pendiente = false;
                 match result {
                     Ok(tracks) if !tracks.is_empty() => player.as_mut().adopt_queue(tracks, started),
@@ -932,7 +1046,7 @@ impl qobject::Player {
         let next = self.tras_esta();
         if let Some(next) = next {
             self.load(next);
-        } else if self.radio_loading {
+        } else if self.radio_loading || self.resto_cargando {
             self.as_mut().rust_mut().espera_mas = true;
         }
         next.is_some()
@@ -1007,13 +1121,22 @@ impl qobject::Player {
             let mut rust = self.as_mut().rust_mut();
             rust.contexto = cola.contexto;
             rust.radio_more = cola.radio;
+            rust.resto = cola.resto;
+            rust.quieta = cola.quieta;
             rust.parecidas = cola.parecidas.filter(|parecidas| parecidas.desde < cola.pistas.len());
             rust.oidas = cola.pistas.iter().take(index).map(|track| track.video_id.clone()).collect();
         }
         self.as_mut().set_repetir(momento.repetir);
         self.as_mut().set_repetir_una(momento.repetir_una);
         self.as_mut().aplica_bucle();
-        self.as_mut().set_tracks(cola.pistas);
+        // Una carátula guardada al oír la canción pudo borrarse sola.
+        let mut pistas = cola.pistas;
+        for pista in &mut pistas {
+            if pista.thumb.starts_with("file:") && crate::descargas::archivo(&pista.video_id).is_none() {
+                pista.thumb = crate::descargas::miniatura_publica(&pista.video_id, &pista.thumb);
+            }
+        }
+        self.as_mut().set_tracks(pistas);
         self.as_mut().coloca(index, posicion);
         if reanudar::modo() == Modo::Sonando {
             self.toggle();
@@ -1755,34 +1878,79 @@ impl qobject::Player {
 
     fn shuffle_queue(mut self: Pin<&mut Self>) {
         let actual = (*self.index()).max(0) as usize;
-        // Lo elegido y lo añadido detrás no se mezclan: se baraja el tramo que suena.
-        let corte = self.parecidas.as_ref().map_or(0, |parecidas| parecidas.desde).min(self.tracks.len());
-        let tramo = if corte == 0 {
-            0..self.tracks.len()
-        } else if actual < corte {
-            0..corte
-        } else {
-            corte..self.tracks.len()
-        };
-        let mut tracks = self.tracks.clone();
-        let sitio = match baraja_cola(&tracks[tramo.clone()], actual - tramo.start, &self.oidas) {
-            Some((barajadas, sitio)) => {
-                let sitio = sitio + tramo.start;
-                tracks.splice(tramo, barajadas);
-                sitio
-            }
-            // En lo elegido no hay nada que mezclar: se mezcla lo añadido.
-            None if actual < corte && tracks.len() - corte > 1 => {
-                shuffle_tracks(&mut tracks[corte..]);
-                actual
-            }
-            None => return,
-        };
+        let corte = self.parecidas.as_ref().map(|parecidas| parecidas.desde);
+        let Some((tracks, sitio)) = baraja_por_tramos(&self.tracks, actual, corte, &self.oidas) else { return };
         self.as_mut().set_tracks(tracks);
         self.as_mut().set_index(sitio as i32);
+        self.as_mut().rust_mut().resto_mezclado = true;
         self.as_mut().barajada();
         self.as_mut().extend_radio();
         self.prefetch_next();
+    }
+
+    fn vaciar_cola(mut self: Pin<&mut Self>) {
+        let index = (*self.index()).max(0) as usize;
+        let Some(suena) = self.tracks.get(index).cloned().filter(|_| self.tracks.len() > 1) else { return };
+        let dejada = self.deja();
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.vaciada = dejada;
+            // Lo que estuviera en camino ya no se quiere.
+            rust.radio_token += 1;
+            rust.request += 1;
+            rust.resto = None;
+            rust.resto_cargando = false;
+            rust.quieta = true;
+            // Después vendrá algo parecido a ella, no la continuación de lo que se ha quitado.
+            rust.parecidas = None;
+            if rust.contexto.0 != "radio" {
+                rust.radio_more = None;
+            }
+        }
+        self.as_mut().set_radio_loading(false);
+        self.as_mut().set_tracks(vec![suena]);
+        self.set_index(0);
+    }
+
+    fn deshacer_vaciado(mut self: Pin<&mut Self>) {
+        let Some(Dejada { mut cola, oidas, index, .. }) = self.as_mut().rust_mut().vaciada.take() else { return };
+        let actual = (*self.index()).max(0) as usize;
+        let Some((pistas, sitio)) = repon(&cola.pistas, index, &self.tracks, actual) else { return };
+        if let Some(parecidas) = cola.parecidas.as_mut() {
+            parecidas.desde += pistas.len() - cola.pistas.len();
+        }
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.radio_more = cola.radio;
+            rust.resto = cola.resto;
+            rust.parecidas = cola.parecidas;
+            rust.quieta = cola.quieta;
+            rust.oidas.extend(oidas);
+        }
+        self.as_mut().set_tracks(pistas);
+        self.as_mut().set_index(sitio as i32);
+        self.as_mut().extend_radio();
+        self.prefetch_next();
+    }
+
+    fn volver_a_la_anterior(mut self: Pin<&mut Self>) {
+        let Some(Dejada { cola, oidas, index, posicion, repetir }) = self.as_mut().rust_mut().anterior.take() else { return };
+        // Guarda la de ahora como anterior.
+        self.as_mut().new_request();
+        let hay = self.anterior.is_some();
+        self.as_mut().set_hay_anterior(hay);
+        self.as_mut().set_repetir(repetir);
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.contexto = cola.contexto;
+            rust.radio_more = cola.radio;
+            rust.resto = cola.resto;
+            rust.parecidas = cola.parecidas;
+            rust.quieta = cola.quieta;
+            rust.oidas = oidas;
+        }
+        self.as_mut().set_tracks(cola.pistas);
+        self.load_at(index, posicion);
     }
 
     /// Empieza a registrar la pista que acaba de arrancar. La petición a YouTube va en un
@@ -1855,9 +2023,23 @@ impl qobject::Player {
     fn cerrar_escucha(mut self: Pin<&mut Self>, saltada: bool) {
         let escuchado = std::mem::take(&mut self.as_mut().rust_mut().escuchado);
         self.as_mut().rust_mut().ultima_posicion = None;
+        self.guarda_oida(escuchado);
         if self.announced {
             plugins::emit(plugins::Event::Ended { saltada, segundos_escuchados: escuchado.round() as u32 });
         }
+    }
+
+    /// Si se ha escuchado de verdad, la canción se queda en el equipo (`oidas`).
+    fn guarda_oida(&self, escuchado: f64) {
+        if !self.announced || !plugins::should_scrobble(*self.duration(), escuchado) || crate::historia::privada() {
+            return;
+        }
+        let Some(mut track) = self.oyendo.clone() else { return };
+        if track.duration <= 0.0 {
+            track.duration = *self.duration();
+        }
+        track.thumb = crate::descargas::miniatura_publica(&track.video_id, &track.thumb);
+        crate::oidas::escuchada(&track, &self.lyrics().to_string());
     }
 
     /// Mide el tiempo escuchado (solo el avance normal: un salto dentro de la pista no suma) y,
@@ -1887,6 +2069,10 @@ impl qobject::Player {
     /// Empieza una petición de reproducción nueva: las respuestas de las anteriores se descartan
     /// (`request`) y se quita el error que hubiera.
     fn new_request(mut self: Pin<&mut Self>) -> u64 {
+        if let Some(dejada) = self.deja() {
+            self.as_mut().rust_mut().anterior = Some(dejada);
+            self.as_mut().set_hay_anterior(true);
+        }
         let request = self.request + 1;
         self.as_mut().rust_mut().request = request;
         self.as_mut().rust_mut().oidas.clear();
@@ -1895,9 +2081,14 @@ impl qobject::Player {
             let mut rust = self.as_mut().rust_mut();
             rust.radio_more = None;
             rust.radio_vacias = 0;
+            rust.resto = None;
+            rust.resto_cargando = false;
+            rust.resto_mezclado = false;
             rust.cola_pendiente = false;
             rust.parecidas = None;
             rust.espera_mas = false;
+            rust.vaciada = None;
+            rust.quieta = false;
         }
         self.as_mut().set_radio_loading(false);
         self.set_error(QString::default());
@@ -1915,6 +2106,8 @@ impl qobject::Player {
         let mut tracks = self.tracks.clone();
         let Some(track) = tracks.get_mut(index) else { return };
         track.video_id = video_id.to_owned();
+        let track = track.clone();
+        self.as_mut().rust_mut().oyendo = Some(track);
         self.as_mut().set_tracks(tracks);
     }
 
@@ -1965,7 +2158,16 @@ impl qobject::Player {
     /// siguientes de la radio que suena o, si se acaba un disco o una lista, algo parecido a su última
     /// canción (opción `alAcabar`).
     fn extend_radio(mut self: Pin<&mut Self>) {
-        if self.radio_loading || self.cola_pendiente {
+        if self.radio_loading || self.cola_pendiente || self.resto_cargando {
+            return;
+        }
+        if self.quieta && *self.duration() - *self.position() > ULTIMO_INTENTO {
+            return;
+        }
+        self.as_mut().rust_mut().quieta = false;
+        // Primero, lo elegido entero: también si se repite o si después toca parar.
+        if self.resto.is_some() {
+            self.trae_resto();
             return;
         }
         let Some(ultima) = self.tracks.last().cloned() else { return };
@@ -1990,7 +2192,7 @@ impl qobject::Player {
                 player.as_mut().set_radio_loading(false);
                 let espera = std::mem::take(&mut player.as_mut().rust_mut().espera_mas);
                 let (mut added, more) = match result {
-                    Ok(page) => page,
+                    Ok(page) => (page.tracks, page.radio),
                     Err(error) => {
                         // Sin más radio la cola acaba como siempre; se reintenta en la próxima pista.
                         eprintln!("radio: {error}");
@@ -2025,6 +2227,47 @@ impl qobject::Player {
                 } else {
                     player.as_mut().prefetch_next();
                 }
+            });
+        });
+    }
+
+    /// Trae la página siguiente de la lista elegida y, tras ella, las demás, una detrás de otra: así se
+    /// repite y se baraja la lista entera. Si falla, se vuelve a intentar en la próxima pista.
+    fn trae_resto(mut self: Pin<&mut Self>) {
+        let Some(continuation) = self.resto.clone() else { return };
+        self.as_mut().rust_mut().resto_cargando = true;
+        let request = self.request;
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let result = ytm::queue_more(&continuation);
+            let _ = qt.queue(move |mut player| {
+                if player.request != request {
+                    return;
+                }
+                player.as_mut().rust_mut().resto_cargando = false;
+                let espera = std::mem::take(&mut player.as_mut().rust_mut().espera_mas);
+                let page = match result {
+                    Ok(page) => page,
+                    Err(error) => {
+                        eprintln!("lista: {error}");
+                        return;
+                    }
+                };
+                // Una página vacía no trae nada más, diga lo que diga.
+                player.as_mut().rust_mut().resto = page.rest.filter(|_| !page.tracks.is_empty());
+                if !page.tracks.is_empty() {
+                    let (tracks, before) = (player.tracks.clone(), player.tracks.len());
+                    let desde = player.resto_mezclado.then_some(*player.index() as usize + 2);
+                    let tracks = con_resto(tracks, page.tracks, desde);
+                    eprintln!("lista: +{} canciones (cola de {})", tracks.len() - before, tracks.len());
+                    player.as_mut().set_tracks(tracks);
+                    if espera {
+                        player.as_mut().load(before);
+                    } else {
+                        player.as_mut().prefetch_next();
+                    }
+                }
+                player.extend_radio();
             });
         });
     }
@@ -2111,6 +2354,8 @@ impl qobject::Player {
         {
             let mut rust = self.as_mut().rust_mut();
             rust.oidas.insert(track.video_id.clone());
+            rust.oyendo = Some(track.clone());
+            crate::oidas::suena(&track.video_id);
             rust.last_resolve_error.clear();
             rust.announced = false;
             rust.load_token += 1;
@@ -2226,7 +2471,9 @@ impl qobject::Player {
         let qt = self.qt_thread();
         thread::spawn(move || {
             // Si esta vía no la da, se espera a la otra: el aviso, si toca, lo dará ella.
-            let Ok(url) = crate::stream::resolve(&video_id) else { return };
+            // Lo que ya se guardó al oírla es más rápido todavía, y suena sin red.
+            let guardada = crate::oidas::archivo(&video_id).map(|(ruta, _)| ruta);
+            let Some(url) = guardada.or_else(|| crate::stream::resolve(&video_id).ok()) else { return };
             let _ = qt.queue(move |mut player| {
                 if player.load_token == token && player.cargada.is_empty() {
                     player.as_mut().start_stream(Some(&url), &video_id);
@@ -2446,6 +2693,7 @@ impl qobject::Player {
     fn empalma(mut self: Pin<&mut Self>, index: usize) {
         let Some(track) = self.as_mut().entra(index, 0.0) else { return };
         eprintln!("empalme con la siguiente, sin cargarla");
+        self.as_mut().rust_mut().cargada = debug_audio(index).or_else(|| resolver::cached(&track.video_id)).unwrap_or_default();
         self.as_mut().rust_mut().via_stream = true;
         self.as_mut().fetch_lyrics(track);
         self.extend_radio();
@@ -2538,8 +2786,8 @@ impl qobject::Player {
     /// mejor a peor (la primera aparece en cuanto responde la fuente más rápida).
     fn fetch_lyrics(mut self: Pin<&mut Self>, track: Track) {
         let token = self.as_mut().clear_lyrics();
-        // De una canción descargada, la que se guardó con ella: también sin conexión.
-        if let Some(json) = crate::descargas::letra(&track.video_id) {
+        // De una canción guardada en el equipo, la que se guardó con ella: también sin conexión.
+        if let Some(json) = crate::descargas::letra(&track.video_id).or_else(|| crate::oidas::letra(&track.video_id)) {
             self.set_lyrics(QString::from(&json));
             return;
         }
@@ -2700,7 +2948,7 @@ impl qobject::Player {
                     self.advance();
                 } else {
                     // Con más música en camino, sigue en cuanto llegue.
-                    let espera = self.radio_loading;
+                    let espera = self.radio_loading || self.resto_cargando;
                     self.as_mut().rust_mut().espera_mas = espera;
                     self.as_mut().cerrar_escucha(false);
                     self.as_mut().end_listen();
@@ -2717,6 +2965,14 @@ impl qobject::Player {
                 if self.load_started.is_none() {
                     let position = *self.position();
                     self.as_mut().rust_mut().desde = position;
+                }
+                // El archivo guardado al oírla no vale: fuera, y por la red.
+                if crate::oidas::es_suya(&self.cargada) {
+                    eprintln!("el archivo guardado de «{video_id}» no se puede abrir; se va a la red");
+                    crate::oidas::descarta(&video_id);
+                    let desde = self.desde;
+                    self.load_at(index, desde);
+                    return;
                 }
                 // `load_started` sigue puesto si no llegó a sonar: un corte a media pista no dice nada de
                 // la vía Premium.
@@ -2812,7 +3068,7 @@ impl Drop for PlayerRust {
 
 #[cfg(test)]
 mod tests {
-    use super::{artist_from_subtitle, baraja_cola, shuffle_tracks, solo_nuevas, toca_mas, track_from, HashSet, Mas, Parecidas, Track};
+    use super::{artist_from_subtitle, baraja_cola, baraja_por_tramos, con_resto, repon, shuffle_tracks, solo_nuevas, toca_mas, track_from, HashSet, Mas, Parecidas, Track};
 
     #[test]
     fn el_artista_sale_limpio_del_subtitulo() {
@@ -2850,6 +3106,51 @@ mod tests {
         assert_eq!(toca_mas(6, true, Some("c"), true, false, "z"), None);
         assert_eq!(toca_mas(1, true, None, true, false, "z"), Some(Mas::De("z".into())));
         assert_eq!(toca_mas(1, true, None, false, false, "z"), None);
+    }
+
+    #[test]
+    fn barajar_no_mezcla_lo_elegido_con_lo_parecido() {
+        let todas = cola(9);
+        let conjunto = |tracks: &[Track]| ids(tracks).into_iter().map(str::to_owned).collect::<HashSet<_>>();
+        // Suena la segunda de cinco elegidas: lo añadido (de la 5 en adelante) ni se mueve.
+        let (barajada, sitio) = baraja_por_tramos(&todas, 1, Some(5), &HashSet::from(["id1".to_owned()])).unwrap();
+        assert_eq!(ids(&barajada[5..]), ids(&todas[5..]));
+        assert_eq!(conjunto(&barajada[..5]), conjunto(&todas[..5]));
+        assert_eq!(barajada[sitio].video_id, "id1");
+        // Ya en lo añadido, se mezcla eso y lo elegido queda como estaba.
+        let (barajada, sitio) = baraja_por_tramos(&todas, 5, Some(5), &HashSet::from(["id5".to_owned()])).unwrap();
+        assert_eq!(ids(&barajada[..5]), ids(&todas[..5]));
+        assert_eq!((sitio, barajada[sitio].video_id.as_str()), (5, "id5"));
+        // Una sola elegida: no hay más que mezclar lo de detrás.
+        let (barajada, sitio) = baraja_por_tramos(&todas, 0, Some(1), &HashSet::new()).unwrap();
+        assert_eq!((sitio, barajada[0].video_id.as_str()), (0, "id0"));
+        assert_eq!(conjunto(&barajada[1..]), conjunto(&todas[1..]));
+        assert!(baraja_por_tramos(&cola(2), 0, None, &HashSet::new()).is_none());
+    }
+
+    #[test]
+    fn deshacer_el_vaciado_no_pierde_nada() {
+        let antes = cola(5);
+        // Sigue la misma (la 2): todo como estaba.
+        let (pistas, sitio) = repon(&antes, 2, &antes[2..3], 0).unwrap();
+        assert_eq!((ids(&pistas), sitio), (ids(&antes), 2));
+        // Ya se había añadido y sonaba otra: entra tras la que sonaba.
+        let ahora = [antes[2].clone(), Track { video_id: "x".into(), ..Default::default() }];
+        let (pistas, sitio) = repon(&antes, 2, &ahora, 1).unwrap();
+        assert_eq!((ids(&pistas), sitio), (vec!["id0", "id1", "id2", "x", "id3", "id4"], 3));
+        assert!(repon(&antes, 9, &ahora, 0).is_none());
+    }
+
+    #[test]
+    fn el_resto_de_una_lista_entra_detras_o_mezclado() {
+        let resto = cola(8).split_off(4);
+        assert_eq!(ids(&con_resto(cola(4), resto.clone(), None)), ids(&cola(8)));
+        // Barajada, con la primera sonando: ni ella ni la siguiente cambian, y no falta ninguna.
+        let mezclada = con_resto(cola(4), resto, Some(2));
+        assert_eq!(ids(&mezclada[..2]), ["id0", "id1"]);
+        let mut todas = ids(&mezclada);
+        todas.sort_unstable();
+        assert_eq!(todas, ids(&cola(8)));
     }
 
     #[test]

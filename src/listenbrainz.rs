@@ -63,7 +63,10 @@ fn wait_turn() {
 /// Lee la respuesta: `None` si no hay contenido (204: aún sin recomendaciones; 404: usuario o
 /// lista que no existe) y el mensaje de ListenBrainz si es un error.
 fn answer(response: std::result::Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<Option<Value>> {
-    let mut response = response.map_err(|error| format!("ListenBrainz no responde: {error}"))?;
+    let mut response = response.map_err(|error| {
+        eprintln!("listenbrainz: {error}");
+        crate::i18n::t("ListenBrainz no responde. Prueba otra vez en un momento.")
+    })?;
     let status = response.status().as_u16();
     if status == 204 || status == 404 {
         return Ok(None);

@@ -5,6 +5,15 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · los ajustes, a otro equipo (rama `feature/letra-viva`)
+
+- **Cómo:** dos carpetas de usuario de prueba con la misma carpeta compartida, una como «Windows». La copia llevó la skin y las
+  opciones, y no la salida de audio, la carpeta ni `plugins.json`. Traerla cambió la skin y las esquinas al momento, y
+  deshacer lo devolvió todo y quitó la skin.
+- **Pruebas:** ida y vuelta, doce copias con trampas (rutas fuera, extensiones, JSON roto, imágenes de internet) y ninguna
+  opción del código sin clasificar.
+- **Sin verificar:** entre dos equipos de verdad y el selector de archivos.
+
 ## 2026-12-26 · filas de elección en columna (`ChoiceRow`)
 
 - **Cómo:** capturas de Reproducción con las salidas desplegadas y de Plugins con modelos de auriculares y sus

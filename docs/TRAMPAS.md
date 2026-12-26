@@ -169,6 +169,8 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   `seek` cae donde quiere y tarda en llenar.
 - **yt-dlp reescribe el archivo de `--cookies`** al terminar: nunca le pases el `cookies.txt`
   original, usa `account::cookies_copy`.
+- **La cola de una playlist llega por páginas** de ~50: la continuación es `nextContinuationData`, y la de una radio,
+  `nextRadioContinuationData`. Mirando solo la segunda, una lista larga parece acabarse en la canción 50.
 - **`loadfile` con opciones cambió de posición** entre versiones de mpv (0.38 metió un índice delante):
   manda la orden con nombres (`{"name": "loadfile", "url": …, "options": {…}}`), que vale en todas.
 - **Una `audio-device` que no existe acaba la canción** («audio output initialization failed», `end-file` con

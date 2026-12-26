@@ -58,4 +58,6 @@ reescribe: si algo cambia, se añade otra y se actualiza el estado de la antigua
 | [ADR-40](ADR-40-la-historia-se-vive-y-tu-ano-es-una-travesia.md) | La Historia es un sitio al que volver y «Tu año», una travesía por el río | aceptada | [historia](../areas/historia.md) | 2026-12-24 |
 | [ADR-41](ADR-41-la-letra-va-recta.md) | La letra va recta y se funde en los bordes | aceptada | [letra](../areas/letra.md), [ventana](../areas/ventana.md) | 2026-12-24 |
 | [ADR-42](ADR-42-salida-de-audio-y-ecualizador-por-salida.md) | La salida de audio se elige en la app y puede tener su ecualizador | aceptada | [reproduccion](../areas/reproduccion.md) | 2026-12-26 |
+| [ADR-43](ADR-43-lo-que-oyes-se-guarda-solo.md) | Lo que oyes se guarda solo, en la caché y con tope | aceptada | [descargas](../areas/descargas.md), [resolucion](../areas/resolucion.md), [reproduccion](../areas/reproduccion.md) | 2026-12-26 |
+| [ADR-44](ADR-44-los-ajustes-viajan-con-un-clic.md) | Los ajustes viajan a otro equipo con un clic y sin nada privado | aceptada | [personalizacion](../areas/personalizacion.md), [historia](../areas/historia.md) | 2026-12-26 |
 <!-- /generado -->

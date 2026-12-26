@@ -363,6 +363,9 @@ siguientes, unos 10 s.
 | «No me gusta» | Clic derecho en una canción: no vuelve a salir en la radio |
 | Fundido entre canciones | Opciones › Reproducción › «Fundido»: 3, 6 o 10 segundos. Las de un mismo disco van seguidas, sin hueco |
 | Que la música siga | Al acabar un disco, una lista o tus descargas continúa con música parecida a la última canción; en la cola, «Parecido a …» dice dónde empieza. Opciones › Reproducción › «Al acabar la cola» para que pare |
+| Volver a oír sin conexión | Lo que escuchas se guarda solo (hasta 2 GB; Opciones › Reproducción › «Guardar lo que vas oyendo»). Está en la sección «Descargas», aparte de tus descargas, con «Vaciar» |
+| La cola | Sobre ella: volver a la cola anterior, guardarla como playlist o vaciarla (queda la que suena, y se puede deshacer) |
+| Tus ajustes en otro equipo | Opciones › Cuenta: guarda una copia y tráela allí, por la carpeta compartida de la Historia o con un archivo. Lleva opciones, skins, mascotas y decorados; nunca tu cuenta ni tus claves |
 | Elegir por dónde suena | Clic derecho en la cápsula › «Salida de audio», la bandeja u Opciones › Reproducción. Si la desconectas, sigue por la del sistema y vuelve a ella cuando reaparece |
 | Ecualizador y auriculares | Opciones › Plugins › «Ecualizador». Busca tu modelo de auriculares para cargar su corrección, de [AutoEq](https://github.com/jaakkopasanen/AutoEq) (licencia MIT, © Jaakko Pasanen). «Solo para …» da a esa salida su propio ecualizador |
 | Versión nueva | La app avisa cuando la hay y, con un clic, se cambia y se abre donde estaba. En Linux abre la página de descarga. Opciones › Cuenta para buscarla al momento |

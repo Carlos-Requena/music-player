@@ -143,6 +143,9 @@ Item {
         { cat: "reproduccion", key: "alAcabar", label: "Al acabar la cola",
           hint: "Cuando se termina un disco, una lista o tus descargas, sigue con música parecida a la última canción, sin repetir ninguna. En la cola se ve dónde empieza.",
           fallback: "seguir", options: [{ id: "seguir", label: "Seguir con algo parecido" }, { id: "parar", label: "Parar" }] },
+        { cat: "reproduccion", key: "guardarOido", label: "Guardar lo que vas oyendo",
+          hint: "Lo que escuchas se queda en este equipo y la próxima vez suena al momento y sin conexión. Al llegar al tope se borra solo lo que lleva más sin sonar. No toca tus descargas.",
+          fallback: "2", options: [{ id: "no", label: "No" }, { id: "1", label: "1 GB" }, { id: "2", label: "2 GB" }, { id: "5", label: "5 GB" }, { id: "10", label: "10 GB" }] },
         { cat: "reproduccion", kind: "salida", key: "salida", label: "Salida de audio",
           hint: "Si la que eliges se desconecta, la música sigue por la del sistema y vuelve a ella cuando reaparece. También está en el clic derecho de la cápsula y en la bandeja.",
           fallback: "", options: [] },
@@ -1301,6 +1304,116 @@ Item {
                         visible: accountSection.importing
                         text: Theme.t("Cancelar")
                         onClicked: accountSection.importing = false
+                    }
+                }
+
+                // ── Llevarse los ajustes a otro equipo ──────────────────────────────────────
+                Item { width: 1; height: 12 }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: Theme.glassBorder
+                }
+
+                Item { width: 1; height: 6 }
+
+                Heading { text: Theme.t("Tus ajustes en otro equipo") }
+
+                Column {
+                    id: copiaBlock
+                    width: parent.width
+                    spacing: 10
+
+                    readonly property bool conCarpeta: AppSettings.opcion("historiaCarpeta", AppSettings.revision) !== ""
+                    readonly property var copias: Catalog.parse(AppSettings.copias)
+                    // Se busca al enseñarlo: otro equipo puede haber dejado una hace un momento.
+                    readonly property bool mira: root.open && accountSection.visible
+                    onMiraChanged: if (mira) AppSettings.mirarCopias()
+
+                    Text {
+                        width: parent.width
+                        text: copiaBlock.conCarpeta
+                            ? Theme.t("La copia va a tu carpeta compartida, la de la Historia. Lleva las opciones y tus skins, mascotas y decorados.")
+                            : Theme.t("Guarda un archivo y tráelo en el otro equipo, o elige una carpeta compartida en Reproducción › Avanzado. Lleva las opciones y tus skins, mascotas y decorados.")
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontSmall
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: Theme.t("Nunca salen de aquí tu cuenta, las claves de los plugins, la salida de audio ni las carpetas de este equipo.")
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontSmall
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Row {
+                        spacing: 10
+
+                        PillButton {
+                            text: Theme.t("Guardar una copia")
+                            icon: Theme.iconExport
+                            enabled: !AppSettings.copiaOcupada
+                            onClicked: copiaBlock.conCarpeta ? AppSettings.guardarCopia("") : copiaDialogo.abre(true)
+                        }
+
+                        PillButton {
+                            text: copiaBlock.conCarpeta ? Theme.t("Traer de un archivo…") : Theme.t("Traer…")
+                            icon: Theme.iconImport
+                            enabled: !AppSettings.copiaOcupada
+                            onClicked: copiaDialogo.abre(false)
+                        }
+
+                        PillButton {
+                            visible: AppSettings.copiaDeshacer
+                            text: Theme.t("Deshacer lo traído")
+                            enabled: !AppSettings.copiaOcupada
+                            onClicked: AppSettings.deshacerCopia()
+                        }
+                    }
+
+                    Column {
+                        visible: copiaBlock.copias.length > 0
+                        width: parent.width
+
+                        Repeater {
+                            model: copiaBlock.copias
+                            ChoiceRow {
+                                required property var modelData
+                                text: Theme.tf("Traer los de {0}", modelData.equipo)
+                                detail: Theme.hace(modelData.fecha)
+                                onPicked: AppSettings.traerCopia(modelData.ruta)
+                            }
+                        }
+                    }
+
+                    // El selector de archivos solo existe mientras se usa.
+                    Loader {
+                        id: copiaDialogo
+                        property bool guarda: false
+                        active: false
+                        function abre(guardar) {
+                            guarda = guardar
+                            active = true
+                            item.open()
+                        }
+                        sourceComponent: FileDialog {
+                            title: copiaDialogo.guarda ? Theme.t("Guardar una copia de los ajustes") : Theme.t("Traer una copia de los ajustes")
+                            fileMode: copiaDialogo.guarda ? FileDialog.SaveFile : FileDialog.OpenFile
+                            defaultSuffix: "zip"
+                            nameFilters: [Theme.t("Copia de los ajustes (*.zip)")]
+                            onAccepted: {
+                                const elegido = selectedFile.toString(), guarda = copiaDialogo.guarda
+                                copiaDialogo.active = false
+                                if (guarda)
+                                    AppSettings.guardarCopia(elegido)
+                                else
+                                    AppSettings.traerCopia(elegido)
+                            }
+                            onRejected: copiaDialogo.active = false
+                        }
                     }
                 }
 
@@ -2509,7 +2622,7 @@ Item {
                         commit.restart()
                     }
                     function label(db) {
-                        return (db > 0 ? "+" : db < 0 ? "−" : "") + Math.abs(db).toFixed(Math.abs(db) % 1 ? 1 : 0)
+                        return (db > 0 ? "+" : db < 0 ? "−" : "") + Theme.numero(Math.abs(db), Math.abs(db) % 1 ? 1 : 0)
                     }
 
                     // Guarda y aplica al soltar o tras una pausa: cambiar `af` corta el audio un
@@ -2672,7 +2785,7 @@ Item {
                                 width: parent.width
                                 visible: effects.correccion !== null || !root.compact
                                 text: effects.correccion === null ? cascos.hint
-                                    : Theme.tf("Medida de {0}; baja {1} dB antes para no saturar", effects.correccion.fuente, Math.abs(effects.correccion.previo).toFixed(1))
+                                    : Theme.tf("Medida de {0}; baja {1} dB antes para no saturar", effects.correccion.fuente, Theme.numero(Math.abs(effects.correccion.previo), 1))
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontSmall
                                 wrapMode: Text.WordWrap

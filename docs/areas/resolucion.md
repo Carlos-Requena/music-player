@@ -4,7 +4,7 @@ titulo: Resolución del audio y arranque instantáneo
 resumen: Obtiene la URL de audio de cada pista (vía rápida, yt-dlp residente o yt-dlp) con caché y precarga, para que suene en décimas de segundo.
 archivos: [src/stream.rs, src/resolver.rs, src/daemon.rs, src/ytdlp_daemon.py, src/ytdlp.rs]
 opciones: [calidad, ytdlp]
-adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25, ADR-30, ADR-34, ADR-36, ADR-39]
+adr: [ADR-03, ADR-05, ADR-08, ADR-24, ADR-25, ADR-30, ADR-34, ADR-36, ADR-39, ADR-43]
 ---
 
 # Resolución del audio y arranque instantáneo
@@ -26,6 +26,8 @@ La pieza que hace que una pista suene al hacer clic. Lo que pasa después (mpv, 
 
 ## Reglas y decisiones
 
+- **Orden de `cached`:** descarga, lo guardado al oírlo ([ADR-43](../decisions/ADR-43-lo-que-oyes-se-guarda-solo.md)) y red. Lo
+  guardado en calidad normal no cuenta si se pide Premium: suena mientras llega ella (`suena_mientras`).
 - **Lo descargado, antes que nada** ([ADR-34](../decisions/ADR-34-descargas-en-el-equipo.md)): `cached`
   da la ruta del archivo guardado ([descargas](descargas.md)); no se pide ni se precarga su URL.
 - **Vía rápida primero, yt-dlp de respaldo**
