@@ -29,6 +29,10 @@ ListView {
     // Al soltar, las filas vuelven a su sitio sin animarse (ya muestran el orden nuevo).
     property bool dropping: false
 
+    // Donde empieza lo añadido al acabar lo elegido, su primera fila lleva encima una etiqueta.
+    readonly property int rotuloAlto: 34
+    readonly property int rotulo: Player.parecidasDesde
+
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     interactive: dragFrom < 0
@@ -107,8 +111,12 @@ ListView {
     }
 
     onDragShiftChanged: {
-        if (dragFrom >= 0)
-            dragTo = Math.max(0, Math.min(count - 1, dragFrom + Math.round(dragShift / rowHeight)))
+        if (dragFrom < 0)
+            return
+        // La etiqueta ocupa sitio pero no es una fila.
+        const y = dragFrom * rowHeight + (rotulo >= 0 && dragFrom >= rotulo ? rotuloAlto : 0) + dragShift
+        const pasada = rotulo >= 0 && y > rotulo * rowHeight + rotuloAlto / 2 ? rotuloAlto : 0
+        dragTo = Math.max(0, Math.min(count - 1, Math.round((y - pasada) / rowHeight)))
     }
 
     function endDrag() {
@@ -164,90 +172,113 @@ ListView {
             : root.dragFrom > root.dragTo && index >= root.dragTo && index < root.dragFrom ? root.rowHeight
             : 0
 
+        readonly property bool conRotulo: index === root.rotulo
+
         width: root.width
-        height: root.rowHeight
+        height: root.rowHeight + (conRotulo ? root.rotuloAlto : 0)
         z: dragged ? 2 : 0
+
+        Loader {
+            active: row.conRotulo
+            width: parent.width
+            height: root.rotuloAlto
+            sourceComponent: SectionLabel {
+                leftPadding: 12
+                rightPadding: 12
+                bottomPadding: 6
+                verticalAlignment: Text.AlignBottom
+                text: Theme.tf("Parecido a {0}", Player.parecidasA)
+            }
+        }
 
         // Reparto de cartas al barajar: solo las que van detrás de la que suena.
         readonly property real azar: Math.sin(index * 127.1 + 11.7)
         readonly property bool cae: root.baraja !== 0 && index > Player.index
-        rotation: cae ? azar * 5 * root.baraja : 0
-        opacity: cae ? Math.min(1, 1.3 - root.baraja) : 1
-
-        transform: Translate {
-            x: row.cae ? row.azar * 90 * root.baraja : 0
-            y: row.shift
-            Behavior on y {
-                enabled: !row.dragged && !root.dropping
-                NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
-            }
-        }
 
         Accessible.role: Accessible.Button
         Accessible.name: track.title + ", " + track.artist
         Accessible.onPressAction: Player.playIndex(index)
 
-        TrackRow {
-            anchors.fill: parent
-            title: row.track.title
-            artist: row.track.artist
-            thumb: row.track.thumb
-            duration: row.track.duration
-            playing: row.current
-            chosen: root.chosen === row.index && !row.dragged
-            lifted: row.dragged
-            // El fondo bajo el ratón lo pone `Resalte`.
-            hoverEnabled: false
-            hovered: mouse.containsMouse
-        }
+        // La fila sin su etiqueta: es lo que se mueve.
+        Item {
+            id: cuerpo
+            y: row.conRotulo ? root.rotuloAlto : 0
+            width: parent.width
+            height: root.rowHeight
+            rotation: row.cae ? row.azar * 5 * root.baraja : 0
+            opacity: row.cae ? Math.min(1, 1.3 - root.baraja) : 1
 
-        // Un `MouseArea` y no gestores: con `preventStealing` la lista no se queda el arrastre
-        // para desplazarse, y el clic no atraviesa a lo que hay debajo.
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            hoverEnabled: true
-            preventStealing: true
-            onContainsMouseChanged: containsMouse ? resalte.entra(row) : resalte.sale(row)
-            cursorShape: root.dragFrom >= 0 ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-
-            property bool moved: false
-            property real startY: 0
-
-            onPressed: event => {
-                moved = false
-                startY = mapToItem(root, event.x, event.y).y
-            }
-            onPositionChanged: event => {
-                if (!(event.buttons & Qt.LeftButton))
-                    return
-                const y = mapToItem(root, event.x, event.y).y
-                if (!moved) {
-                    if (Math.abs(y - startY) < 6)
-                        return
-                    moved = true
-                    root.startDrag(row.index, startY)
+            transform: Translate {
+                x: row.cae ? row.azar * 90 * root.baraja : 0
+                y: row.shift
+                Behavior on y {
+                    enabled: !row.dragged && !root.dropping
+                    NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
                 }
-                root.pointerY = y
             }
-            onReleased: if (moved) root.endDrag()
-            onCanceled: if (moved) root.endDrag()
-            // Un clic hace sonar o elige según la opción `clic`; el doble, siempre suena.
-            onClicked: event => {
-                if (moved)
-                    return
-                if (event.button === Qt.RightButton)
-                    row.Window.window.openMenu(Object.assign({ queueIndex: row.index }, row.track),
-                                               mapToItem(null, event.x, event.y))
-                else if (Theme.singleClick)
-                    Player.playIndex(row.index)
-                else
-                    root.chosen = row.index
+
+            TrackRow {
+                anchors.fill: parent
+                title: row.track.title
+                artist: row.track.artist
+                thumb: row.track.thumb
+                duration: row.track.duration
+                playing: row.current
+                chosen: root.chosen === row.index && !row.dragged
+                lifted: row.dragged
+                // El fondo bajo el ratón lo pone `Resalte`.
+                hoverEnabled: false
+                hovered: mouse.containsMouse
             }
-            onDoubleClicked: event => {
-                if (!moved && event.button === Qt.LeftButton && !Theme.singleClick)
-                    Player.playIndex(row.index)
+
+            // Un `MouseArea` y no gestores: con `preventStealing` la lista no se queda el arrastre
+            // para desplazarse, y el clic no atraviesa a lo que hay debajo.
+            MouseArea {
+                id: mouse
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                hoverEnabled: true
+                preventStealing: true
+                onContainsMouseChanged: containsMouse ? resalte.entra(cuerpo) : resalte.sale(cuerpo)
+                cursorShape: root.dragFrom >= 0 ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+
+                property bool moved: false
+                property real startY: 0
+
+                onPressed: event => {
+                    moved = false
+                    startY = mapToItem(root, event.x, event.y).y
+                }
+                onPositionChanged: event => {
+                    if (!(event.buttons & Qt.LeftButton))
+                        return
+                    const y = mapToItem(root, event.x, event.y).y
+                    if (!moved) {
+                        if (Math.abs(y - startY) < 6)
+                            return
+                        moved = true
+                        root.startDrag(row.index, startY)
+                    }
+                    root.pointerY = y
+                }
+                onReleased: if (moved) root.endDrag()
+                onCanceled: if (moved) root.endDrag()
+                // Un clic hace sonar o elige según la opción `clic`; el doble, siempre suena.
+                onClicked: event => {
+                    if (moved)
+                        return
+                    if (event.button === Qt.RightButton)
+                        row.Window.window.openMenu(Object.assign({ queueIndex: row.index }, row.track),
+                                                   mapToItem(null, event.x, event.y))
+                    else if (Theme.singleClick)
+                        Player.playIndex(row.index)
+                    else
+                        root.chosen = row.index
+                }
+                onDoubleClicked: event => {
+                    if (!moved && event.button === Qt.LeftButton && !Theme.singleClick)
+                        Player.playIndex(row.index)
+                }
             }
         }
     }

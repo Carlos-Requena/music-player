@@ -57,4 +57,5 @@ reescribe: si algo cambia, se añade otra y se actualiza el estado de la antigua
 | [ADR-39](ADR-39-suena-ya-y-premium-toma-el-relevo.md) | Con Premium, la canción suena ya y la calidad Premium toma el relevo | aceptada | [reproduccion](../areas/reproduccion.md), [resolucion](../areas/resolucion.md) | 2026-12-24 |
 | [ADR-40](ADR-40-la-historia-se-vive-y-tu-ano-es-una-travesia.md) | La Historia es un sitio al que volver y «Tu año», una travesía por el río | aceptada | [historia](../areas/historia.md) | 2026-12-24 |
 | [ADR-41](ADR-41-la-letra-va-recta.md) | La letra va recta y se funde en los bordes | aceptada | [letra](../areas/letra.md), [ventana](../areas/ventana.md) | 2026-12-24 |
+| [ADR-42](ADR-42-salida-de-audio-y-ecualizador-por-salida.md) | La salida de audio se elige en la app y puede tener su ecualizador | aceptada | [reproduccion](../areas/reproduccion.md) | 2026-12-26 |
 <!-- /generado -->

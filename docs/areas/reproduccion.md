@@ -2,9 +2,9 @@
 area: reproduccion
 titulo: Reproducción y cola
 resumen: Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte.
-archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs]
-opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido]
-adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39]
+archivos: [src/player.rs, src/audio.rs, src/tuberia.rs, src/signals.cpp, qml/PlayerBar.qml, qml/QueueList.qml, qml/Capsula.qml, qml/Horizonte.qml, qml/BotonPlay.qml, qml/VolumenElastico.qml, qml/BurbujaTiempo.qml, qml/MeGusta.qml, src/reanudar.rs, src/salidas.rs, src/autoeq.rs]
+opciones: [barra, ecualizador, ecualizadorBandas, amplificador, clic, reproductor, normalizar, reanudar, fundido, alAcabar, salida, salidaNombre, auriculares, ecualizadorSalida:*]
+adr: [ADR-02, ADR-23, ADR-24, ADR-26, ADR-29, ADR-30, ADR-33, ADR-34, ADR-35, ADR-37, ADR-39, ADR-42]
 ---
 
 # Reproducción y cola
@@ -19,6 +19,14 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   suena, `extend_radio` pide las siguientes con la continuación de la radio
   (`ytm::queue_more`, como la app de YouTube Music) y las añade al final, sin repetir ninguna que
   ya esté en la cola. Una cola nueva (álbum, playlist, otra canción) olvida la continuación.
+- **Al acabar la cola, sigue** (opción `alAcabar`: seguir, por defecto, o «Parar»): un disco, una lista, Descargas
+  o la temporal continúan con la radio de su última canción. Se pide al entrar en la penúltima
+  (`PARECIDAS_MARGIN`), para que la primera empalme o se funda como cualquiera, y después sigue sin fin. No entra
+  nada que esté en la cola, que haya sonado o que no guste. En la cola, la etiqueta «Parecido a …» dice dónde
+  empieza. Repitiendo no se añade nada, y lo añadido que no ha sonado se quita. Sin red, para sin error.
+- **Salida de audio** (opción `salida`, [ADR-42](../decisions/ADR-42-salida-de-audio-y-ecualizador-por-salida.md)): la
+  del sistema (por defecto) o una de las que ve mpv, en Opciones, el clic derecho de lo que suena y la bandeja. Si
+  se desconecta, la música sigue por la del sistema y vuelve a ella cuando reaparece.
 - **Elegir una canción** la reproduce con su radio (o dentro de «Me gusta» si viene de ahí);
   **un álbum o playlist** usa su cola en caché o la pide y carga la primera pista.
 - **Cola:** reproducir a continuación o al final (`Player.enqueue`; un álbum llega por la red y
@@ -34,8 +42,14 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   diez bandas de 31 Hz a 16 kHz (±12 dB, con preajustes Plano, Graves, Voz, Agudos y
   Electrónica) y hasta +12 dB de ganancia. Son filtros de mpv (`af`, `lavfi`): `equalizer` por
   cada banda que no esté a 0, `volume` y, si algo sube el nivel, `alimiter` para que no sature.
+  Cada salida puede tener el suyo («Solo para …», `ecualizadorSalida:<id>`); las demás usan el general.
   Opciones `ecualizador` ("si" lo activa), `ecualizadorBandas` (las diez ganancias separadas por
   comas) y `amplificador` (dB).
+- **Corrección para auriculares** (`auriculares`): se busca el modelo en
+  [AutoEq](https://github.com/jaakkopasanen/AutoEq) (licencia MIT) y se cargan sus diez bandas y su ganancia previa.
+  Con varias mediciones va primero la de oratory1990, después la de crinacle; se puede elegir otra. «Quitar»
+  devuelve las bandas que había. Al mover una banda pasa a decir «A partir de …, con tus cambios»; un preajuste la
+  quita.
 - **Detalles prismáticos** ([ADR-29](../decisions/ADR-29-decorados-en-carpeta.md), opción `prisma` en [personalizacion](personalizacion.md)):
   con ellos activos, lo escuchado de la barra de progreso (los tres estilos) se pinta con el
   degradado iridiscente de la llama y «Me gusta» toma su rosa, con un destello del degradado detrás
@@ -116,6 +130,18 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   generación de su motor y `on_event` solo atiende al que suena; los del relevo van a `on_relevo`.
 - **El relevo compara relojes tomados al llegar el aviso**, no cuando lo atiende el hilo de Qt, y pide
   dos medidas iguales (o la mediana de cinco): un fotograma lento no lo despista.
+- **Lo añadido al acabar es un tramo aparte** (`Parecidas`: desde dónde y a qué se parece; se guarda con la
+  sesión). Mover, quitar o insertar corren su principio; «Añadir a la cola» entra delante de él; barajar mezcla lo
+  elegido sin tocarlo; y en la historia cuenta como radio, no como el disco. Todo lo que cambie la cola o el
+  índice llama a `extend_radio`, y `toca_mas` decide.
+- **Nunca se le da a mpv una salida que no está**: la daría por error y perdería la canción. Con
+  `--audio-fallback-to-null` sigue en silencio hasta que `aplica_salida` pone otra (en todos los motores).
+- **De cada salida vale un solo motor de audio**, el primero de la lista de mpv (`salidas::filtra`): las repite por
+  cada uno.
+- **La ganancia previa va delante de las bandas** y solo con el ecualizador encendido.
+- **Lo de AutoEq son datos de fuera**: tamaño limitado, rutas sin `..`, diez bandas o ninguna, ±12 dB. El índice
+  (~850 KB) se baja al buscar por primera vez, vale 30 días en `<caché>/musicplayer/autoeq-indice.md` y no se queda
+  en memoria.
 - **`en_espera`:** la pista está puesta pero mpv no la tiene (la sesión recuperada, tras el temporizador
   o si mpv se cierra). `toggle` la carga en ese segundo; mientras, mpv en reposo dice «no pausado» y no
   cuenta.
@@ -237,6 +263,8 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 | `qml/MeGusta.qml` | Estado y petición de «Me gusta», compartidos por la barra y la cápsula |
 | `shaders/liquida.frag` | Relleno de la Líquida (+ `.qsb`); se compila con `scripts/shaders.sh` |
 | `src/reanudar.rs` | La sesión en disco: `reproduccion.json` y `cola.json` |
+| `src/salidas.rs` | Las salidas de audio, la elegida y la que se usa |
+| `src/autoeq.rs` | Índice y correcciones de AutoEq: bajar, buscar y leer |
 
 ### Dónde está cada cosa
 
@@ -244,6 +272,10 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 |---|---|
 | Estilo de la barra y su alto | [`barStyle`](../../qml/Theme.qml), [`barHeight`](../../qml/Theme.qml) |
 | Radio sin fin | [`extend_radio`](../../src/player.rs), [`RADIO_MARGIN`](../../src/player.rs) |
+| Seguir al acabar | [`toca_mas`](../../src/player.rs), [`Parecidas`](../../src/reanudar.rs), [`quita_parecidas`](../../src/player.rs) |
+| Salida de audio | [`efectiva`](../../src/salidas.rs), [`aplica_salida`](../../src/player.rs), [`eligeSalida`](../../qml/Catalog.qml) |
+| Ecualizador de cada salida | [`output_profiles`](../../src/settings.rs), [`profile_for`](../../src/audio.rs) |
+| Corrección de auriculares | [`busca`](../../src/autoeq.rs), [`lee`](../../src/autoeq.rs), [`corrige`](../../qml/SettingsSheet.qml) |
 | Elegir algo para reproducir | [`play_item`](../../src/player.rs) |
 | Barajar | [`baraja_cola`](../../src/player.rs), [`shuffle_tracks`](../../src/player.rs) |
 | Colas en caché | [`QUEUES`](../../src/player.rs) |
@@ -294,12 +326,12 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   [letra](letra.md), [catalogo](catalogo.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-26, seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin
   fin, con `--play ID --play-index 46` y `--probe radio ID`.
-- **Sin verificar:** el relevo a Premium y el fundido, de oído y fuera del Mac; el empalme oído en unos altavoces (se midió en la salida de mpv y en la app con `--ao=null`), la sonoridad con Premium y el temporizador en Windows y Linux; en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
+- **Sin verificar:** desenchufar un aparato de verdad (se simuló la lista de mpv), las salidas en Windows y Linux y cómo suena una corrección; el relevo a Premium y el fundido, de oído y fuera del Mac; el empalme oído en unos altavoces (se midió en la salida de mpv y en la app con `--ao=null`), la sonoridad con Premium y el temporizador en Windows y Linux; en Windows, la reproducción con la ventana (`--autoplay`), el «job», los
   controles multimedia con el HWND y que no se abran consolas; el sonido real del ecualizador y el amplificador (las pruebas van con
   `--ao=null`) y el corte al cambiarlos mientras suena; MPRIS en GNOME y KDE con Wayland; dar y quitar «Me gusta» y «Aleatorio» de
   la barra con sesión y música sonando; la app de macOS para distribuir descargada de verdad y
@@ -308,4 +340,6 @@ Stderr escribe `arranque de pista: N ms` en cada una.
 
 ## Pendiente
 
+- Con «La del sistema», el ecualizador no distingue a qué aparato la lleva el sistema: mpv no lo dice por una
+  propiedad.
 - Probar si libmpv embebido ahorra memoria frente al proceso ([ROADMAP](../ROADMAP.md)).

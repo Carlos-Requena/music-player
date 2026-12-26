@@ -182,7 +182,8 @@ Vistas y Plugins. Cómo crear una skin o una mascota, para quien usa la app: [RE
 `SettingsSheet.qml`: barra lateral de categorías (pestañas en columna: la elegida, en blanco,
 porque dice dónde estás); las filas sueltas se declaran en `optionRows` (`cat`, `key`, `label`,
 `hint`, `fallback`, `options`); las de Cuenta y Plugins son bloques propios. Los valores se eligen
-con `Segmented` (`Tabs` en vidrio claro: regla de dos, [interfaz-comun](interfaz-comun.md)).
+con `Segmented` (`Tabs` en vidrio claro: regla de dos, [interfaz-comun](interfaz-comun.md)). Si las opciones no
+caben en segmentos (salidas de audio, modelos de auriculares) van en columna con `ChoiceRow`.
 `--settings-cat id` abre una categoría para capturarla.
 
 En Apariencia, diseño elegido por el propietario con sus muestras:

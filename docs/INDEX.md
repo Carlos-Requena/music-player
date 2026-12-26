@@ -45,7 +45,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [Mascotas](areas/mascotas.md) | Una imagen que cambia de pose según lo que pasa en el reproductor, reacciona unos segundos a lo que haces (pincharla, pasar canción, guardar en una playlist) y puede dar «Me gusta»; carpetas del usuario con PNG por pose. | `mascotaContenido` | [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md) |
 | [Opciones, skins y aspecto](areas/personalizacion.md) | Preferencias guardadas (vista por sección, skin, opciones genéricas), la hoja de Opciones, los tokens visuales de Theme, el vidrio y el modo ambiente. | `idioma`, `ambiente`, `ambienteMovimiento`, `desenfoque`, `esquinas`, `compacto`, `movimiento`, `decoradoSitios`, `decoradoPresencia`, `decoradoTamano`, `decoradoLado`, `decoradoNocturno`, `decoradoTranquila`, `decoradoZona:*`, `prisma`, `inclinacion`, `actualizar`, `actualizarOmitida`, `versionVista` | [ADR-11](decisions/ADR-11-skins-en-json-y-opciones-genericas.md), [ADR-17](decisions/ADR-17-fondo-fluido-con-sombreador-propio.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-31](decisions/ADR-31-internacionalizacion-unificada.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-36](decisions/ADR-36-yt-dlp-que-actualiza-la-app.md), [ADR-38](decisions/ADR-38-la-app-se-actualiza-sola.md) |
 | [Plugins (Discord, Last.fm y ListenBrainz)](areas/plugins.md) | Discord Rich Presence («Escuchando…»), scrobbling a Last.fm y escuchas en ListenBrainz, alimentados por los eventos del reproductor en un hilo propio. | — | [ADR-15](decisions/ADR-15-plugins-en-un-hilo-propio.md), [ADR-19](decisions/ADR-19-explorar-con-listenbrainz.md), [ADR-24](decisions/ADR-24-version-de-windows.md) |
-| [Reproducción y cola](areas/reproduccion.md) | Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte. | `barra`, `ecualizador`, `ecualizadorBandas`, `amplificador`, `clic`, `reproductor`, `normalizar`, `reanudar`, `fundido` | [ADR-02](decisions/ADR-02-mpv-en-proceso-aparte.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-24](decisions/ADR-24-version-de-windows.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-34](decisions/ADR-34-descargas-en-el-equipo.md), [ADR-35](decisions/ADR-35-cerrar-sin-parar-y-recordar-la-sesion.md), [ADR-37](decisions/ADR-37-la-capsula-no-se-mueve.md), [ADR-39](decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md) |
+| [Reproducción y cola](areas/reproduccion.md) | Cola, lista temporal, siguiente y anterior, repetición, volumen y estado de lo que suena, con mpv como motor en un proceso aparte. | `barra`, `ecualizador`, `ecualizadorBandas`, `amplificador`, `clic`, `reproductor`, `normalizar`, `reanudar`, `fundido`, `alAcabar`, `salida`, `salidaNombre`, `auriculares`, `ecualizadorSalida:*` | [ADR-02](decisions/ADR-02-mpv-en-proceso-aparte.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-24](decisions/ADR-24-version-de-windows.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-34](decisions/ADR-34-descargas-en-el-equipo.md), [ADR-35](decisions/ADR-35-cerrar-sin-parar-y-recordar-la-sesion.md), [ADR-37](decisions/ADR-37-la-capsula-no-se-mueve.md), [ADR-39](decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md), [ADR-42](decisions/ADR-42-salida-de-audio-y-ecualizador-por-salida.md) |
 | [Resolución del audio y arranque instantáneo](areas/resolucion.md) | Obtiene la URL de audio de cada pista (vía rápida, yt-dlp residente o yt-dlp) con caché y precarga, para que suene en décimas de segundo. | `calidad`, `ytdlp` | [ADR-03](decisions/ADR-03-via-rapida-y-yt-dlp-de-respaldo.md), [ADR-05](decisions/ADR-05-precarga-de-urls.md), [ADR-08](decisions/ADR-08-yt-dlp-residente.md), [ADR-24](decisions/ADR-24-version-de-windows.md), [ADR-25](decisions/ADR-25-yt-dlp-residente-en-windows.md), [ADR-30](decisions/ADR-30-publicar-en-github-con-actions.md), [ADR-34](decisions/ADR-34-descargas-en-el-equipo.md), [ADR-36](decisions/ADR-36-yt-dlp-que-actualiza-la-app.md), [ADR-39](decisions/ADR-39-suena-ya-y-premium-toma-el-relevo.md) |
 | [Sesión de YouTube Music](areas/sesion.md) | Iniciar sesión (ventana propia o cookies del navegador), guardar solo las cookies de youtube.com y firmar las peticiones con SAPISIDHASH. | — | [ADR-07](decisions/ADR-07-inicio-de-sesion-en-proceso-aparte.md), [ADR-24](decisions/ADR-24-version-de-windows.md) |
 | [Ventana y navegación](areas/ventana.md) | Arranque, ventana principal con escenario, navegación superior, panel de letra y cola, pantalla «Sonando», mini reproductor, búsqueda y menú de clic derecho. | `panel`, `sonando`, `sonandoTitulo`, `caratulaCalidad`, `caratulaAnimada`, `zenRespiracion`, `zenRitmo`, `cerrar`, `avisoCancion` | [ADR-10](decisions/ADR-10-mini-reproductor-oculta-la-ventana.md), [ADR-21](decisions/ADR-21-caratula-animada-de-apple-music.md), [ADR-23](decisions/ADR-23-sistema-de-diseno-medidas-y-piezas-comunes.md), [ADR-26](decisions/ADR-26-movimiento-interaccion-y-microinteracciones.md), [ADR-29](decisions/ADR-29-decorados-en-carpeta.md), [ADR-33](decisions/ADR-33-interfaz-vuelo.md), [ADR-35](decisions/ADR-35-cerrar-sin-parar-y-recordar-la-sesion.md), [ADR-37](decisions/ADR-37-la-capsula-no-se-mueve.md), [ADR-38](decisions/ADR-38-la-app-se-actualiza-sola.md), [ADR-41](decisions/ADR-41-la-letra-va-recta.md) |
@@ -165,6 +165,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`src/actualizar.rs`](../src/actualizar.rs) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`src/animada.rs`](../src/animada.rs) | [Ventana y navegación](areas/ventana.md) |
 | [`src/audio.rs`](../src/audio.rs) | [Reproducción y cola](areas/reproduccion.md) |
+| [`src/autoeq.rs`](../src/autoeq.rs) | [Reproducción y cola](areas/reproduccion.md) |
 | [`src/daemon.rs`](../src/daemon.rs) | [Resolución del audio y arranque instantáneo](areas/resolucion.md) |
 | [`src/descargas.rs`](../src/descargas.rs) | [Descargas](areas/descargas.md) |
 | [`src/enlaces.rs`](../src/enlaces.rs) | [Catálogo de YouTube Music](areas/catalogo.md) |
@@ -197,6 +198,7 @@ Qué leer para cada tarea. Las tablas a partir de [Áreas](#áreas) las escribe
 | [`src/reanudar.rs`](../src/reanudar.rs) | [Reproducción y cola](areas/reproduccion.md) |
 | [`src/rechazadas.rs`](../src/rechazadas.rs) | [Catálogo de YouTube Music](areas/catalogo.md) |
 | [`src/resolver.rs`](../src/resolver.rs) | [Resolución del audio y arranque instantáneo](areas/resolucion.md) |
+| [`src/salidas.rs`](../src/salidas.rs) | [Reproducción y cola](areas/reproduccion.md) |
 | [`src/settings.rs`](../src/settings.rs) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | [`src/signals.cpp`](../src/signals.cpp) | [Reproducción y cola](areas/reproduccion.md) |
 | [`src/stream.rs`](../src/stream.rs) | [Resolución del audio y arranque instantáneo](areas/resolucion.md) |
@@ -220,9 +222,11 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 |---|---|---|
 | `actualizar` | Avisar de versiones nuevas (reproduccion) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | `actualizarOmitida` | — (interna) | [Opciones, skins y aspecto](areas/personalizacion.md) |
+| `alAcabar` | Al acabar la cola (reproduccion) | [Reproducción y cola](areas/reproduccion.md) |
 | `ambiente` | Modo ambiente (apariencia) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | `ambienteMovimiento` | Movimiento del ambiente (apariencia) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | `amplificador` | — (interna) | [Reproducción y cola](areas/reproduccion.md) |
+| `auriculares` | — (interna) | [Reproducción y cola](areas/reproduccion.md) |
 | `avisoCancion` | Avisar al cambiar de canción (reproduccion) | [Ventana y navegación](areas/ventana.md) |
 | `barra` | Barra de reproducción (apariencia) | [Reproducción y cola](areas/reproduccion.md) |
 | `brillo` | Brillo al pasar el ratón (vistas) | [Vistas de las secciones](areas/vistas.md) |
@@ -248,6 +252,7 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 | `detalleAlbum` | Detalle de un álbum (vistas) | [Detalle e inspeccionar](areas/detalle.md) |
 | `ecualizador` | — (interna) | [Reproducción y cola](areas/reproduccion.md) |
 | `ecualizadorBandas` | — (interna) | [Reproducción y cola](areas/reproduccion.md) |
+| `ecualizadorSalida:*` | — (interna) | [Reproducción y cola](areas/reproduccion.md) |
 | `esquinas` | Esquinas de las carátulas (apariencia) | [Opciones, skins y aspecto](areas/personalizacion.md) |
 | `explorarFuente` | Fuente de Explorar (vistas) | [Catálogo de YouTube Music](areas/catalogo.md) |
 | `fichasAlbum` | Fichas de un álbum (vistas) | [Detalle e inspeccionar](areas/detalle.md) |
@@ -279,6 +284,8 @@ Claves de `AppSettings.opcion`. Vacío es el valor por defecto (el `fallback` de
 | `reproductor` | Reproductor (apariencia) | [Reproducción y cola](areas/reproduccion.md) |
 | `retraso:*` | — (interna) | [Letra sincronizada](areas/letra.md) |
 | `rioFlujo` | Flujo del Río Cromático (apariencia) | [Historia musical](areas/historia.md) |
+| `salida` | — (interna) | [Reproducción y cola](areas/reproduccion.md) |
+| `salidaNombre` | — (interna) | [Reproducción y cola](areas/reproduccion.md) |
 | `sonando` | Pantalla Sonando (vistas) | [Ventana y navegación](areas/ventana.md) |
 | `sonandoTitulo` | Título en Sonando (vistas) | [Ventana y navegación](areas/ventana.md) |
 | `tuAnoMusica` | — (interna) | [Historia musical](areas/historia.md) |

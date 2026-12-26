@@ -140,6 +140,12 @@ Item {
         { cat: "reproduccion", key: "fundido", label: "Fundido entre canciones",
           hint: "La que acaba se va apagando mientras entra la siguiente. Dentro de un mismo disco no se funde: suenan seguidas, sin hueco. Mientras dura usa unos 75 MB más.",
           fallback: "no", options: [{ id: "no", label: "No" }, { id: "3", label: "3 s" }, { id: "6", label: "6 s" }, { id: "10", label: "10 s" }] },
+        { cat: "reproduccion", key: "alAcabar", label: "Al acabar la cola",
+          hint: "Cuando se termina un disco, una lista o tus descargas, sigue con música parecida a la última canción, sin repetir ninguna. En la cola se ve dónde empieza.",
+          fallback: "seguir", options: [{ id: "seguir", label: "Seguir con algo parecido" }, { id: "parar", label: "Parar" }] },
+        { cat: "reproduccion", kind: "salida", key: "salida", label: "Salida de audio",
+          hint: "Si la que eliges se desconecta, la música sigue por la del sistema y vuelve a ella cuando reaparece. También está en el clic derecho de la cápsula y en la bandeja.",
+          fallback: "", options: [] },
         { cat: "reproduccion", key: "avisoCancion", label: "Avisar al cambiar de canción",
           hint: "Un aviso del sistema con el título, solo mientras la ventana está cerrada. El sistema puede pedirte permiso la primera vez.",
           fallback: "no", options: [{ id: "si", label: "Activado" }, { id: "no", label: "Desactivado" }], advanced: true },
@@ -376,7 +382,10 @@ Item {
         readonly property bool isFolder: modelData.kind === "folder"
         // Fila de «Actualizar yt-dlp»: la versión en uso y un botón.
         readonly property bool isYtdlp: modelData.kind === "ytdlp"
-        readonly property bool isPlain: !isFolder && !isYtdlp
+        // Fila de la salida de audio: la elegida y un botón que despliega las que hay.
+        readonly property bool isSalida: modelData.kind === "salida"
+        property bool desplegada: false
+        readonly property bool isPlain: !isFolder && !isYtdlp && !isSalida
         Component.onCompleted: if (isYtdlp && AppSettings.ytdlpVersion === "") AppSettings.mirarYtdlp()
         readonly property string rawValue: isYtdlp ? "" : AppSettings.opcion(modelData.key, AppSettings.revision)
         readonly property string value: rawValue !== "" ? rawValue : modelData.fallback
@@ -389,7 +398,8 @@ Item {
         readonly property string translatedHint: modelData.hint !== undefined ? Theme.t(modelData.hint) : ""
 
         width: parent ? parent.width : 0
-        height: Math.max(root.compact ? Theme.hit + 4 : Theme.hit + 8, optionLabels.implicitHeight)
+        readonly property real alto: Math.max(root.compact ? Theme.hit + 4 : Theme.hit + 8, optionLabels.implicitHeight)
+        height: alto + (desplegada ? salidasLista.height + 8 : 0)
 
         HoverHandler {
             onHoveredChanged: root.showHint(optionRow.translatedHint, hovered)
@@ -397,8 +407,9 @@ Item {
 
         Column {
             id: optionLabels
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(120, parent.width - (optionRow.isFolder ? optionFolderControls.width : optionRow.isYtdlp ? ytdlpButton.width : optionSegments.width) - 20)
+            y: (optionRow.alto - height) / 2
+            width: Math.max(120, parent.width - (optionRow.isFolder ? optionFolderControls.width : optionRow.isYtdlp ? ytdlpButton.width
+                                                 : optionRow.isSalida ? salidaButton.width : optionSegments.width) - 20)
             spacing: 2
 
             Row {
@@ -440,6 +451,16 @@ Item {
 
             Text {
                 width: parent.width
+                visible: optionRow.isSalida
+                text: Catalog.nombreSalida(Catalog.salidaElegida)
+                color: Catalog.salidaElegida.falta ? Theme.error : Theme.accent
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.Medium
+                elide: Text.ElideRight
+            }
+
+            Text {
+                width: parent.width
                 visible: optionRow.isFolder
                 text: {
                     const base = root.shortPath(optionRow.rawValue)
@@ -475,10 +496,36 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(440, optionRow.width * 0.64, optionRow.translatedOptions.length
-                            * (optionRow.translatedOptions.some(o => o.label.length > 10) ? 165 : 112))
+                            * (optionRow.translatedOptions.some(o => o.label.length > 20) ? 220 : optionRow.translatedOptions.some(o => o.label.length > 10) ? 165 : 112))
             options: optionRow.translatedOptions
             value: optionRow.value
             onPicked: id => AppSettings.setOpcion(optionRow.modelData.key, id)
+        }
+
+        PillButton {
+            id: salidaButton
+            visible: optionRow.isSalida
+            anchors.right: parent.right
+            y: (optionRow.alto - height) / 2
+            text: optionRow.desplegada ? Theme.t("Ocultar") : Theme.t("Cambiar…")
+            onClicked: optionRow.desplegada = !optionRow.desplegada
+        }
+
+        Column {
+            id: salidasLista
+            visible: optionRow.desplegada
+            y: optionRow.alto + 8
+            width: parent.width
+
+            Repeater {
+                model: optionRow.desplegada ? Catalog.salidas : []
+                ChoiceRow {
+                    required property var modelData
+                    text: Catalog.nombreSalida(modelData)
+                    chosen: modelData.elegida
+                    onPicked: Catalog.eligeSalida(modelData.id)
+                }
+            }
         }
 
         PillButton {
@@ -510,6 +557,82 @@ Item {
                 text: Theme.t("Quitar")
                 onClicked: AppSettings.setOpcion(optionRow.modelData.key, "")
             }
+        }
+    }
+
+    // Una de varias en columna, con su marca: las salidas de audio y los modelos de auriculares.
+    component ChoiceRow: Item {
+        id: choice
+        property string text
+        property string detail
+        property bool chosen: false
+        property real indent: 0
+        signal picked()
+
+        width: parent ? parent.width : 0
+        height: Theme.hit
+        activeFocusOnTab: true
+
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: detail === "" ? text : text + ", " + detail
+        Accessible.checked: chosen
+        Accessible.onPressAction: picked()
+        Keys.onReturnPressed: picked()
+        Keys.onSpacePressed: picked()
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusS
+            color: choiceHover.hovered ? Theme.control : "transparent"
+            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+            FocusRing {
+                shown: choice.activeFocus
+                corner: parent.radius
+            }
+        }
+
+        Icon {
+            x: 12 + choice.indent
+            anchors.verticalCenter: parent.verticalCenter
+            visible: choice.chosen
+            path: Theme.iconCheck
+            size: 16
+            color: Theme.accent
+        }
+
+        Text {
+            id: choiceText
+            x: 40 + choice.indent
+            width: Math.min(implicitWidth, parent.width - x - 12)
+            anchors.verticalCenter: parent.verticalCenter
+            text: choice.text
+            color: Theme.text
+            font.pixelSize: Theme.fontBase
+            elide: Text.ElideRight
+        }
+
+        Text {
+            anchors.left: choiceText.right
+            anchors.leftMargin: 12
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: Text.AlignRight
+            text: choice.detail
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontSmall
+            elide: Text.ElideRight
+        }
+
+        HoverHandler {
+            id: choiceHover
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        TapHandler {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: choice.picked()
         }
     }
 
@@ -2069,6 +2192,8 @@ Item {
                         spacing: 2
 
                         Text {
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: toggle.label
                             color: Theme.text
                             font.pixelSize: Theme.fontBody
@@ -2266,8 +2391,9 @@ Item {
                 }
 
                 // Ecualizador y amplificador: filtros de mpv (`audio::effects_chain`), en su
-                // propio proceso. Se guardan en `ecualizador`, `ecualizadorBandas` y
-                // `amplificador`, y `Player.applyEffects` los pone en el audio que suena.
+                // propio proceso. Se guardan en `ecualizador`, `ecualizadorBandas`, `amplificador` y
+                // `auriculares` o, si la salida que suena tiene el suyo, con las mismas claves dentro de
+                // `ecualizadorSalida:<id>`. `Player.applyEffects` los pone en el audio que suena.
                 Item {
                     id: effects
                     width: parent.width
@@ -2281,19 +2407,89 @@ Item {
                         { id: "agudos", label: "Agudos", gains: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] },
                         { id: "electronica", label: "Electrónica", gains: [5, 4, 1, 0, -2, 1, 0, 2, 4, 5] }
                     ]
-                    readonly property bool eqOn: {
-                        return AppSettings.opcion("ecualizador", AppSettings.revision) === "si"
+                    readonly property string salida: Catalog.salidaActiva.id || "auto"
+                    readonly property string clave: "ecualizadorSalida:" + salida
+                    readonly property var suyo: leeJson(AppSettings.opcion("ecualizadorSalida:" + salida, AppSettings.revision))
+                    readonly property bool conSuyo: suyo !== null && suyo.usa === true
+                    readonly property var perfil: conSuyo ? suyo : ({
+                        ecualizador: AppSettings.opcion("ecualizador", AppSettings.revision),
+                        ecualizadorBandas: AppSettings.opcion("ecualizadorBandas", AppSettings.revision),
+                        amplificador: AppSettings.opcion("amplificador", AppSettings.revision),
+                        auriculares: AppSettings.opcion("auriculares", AppSettings.revision)
+                    })
+                    readonly property bool eqOn: perfil.ecualizador === "si"
+                    // Corrección de unos auriculares: `{ modelo, fuente, ruta, bandas, previo, antes }`.
+                    readonly property var correccion: leeJson(perfil.auriculares || "")
+                    readonly property bool retocada: correccion !== null && !igual(correccion.bandas, gains)
+                    // La que se está bajando.
+                    property var pedida: null
+
+                    function leeJson(texto) {
+                        try {
+                            return texto === "" ? null : JSON.parse(texto)
+                        } catch (error) {
+                            return null
+                        }
                     }
+                    function igual(unas, otras) {
+                        return unas.every((g, i) => Math.abs(g - otras[i]) < 0.05)
+                    }
+                    // Guarda en el de esta salida o en el general, y lo pone en lo que suena.
+                    function guarda(cambios) {
+                        if (conSuyo)
+                            AppSettings.setOpcion(clave, JSON.stringify(Object.assign({}, suyo, cambios)))
+                        else
+                            for (const que in cambios)
+                                AppSettings.setOpcion(que, cambios[que])
+                        Player.applyEffects()
+                    }
+                    // Lo suyo se conserva al volver al general, por si se vuelve a activar.
+                    function usaSuyo(on) {
+                        AppSettings.setOpcion(clave, JSON.stringify(Object.assign({}, suyo !== null ? suyo : perfil, { usa: on })))
+                        Player.applyEffects()
+                    }
+                    function corrige(modelo, medicion) {
+                        pedida = { clave: clave, modelo: modelo, fuente: medicion.fuente, ruta: medicion.ruta }
+                        AppSettings.bajarCorreccion(medicion.ruta)
+                    }
+                    function quitaCorreccion() {
+                        const antes = correccion.antes || {}
+                        guarda({ auriculares: "", ecualizador: antes.ecualizador || "", ecualizadorBandas: antes.ecualizadorBandas || "" })
+                    }
+                    Connections {
+                        target: AppSettings
+                        function onCorreccionLista(ruta, texto) {
+                            const p = effects.pedida, nueva = effects.leeJson(texto)
+                            // Si mientras tanto ha cambiado la salida, no es para esta.
+                            if (p === null || nueva === null || p.ruta !== ruta || p.clave !== effects.clave)
+                                return
+                            effects.pedida = null
+                            const antes = effects.correccion !== null ? effects.correccion.antes
+                                : { ecualizador: effects.perfil.ecualizador || "", ecualizadorBandas: effects.perfil.ecualizadorBandas || "" }
+                            commit.stop()
+                            effects.guarda({
+                                ecualizador: "si", ecualizadorBandas: nueva.bandas.join(","),
+                                auriculares: JSON.stringify({ modelo: p.modelo, fuente: p.fuente, ruta: ruta, bandas: nueva.bandas, previo: nueva.previo, antes: antes })
+                            })
+                        }
+                    }
+
                     // Ganancias guardadas (dB); se editan en `gains` y se guardan sin prisa.
                     readonly property var stored: {
-                        const raw = AppSettings.opcion("ecualizadorBandas", AppSettings.revision)
+                        const raw = perfil.ecualizadorBandas || ""
                         const out = raw === "" ? [] : raw.split(",").map(v => Number(v) || 0)
                         while (out.length < 10)
                             out.push(0)
                         return out
                     }
-                    readonly property real storedBoost: {
-                        return Number(AppSettings.opcion("amplificador", AppSettings.revision)) || 0
+                    readonly property real storedBoost: Number(perfil.amplificador) || 0
+                    // Lo guardado cambia también al pasar a otra salida o al quitar una corrección.
+                    onStoredChanged: if (!commit.running) gains = stored
+                    onStoredBoostChanged: if (!commit.running) boost = storedBoost
+                    onClaveChanged: {
+                        commit.stop()
+                        gains = stored
+                        boost = storedBoost
                     }
                     property var gains: stored
                     property real boost: storedBoost
@@ -2323,9 +2519,10 @@ Item {
                         interval: 250
                         onTriggered: {
                             const allZero = effects.gains.every(g => g === 0)
-                            AppSettings.setOpcion("ecualizadorBandas", allZero ? "" : effects.gains.join(","))
-                            AppSettings.setOpcion("amplificador", effects.boost === 0 ? "" : String(effects.boost))
-                            Player.applyEffects()
+                            effects.guarda({
+                                ecualizadorBandas: allZero ? "" : effects.gains.join(","),
+                                amplificador: effects.boost === 0 ? "" : String(effects.boost)
+                            })
                         }
                     }
                 }
@@ -2334,10 +2531,16 @@ Item {
                     label: Theme.t("Ecualizador")
                     hint: Theme.t("Diez bandas, de 31 Hz a 16 kHz.")
                     on: effects.eqOn
-                    onChanged: on => {
-                        AppSettings.setOpcion("ecualizador", on ? "si" : "")
-                        Player.applyEffects()
-                    }
+                    onChanged: on => effects.guarda({ ecualizador: on ? "si" : "" })
+                }
+
+                Toggle {
+                    visible: effects.eqOn || effects.conSuyo
+                    label: Catalog.salidaActiva.id === "" ? Theme.t("Solo para la salida del sistema") : Theme.tf("Solo para {0}", Catalog.salidaActiva.nombre)
+                    hint: effects.conSuyo ? Theme.t("Ecualizador y corrección propios.")
+                                          : Theme.t("Ahora usa el general.")
+                    on: effects.conSuyo
+                    onChanged: on => effects.usaSuyo(on)
                 }
 
                 Column {
@@ -2350,6 +2553,9 @@ Item {
                         options: effects.presets.map(p => ({ id: p.id, label: Theme.t(p.label) }))
                         value: effects.preset
                         onPicked: id => {
+                            // Otra curva: la corrección y su ganancia previa ya no pintan nada.
+                            if (effects.correccion !== null)
+                                effects.guarda({ auriculares: "" })
                             effects.gains = effects.presets.find(p => p.id === id).gains.slice()
                             commit.restart()
                         }
@@ -2420,6 +2626,124 @@ Item {
                                         text: effects.freqs[band.index]
                                         color: Theme.textMuted
                                         font.pixelSize: Theme.fontSmall
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Corrección de AutoEq (`src/autoeq.rs`) para el modelo de auriculares que se busque.
+                    Item {
+                        id: cascos
+                        width: parent.width
+                        height: Math.max(Theme.hit + 8, cascosTexto.implicitHeight)
+                        readonly property string hint: Theme.t("Busca tu modelo y carga la curva que lo deja plano, medida por AutoEq.")
+
+                        HoverHandler { onHoveredChanged: root.showHint(cascos.hint, hovered) }
+
+                        Column {
+                            id: cascosTexto
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - cascosBusca.width - (cascosQuita.visible ? cascosQuita.width + 8 : 0) - 20
+                            spacing: 2
+
+                            Text {
+                                width: parent.width
+                                text: Theme.t("Corrección para auriculares")
+                                color: Theme.text
+                                font.pixelSize: Theme.fontBody
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                width: parent.width
+                                visible: effects.correccion !== null
+                                text: effects.correccion === null ? ""
+                                    : effects.retocada ? Theme.tf("A partir de {0}, con tus cambios", effects.correccion.modelo)
+                                    : Theme.tf("Corrección: {0} · AutoEq", effects.correccion.modelo)
+                                color: effects.retocada ? Theme.textMuted : Theme.accent
+                                font.pixelSize: Theme.fontSmall
+                                font.weight: Font.Medium
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Text {
+                                width: parent.width
+                                visible: effects.correccion !== null || !root.compact
+                                text: effects.correccion === null ? cascos.hint
+                                    : Theme.tf("Medida de {0}; baja {1} dB antes para no saturar", effects.correccion.fuente, Math.abs(effects.correccion.previo).toFixed(1))
+                                color: Theme.textMuted
+                                font.pixelSize: Theme.fontSmall
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+
+                        PillButton {
+                            id: cascosQuita
+                            visible: effects.correccion !== null
+                            anchors.right: cascosBusca.left
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Theme.t("Quitar")
+                            onClicked: effects.quitaCorreccion()
+                        }
+
+                        TextField {
+                            id: cascosBusca
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 260
+                            placeholder: Theme.t("Tu modelo de auriculares")
+                            onTextChanged: cascosEspera.restart()
+
+                            Timer {
+                                id: cascosEspera
+                                interval: 350
+                                onTriggered: AppSettings.buscarAuriculares(cascosBusca.text)
+                            }
+                        }
+                    }
+
+                    Status {
+                        text: AppSettings.auricularesEstado !== "" ? AppSettings.auricularesEstado
+                            : AppSettings.auricularesOcupado && !cascosLista.visible ? Theme.t("Buscando en AutoEq…")
+                            : cascosLista.hallados !== null && cascosLista.hallados.length === 0 ? Theme.t("AutoEq no tiene ese modelo.") : ""
+                    }
+
+                    // Los modelos hallados; el elegido enseña debajo sus otras mediciones.
+                    Column {
+                        id: cascosLista
+                        readonly property var hallados: effects.leeJson(AppSettings.auricularesHallados)
+                        visible: hallados !== null && hallados.length > 0
+                        width: parent.width
+
+                        Repeater {
+                            model: cascosLista.hallados || []
+
+                            Column {
+                                id: modelo
+                                required property var modelData
+                                readonly property bool elegido: effects.correccion !== null && effects.correccion.modelo === modelData.modelo
+                                width: cascosLista.width
+
+                                ChoiceRow {
+                                    text: modelo.modelData.modelo
+                                    detail: modelo.modelData.mediciones.length > 1
+                                        ? Theme.tf("{0} y {1} más", modelo.modelData.mediciones[0].fuente, modelo.modelData.mediciones.length - 1)
+                                        : modelo.modelData.mediciones[0].fuente
+                                    chosen: modelo.elegido
+                                    onPicked: effects.corrige(modelo.modelData.modelo, modelo.modelData.mediciones[0])
+                                }
+
+                                Repeater {
+                                    model: modelo.elegido && modelo.modelData.mediciones.length > 1 ? modelo.modelData.mediciones : []
+                                    ChoiceRow {
+                                        required property var modelData
+                                        indent: 28
+                                        text: modelData.fuente
+                                        chosen: effects.correccion !== null && effects.correccion.ruta === modelData.ruta
+                                        onPicked: effects.corrige(modelo.modelData.modelo, modelData)
                                     }
                                 }
                             }

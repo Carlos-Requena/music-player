@@ -42,6 +42,10 @@ pub enum Event {
     /// Nivel del audio que suena, de 0 (silencio) a 1 (muy fuerte); solo llega mientras se
     /// pide con `Mpv::watch_level`.
     Level(f64),
+    /// Salidas de audio que hay (id de mpv y nombre): al arrancar y al enchufar o quitar algo.
+    Outputs(Vec<(String, String)>),
+    /// `false`: mpv no ha podido abrir la salida y sigue adelante en silencio.
+    Audible(bool),
 }
 
 /// Frecuencias (Hz) de las diez bandas del ecualizador: una por octava, como los clásicos.
@@ -49,9 +53,34 @@ pub const EQ_BANDS: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 
 /// Ganancia máxima de cada banda y del amplificador, en dB (hacia arriba y, las bandas, abajo).
 pub const EQ_LIMIT: f64 = 12.0;
 
-/// Lo que piden el ecualizador (ganancia de cada banda) y el amplificador (dB). Lo pone `settings` y
-/// lo aplica `Player` al cargar cada pista y al cambiarlo.
-static EFFECTS: std::sync::Mutex<(Vec<f64>, f64)> = std::sync::Mutex::new((Vec::new(), 0.0));
+/// Un ecualizador: ganancia de cada banda (vacío, apagado), amplificador y ganancia previa de la
+/// corrección de unos auriculares (dB, nunca positiva).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Profile {
+    pub gains: Vec<f64>,
+    pub boost: f64,
+    pub preamp: f64,
+}
+
+impl Profile {
+    /// A partir de las opciones `ecualizador` ("si" lo activa), `ecualizadorBandas` (ganancias separadas
+    /// por comas), `amplificador` (dB) y `auriculares` (JSON con su `previo`).
+    pub fn new(eq: &str, bands: &str, boost: &str, headphones: &str) -> Self {
+        let number = |text: &str| text.trim().parse::<f64>().ok().filter(|value| value.is_finite()).unwrap_or(0.0);
+        let on = eq == "si";
+        let preamp = || serde_json::from_str::<Value>(headphones).ok()?.get("previo")?.as_f64();
+        Self {
+            gains: if on { bands.split(',').map(number).collect() } else { Vec::new() },
+            boost: number(boost),
+            preamp: if on { preamp().unwrap_or(0.0).clamp(-24.0, 0.0) } else { 0.0 },
+        }
+    }
+}
+
+/// El ecualizador general y los de las salidas que tienen el suyo (por su id de mpv). Los pone
+/// `settings` y los aplica `Player` al cargar cada pista, al cambiarlos y al cambiar de salida.
+type Profiles = (Profile, std::collections::HashMap<String, Profile>);
+static EFFECTS: std::sync::LazyLock<std::sync::Mutex<Profiles>> = std::sync::LazyLock::new(Default::default);
 
 /// Normalizar el volumen (opción `normalizar`).
 static NORMALIZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
@@ -125,16 +154,22 @@ pub fn level_from_db(db: f64) -> f64 {
 /// Cadena de filtros para unas ganancias por banda (dB, en el orden de `EQ_BANDS`; las que
 /// falten cuentan como 0), un amplificador (dB) y la ganancia de normalizar la pista (`normal_gain`).
 /// Las bandas a 0 no se añaden; si algo sube el nivel, un limitador al final evita la distorsión por
-/// saturación.
-pub fn effects_chain(gains: &[f64], boost_db: f64, normal_db: f64) -> String {
-    let mut filters: Vec<String> = EQ_BANDS
-        .iter()
-        .zip(gains)
-        .map(|(freq, gain)| (freq, gain.clamp(-EQ_LIMIT, EQ_LIMIT)))
-        .filter(|(_, gain)| gain.abs() >= 0.05)
-        .map(|(freq, gain)| format!("equalizer=f={freq}:t=o:w=1:g={gain:.1}"))
-        .collect();
-    let volume = boost_db.clamp(0.0, EQ_LIMIT) + normal_db;
+/// saturación. La ganancia previa de unos auriculares va delante de las bandas: hace sitio a lo que
+/// ellas suben.
+pub fn effects_chain(Profile { gains, boost, preamp }: &Profile, normal_db: f64) -> String {
+    let mut filters = Vec::new();
+    if *preamp <= -0.05 {
+        filters.push(format!("volume=volume={preamp:.1}dB"));
+    }
+    filters.extend(
+        EQ_BANDS
+            .iter()
+            .zip(gains)
+            .map(|(freq, gain)| (freq, gain.clamp(-EQ_LIMIT, EQ_LIMIT)))
+            .filter(|(_, gain)| gain.abs() >= 0.05)
+            .map(|(freq, gain)| format!("equalizer=f={freq}:t=o:w=1:g={gain:.1}")),
+    );
+    let volume = boost.clamp(0.0, EQ_LIMIT) + normal_db;
     if volume.abs() >= 0.05 {
         filters.push(format!("volume=volume={volume:.1}dB"));
     }
@@ -148,22 +183,28 @@ pub fn effects_chain(gains: &[f64], boost_db: f64, normal_db: f64) -> String {
     }
 }
 
-/// Guarda los efectos a partir de las opciones: `ecualizador` ("si" lo activa),
-/// `ecualizadorBandas` (ganancias separadas por comas) y `amplificador` (dB).
-pub fn configure(eq_on: bool, bands: &str, boost: &str) {
-    let gains: Vec<f64> = if eq_on {
-        bands.split(',').map(|gain| gain.trim().parse().unwrap_or(0.0)).collect()
-    } else {
-        Vec::new()
-    };
+/// Guarda el ecualizador general y los de cada salida.
+pub fn configure(general: Profile, outputs: std::collections::HashMap<String, Profile>) {
     if let Ok(mut effects) = EFFECTS.lock() {
-        *effects = (gains, boost.trim().parse().unwrap_or(0.0));
+        *effects = (general, outputs);
     }
 }
 
-/// La cadena de efectos vigente (ver `configure`) para una pista con la ganancia `normal_db`.
+/// El de una salida, si tiene el suyo, o el general.
+fn profile_for<'a>((general, outputs): &'a Profiles, output: &str) -> &'a Profile {
+    outputs.get(output).unwrap_or(general)
+}
+
+/// Dos salidas suenan con ecualizadores distintos.
+pub fn effects_differ(one: &str, other: &str) -> bool {
+    EFFECTS.lock().is_ok_and(|effects| profile_for(&effects, one) != profile_for(&effects, other))
+}
+
+/// La cadena de efectos vigente (ver `configure`) para una pista con la ganancia `normal_db`, en la
+/// salida por la que suena.
 pub fn effects(normal_db: f64) -> String {
-    EFFECTS.lock().map(|effects| effects_chain(&effects.0, effects.1, normal_db)).unwrap_or_default()
+    let output = crate::salidas::efectiva();
+    EFFECTS.lock().map(|effects| effects_chain(profile_for(&effects, &output), normal_db)).unwrap_or_default()
 }
 
 /// Rutas donde suelen vivir mpv y yt-dlp y que una app gráfica no hereda en su PATH.
@@ -332,6 +373,8 @@ const NO_MPV: &str = "no se encuentra mpv.exe (instala la app o ponlo junto al p
 
 /// Identificador de la observación del nivel (las demás propiedades usan del 1 al 5).
 const LEVEL_ID: u64 = 6;
+/// La de la lista de salidas; la siguiente es la del motor de audio en uso.
+const OUTPUTS_ID: u64 = 7;
 
 pub struct Mpv {
     child: Child,
@@ -363,6 +406,10 @@ impl Mpv {
             // La siguiente de su cola interna (`append`) se abre antes de acabar la que suena: así
             // empalman sin hueco.
             .arg("--prefetch-playlist=yes")
+            .arg(format!("--audio-device={}", crate::salidas::efectiva()))
+            // Si la salida desaparece, la canción sigue (en silencio) hasta que `Player` ponga otra; sin
+            // esto mpv la da por fallida y se pierde el punto.
+            .arg("--audio-fallback-to-null=yes")
             .arg("--ytdl-format=bestaudio/best")
             // Si YouTube rechaza una URL directa, yt-dlp no la arregla y son dos segundos perdidos: la
             // app pide otra (`Event::Failed`).
@@ -385,7 +432,8 @@ impl Mpv {
             command.arg(format!("--ytdl-raw-options-append=cookies={}", copy.display()));
         }
         // Para pruebas automáticas: reproduce sin enviar sonido a los altavoces.
-        if env::var_os("MUSICPLAYER_SILENT").is_some() {
+        let silent = env::var_os("MUSICPLAYER_SILENT").is_some();
+        if silent {
             command.arg("--ao=null");
         }
         let mut child = command.spawn()?;
@@ -406,6 +454,10 @@ impl Mpv {
         let mut mpv = Self { child, socket, socket_path };
         for (id, property) in [(1, "time-pos"), (2, "duration"), (3, "pause"), (4, "audio-codec-name"), (5, "audio-bitrate")] {
             mpv.command(json!(["observe_property", id, property]))?;
+        }
+        mpv.command(json!(["observe_property", OUTPUTS_ID, "audio-device-list"]))?;
+        if !silent {
+            mpv.command(json!(["observe_property", OUTPUTS_ID + 1, "current-ao"]))?;
         }
         // Los errores de mpv y de yt-dlp salen por stderr para poder diagnosticarlos.
         mpv.command(json!(["request_log_messages", "error"]))?;
@@ -481,6 +533,16 @@ impl Mpv {
         } else {
             self.command(json!(["unobserve_property", LEVEL_ID]))
         }
+    }
+
+    /// Cambia de salida sin parar la canción (`salidas::efectiva`).
+    pub fn set_output(&mut self, id: &str) -> io::Result<()> {
+        self.command(json!(["set_property", "audio-device", id]))
+    }
+
+    /// Vuelve a abrir la salida: si mpv se quedó sin ninguna, no lo intenta por su cuenta.
+    pub fn reload_output(&mut self) -> io::Result<()> {
+        self.command(json!(["ao-reload"]))
     }
 
     /// Volumen de 0 a 100.
@@ -645,6 +707,17 @@ fn read_events(socket: Ipc, on_event: impl Fn(Event)) {
                             }
                         }
                     }
+                    Some("audio-device-list") => {
+                        let text = |device: &Value, key: &str| device.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+                        if let Some(devices) = data.as_array() {
+                            on_event(Event::Outputs(devices.iter().map(|d| (text(d, "name"), text(d, "description"))).collect()));
+                        }
+                    }
+                    Some("current-ao") => {
+                        if let Some(driver) = data.as_str() {
+                            on_event(Event::Audible(driver != "null"));
+                        }
+                    }
                     Some("af-metadata/nivel") => {
                         // `{"lavfi.astats.Overall.RMS_level": "-23.6"}`; al parar, null.
                         let db = data
@@ -676,7 +749,35 @@ fn read_events(socket: Ipc, on_event: impl Fn(Event)) {
 
 #[cfg(test)]
 mod tests {
-    use super::{effects_chain, level_from_db, loadfile, normal_gain, with_meter, Message};
+    use super::{level_from_db, loadfile, normal_gain, profile_for, with_meter, Message, Profile};
+
+    fn effects_chain(gains: &[f64], boost: f64, normal_db: f64) -> String {
+        super::effects_chain(&Profile { gains: gains.to_vec(), boost, preamp: 0.0 }, normal_db)
+    }
+
+    #[test]
+    fn la_correccion_baja_antes_de_las_bandas() {
+        let auriculares = r#"{"modelo":"X","previo":-5.8}"#;
+        let perfil = Profile::new("si", "-4.3,0,6", "", auriculares);
+        assert_eq!(
+            super::effects_chain(&perfil, 0.0),
+            "lavfi=[volume=volume=-5.8dB,equalizer=f=31:t=o:w=1:g=-4.3,equalizer=f=125:t=o:w=1:g=6.0,alimiter=limit=0.97:level=disabled]"
+        );
+        // Con el ecualizador apagado no queda nada de ella; el amplificador es aparte.
+        assert_eq!(Profile::new("", "6", "3", auriculares), Profile { gains: vec![], boost: 3.0, preamp: 0.0 });
+        // Una ganancia previa que sube o que no es un número no cuenta.
+        assert_eq!(Profile::new("si", "", "", r#"{"previo":9}"#).preamp, 0.0);
+        assert_eq!(Profile::new("si", "x,inf,2", "NaN", "roto"), Profile { gains: vec![0.0, 0.0, 2.0], boost: 0.0, preamp: 0.0 });
+    }
+
+    #[test]
+    fn cada_salida_con_el_suyo_o_el_general() {
+        let general = Profile::new("si", "1", "", "");
+        let suyo = Profile::new("si", "2", "", "");
+        let todos = (general.clone(), std::collections::HashMap::from([("coreaudio/B".to_owned(), suyo.clone())]));
+        assert_eq!(profile_for(&todos, "coreaudio/B"), &suyo);
+        assert_eq!(profile_for(&todos, "auto"), &general);
+    }
 
     #[test]
     fn sin_efectos_no_hay_filtros() {

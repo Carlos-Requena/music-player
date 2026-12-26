@@ -116,6 +116,10 @@ Item {
                     out.push({ id: "lista:" + list.playlistId, label: list.title, icon: Theme.iconPlus, extra: list.title })
             return out
         }
+        if (page === "salidas")
+            return [back].concat(Catalog.salidas.map(s => ({
+                id: "salida:" + s.id, label: Catalog.nombreSalida(s), checked: s.elegida, icon: s.elegida ? Theme.iconCheck : ""
+            })))
         if (page === "quitarDescarga")
             return [back, { id: "borrarDescarga", label: Theme.t("Borrarla de este equipo"), icon: Theme.iconTrash }]
         if (page === "borrarLista")
@@ -137,6 +141,9 @@ Item {
             const current = item.queueIndex === Player.index
             if (!current && item.queueIndex !== Player.index + 1)
                 out.push({ id: "subir", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext })
+            // Por dónde suena, a mano desde la cápsula y «Sonando».
+            if (current)
+                out.push({ id: "page:salidas", label: Theme.t("Salida de audio"), icon: Theme.iconVolume, more: true })
             if (!current)
                 out.push({ id: "quitar", label: Theme.t("Quitar de la cola"), icon: Theme.iconClose })
         } else {
@@ -243,6 +250,9 @@ Item {
         }
         if (action.startsWith("orden:")) {
             Catalog.eligeOrden(target.clave, action.slice(6))
+        } else if (action.startsWith("salida:")) {
+            Catalog.eligeSalida(action.slice(7))
+            notify(Theme.tf("Suena por: {0}", Catalog.salidaActiva.nombre), "salida")
         } else if (action.startsWith("apagar:")) {
             const valor = action.slice(7)
             Player.ponerTemporizador(valor)
@@ -485,6 +495,7 @@ Item {
                         : root.page === "quitarDescarga" ? Theme.tf("¿Borrar «{0}» de este equipo?", root.item.title)
                         : root.page === "confirmarVarias" ? (root.item.origen === "descargas" ? Theme.tf("¿Borrar {0} canciones de este equipo?", root.item.pistas.length)
                                                                                               : Theme.tf("¿Quitar {0} canciones?", root.item.pistas.length))
+                        : root.page === "salidas" ? Theme.t("Salida de audio")
                         : root.page === "borrarLista" ? Theme.tf("¿Borrar «{0}»? No se puede deshacer.", root.item.title)
                         : root.page === "categorias" ? Theme.tf("Categorías de «{0}»", root.item.title)
                         : root.item.title

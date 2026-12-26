@@ -43,6 +43,11 @@ Window {
     // Los filtros de audio llevan la ganancia de normalizar.
     readonly property string normalizar: AppSettings.opcion("normalizar", AppSettings.revision)
     onNormalizarChanged: Player.applyEffects()
+    // Por dónde suena y qué pasa al acabar la cola: Rust ya tiene el valor, falta aplicarlo a lo que suena.
+    readonly property string salida: AppSettings.opcion("salida", AppSettings.revision)
+    onSalidaChanged: Player.aplicaSalida()
+    readonly property string alAcabar: AppSettings.opcion("alAcabar", AppSettings.revision)
+    onAlAcabarChanged: Player.aplicaAlAcabar()
     property bool settingsOpen: false
     property bool inspecting: false
     property bool tuAnoOpen: false

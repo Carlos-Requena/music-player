@@ -79,6 +79,23 @@ Sistema.SystemTrayIcon {
                 onObjectRemoved: (indice, objeto) => apagado.removeItem(objeto)
             }
         }
+        Sistema.Menu {
+            id: salidas
+            title: Theme.t("Salida de audio")
+
+            Instantiator {
+                model: Catalog.salidas
+                delegate: Sistema.MenuItem {
+                    required property var modelData
+                    checkable: true
+                    checked: modelData.elegida
+                    text: root.plano(Catalog.nombreSalida(modelData))
+                    onTriggered: Catalog.eligeSalida(modelData.id)
+                }
+                onObjectAdded: (indice, objeto) => salidas.insertItem(indice, objeto)
+                onObjectRemoved: (indice, objeto) => salidas.removeItem(objeto)
+            }
+        }
         Sistema.MenuSeparator {}
         Sistema.MenuItem {
             text: Theme.t("Abrir la ventana")

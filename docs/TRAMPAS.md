@@ -171,6 +171,9 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   original, usa `account::cookies_copy`.
 - **`loadfile` con opciones cambió de posición** entre versiones de mpv (0.38 metió un índice delante):
   manda la orden con nombres (`{"name": "loadfile", "url": …, "options": {…}}`), que vale en todas.
+- **Una `audio-device` que no existe acaba la canción** («audio output initialization failed», `end-file` con
+  error) y se pierde el punto. `--audio-fallback-to-null=yes` la deja seguir en silencio, pero mpv no vuelve a
+  probar solo: hay que cambiar `audio-device` o mandar `ao-reload`.
 - **mpv solo avisa de la pausa cuando cambia:** al empezar una pista se aplica la última conocida
   (`mpv_paused`); si no, «sonando» se queda desfasado.
 - **Historial de YouTube Music:** los avisos de escucha necesitan `c=WEB_REMIX`; sin él la canción

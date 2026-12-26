@@ -362,6 +362,9 @@ siguientes, unos 10 s.
 | Seguir a un artista | «Seguir» en su página. Lo nuevo de los que sigues sale en la primera fila de Álbumes, con un punto en la pestaña |
 | «No me gusta» | Clic derecho en una canción: no vuelve a salir en la radio |
 | Fundido entre canciones | Opciones › Reproducción › «Fundido»: 3, 6 o 10 segundos. Las de un mismo disco van seguidas, sin hueco |
+| Que la música siga | Al acabar un disco, una lista o tus descargas continúa con música parecida a la última canción; en la cola, «Parecido a …» dice dónde empieza. Opciones › Reproducción › «Al acabar la cola» para que pare |
+| Elegir por dónde suena | Clic derecho en la cápsula › «Salida de audio», la bandeja u Opciones › Reproducción. Si la desconectas, sigue por la del sistema y vuelve a ella cuando reaparece |
+| Ecualizador y auriculares | Opciones › Plugins › «Ecualizador». Busca tu modelo de auriculares para cargar su corrección, de [AutoEq](https://github.com/jaakkopasanen/AutoEq) (licencia MIT, © Jaakko Pasanen). «Solo para …» da a esa salida su propio ecualizador |
 | Versión nueva | La app avisa cuando la hay y, con un clic, se cambia y se abre donde estaba. En Linux abre la página de descarga. Opciones › Cuenta para buscarla al momento |
 | Buscar | `⌘F` / `Ctrl+F` o el campo «Buscar»: encuentra lo que ya está cargado y añade lo de YouTube Music. `↑ ↓` eligen e `Intro` abre |
 | Opciones | `⌘,` / `Ctrl+,` o el botón de ajustes |

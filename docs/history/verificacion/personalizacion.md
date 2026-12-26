@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · filas de elección en columna (`ChoiceRow`)
+
+- **Cómo:** capturas de Reproducción con las salidas desplegadas y de Plugins con modelos de auriculares y sus
+  mediciones, con clics simulados. El detalle, en el [historial de reproduccion](reproduccion.md).
+- También la ficha del ecualizador con Papel y en modo Compacta (sin resultados de búsqueda a la vista).
+
 ## 2026-12-24 · la app se actualiza sola (ADR-38)
 
 - **Cómo:** un GitHub falso local (`MUSICPLAYER_DEBUG_RELEASES`) y una app 1.1.0 instalada en una carpeta

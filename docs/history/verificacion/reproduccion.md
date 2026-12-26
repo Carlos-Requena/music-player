@@ -5,6 +5,23 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · seguir al acabar, salida de audio y corrección de auriculares (rama `feature/letra-viva`)
+
+- **Seguir al acabar** (audio local de 14 s y un servidor de YouTube Music de pega): un disco pasó de la última a la
+  primera parecida con empalme, y con `fundido` a 3 s, con fundido; la repetida no entró; a las seis canciones pidió
+  más. Con «Parar» y sin red, paró sin error. Con la respuesta 20 s tarde, sonó al llegar. Con repetir la cola no
+  pidió nada; con el temporizador al acabar la canción, dejó puesta la parecida en pausa. Una vez con YouTube de
+  verdad: +49 canciones y empalme. Arrastrar una canción a cada lado de la etiqueta corre el tramo.
+- **Salidas:** con el mpv de verdad y `--ao=null`, elegir los altavoces del Mac desde la cápsula y una inventada
+  (cae a la del sistema y sale «no disponible»). Con un mpv intermedio que quita y pone una salida a media canción:
+  cambio y vuelta con su ecualizador, sin perder el punto; y con aviso de que no se puede abrir. mpv suelto, con el
+  audio de verdad a volumen 0: con `--audio-fallback-to-null` la posición sigue y vuelve al poner la del sistema.
+- **Auriculares:** índice real (8.850 entradas), «xm4» y «wh xm4», y la corrección de «Sony WH-1000XM4» de
+  oratory1990; mover una banda, «Quitar» y un ecualizador solo de la salida del sistema.
+- **Memoria:** mpv en reposo, 112,3 MB sin observar la lista de salidas y 112,7 observándola (mpv de Homebrew, sin
+  las opciones de la app).
+- **Sin verificar:** desenchufar un aparato de verdad, el sonido, Windows, Linux y el menú de la bandeja a la vista.
+
 ## 2026-12-26 · barajar cambia el orden de verdad (rama `feature/letra-viva`)
 
 - **Petición:** «que la funcion de aleatorizacion de la cola funcione de forma que cambie el orden».

@@ -10,18 +10,33 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
 
 ---
 
-## Qué incluir de otros reproductores · sin rama todavía
+## 19 funciones de otros reproductores · rama `feature/letra-viva`
 
-- **Objetivo:** «barajar todas las opciones y caracteristicas de Plexamp para ver que incluir en mi aplicacion
-  y ver que faltaria por poner», contrastando también con Swinsian, foobar2000, MusicBee «o mas si consideras
-  que hay mejores en el mercado» (el propietario, 2026-12-26).
-- **Hecho:** la comparativa, `propuestas/comparativa-reproductores.html` (fuera de git), con las fuentes al pie.
+- **Objetivo:** «barajar todas las opciones y caracteristicas de Plexamp para ver que incluir en mi aplicacion» y,
+  vista la comparativa (`propuestas/comparativa-reproductores.html`, fuera de git), «vas a hacer todo» (el
+  propietario, 2026-12-26), con esta lista. Lo implementa un agente, bloque a bloque, y se revisa cada uno.
+- **Sin parar entre bloques:** «quiero que hagas todas las fases igualmente porque me voy a dormir» (2026-12-26). Las
+  dudas se resuelven con lo más prudente y se apuntan aquí para contárselas; el commit sigue esperando su visto bueno.
+- **Bloques, en orden** (se tacha aquí al terminar cada uno):
+  1. ~~Que la música no se pare al acabar · Elegir por dónde suena (con su ecualizador) · Corrección para auriculares.~~
+     Hecho ([reproduccion](areas/reproduccion.md), [ADR-42](decisions/ADR-42-salida-de-audio-y-ecualizador-por-salida.md)).
+  2. Guardar lo que vas oyendo · Llevarte los ajustes a otro equipo · Guardar y vaciar la cola.
+  3. Analizar cada canción una vez · La forma de la canción en la barra · Fundido que escucha cada final.
+  4. Sugerencias al pie de tus listas · Mezcla de los artistas que elijas · Radio de tu propia historia · Etiquetas
+     tuyas · Listas que se hacen solas con tus reglas.
+  5. Un DJ que mete canciones entre las tuyas · Fijar lo tuyo y ordenar Inicio.
+  6. Botones en la barra de tareas de Windows · Velocidad y tono · Ver qué le pasa al sonido.
+- **Aspecto, elegido por el propietario** (`propuestas/tres-decisiones.html`, 2026-12-26):
+  - **Reglas de las listas: una frase.** «Canciones que he oído [más de 10 veces], pero no [en 3 meses]…»: se
+    pulsa lo resaltado y se cambia, con «+ otra regla» y, debajo, carátulas y cuántas canciones salen ahora.
+  - **DJ: asoma y lo cuenta.** La mascota sale solo al empezar una canción suya, dice por qué la ha metido unos
+    segundos y se agacha; en la cola, sus canciones llevan una marca. Sin mascota puesta, lo dice la tarjeta de «A
+    continuación», con su firma.
+  - **Lo suyo en Inicio: accesos arriba.** Hasta ocho fichas bajas sobre las recomendaciones, que siguen a la
+    vista; se ordenan arrastrando.
+- **No elegidas** (no hacerlas de paso): quitar silencios, atajos globales, visualizador, compartir como imagen,
+  mezcla de DJ al compás y el resto de la comparativa.
 - **Comprobado, para no repetirlo:**
-  - **Al acabar un disco o una lista la música se para:** `Event::Ended` de `src/player.rs`, cuando `tras_esta`
-    no da nada. `ytm::queue_page(<última canción>, "")` y `radio_more` ya saben seguir.
-  - **Corrección para auriculares:** los `FixedBandEQ.txt` de [AutoEq](https://github.com/jaakkopasanen/AutoEq)
-    (licencia MIT, índice en `results/INDEX.md`) usan las mismas diez bandas que `EQ_BANDS` y su Q de 1,41 es
-    la octava de `effects_chain`: se cargan tal cual.
   - **Analizar una canción entera** (volumen, silencios, compás) con `astats` y `ametadata=print:file=`: 4
     minutos en 0,8 s y 125 MB de pico con el mpv de la app (`--ao=null --ao-null-untimed=yes`), y en 0,3 s y
     16 MB con ffmpeg, que no va en el `.dmg` de macOS. El compás, solo probado con un tono sintético.
@@ -29,7 +44,8 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
     `--audio-device=help` da las salidas.
   - **Sugerencias en las listas propias:** YouTube Music las pone bajo la lista; `ytm::playlist_page` las deja fuera.
   - **De qué anime es una canción:** `api.animethemes.moe` contesta 503 a las peticiones automáticas.
-- **Falta:** que elija. Lo visual, con propuestas antes de hacerlo.
+- **Cómo retomarla:** `git status`, este orden y la ficha del área de cada bloque. Nada tiene commit: se pide al
+  propietario al terminar.
 
 ## Versión para la TV (webOS · posterior a 1.0) · rama `feature/webos` (sin crear)
 

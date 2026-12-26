@@ -173,6 +173,20 @@ QtObject {
         return out
     }
 
+    // Salidas de audio, para Opciones, el menú de lo que suena y la bandeja: `{ id, nombre, elegida,
+    // activa, falta }`; la primera (`id` vacío), la del sistema.
+    readonly property var salidas: parse(Player.salidas).map(s => Object.assign({}, s, { nombre: s.id === "" ? Theme.t("La del sistema") : s.nombre }))
+    readonly property var salidaElegida: salidas.find(s => s.elegida) || ({ id: "", nombre: "", falta: false })
+    readonly property var salidaActiva: salidas.find(s => s.activa) || salidaElegida
+    function nombreSalida(s) {
+        return s.falta ? Theme.tf("{0} · no disponible", s.nombre) : s.nombre
+    }
+    function eligeSalida(id) {
+        const salida = salidas.find(s => s.id === id)
+        AppSettings.setOpcion("salidaNombre", id === "" || !salida ? "" : salida.nombre)
+        AppSettings.setOpcion("salida", id)
+    }
+
     // Detalle abierto (álbum, playlist o artista) o `null`.
     readonly property var detalle: Library.detalle === "" ? null : parse(Library.detalle)
 

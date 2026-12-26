@@ -6,11 +6,19 @@
 //! Las skins son archivos JSON: las incluidas (`skins/` del repositorio, dentro del
 //! binario) y las del usuario en `<config>/musicplayer/skins/*.json`.
 
-use std::{collections::BTreeMap, fs, path::PathBuf, pin::Pin, process::Command};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fs,
+    path::PathBuf,
+    pin::Pin,
+    process::Command,
+};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use serde::{Deserialize, Serialize};
+
+use crate::audio::Profile;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -55,6 +63,11 @@ pub mod qobject {
         #[qproperty(bool, ytdlp_propio)]
         #[qproperty(QString, ytdlp_estado)]
         #[qproperty(bool, ytdlp_ocupado)]
+        // Buscador de auriculares (`autoeq.rs`): los modelos hallados (JSON de `[autoeq::Modelo]`; vacío,
+        // sin buscar), el motivo si algo falla y si está trabajando.
+        #[qproperty(QString, auriculares_hallados)]
+        #[qproperty(QString, auriculares_estado)]
+        #[qproperty(bool, auriculares_ocupado)]
         type AppSettings = super::AppSettingsRust;
 
         /// Valor de una opción de disposición ("" si no se ha elegido).
@@ -155,6 +168,19 @@ pub mod qobject {
         /// Hay un yt-dlp nuevo en uso.
         #[qsignal]
         fn ytdlp_cambiado(self: Pin<&mut AppSettings>);
+
+        /// Busca un modelo de auriculares en AutoEq; vacío, olvida la búsqueda. Termina con
+        /// `auriculares_hallados`.
+        #[qinvokable]
+        fn buscar_auriculares(self: Pin<&mut AppSettings>, texto: &QString);
+
+        /// Baja la corrección de una medición (su `ruta`). Termina con `correccion_lista`.
+        #[qinvokable]
+        fn bajar_correccion(self: Pin<&mut AppSettings>, ruta: &QString);
+
+        /// La corrección pedida (JSON de `autoeq::Correccion`).
+        #[qsignal]
+        fn correccion_lista(self: Pin<&mut AppSettings>, ruta: QString, correccion: QString);
     }
 
     impl cxx_qt::Threading for AppSettings {}
@@ -520,6 +546,11 @@ pub struct AppSettingsRust {
     ytdlp_propio: bool,
     ytdlp_estado: QString,
     ytdlp_ocupado: bool,
+    auriculares_hallados: QString,
+    auriculares_estado: QString,
+    auriculares_ocupado: bool,
+    /// Cambia con cada búsqueda o descarga de una corrección; descarta las respuestas viejas.
+    auriculares_token: u64,
     vistas: BTreeMap<String, String>,
     /// Sobrescrituras en memoria solo para pruebas (`--set-vista`); no se guardan ni pisan disco.
     vistas_sesion: BTreeMap<String, String>,
@@ -542,6 +573,8 @@ impl Default for AppSettingsRust {
         crate::audio::set_crossfade(stored.opciones.get("fundido").map(String::as_str).unwrap_or(""));
         crate::reanudar::set_modo(stored.opciones.get("reanudar").map(String::as_str).unwrap_or(""));
         crate::i18n::set_lang(stored.opciones.get("idioma").map(String::as_str).unwrap_or("es"));
+        crate::player::set_seguir(stored.opciones.get("alAcabar").map(String::as_str).unwrap_or(""));
+        apply_output(&stored.opciones);
         apply_effects(&stored.opciones);
         crate::tintes::precargar();
         let skins = all_skins();
@@ -570,6 +603,10 @@ impl Default for AppSettingsRust {
             ytdlp_propio: false,
             ytdlp_estado: QString::default(),
             ytdlp_ocupado: false,
+            auriculares_hallados: QString::default(),
+            auriculares_estado: QString::default(),
+            auriculares_ocupado: false,
+            auriculares_token: 0,
             vistas: stored.vistas,
             vistas_sesion: BTreeMap::new(),
             opciones: stored.opciones,
@@ -761,6 +798,7 @@ impl qobject::AppSettings {
             "normalizar" => crate::audio::set_normalize(valor_str != "no"),
             "fundido" => crate::audio::set_crossfade(&valor_str),
             "reanudar" => crate::reanudar::set_modo(&valor_str),
+            "alAcabar" => crate::player::set_seguir(&valor_str),
             "idioma" => crate::i18n::set_lang(&valor_str),
             _ => {}
         }
@@ -771,12 +809,71 @@ impl qobject::AppSettings {
         } else {
             self.as_mut().rust_mut().opciones.insert(clave_str.clone(), valor_str);
         }
-        if matches!(clave_str.as_str(), "ecualizador" | "ecualizadorBandas" | "amplificador") {
+        if matches!(clave_str.as_str(), "ecualizador" | "ecualizadorBandas" | "amplificador" | "auriculares")
+            || clave_str.starts_with(OUTPUT_EFFECTS)
+        {
             apply_effects(&self.opciones);
+        }
+        if matches!(clave_str.as_str(), "salida" | "salidaNombre") {
+            apply_output(&self.opciones);
         }
         let revision = *self.revision() + 1;
         self.as_mut().set_revision(revision);
         self.save();
+    }
+
+    fn buscar_auriculares(mut self: Pin<&mut Self>, texto: &QString) {
+        let token = self.auriculares_token + 1;
+        self.as_mut().rust_mut().auriculares_token = token;
+        self.as_mut().set_auriculares_estado(QString::default());
+        let texto = texto.to_string();
+        if texto.trim().is_empty() {
+            self.as_mut().set_auriculares_hallados(QString::default());
+            self.set_auriculares_ocupado(false);
+            return;
+        }
+        self.as_mut().set_auriculares_ocupado(true);
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let hallados = crate::autoeq::indice().map(|indice| crate::autoeq::busca(&indice, &texto));
+            let _ = qt.queue(move |mut settings| {
+                if settings.auriculares_token != token {
+                    return;
+                }
+                settings.as_mut().set_auriculares_ocupado(false);
+                let (json, estado) = match hallados {
+                    Ok(hallados) => (serde_json::to_string(&hallados).unwrap_or_default(), String::new()),
+                    Err(error) => (String::new(), error),
+                };
+                settings.as_mut().set_auriculares_hallados(QString::from(&json));
+                settings.set_auriculares_estado(QString::from(&estado));
+            });
+        });
+    }
+
+    fn bajar_correccion(mut self: Pin<&mut Self>, ruta: &QString) {
+        let token = self.auriculares_token + 1;
+        self.as_mut().rust_mut().auriculares_token = token;
+        self.as_mut().set_auriculares_estado(QString::default());
+        self.as_mut().set_auriculares_ocupado(true);
+        let ruta = ruta.to_string();
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let bajada = crate::autoeq::baja(&ruta);
+            let _ = qt.queue(move |mut settings| {
+                if settings.auriculares_token != token {
+                    return;
+                }
+                settings.as_mut().set_auriculares_ocupado(false);
+                match bajada {
+                    Ok(correccion) => {
+                        let json = serde_json::to_string(&correccion).unwrap_or_default();
+                        settings.correccion_lista(QString::from(&ruta), QString::from(&json));
+                    }
+                    Err(error) => settings.set_auriculares_estado(QString::from(&error)),
+                }
+            });
+        });
     }
 
     fn elegir_skin(mut self: Pin<&mut Self>, id: &QString) {
@@ -844,10 +941,37 @@ impl qobject::AppSettings {
     }
 }
 
-/// Pasa al motor de audio el ecualizador y el amplificador elegidos (los aplica `Player`).
+/// Prefijo de la opción con el ecualizador propio de una salida (detrás, su id de mpv): JSON con `usa` y
+/// las mismas claves que el general.
+const OUTPUT_EFFECTS: &str = "ecualizadorSalida:";
+
+/// Pasa al motor de audio los ecualizadores elegidos, el general y los de cada salida (los aplica
+/// `Player`).
 fn apply_effects(opciones: &BTreeMap<String, String>) {
     let get = |key: &str| opciones.get(key).map(String::as_str).unwrap_or("");
-    crate::audio::configure(get("ecualizador") == "si", get("ecualizadorBandas"), get("amplificador"));
+    let general = Profile::new(get("ecualizador"), get("ecualizadorBandas"), get("amplificador"), get("auriculares"));
+    crate::audio::configure(general, output_profiles(opciones));
+}
+
+/// Los ecualizadores propios de las salidas que lo usan.
+fn output_profiles(opciones: &BTreeMap<String, String>) -> HashMap<String, Profile> {
+    opciones
+        .iter()
+        .filter_map(|(clave, valor)| {
+            let salida = clave.strip_prefix(OUTPUT_EFFECTS)?;
+            let suyo: serde_json::Value = serde_json::from_str(valor).ok()?;
+            let get = |key: &str| suyo.get(key).and_then(serde_json::Value::as_str).unwrap_or("");
+            (suyo.get("usa")?.as_bool()?).then(|| {
+                (salida.to_owned(), Profile::new(get("ecualizador"), get("ecualizadorBandas"), get("amplificador"), get("auriculares")))
+            })
+        })
+        .collect()
+}
+
+/// La salida elegida (`salida`, con su nombre en `salidaNombre`). La aplica `Player.aplicaSalida`.
+fn apply_output(opciones: &BTreeMap<String, String>) {
+    let get = |key: &str| opciones.get(key).map(String::as_str).unwrap_or("");
+    crate::salidas::elige(get("salida"), get("salidaNombre"));
 }
 
 /// Primera línea de versión de una herramienta auxiliar (mpv, yt-dlp, ffmpeg), sin rutas privadas.
@@ -874,6 +998,19 @@ fn tool_version(program: &str, args: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn el_ecualizador_de_una_salida_solo_si_lo_usa() {
+        let opciones = BTreeMap::from([
+            ("ecualizadorSalida:coreaudio/B".to_owned(), r#"{"usa":true,"ecualizador":"si","ecualizadorBandas":"3"}"#.to_owned()),
+            ("ecualizadorSalida:auto".to_owned(), r#"{"usa":false,"ecualizador":"si","ecualizadorBandas":"5"}"#.to_owned()),
+            ("ecualizadorSalida:roto".to_owned(), "x".to_owned()),
+            ("ecualizadorBandas".to_owned(), "1".to_owned()),
+        ]);
+        let perfiles = output_profiles(&opciones);
+        assert_eq!(perfiles.len(), 1);
+        assert_eq!(perfiles["coreaudio/B"].gains, [3.0]);
+    }
 
     #[test]
     fn miniatura_de_skins_y_mascotas() {

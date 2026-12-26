@@ -83,6 +83,44 @@ pub struct Cola {
     pub contexto: (String, String),
     /// Continuación de la radio, para que siga sin fin.
     pub radio: Option<String>,
+    /// Desde dónde es música añadida al acabar lo elegido.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parecidas: Option<Parecidas>,
+}
+
+/// El tramo final de la cola que ha añadido la app para seguir con música parecida: va de `desde` al
+/// final.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Parecidas {
+    pub desde: usize,
+    /// Canción a la que se parecen.
+    pub titulo: String,
+    pub video_id: String,
+}
+
+impl Parecidas {
+    /// La pista `de` de la cola pasa a `a`.
+    pub fn mueve(&mut self, de: usize, a: usize) {
+        if de < self.desde && a >= self.desde {
+            self.desde -= 1;
+        } else if de >= self.desde && a < self.desde {
+            self.desde += 1;
+        }
+    }
+
+    /// Entran `cuantas` pistas en `sitio`. Justo en el límite son de lo elegido.
+    pub fn entran(&mut self, sitio: usize, cuantas: usize) {
+        if sitio <= self.desde {
+            self.desde += cuantas;
+        }
+    }
+
+    pub fn sale(&mut self, sitio: usize) {
+        if sitio < self.desde {
+            self.desde -= 1;
+        }
+    }
 }
 
 /// Al final de una canción no queda nada que oír: se vuelve al principio.
