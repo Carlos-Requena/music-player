@@ -171,6 +171,10 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **El menú de clic derecho sirve también de menú de botón** (`kind: "orden"` y `kind: "temporizador"`),
   con `haciaArriba` para los que salen de la cápsula.
 
+- **Con el teclado:** el tabulador llega a todo también en macOS (`setTabFocusBehavior` en `src/window.cpp`), y `Mayús+F10` o la
+  tecla Menú abren el menú de lo elegido, que se recorre con `↑ ↓`.
+- **Clic derecho en un artista:** verlo, «Mezclar con…» y tu historia con él.
+
 ## Reglas y decisiones
 
 - **El nivel del audio lo pide solo `Main`** (`midiendo`): lo usan Zen y la silueta de Horizonte, y
@@ -295,6 +299,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 
 ## Dependencias
 
+- **[mias](mias.md)** (`HojaEtiquetas`, `HojaReglas`, `Reglas`): las hojas y las listas con reglas.
 - **[descargas](descargas.md)** (`Descargas`, `DescargasBar`): la sección, el menú y el vuelo a su pestaña.
 - **[vistas](vistas.md)** (`SectionView`): las secciones.
 - **[detalle](detalle.md)** (`DetailView`, `InspectView`): lo que se abre encima.
@@ -316,7 +321,7 @@ También el arranque del proceso y los argumentos de depuración (`--probe`, `--
 - **La usan:** ninguna (es la raíz).
 ## Estado actual
 
-- **Última verificación:** 2026-12-25, «Sonando» se queda en «Letra» al cambiar de canción y late con la cuenta atrás de la letra ([letra](letra.md)); el 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
+- **Última verificación:** 2026-12-26, menú de artista, menú con el teclado y tabulador en macOS; antes, 2026-12-25, «Sonando» se queda en «Letra» al cambiar de canción y late con la cuenta atrás de la letra ([letra](letra.md)); el 2026-12-24, cerrar sonando y volver, salir sin música, con la opción «Salir» y con SIGTERM con la ventana abierta y cerrada, instancia única, y pegar y copiar enlaces ([historial](../history/verificacion/ventana.md)).
 - **Pruebas:** `mod tests` de `src/animada.rs` (incluye `url_local_valida_en_unix_y_windows`); capturas con `--shot` ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el aviso del sistema al cambiar de canción; el aspecto del icono de la bandeja y su menú, volver con un clic en el Dock y ⌘Q con el teclado; la bandeja en Windows, KDE y GNOME; carátula animada ejecutada en una máquina real de Windows tras el arreglo (`file:///` + `ffmpeg.exe` empaquetado); Wayland en CachyOS (panel, desenfoque, mini siempre encima); la carátula
   `hq720` de una canción que es vídeo dentro de la app (solo con `curl`); la vista previa de 120 px

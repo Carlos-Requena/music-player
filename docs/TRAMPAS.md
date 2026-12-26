@@ -28,6 +28,8 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
 
 ## Qt Quick y QML
 
+- **En macOS el tabulador solo pasa por los campos de texto** (ajuste del sistema): `QStyleHints::setTabFocusBehavior(Qt::TabFocusAllControls)`,
+  en `src/window.cpp`. Y se sale de una hoja abierta a lo de detrás: `CercoFoco`.
 - **Un menú que cambia de entradas al abrirse** tiene aún el alto anterior al colocarlo, y
   `Qt.callLater` no siempre basta: recoloca en `onHeightChanged` (`ContextMenu.anchorPoint`).
 

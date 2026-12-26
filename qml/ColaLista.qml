@@ -28,9 +28,30 @@ ListView {
     // Al soltar, las filas vuelven a su sitio sin animarse (ya muestran el orden nuevo).
     property bool dropping: false
 
-    // Donde empieza lo añadido al acabar lo elegido, su primera fila lleva encima una etiqueta.
+    // Algunas filas llevan encima una etiqueta: la primera de lo añadido al acabar lo elegido y la primera de
+    // cada tramo (`seccion`, las épocas de «De entonces a hoy»). Sitio → texto.
     readonly property int rotuloAlto: 34
-    readonly property int rotulo: Player.parecidasDesde
+    readonly property var rotulos: {
+        const out = {}, cola = Catalog.queue
+        let tramo = ""
+        for (let i = 0; i < cola.length; ++i) {
+            const suyo = cola[i].seccion || ""
+            if (suyo !== "" && suyo !== tramo) {
+                out[i] = Theme.tramo(suyo)
+                tramo = suyo
+            }
+        }
+        if (Player.parecidasDesde >= 0)
+            out[Player.parecidasDesde] = Theme.tf("Parecido a {0}", Player.parecidasA)
+        return out
+    }
+    // Las filas han cambiado de sitio: el resalte vuelve al mover el ratón.
+    onRotulosChanged: resalte.fila = null
+    readonly property var conRotulo: Object.keys(rotulos).map(Number)
+    // Lo que baja la fila `i` por las etiquetas que hay hasta ella.
+    function bajada(i) {
+        return conRotulo.filter(k => k <= i).length * rotuloAlto
+    }
 
     clip: true
     boundsBehavior: Flickable.StopAtBounds
@@ -112,10 +133,12 @@ ListView {
     onDragShiftChanged: {
         if (dragFrom < 0)
             return
-        // La etiqueta ocupa sitio pero no es una fila.
-        const y = dragFrom * rowHeight + (rotulo >= 0 && dragFrom >= rotulo ? rotuloAlto : 0) + dragShift
-        const pasada = rotulo >= 0 && y > rotulo * rowHeight + rotuloAlto / 2 ? rotuloAlto : 0
-        dragTo = Math.max(0, Math.min(count - 1, Math.round((y - pasada) / rowHeight)))
+        // El hueco más cercano: las etiquetas ocupan sitio pero no son filas.
+        const y = dragFrom * rowHeight + bajada(dragFrom) + dragShift
+        let mejor = Math.max(0, Math.min(count - 1, Math.floor(y / rowHeight)))
+        while (mejor > 0 && Math.abs((mejor - 1) * rowHeight + bajada(mejor - 1) - y) <= Math.abs(mejor * rowHeight + bajada(mejor) - y))
+            mejor--
+        dragTo = mejor
     }
 
     function endDrag() {
@@ -171,14 +194,14 @@ ListView {
             : root.dragFrom > root.dragTo && index >= root.dragTo && index < root.dragFrom ? root.rowHeight
             : 0
 
-        readonly property bool conRotulo: index === root.rotulo
+        readonly property string rotulo: root.rotulos[index] || ""
 
         width: root.width
-        height: root.rowHeight + (conRotulo ? root.rotuloAlto : 0)
+        height: root.rowHeight + (rotulo !== "" ? root.rotuloAlto : 0)
         z: dragged ? 2 : 0
 
         Loader {
-            active: row.conRotulo
+            active: row.rotulo !== ""
             width: parent.width
             height: root.rotuloAlto
             sourceComponent: SectionLabel {
@@ -186,7 +209,7 @@ ListView {
                 rightPadding: 12
                 bottomPadding: 6
                 verticalAlignment: Text.AlignBottom
-                text: Theme.tf("Parecido a {0}", Player.parecidasA)
+                text: row.rotulo
             }
         }
 
@@ -201,7 +224,7 @@ ListView {
         // La fila sin su etiqueta: es lo que se mueve.
         Item {
             id: cuerpo
-            y: row.conRotulo ? root.rotuloAlto : 0
+            y: row.rotulo !== "" ? root.rotuloAlto : 0
             width: parent.width
             height: root.rowHeight
             rotation: row.cae ? row.azar * 5 * root.baraja : 0

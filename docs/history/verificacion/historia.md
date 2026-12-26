@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/h
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · «De entonces a hoy» (rama `feature/letra-viva`)
+
+- Con la demostración y `videoId` inventados: 38 canciones de noviembre de 2025 a diciembre de 2026, en orden y sin repetir, con la época
+  en la cola. Por semanas, solo con la prueba de Rust.
+- **Medida:** mezclas, 301 ms con 87 844 escuchas (241 sin el viaje).
+- **No se verificó:** con la historia real.
+
 ## 2026-12-25 · Carátulas de lo importado de Takeout
 
 - **Cambio:** `completar_fichas`, `ytm::track_details` (`music/get_queue`), `Registro::Pista`, `Almacen::completar`.

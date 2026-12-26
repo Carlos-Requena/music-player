@@ -348,6 +348,7 @@ siguientes, unos 10 s.
 | Moverse por la vista | Flechas, rueda del ratón o clic |
 | Abrir lo enfocado | `Intro`, doble clic en el Muro o clic en la carátula central. Una canción suena; un álbum, playlist o artista abre su detalle |
 | En el detalle | `↑ ↓` elegir canción, `Intro` reproducir, `S` aleatorio, `I` inspeccionar, `Esc` volver. Con el ratón, un clic elige la canción y el doble la hace sonar (en la cola, la temporal y el Muro también); Opciones › Reproducción › «Clic en una canción» › «Un clic» la hace sonar al primero |
+| Menú de lo elegido | `Mayús+F10` o la tecla Menú abren el del clic derecho; `↑ ↓` y `Intro` eligen |
 | Inspeccionar una caja | `I` sobre un álbum o playlist: `← →` girar (contraportada con las canciones), `Espacio` abrir, `D` sacar el disco, `Intro` reproducir, `Esc` salir |
 | Pausa / reanudar | `Espacio` |
 | Silenciar | `Mayús+M` o el altavoz junto al volumen |
@@ -359,13 +360,18 @@ siguientes, unos 10 s.
 | Tus playlists | «Nueva playlist» en la barra de Playlists o en «Guardar en una playlist». Clic derecho en una tuya para editarla o borrarla, y en una de sus canciones para quitarla |
 | Varias canciones a la vez | `⌘`/`Ctrl` y clic marca una, `Mayús` y clic un tramo, `⌘A` todas y `Esc` ninguna. La franja de arriba y el clic derecho dicen qué hacer con ellas: reproducir, a la cola, guardar, descargar o quitar |
 | Ordenar una playlist tuya | Arrastra una canción (o las marcadas) a su sitio, o `Alt+↑ ↓`. Con la lista en su orden y sin filtrar |
+| Canciones que encajan en tu playlist | Al final de una tuya, «Encajarían aquí»: `+` la añade y «Otras» trae más |
+| Listas que se hacen solas | En Playlists, el botón de la estrella: una frase con reglas («que he oído más de 10 veces, pero no en 3 meses»). Pulsa lo resaltado para cambiarlo. Se calculan con tu historia cada vez que las abres |
+| Etiquetas tuyas | Clic derecho en una canción (o en varias) › «Etiquetas…». Se filtra por ellas en la franja y sirven de regla en las listas |
+| Mezclar artistas | Clic derecho en un artista › «Mezclar con…», o la última tarjeta de las mezclas en Historia › Hoy: de dos a cinco, con los que se les parecen |
+| De entonces a hoy | La primera mezcla de Historia › Hoy: de lo primero que oías a lo de ahora, en orden; la cola dice la época |
 | Seguir a un artista | «Seguir» en su página. Lo nuevo de los que sigues sale en la primera fila de Álbumes, con un punto en la pestaña |
 | «No me gusta» | Clic derecho en una canción: no vuelve a salir en la radio |
 | Fundido entre canciones | Opciones › Reproducción › «Fundido»: según la canción (escucha cómo acaba cada una) o 3, 6 o 10 segundos. Las de un mismo disco van seguidas, sin hueco |
 | Que la música siga | Al acabar un disco, una lista o tus descargas continúa con música parecida a la última canción; en la cola, «Parecido a …» dice dónde empieza. Opciones › Reproducción › «Al acabar la cola» para que pare |
 | Volver a oír sin conexión | Lo que escuchas se guarda solo (hasta 2 GB; Opciones › Reproducción › «Guardar lo que vas oyendo»). Está en la sección «Descargas», aparte de tus descargas, con «Vaciar» |
 | La cola | Sobre ella: volver a la cola anterior, guardarla como playlist o vaciarla (queda la que suena, y se puede deshacer) |
-| Tus ajustes en otro equipo | Opciones › Cuenta: guarda una copia y tráela allí, por la carpeta compartida de la Historia o con un archivo. Lleva opciones, skins, mascotas y decorados; nunca tu cuenta ni tus claves |
+| Tus ajustes en otro equipo | Opciones › Cuenta: guarda una copia y tráela allí, por la carpeta compartida de la Historia o con un archivo. Lleva opciones, etiquetas y listas que se hacen solas (se suman a las que haya), skins, mascotas y decorados; nunca tu cuenta ni tus claves |
 | Elegir por dónde suena | Clic derecho en la cápsula › «Salida de audio», la bandeja u Opciones › Reproducción. Si la desconectas, sigue por la del sistema y vuelve a ella cuando reaparece |
 | Ecualizador y auriculares | Opciones › Plugins › «Ecualizador». Busca tu modelo de auriculares para cargar su corrección, de [AutoEq](https://github.com/jaakkopasanen/AutoEq) (licencia MIT, © Jaakko Pasanen). «Solo para …» da a esa salida su propio ecualizador |
 | Versión nueva | La app avisa cuando la hay y, con un clic, se cambia y se abre donde estaba. En Linux abre la página de descarga. Opciones › Cuenta para buscarla al momento |

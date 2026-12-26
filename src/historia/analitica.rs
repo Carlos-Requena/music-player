@@ -31,7 +31,8 @@ pub const HUECO_SESION: i64 = 30 * 60;
 const MESES_CORTOS: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 mod memoria;
-pub use memoria::{carrera, comparar, ficha, mezclas, portada, sellos};
+pub use memoria::{artistas, carrera, comparar, ficha, mezclas, portada, sellos};
+pub mod reglas;
 
 /// Una escucha leída del índice, con su obra y su fecha y hora locales.
 #[derive(Clone, Debug)]

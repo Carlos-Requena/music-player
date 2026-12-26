@@ -991,6 +991,7 @@ impl qobject::AppSettings {
                 PathBuf::from(crate::historia::normalizar_ruta(&destino)).with_extension("zip")
             };
             (ajustes.equipo, ajustes.tipo) = (equipo.id, equipo.tipo);
+            ajustes.mio = crate::mias::todo();
             copia::guarda(&ruta, raiz, ajustes)?;
             Ok((crate::i18n::t("Copia de los ajustes guardada"), None))
         });
@@ -1000,14 +1001,17 @@ impl qobject::AppSettings {
         let ruta = crate::historia::normalizar_ruta(&origen.to_string());
         let antes = self.ajustes();
         self.con_copia(true, move |raiz| {
-            let ajustes = copia::trae(std::path::Path::new(&ruta), raiz, antes)?;
+            let mut ajustes = copia::trae(std::path::Path::new(&ruta), raiz, antes)?;
+            // Las etiquetas y las listas se suman: nunca sustituyen a las de aquí.
+            copia::apunta_mio(raiz, crate::mias::fusiona(std::mem::take(&mut ajustes.mio)));
             Ok((crate::i18n::t("Ajustes traídos"), Some(ajustes)))
         });
     }
 
     fn deshacer_copia(self: Pin<&mut Self>) {
         self.con_copia(false, |raiz| {
-            let (ajustes, entero) = copia::deshace(raiz)?;
+            let (mut ajustes, entero) = copia::deshace(raiz)?;
+            crate::mias::quita(&std::mem::take(&mut ajustes.mio));
             let mensaje = if entero { crate::i18n::t("Todo como estaba") } else { crate::i18n::t("Algo no se ha podido devolver: sigue guardado. Vuelve a pulsar «Deshacer».") };
             Ok((mensaje, Some(ajustes)))
         });

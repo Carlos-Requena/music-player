@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · tramos de la cola (rama `feature/letra-viva`)
+
+- Una cola con tres tramos, dos meses y una semana: se enseñan, sobreviven a cerrar la app, una canción arrastrada toma el de su sitio
+  nuevo y barajar los quita.
+
 ## 2026-12-26 · análisis, silueta y fundido según la canción (rama `feature/letra-viva`)
 
 - **Análisis:** audio sintético (silencio de 2 s, 40 s con bajada desde el 34 y silencio de 3 s): suena de 2,0 a 42,0. Una

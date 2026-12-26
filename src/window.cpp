@@ -17,6 +17,7 @@
 #include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QNetworkProxyFactory>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QStyleHints>
 #include <QtGui/QWindow>
 #include <QtQuick/QQuickWindow>
 
@@ -248,6 +249,9 @@ extern "C" void *musicplayer_main_window()
 // Se llama desde Rust tras cargar la interfaz (y cada vez que se crea una ventana nueva).
 extern "C" void musicplayer_tune_windows()
 {
+    // En macOS, el tabulador solo pasa por los campos de texto si el sistema no dice otra cosa: aquí llega
+    // a todo (botones, filas, fichas), como en Windows y Linux.
+    QGuiApplication::styleHints()->setTabFocusBehavior(Qt::TabFocusAllControls);
     const auto windows = QGuiApplication::topLevelWindows();
     for (QWindow *window : windows) {
         if (auto *quick = qobject_cast<QQuickWindow *>(window)) {

@@ -15,6 +15,7 @@ Item {
     signal updateRequested()
 
     property real shown: open ? 1 : 0
+    CercoFoco { hoja: root; primero: cerrarHoja; activo: root.open }
     Behavior on shown {
         enabled: !Theme.reducedMotion
         NumberAnimation {
@@ -565,82 +566,6 @@ Item {
         }
     }
 
-    // Una de varias en columna, con su marca: las salidas de audio y los modelos de auriculares.
-    component ChoiceRow: Item {
-        id: choice
-        property string text
-        property string detail
-        property bool chosen: false
-        property real indent: 0
-        signal picked()
-
-        width: parent ? parent.width : 0
-        height: Theme.hit
-        activeFocusOnTab: true
-
-        Accessible.role: Accessible.RadioButton
-        Accessible.name: detail === "" ? text : text + ", " + detail
-        Accessible.checked: chosen
-        Accessible.onPressAction: picked()
-        Keys.onReturnPressed: picked()
-        Keys.onSpacePressed: picked()
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.radiusS
-            color: choiceHover.hovered ? Theme.control : "transparent"
-            Behavior on color { ColorAnimation { duration: Theme.animFast } }
-
-            FocusRing {
-                shown: choice.activeFocus
-                corner: parent.radius
-            }
-        }
-
-        Icon {
-            x: 12 + choice.indent
-            anchors.verticalCenter: parent.verticalCenter
-            visible: choice.chosen
-            path: Theme.iconCheck
-            size: 16
-            color: Theme.accent
-        }
-
-        Text {
-            id: choiceText
-            x: 40 + choice.indent
-            width: Math.min(implicitWidth, parent.width - x - 12)
-            anchors.verticalCenter: parent.verticalCenter
-            text: choice.text
-            color: Theme.text
-            font.pixelSize: Theme.fontBase
-            elide: Text.ElideRight
-        }
-
-        Text {
-            anchors.left: choiceText.right
-            anchors.leftMargin: 12
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            horizontalAlignment: Text.AlignRight
-            text: choice.detail
-            color: Theme.textMuted
-            font.pixelSize: Theme.fontSmall
-            elide: Text.ElideRight
-        }
-
-        HoverHandler {
-            id: choiceHover
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        TapHandler {
-            gesturePolicy: TapHandler.ReleaseWithinBounds
-            onTapped: choice.picked()
-        }
-    }
-
     // Cabecera plegable para bloques avanzados o detallados (`Avanzado · N`, `Ajustes del decorado`).
     component DisclosureHeader: Item {
         id: disclosure
@@ -1002,6 +927,7 @@ Item {
                 }
 
                 IconButton {
+                    id: cerrarHoja
                     anchors.verticalCenter: parent.verticalCenter
                     icon: Theme.iconClose
                     label: Theme.t("Cerrar")
@@ -1336,8 +1262,8 @@ Item {
                     Text {
                         width: parent.width
                         text: copiaBlock.conCarpeta
-                            ? Theme.t("La copia va a tu carpeta compartida, la de la Historia. Lleva las opciones y tus skins, mascotas y decorados.")
-                            : Theme.t("Guarda un archivo y tráelo en el otro equipo, o elige una carpeta compartida en Reproducción › Avanzado. Lleva las opciones y tus skins, mascotas y decorados.")
+                            ? Theme.t("La copia va a tu carpeta compartida, la de la Historia. Lleva las opciones, tus etiquetas y listas que se hacen solas, y tus skins, mascotas y decorados.")
+                            : Theme.t("Guarda un archivo y tráelo en el otro equipo, o elige una carpeta compartida en Reproducción › Avanzado. Lleva las opciones, tus etiquetas y listas que se hacen solas, y tus skins, mascotas y decorados.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap

@@ -45,10 +45,9 @@ Item {
     function abre(mezcla) {
         // Con unas cuantas que suenen basta: las demás impedirían reproducir la lista.
         const suenan = mezcla.pistas.filter(p => p.videoId), lista = suenan.length >= 5 ? suenan : mezcla.pistas
-        Library.openZona(JSON.stringify({
-            titulo: mezcla.titulo,
-            detalle: mezcla.detalle,
-            items: lista.map(p => ({ kind: "song", title: p.title, subtitle: p.artist, thumb: Catalog.cara(p), videoId: p.videoId, browseId: "", playlistId: "" }))
+        Library.openLista(JSON.stringify({
+            title: mezcla.titulo, subtitle: mezcla.detalle, kind: "zona", thumb: Catalog.cara(lista[0]),
+            tracks: lista.map(p => Object.assign({}, p, { thumb: Catalog.cara(p) }))
         }))
     }
 
@@ -234,6 +233,41 @@ Item {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.mezclas
+                    // La última, por hacer: con los artistas que se elijan.
+                    footer: Item {
+                        id: deArtistas
+                        width: 200
+                        height: 250
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: Theme.t("Mezcla de artistas")
+                        Accessible.onPressAction: abre()
+                        Keys.onReturnPressed: abre()
+                        Keys.onSpacePressed: abre()
+                        onActiveFocusChanged: if (activeFocus) hilera.positionViewAtEnd()
+                        function abre() {
+                            root.Window.window.mezclaArtistas("")
+                        }
+                        Rectangle {
+                            x: 20
+                            y: 48
+                            width: 132
+                            height: 132
+                            radius: Theme.coverRadius(132)
+                            color: sobreArtistas.hovered ? Theme.controlActive : Theme.control
+                            border.width: 1
+                            border.color: Theme.glassBorder
+                            scale: !Theme.reducedMotion && toqueArtistas.pressed ? Theme.pressScale : 1
+                            Behavior on scale { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.animPress } }
+                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                            Icon { anchors.centerIn: parent; path: Theme.iconShuffle; size: 32; color: Theme.textMuted }
+                            FocusRing { shown: deArtistas.activeFocus; corner: parent.radius }
+                        }
+                        Text { x: 16; y: 192; width: 184; text: Theme.t("Mezcla de artistas"); color: Theme.text; font.pixelSize: Theme.fontBody; font.weight: Font.Bold; elide: Text.ElideRight }
+                        Text { x: 16; y: 213; width: 184; text: Theme.t("De dos a cinco que elijas"); color: Theme.textMuted; font.pixelSize: Theme.fontLabel; elide: Text.ElideRight }
+                        HoverHandler { id: sobreArtistas; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { id: toqueArtistas; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: deArtistas.abre() }
+                    }
                     delegate: Item {
                         id: mezcla
                         required property var modelData

@@ -595,7 +595,7 @@ pub fn track_from(value: &serde_json::Value) -> Option<Track> {
 
 /// Artista a partir del subtítulo de una tarjeta: «Quevedo • 75 M reproducciones» o
 /// «Canción • Vetusta Morla • Álbum • 3:27» → el nombre del artista.
-fn artist_from_subtitle(subtitle: &str) -> String {
+pub fn artist_from_subtitle(subtitle: &str) -> String {
     const KINDS: &[&str] = &["Canción", "Vídeo", "Video", "Song", "Episodio", "Single", "Álbum", "Album", "EP"];
     subtitle
         .split(" • ")
@@ -606,7 +606,7 @@ fn artist_from_subtitle(subtitle: &str) -> String {
 }
 
 /// Baraja con Fisher–Yates; la semilla sale del reloj, basta para música.
-fn shuffle_tracks(tracks: &mut [Track]) {
+pub fn shuffle_tracks(tracks: &mut [Track]) {
     let mut seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0x9E37_79B9_7F4A_7C15, |d| d.as_nanos() as u64)
@@ -1015,6 +1015,7 @@ impl qobject::Player {
         let mut start = (index.max(0) as usize).min(tracks.len() - 1);
         if shuffle {
             shuffle_tracks(&mut tracks);
+            tracks.iter_mut().for_each(|track| track.seccion.clear());
             start = 0;
         }
         self.as_mut().new_request();
@@ -1923,7 +1924,11 @@ impl qobject::Player {
         let (from, to) = (from as usize, to as usize);
         let current = *self.index() as usize;
         let mut tracks = std::mem::take(&mut self.as_mut().rust_mut().tracks);
-        let moved = tracks.remove(from);
+        let mut moved = tracks.remove(from);
+        // En la cola por épocas, entra en la de su sitio nuevo.
+        if !moved.seccion.is_empty() {
+            moved.seccion = tracks.get(to.saturating_sub(1)).or(tracks.first()).map(|t| t.seccion.clone()).unwrap_or_default();
+        }
         tracks.insert(to, moved);
         if let Some(parecidas) = self.as_mut().rust_mut().parecidas.as_mut() {
             parecidas.mueve(from, to);
@@ -1995,6 +2000,9 @@ impl qobject::Player {
         let actual = (*self.index()).max(0) as usize;
         let corte = self.parecidas.as_ref().map(|parecidas| parecidas.desde);
         let Some((tracks, sitio)) = baraja_por_tramos(&self.tracks, actual, corte, &self.oidas) else { return };
+        // Barajada, las épocas ya no van en orden.
+        let mut tracks = tracks;
+        tracks.iter_mut().for_each(|track| track.seccion.clear());
         self.as_mut().set_tracks(tracks);
         self.as_mut().set_index(sitio as i32);
         self.as_mut().rust_mut().resto_mezclado = true;

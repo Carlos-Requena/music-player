@@ -675,7 +675,10 @@ FocusScope {
             text: Theme.t("Reproducir")
             onClicked: {
                 Onda.lanzar(root.elegidaCara, 1.2)
-                Player.playItem(JSON.stringify(root.currentItem))
+                if (root.currentItem.kind === "regla")
+                    root.Window.window.haceConRegla(root.currentItem.regla, "play")
+                else
+                    Player.playItem(JSON.stringify(root.currentItem))
             }
         }
         PillButton {

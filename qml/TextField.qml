@@ -44,7 +44,7 @@ Rectangle {
 
         Text {
             anchors.fill: parent
-            visible: input.text === "" && !input.activeFocus
+            visible: input.text === ""
             text: root.placeholder
             color: Theme.textFaint
             font: input.font

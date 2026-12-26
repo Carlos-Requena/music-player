@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · menú de artista y teclado (rama `feature/letra-viva`)
+
+- Clic derecho en un artista de la búsqueda y en su página; `Mayús+F10` en el detalle y en Playlists, con flechas e `Intro`.
+- **No se verificó:** la tecla Menú, Windows ni Linux.
+
 ## 2026-12-25 · la letra de «Sonando» entre canciones (rama `feature/letra-viva`)
 
 - **Cambio:** `hasLyrics` de `NowPlayingView.qml` espera 3 s antes de dar una letra por perdida: al cambiar

@@ -65,6 +65,10 @@ pub struct Track {
     /// veces). Vacío en lo demás.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub set_video_id: String,
+    /// Tramo de la cola al que pertenece («2024-11», un mes; «2026-12-21», la semana de ese día): lleva su
+    /// etiqueta encima. Vacío en lo demás.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub seccion: String,
 }
 
 /// Dónde se piden las cosas. Depuración: `MUSICPLAYER_DEBUG_API=http://127.0.0.1:puerto` usa un
@@ -790,6 +794,9 @@ pub struct Detail {
     /// De un artista: el canal con el que se le sigue (no es su `browseId`) y si ya se le sigue.
     pub canal: String,
     pub seguido: bool,
+    /// De una playlist propia: cómo pedir lo que YouTube Music sugiere para ella.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub sugerencias: String,
 }
 
 /// Detalle de `item`: las canciones de un álbum o playlist, o las de un artista y su
@@ -822,6 +829,7 @@ pub fn detail(target: &Item) -> Result<Detail> {
             out.propia = true;
             out.descripcion = own.description;
             out.privacidad = own.privacy;
+            out.sugerencias = page.suggestions.unwrap_or_default();
         }
         return Ok(out);
     }
@@ -1178,6 +1186,8 @@ pub struct ListPage {
     pub tracks: Vec<Track>,
     /// Solo de las playlists propias, que se pueden editar.
     pub own: Option<Own>,
+    /// Continuación con la que se piden las canciones que YouTube Music sugiere bajo una lista propia.
+    pub suggestions: Option<String>,
 }
 
 /// Lo que se puede editar de una playlist propia.
@@ -1257,7 +1267,33 @@ pub fn playlist_page(playlist_id: &str) -> Result<ListPage> {
         thumb: album_thumb,
         tracks,
         own: own_playlist(&page),
+        suggestions: suggestions_token(&page),
     })
+}
+
+/// La continuación de lo que va debajo de la lista principal (las sugerencias, solo en las propias).
+fn suggestions_token(page: &Value) -> Option<String> {
+    page.pointer("/contents/twoColumnBrowseResultsRenderer/secondaryContents/sectionListRenderer/continuations/0/nextContinuationData/continuation")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
+/// Canciones que YouTube Music sugiere para una playlist propia, a partir de su continuación
+/// (`ListPage::suggestions`), y la que trae otras. Vacío si no da ninguna.
+pub fn suggestions(continuation: &str) -> Result<(Vec<Track>, Option<String>)> {
+    Ok(suggested(&post("browse", json!({ "continuation": continuation }))?))
+}
+
+fn suggested(page: &Value) -> (Vec<Track>, Option<String>) {
+    // La primera vez, una estantería dentro de la continuación de la página; al recargar, ella sola.
+    let Some(shelf) = find(page, "musicShelfRenderer").or_else(|| find(page, "musicShelfContinuation")) else { return Default::default() };
+    let rows = shelf.get("contents").and_then(Value::as_array).into_iter().flatten();
+    let tracks = rows.filter_map(|entry| track_row(entry.get("musicResponsiveListItemRenderer")?, "", "", "")).collect();
+    let more = ["reloadContinuationData", "nextContinuationData"]
+        .iter()
+        .find_map(|kind| shelf.pointer(&format!("/continuations/0/{kind}/continuation")))
+        .and_then(Value::as_str);
+    (tracks, more.map(str::to_owned))
 }
 
 /// Una fila (`musicResponsiveListItemRenderer`) de un álbum o playlist como pista.
@@ -1299,6 +1335,7 @@ fn track_row(row: &Value, album_artist: &str, album_thumb: &str, album_title: &s
         video_id,
         duration: seconds(&text(row.pointer("/fixedColumns/0/musicResponsiveListItemFixedColumnRenderer/text"))),
         set_video_id: string(row.pointer("/playlistItemData/playlistSetVideoId")),
+        seccion: String::new(),
     })
 }
 
@@ -1729,6 +1766,30 @@ mod tests {
         collect_links(panel.pointer("/contents/0/playlistPanelVideoWrapperRenderer/primaryRenderer/playlistPanelVideoRenderer/longBylineText/runs"), &mut links);
         assert_eq!(links.artist.as_ref().map(|a| a.browse_id.as_str()), Some("UC_lisa"));
         assert_eq!(links.album.as_ref().map(|a| a.browse_id.as_str()), Some("MPREb_leo"));
+    }
+
+    #[test]
+    fn sugerencias_de_una_lista_propia() {
+        let fila = |id: &str, titulo: &str| {
+            let columna = |texto: &str| json!({ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": texto }] } } });
+            json!({ "musicResponsiveListItemRenderer": {
+                "playlistItemData": { "videoId": id }, "flexColumns": [columna(titulo), columna("Artista"), columna("Álbum")] } })
+        };
+        // La página de la lista solo trae con qué pedirlas.
+        let pagina = json!({ "contents": { "twoColumnBrowseResultsRenderer": { "secondaryContents": { "sectionListRenderer": {
+            "contents": [{ "musicPlaylistShelfRenderer": { "contents": [fila("mia", "Mía")] } }],
+            "continuations": [{ "nextContinuationData": { "continuation": "ABAJO" } }] } } } } });
+        assert_eq!(suggestions_token(&pagina).as_deref(), Some("ABAJO"));
+        assert_eq!(suggestions_token(&json!({ "contents": {} })), None);
+        let primera = json!({ "continuationContents": { "sectionListContinuation": { "contents": [{ "musicShelfRenderer": {
+            "contents": [fila("a", "Una"), { "otraCosa": {} }, fila("b", "Otra")],
+            "continuations": [{ "reloadContinuationData": { "continuation": "OTRAS" } }] } }] } } });
+        let (pistas, mas) = suggested(&primera);
+        assert_eq!(pistas.iter().map(|t| (t.video_id.as_str(), t.artist.as_str())).collect::<Vec<_>>(), [("a", "Artista"), ("b", "Artista")]);
+        assert_eq!(mas.as_deref(), Some("OTRAS"));
+        let recarga = json!({ "continuationContents": { "musicShelfContinuation": { "contents": [fila("c", "Tercera")] } } });
+        assert_eq!((suggested(&recarga).0.len(), suggested(&recarga).1), (1, None));
+        assert_eq!(suggested(&json!({})), (vec![], None));
     }
 
     #[test]

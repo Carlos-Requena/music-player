@@ -2,7 +2,7 @@
 area: catalogo
 titulo: Catálogo de YouTube Music
 resumen: Secciones (Inicio, Explorar, Álbumes, Playlists, Me gusta, Historial), búsqueda, detalle abierto y categorías de playlists, pedidos a InnerTube (Explorar, a ListenBrainz si se elige) y publicados como JSON.
-archivos: [src/ytm.rs, src/library.rs, src/listenbrainz.rs, qml/Catalog.qml, qml/CategoryBar.qml, src/enlaces.rs, qml/FranjaFiltro.qml, qml/HojaPlaylist.qml, qml/Seleccion.qml, src/novedades.rs, src/rechazadas.rs]
+archivos: [src/ytm.rs, src/library.rs, src/listenbrainz.rs, qml/Catalog.qml, qml/CategoryBar.qml, src/enlaces.rs, qml/FranjaFiltro.qml, qml/HojaPlaylist.qml, qml/Seleccion.qml, src/novedades.rs, src/rechazadas.rs, src/mezclas.rs, qml/HojaMezcla.qml]
 opciones: [categoria, categorias, explorarFuente, orden:*]
 adr: [ADR-04, ADR-06, ADR-09, ADR-19, ADR-20, ADR-22, ADR-34]
 ---
@@ -72,6 +72,13 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
   descripción y quién puede verla. Se crea desde la barra de Playlists o al guardar una canción o un
   álbum («Nueva playlist…»); se edita y se borra con el clic derecho o el lápiz del detalle, y las
   canciones se quitan con su clic derecho. Solo en las propias.
+- **Filtrar por etiqueta:** si hay alguna ([mias](mias.md)), la franja lleva su botón. Con ella puesta no se ordena arrastrando.
+- **Sugerencias de una playlist propia** (`mezclas::sugerencias`): las que da YouTube Music bajo la lista, con la continuación
+  de su `sectionListRenderer` (`ytm::suggestions`). Si no llegan, la radio de tres canciones repartidas. Sin las que ya están,
+  tampoco en otra edición, ni las rechazadas.
+- **Mezcla de artistas** (`HojaMezcla`; clic derecho en un artista › «Mezclar con…» o su tarjeta en Historia › Hoy): de dos a
+  cinco; 60 canciones suyas y de los que se les parecen, por turnos, sin repetir y sin dos seguidas del mismo. Una radio por
+  artista y, si no es de los más escuchados, una búsqueda. Al acabar sigue como cualquier cola.
 - **Selección múltiple** (`Seleccion`; la franja cambia, elegido por el propietario): ⌘/Ctrl y clic marca una
   canción, Mayús y clic un tramo, ⌘A todas y Esc ninguna. La franja pasa a decir cuántas hay y a ofrecer lo
   que se puede hacer con ellas: reproducir, a la cola, guardar en una playlist, descargar y quitar; el clic
@@ -181,6 +188,8 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 | `qml/Catalog.qml` | Singleton: JSON → objetos, lista de secciones, categorías, retraso de la letra |
 | `qml/CategoryBar.qml` | Pestañas de categorías de Playlists |
 | `src/enlaces.rs` | Enlaces de YouTube Music: qué abre uno y cuál es el de cada elemento |
+| `src/mezclas.rs` | Sugerencias de una lista propia y mezcla de artistas |
+| `qml/HojaMezcla.qml` | Elegir los artistas de una mezcla |
 | `qml/FranjaFiltro.qml` | Franja de filtrar y ordenar |
 | `qml/Seleccion.qml` | Canciones marcadas de una lista |
 | `src/novedades.rs` | Lo nuevo de los artistas que sigues |
@@ -225,6 +234,7 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 
 ## Dependencias
 
+- **[interfaz-comun](interfaz-comun.md)** (`Hoja`, `ChoiceRow`, `PillButton`): la hoja de la mezcla y la franja.
 - **[sesion](sesion.md)** (`account::with_session`, `Account.signedIn`): firmar las peticiones y
   saber si hay biblioteca. No hace falta leerla salvo para tocar la firma.
 - **[reproduccion](reproduccion.md)** (`player::forget_queue`, `Player`): olvidar la cola de una
@@ -235,12 +245,12 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
 - **[historia](historia.md)** (`historia::ruta_local`): normaliza la ruta local o URL `file://` de la portada de playlist en macOS, Linux y Windows.
 - `Catalog.lyricsDelay` y `Catalog.setLyricsDelay` guardan el retraso de la letra por comodidad;
   sus reglas están en [letra](letra.md).
-- **La usan:** casi todas: [vistas](vistas.md), [detalle](detalle.md), [ventana](ventana.md),
+- **La usan:** [mias](mias.md) (la forma de una canción y la franja), casi todas: [vistas](vistas.md), [detalle](detalle.md), [ventana](ventana.md),
   [reproduccion](reproduccion.md), [letra](letra.md), [historial](historial.md) (`ytm::tracking_urls`),
   [resolucion](resolucion.md) (`ytm::playability`).
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, seleccionar, mover, seguir, novedades y «No me gusta», y antes filtrar, ordenar y editar playlists, contra una API falsa local (`MUSICPLAYER_DEBUG_API`), sin ninguna cuenta ([historial](../history/verificacion/catalogo.md)).
+- **Última verificación:** 2026-12-26, sugerencias y mezcla de artistas con un servidor de pruebas, y una mezcla con YouTube Music sin sesión; antes, 2026-12-24, seleccionar, mover, seguir, novedades y «No me gusta», y antes filtrar, ordenar y editar playlists, contra una API falsa local (`MUSICPLAYER_DEBUG_API`), sin ninguna cuenta ([historial](../history/verificacion/catalogo.md)).
 - **Pruebas:** `--probe home|recomendados|explore|explore-youtube|history|albums|playlists|search|album|queue|links|radio|related`
   (`--probe explore <usuario>` para otro usuario de ListenBrainz; `history` necesita sesión). `mod tests` de `src/listenbrainz.rs`: nombres comparables,
   primer artista del crédito, elección del resultado, deduplicación de álbumes, MBID y fecha. `mod tests` de `src/ytm.rs`:

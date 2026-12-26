@@ -216,6 +216,23 @@ pub fn archivo(video_id: &str) -> Option<String> {
     path.is_file().then(|| path.to_string_lossy().into_owned())
 }
 
+/// Todas las canciones descargadas.
+pub fn pistas() -> Vec<Track> {
+    con_estado(|e| {
+        let pista = |g: &Guardada| Track {
+            title: g.title.clone(),
+            artist: g.artist.clone(),
+            album: g.album.clone(),
+            thumb: g.thumb.clone(),
+            video_id: g.video_id.clone(),
+            duration: g.duration,
+            ..Track::default()
+        };
+        e.guardadas.iter().map(pista).collect()
+    })
+    .unwrap_or_default()
+}
+
 /// Sonoridad guardada de `video_id` (ver `stream::loudness`).
 pub fn sonoridad(video_id: &str) -> Option<f64> {
     con_estado(|e| e.donde.get(video_id).and_then(|&i| e.guardadas[i].sonoridad))?

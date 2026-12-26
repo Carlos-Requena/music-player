@@ -2,7 +2,7 @@
 area: interfaz-comun
 titulo: Piezas comunes de la interfaz
 resumen: Vidrio, carátula, icono, botones, deslizador, pestañas y campo de texto que usan todas las pantallas.
-archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml, qml/ToastStack.qml, qml/CartaViva.qml, qml/Camara.qml, qml/Onda.qml, qml/Rebote.qml, qml/Resalte.qml, qml/TextoVivo.qml, qml/Cifras.qml, qml/CaratulaGiro.qml, qml/Vinilo.qml]
+archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml, qml/ToastStack.qml, qml/CartaViva.qml, qml/Camara.qml, qml/Onda.qml, qml/Rebote.qml, qml/Resalte.qml, qml/TextoVivo.qml, qml/Cifras.qml, qml/CaratulaGiro.qml, qml/Vinilo.qml, qml/Hoja.qml, qml/CercoFoco.qml, qml/ChoiceRow.qml]
 opciones: []
 adr: [ADR-23, ADR-26, ADR-33]
 ---
@@ -36,6 +36,9 @@ esta ficha), no se copia con otro nombre.
 | `FocusRing` | Aro de foco del teclado: 2 px del color del texto, separado 3 px del control |
 | `TrackRow` | Fila de canción (número o miniatura, título, artista, duración con cifras tabulares `tnum`, «suena», elegida, arrastrándose): detalle, cola y temporal. Solo dibuja; los gestos los pone quien la usa |
 | `SongTile` | Ficha de canción de la cuadrícula del detalle: carátula pequeña (o el número en grande sobre `tint`, `numberOnly`) con el título debajo, número en la esquina, «suena», elegida (aro con fundido de opacidad), compresión `pressed` y brillo con fundido suave al entrar y salir |
+| `Hoja` | Hoja centrada sobre un velo, con título y cerrar; el contenido va dentro y, si no cabe, se desplaza. `tapada` mientras tenga un menú encima |
+| `CercoFoco` | Mientras una hoja está abierta, el tabulador no se sale de ella |
+| `ChoiceRow` | Fila que se marca: salidas de audio, auriculares, etiquetas y artistas. `medias`: solo la tienen algunas |
 | `WheelScroll` | Rueda del ratón con muescas para una vista vertical (`view`): 120 px por muesca, animado con `Theme.easeOutCurve` y acumulando las seguidas; el trackpad y la rueda fina de macOS (`pixelDelta`) siguen con la vista. `behaviorAnimates` si la vista ya anima `contentY` |
 | `SectionLabel` | Etiqueta de sección en mayúsculas espaciadas |
 | `FocusedCaption` | Nombre y subtítulo del elemento enfocado (Mesa de luz, Lomos, Cubeta) con micro-transición vertical al cambiar de título (omitida en `Theme.reducedMotion`) |
@@ -108,6 +111,9 @@ esta ficha), no se copia con otro nombre.
 | `qml/FocusRing.qml` | Aro de foco |
 | `qml/TrackRow.qml` | Fila de canción |
 | `qml/SongTile.qml` | Ficha de canción |
+| `qml/Hoja.qml` | Hoja centrada |
+| `qml/CercoFoco.qml` | El foco no se sale de una hoja |
+| `qml/ChoiceRow.qml` | Fila que se marca |
 | `qml/WheelScroll.qml` | Rueda del ratón con muescas |
 | `qml/SectionLabel.qml` | Etiqueta de sección |
 | `qml/FocusedCaption.qml` | Título de lo enfocado |
@@ -131,7 +137,7 @@ esta ficha), no se copia con otro nombre.
 - **La usan:** todas las que tienen interfaz.
 ## Estado actual
 
-- **Última verificación:** 2026-12-23, piezas de «Vuelo» (`CartaViva`, `Onda`, `Resalte`, `TextoVivo`, `Cifras`, `CaratulaGiro`, `Vinilo`), esquinas por separado en `caratula.frag` y pestañas elásticas; capturas ([historial](../history/verificacion/interfaz-comun.md)).
+- **Última verificación:** 2026-12-26, `Hoja`, `ChoiceRow` y el tabulador dentro de las hojas y de Opciones, en macOS; antes, 2026-12-23, piezas de «Vuelo» (`CartaViva`, `Onda`, `Resalte`, `TextoVivo`, `Cifras`, `CaratulaGiro`, `Vinilo`), esquinas por separado en `caratula.frag` y pestañas elásticas; capturas ([historial](../history/verificacion/interfaz-comun.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el sombreador de `Cover` en Linux (OpenGL y Vulkan) y en una pantalla sin
   Retina; el foco de teclado (`FocusRing`) en las pestañas con el teclado de verdad (las capturas no

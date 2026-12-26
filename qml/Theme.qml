@@ -73,6 +73,19 @@ QtObject {
         const megas = bytes / 1048576
         return megas >= 1000 ? numero(megas / 1024, 1) + " GB" : Math.round(megas) + " MB"
     }
+    readonly property var locale: Qt.locale(lang === "en" ? "en_GB" : lang === "ja" ? "ja_JP" : "es_ES")
+    // «noviembre de 2024», de `2024-11`.
+    function mes(clave) {
+        const p = clave.split("-"), fecha = new Date(Number(p[0]), Number(p[1]) - 1, 1)
+        return fecha.toLocaleDateString(locale, lang === "ja" ? "yyyy年M月" : lang === "en" ? "MMMM yyyy" : "MMMM 'de' yyyy")
+    }
+    // La etiqueta de un tramo de la cola (`ytm::Track::seccion`): un mes o la semana que empieza un día.
+    function tramo(clave) {
+        if (clave.length <= 7)
+            return mes(clave)
+        const p = clave.split("-"), fecha = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+        return tf("Semana del {0}", fecha.toLocaleDateString(locale, lang === "ja" ? "M月d日" : lang === "en" ? "d MMMM" : "d 'de' MMMM"))
+    }
     // Hace cuánto de `segundos` (desde 1970), en corto.
     function hace(segundos) {
         const minutos = Math.max(0, Math.round((Date.now() / 1000 - segundos) / 60))
@@ -621,6 +634,7 @@ QtObject {
     readonly property string iconDownload: "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M6 19.5h12"
     readonly property string iconExport: "M12 15V4 M8 8l4-4 4 4 M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"
     readonly property string iconIncognito: "M3 11h18 M6 11l1.5-5.5a1 1 0 0 1 1-.7h7a1 1 0 0 1 1 .7L18 11 M10.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M18.5 16.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M10.5 16.5h3"
+    readonly property string iconTag: "M4 4h8l8 8-8 8-8-8z M8.4 8.4h.01"
     readonly property string iconSparkle: "M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z M18.5 4v3 M17 5.5h3"
     readonly property string iconRefresh: "M19.5 12a7.5 7.5 0 0 0-12.8-5.3 M6.7 3.5v3.2h3.2 M4.5 12a7.5 7.5 0 0 0 12.8 5.3 M17.3 20.5v-3.2h-3.2"
     readonly property string iconFilter: "M4 5h16l-6.5 7.5V19l-3-1.5v-5z"

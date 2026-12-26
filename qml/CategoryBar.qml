@@ -15,6 +15,8 @@ Glass {
     signal done()
     // «Nueva playlist».
     signal playlistRequested()
+    // «Lista que se hace sola».
+    signal ruleRequested()
 
     implicitWidth: row.implicitWidth + 8
     implicitHeight: Theme.hit + 8
@@ -59,7 +61,8 @@ Glass {
         spacing: 2
 
         Repeater {
-            model: [""].concat(Catalog.categorias.map(c => c.nombre))
+            // Las categorías son de las playlists de la cuenta.
+            model: Account.signedIn ? [""].concat(Catalog.categorias.map(c => c.nombre)) : []
 
             // Una pestaña por categoría (regla de dos: la elegida, en blanco). Al renombrarla, su
             // sitio lo ocupa un campo de texto.
@@ -102,6 +105,7 @@ Glass {
 
         Item {
             id: add
+            visible: Account.signedIn
             width: root.editing === "+" ? 180 : Theme.hit
             height: Theme.hit
 
@@ -124,16 +128,27 @@ Glass {
 
         // Aparte de las categorías, que solo están en la app: esto crea una playlist en la cuenta.
         Rectangle {
+            visible: Account.signedIn
             anchors.verticalCenter: parent.verticalCenter
             width: 1
             height: 22
             color: Theme.glassBorder
         }
         IconButton {
+            visible: Account.signedIn
             icon: Theme.iconSaveList
             iconSize: 18
             label: Theme.t("Nueva playlist")
             onClicked: root.playlistRequested()
+        }
+        TabButton {
+            anchors.verticalCenter: parent.verticalCenter
+            height: Theme.hit
+            icon: Theme.iconSparkle
+            text: Account.signedIn ? "" : Theme.t("Lista que se hace sola")
+            chosen: false
+            Accessible.name: Theme.t("Lista que se hace sola")
+            onClicked: root.ruleRequested()
         }
     }
 

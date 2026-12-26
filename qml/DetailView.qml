@@ -17,7 +17,7 @@ FocusScope {
     // Todas las canciones y las que se ven: en una playlist, las que deja la franja, en su orden. Es lo
     // que suena al pulsar «Reproducir».
     readonly property var todas: detail ? (detail.tracks || []) : []
-    readonly property var tracks: conFranja ? Catalog.arregla(todas, franja.texto, franja.orden) : todas
+    readonly property var tracks: conFranja ? Catalog.arregla(todas, franja.texto, franja.orden, franja.conEtiqueta, Mias.etiquetas) : todas
     readonly property bool conFranja: detail !== null && !fullWidth && todas.length > 1 && !wall
     readonly property bool filtrando: franja.editing
     // Al llegar las canciones se resuelven las primeras: así la que elijas suena al momento,
@@ -148,6 +148,8 @@ FocusScope {
     // álbum usa «Número» por defecto (`fichasAlbum`); una playlist usa «Automático»
     // (`fichasPlaylist`). Un artista, «Relacionado» o una categoría no llevan número.
     readonly property bool numbered: detail !== null && !artist && !related && !zona
+    // Lista que se hace sola: se cambia en la frase, y no hay caja que inspeccionar.
+    readonly property bool regla: detail !== null && detail.kind === "regla"
     readonly property string fichasMode: {
         if (!numbered)
             return "caratula"
@@ -407,7 +409,7 @@ FocusScope {
         } else if (event.key === Qt.Key_S && event.modifiers === Qt.NoModifier) {
             play(0, true)
             event.accepted = true
-        } else if (event.key === Qt.Key_I && !root.artist && !root.related && !root.zona) {
+        } else if (event.key === Qt.Key_I && !root.artist && !root.related && !root.zona && !root.regla) {
             root.inspect()
             event.accepted = true
         }
@@ -566,7 +568,7 @@ FocusScope {
             }
 
             IconButton {
-                visible: !root.artist && !root.related && !root.zona
+                visible: !root.artist && !root.related && !root.zona && !root.regla
                 icon: Theme.iconInspect
                 label: Theme.t("Inspeccionar")
                 solid: true
@@ -574,12 +576,21 @@ FocusScope {
             }
 
             IconButton {
-                visible: root.detail !== null && root.detail.propia === true
+                visible: root.detail !== null && (root.detail.propia === true || root.regla)
                 icon: Theme.iconEdit
                 iconSize: 18
-                label: Theme.t("Editar playlist")
+                label: root.regla ? Theme.t("Cambiar las reglas") : Theme.t("Editar playlist")
                 solid: true
                 onClicked: root.editRequested()
+            }
+
+            IconButton {
+                visible: root.regla && Account.signedIn && root.todas.length > 0
+                icon: Theme.iconSaveList
+                iconSize: 18
+                label: Theme.t("Guardar como playlist")
+                solid: true
+                onClicked: root.Window.window.guardaMezcla({ titulo: root.detail.title, pistas: root.todas })
             }
         }
     }
@@ -598,7 +609,7 @@ FocusScope {
     // ---- Ordenar una playlist propia arrastrando ----
     // Solo en su orden y entera: con un filtro u otro orden no se sabría dónde cae.
     readonly property bool ordenable: listTracks && detail !== null && detail.propia === true && todas.length > 1
-                                      && franja.texto.trim() === "" && franja.orden === ""
+                                      && franja.texto.trim() === "" && franja.orden === "" && franja.conEtiqueta === ""
     // Lo que se arrastra (sus `setVideoId`), delante de qué fila caería y dónde está el puntero.
     property var llevadas: []
     property int destino: -1
@@ -721,7 +732,7 @@ FocusScope {
         x: list.x + root.inset
         y: 84
         width: Math.min(560, list.width - 2 * root.inset)
-        clave: root.detail && (root.detail.kind === "playlist" || root.detail.kind === "album") ? root.detail.playlistId || "" : ""
+        clave: root.detail && (root.detail.kind === "playlist" || root.detail.kind === "album" || root.regla) ? root.detail.playlistId || "" : ""
         deSerie: root.album ? Theme.t("Orden del disco") : Theme.t("Orden de la lista")
         seleccion: elegidas
         total: root.todas.length
@@ -730,20 +741,30 @@ FocusScope {
     }
     // Depuración: `--filtro texto`.
     function filtra(texto) { franja.escribe(texto) }
+    // El menú de la canción elegida (o de las marcadas), con el teclado.
+    function menuDeLaElegida() {
+        const pista = tracks[current]
+        if (elegidas.hay)
+            root.Window.window.openMenu(elegidas.paraMenu(), Qt.point(list.x + 120, list.y + 60))
+        else if (pista)
+            root.Window.window.openMenu(Object.assign({ kind: "song" }, pista), Qt.point(list.x + 120, list.y + 60))
+    }
     function edita() {
         if (conFranja)
             franja.edita()
     }
 
     EmptyState {
-        visible: root.conFranja && root.tracks.length === 0 && !Library.detalleLoading
+        readonly property bool sinNada: root.regla && root.todas.length === 0
+        visible: (root.conFranja && root.tracks.length === 0 || sinNada) && !Library.detalleLoading
         x: list.x + (list.width - width) / 2
         y: 220
         width: Math.min(420, list.width - 2 * Theme.margin)
-        icon: Theme.iconFilter
-        text: Theme.tf("Ninguna canción coincide con «{0}».", franja.texto.trim())
-        action: Theme.t("Quitar el filtro")
-        onTriggered: franja.limpia()
+        icon: sinNada ? "" : Theme.iconFilter
+        text: sinNada ? Theme.t("Ninguna canción cumple todo eso ahora") : franja.texto.trim() !== "" ? Theme.tf("Ninguna canción coincide con «{0}».", franja.texto.trim())
+            : Theme.tf("Ninguna canción de esta lista lleva «{0}».", franja.conEtiqueta)
+        action: sinNada ? Theme.t("Cambiar las reglas") : Theme.t("Quitar el filtro")
+        onTriggered: sinNada ? root.editRequested() : franja.limpia()
     }
 
     // Categoría de Explorar sin canciones (álbumes, listas): el mismo Muro que Inicio, con el
@@ -788,6 +809,7 @@ FocusScope {
         currentIndex: Math.floor(root.current / root.activeColumns)
         spacing: root.listTracks ? 6 : root.pillTracks ? root.focalGap : root.tileGap
         cacheBuffer: Math.max(0, Math.round(root.tileSide * 3))
+        WheelScroll { view: list }
 
         Resalte {
             id: resalte
@@ -1017,12 +1039,30 @@ FocusScope {
             bottomPadding: root.artist ? 40 : 0
             spacing: 22
 
+            // Solo en una playlist propia y entera: con un filtro, el final no es el suyo.
+            Loader {
+                active: root.detail !== null && root.detail.propia === true && root.tracks.length > 0 && root.tracks.length === root.todas.length
+                width: parent.width
+                visible: active
+                sourceComponent: Sugerencias {
+                    detail: root.detail
+                    onEnfocado: item => {
+                        const y = item.mapToItem(list, 0, 0).y, abajo = list.height - root.bottomInset - Theme.rowHeight
+                        if (y > abajo || y < 0)
+                            list.contentY += y > abajo ? y - abajo : y
+                    }
+                    // Abajo del todo y habiéndola desplazado: al abrir una lista corta no se pide nada.
+                    alFinal: root.open && list.contentY > list.originY + 40
+                             && list.contentY + list.height > list.originY + list.contentHeight - 260
+                }
+            }
+
             // S9 · Colofón: al final de las canciones de un álbum o una playlist, un pie con un
             // hilo prismático, el recuento y la llama del decorado (zona «detalle») a la derecha.
             // No sale si la columna libre (S10) ya enseña la figura.
             Item {
                 readonly property bool active: !root.artist && !root.zona && !root.related && root.tracks.length > 0
-                                               && !freeColumn.roomy && root.tracks.length === root.todas.length
+                                               && !freeColumn.roomy && root.detail.propia !== true && root.tracks.length === root.todas.length
                 width: parent.width
                 height: active ? 160 : 0
                 visible: active

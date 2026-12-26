@@ -5,6 +5,10 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · etiquetas y listas en la copia (rama `feature/letra-viva`)
+
+- Copia entre dos equipos de prueba y su deshacer: el detalle, en [mias](mias.md).
+
 ## 2026-12-26 · traer ajustes no pierde nunca un original (rama `feature/letra-viva`)
 
 - **Fallo:** traer una segunda copia borraba `antes-de-traer/`, donde podía estar el único original de una skin; y al deshacer

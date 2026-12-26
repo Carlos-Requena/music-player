@@ -54,6 +54,10 @@ Item {
     // Crear una playlist (con la canción o el álbum del menú dentro) o editar una propia.
     signal newPlaylistRequested(var item)
     signal editPlaylistRequested(var item)
+    // «Mezclar con…» de un artista, «Etiquetas…» de unas canciones y lo que se hace con una lista con reglas.
+    signal mixRequested(string nombre)
+    signal tagsRequested(var pistas)
+    signal ruleRequested(var item, string que)
     // «Copiar enlace».
     signal copyRequested(string text)
     // Aviso breve para la pila `ToastStack` de la ventana.
@@ -74,6 +78,29 @@ Item {
                 { id: "renombrar", label: Theme.t("Renombrar"), icon: Theme.iconEdit },
                 { id: "borrar", label: Theme.t("Borrar la categoría"), icon: Theme.iconTrash }
             ]
+        // Elegir un valor (`opciones`; `elige(id)` avisa): el filtro por etiqueta y las fichas de una frase.
+        if (item.kind === "elige")
+            return item.opciones.map(o => ({ id: "elige:" + o.id, label: o.label, checked: o.checked === true, icon: o.icon || (o.checked ? Theme.iconCheck : "") }))
+        if (item.kind === "artist") {
+            const out = [{ id: "abrir", label: Theme.t("Ver artista"), icon: Theme.iconArtist }, { id: "mezclar", label: Theme.t("Mezclar con…"), icon: Theme.iconShuffle },
+                         { id: "historiaDe", label: Theme.t("Tu historia con este artista"), icon: Theme.iconWaveform }]
+            return item.abierto ? out.slice(1) : out
+        }
+        if (item.kind === "regla") {
+            if (page === "borrarRegla")
+                return [{ id: "volver", label: Theme.t("Volver"), icon: Theme.iconBack }, { id: "regla:borrar", label: Theme.t("Borrar la lista"), icon: Theme.iconTrash }]
+            const out = [
+                { id: "regla:play", label: Theme.t("Reproducir"), icon: Theme.iconPlay },
+                { id: "regla:siguiente", label: Theme.t("Reproducir a continuación"), icon: Theme.iconPlayNext },
+                { id: "regla:cola", label: Theme.t("Añadir a la cola"), icon: Theme.iconAddQueue },
+                { id: "regla:temporal", label: Theme.t("Añadir a la lista temporal"), icon: Theme.iconTemporal },
+                { id: "regla:editar", label: Theme.t("Cambiar las reglas…"), icon: Theme.iconEdit }
+            ]
+            if (canSave)
+                out.push({ id: "regla:guardar", label: Theme.t("Guardar como playlist…"), icon: Theme.iconSaveList })
+            out.push({ id: "page:borrarRegla", label: Theme.t("Borrar la lista"), icon: Theme.iconTrash, more: true })
+            return out
+        }
         // Varias canciones elegidas (`Seleccion`).
         if (item.kind === "varias" && page === "confirmarVarias")
             return [{ id: "quitarVarias", icon: Theme.iconTrash,
@@ -86,6 +113,7 @@ Item {
                 { id: "cola", label: Theme.t("Añadir a la cola"), icon: Theme.iconAddQueue },
                 { id: "temporal", label: Theme.t("Añadir a la lista temporal"), icon: Theme.iconTemporal }
             ]
+            out.push({ id: "etiquetas", label: Theme.t("Etiquetas…"), icon: Theme.iconTag })
             if (item.origen !== "descargas")
                 out.push({ id: "descargar", label: Theme.t("Descargar"), icon: Theme.iconDownload })
             if (canSave)
@@ -186,6 +214,8 @@ Item {
             out.push({ id: "descargar", label: Theme.t("Descargar todo"), icon: Theme.iconDownload })
         }
         out.push({ id: "temporal", label: isSong ? Theme.t("Añadir a la lista temporal") : Theme.t("Añadir todo a la lista temporal"), icon: Theme.iconTemporal })
+        if (isSong && item.videoId)
+            out.push({ id: "etiquetas", label: Theme.t("Etiquetas…"), icon: Theme.iconTag })
         if (item.enPlaylist)
             out.push({ id: "quitarDeLista", label: Theme.t("Quitar de esta playlist"), icon: Theme.iconTrash })
         if (canSave)
@@ -205,7 +235,11 @@ Item {
         return out
     }
 
+    // Quien tenía el foco lo recupera al cerrar un menú de elegir un valor.
+    property Item antes: null
+
     function show(target, px, py) {
+        antes = target.kind === "elige" ? root.Window.activeFocusItem : null
         haciaArriba = target.haciaArriba === true
         item = target
         page = target.pagina || ""
@@ -226,6 +260,17 @@ Item {
 
     function close() {
         opened = false
+        if (antes)
+            antes.forceActiveFocus()
+        antes = null
+    }
+
+    // Con las flechas, de una entrada a otra.
+    function mueve(delta) {
+        const ahora = Array.from({ length: filas.count }, (x, i) => filas.itemAt(i)).findIndex(f => f && f.activeFocus)
+        const va = filas.itemAt(ahora < 0 ? (delta > 0 ? 0 : filas.count - 1) : Math.max(0, Math.min(filas.count - 1, ahora + delta)))
+        if (va)
+            va.forceActiveFocus()
     }
 
     function notify(text, id, error) {
@@ -246,12 +291,30 @@ Item {
             return
         }
         close()
+        if (action.startsWith("elige:")) {
+            target.elige(action.slice(6))
+            return
+        }
+        if (action === "etiquetas") {
+            root.tagsRequested(target.pistas || [target])
+            return
+        }
+        if (action.startsWith("regla:")) {
+            root.ruleRequested(target, action.slice(6))
+            return
+        }
         if (target.kind === "varias") {
             haceConVarias(action, target)
             return
         }
         if (action.startsWith("orden:")) {
             Catalog.eligeOrden(target.clave, action.slice(6))
+        } else if (action === "mezclar") {
+            root.mixRequested(target.title)
+        } else if (action === "abrir") {
+            root.Window.window.choose(target)
+        } else if (action === "historiaDe") {
+            root.Window.window.abreFicha("artist", { artist: target.title, title: "" })
         } else if (action.startsWith("salida:")) {
             Catalog.eligeSalida(action.slice(7))
             notify(Theme.tf("Suena por: {0}", Catalog.salidaActiva.nombre), "salida")
@@ -451,6 +514,8 @@ Item {
         tint: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.94)
         onHeightChanged: if (root.opened) root.place(root.anchorPoint.x, root.anchorPoint.y)
 
+        Keys.onDownPressed: root.mueve(1)
+        Keys.onUpPressed: root.mueve(-1)
         Keys.onEscapePressed: {
             if (root.page !== "")
                 root.run("volver")
@@ -500,6 +565,7 @@ Item {
                         : root.page === "confirmarVarias" ? (root.item.origen === "descargas" ? Theme.tf("¿Borrar {0} canciones de este equipo?", root.item.pistas.length)
                                                                                               : Theme.tf("¿Quitar {0} canciones?", root.item.pistas.length))
                         : root.page === "salidas" ? Theme.t("Salida de audio")
+                        : root.page === "borrarRegla" ? Theme.tf("¿Borrar «{0}»? No se puede deshacer.", root.item.title)
                         : root.page === "borrarLista" ? Theme.tf("¿Borrar «{0}»? No se puede deshacer.", root.item.title)
                         : root.page === "categorias" ? Theme.tf("Categorías de «{0}»", root.item.title)
                         : root.item.title
@@ -510,6 +576,7 @@ Item {
                 }
 
                 Repeater {
+                    id: filas
                     model: root.entries
 
                     Item {

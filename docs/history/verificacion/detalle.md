@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/d
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · sugerencias al pie y listas con reglas (rama `feature/letra-viva`)
+
+- Lista corta (botón «Ver canciones») y de 60 (al bajar); añadir dos, un fallo de YouTube Music (la fila vuelve) y «Otras».
+- La rueda con muescas movía muy poco la lista del detalle: no llevaba `WheelScroll`. Ahora sí.
+- **No se verificó:** con una playlist real.
+
 ## 2026-12-24 · las canciones ya no pasan por detrás de la franja
 
 - **Fallo:** la lista empezaba 24 px por encima del borde de abajo de la franja de filtrar (reservaba el hueco

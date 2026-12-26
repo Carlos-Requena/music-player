@@ -35,6 +35,12 @@ pub mod qobject {
         /// JSON de `ytm::Detail` del álbum, playlist o artista abierto; vacío si no hay.
         #[qproperty(QString, detalle)]
         #[qproperty(bool, detalle_loading)]
+        /// Canciones que encajarían en la playlist propia abierta (JSON de `[ytm::Track]`; vacío, sin pedir) y si
+        /// se están pidiendo (`load_sugerencias`).
+        #[qproperty(QString, sugerencias)]
+        #[qproperty(bool, sugerencias_loading)]
+        /// Artistas que ha encontrado `buscar_artistas` (JSON de `[ytm::Item]`).
+        #[qproperty(QString, artistas)]
         #[qproperty(bool, loading)]
         #[qproperty(bool, searching)]
         #[qproperty(QString, error)]
@@ -77,6 +83,31 @@ pub mod qobject {
         /// cuadrícula. No pide nada a la red.
         #[qinvokable]
         fn open_zona(self: Pin<&mut Library>, zona: &QString);
+
+        /// Pide canciones que encajarían en la playlist propia abierta, y otras cada vez que se repite.
+        #[qinvokable]
+        fn load_sugerencias(self: Pin<&mut Library>);
+
+        /// Vuelve a pedir el detalle abierto sin quitarlo de la vista (tras añadirle canciones).
+        #[qinvokable]
+        fn refresca_detalle(self: Pin<&mut Library>);
+
+        /// Busca artistas por su nombre y los deja en `artistas`; vacío, los quita.
+        #[qinvokable]
+        fn buscar_artistas(self: Pin<&mut Library>, texto: &QString);
+
+        /// Monta una cola con los artistas `elegidos` (JSON de `[mezclas::Elegido]`) y los que se les
+        /// parecen. Termina con `mezcla_hecha`.
+        #[qinvokable]
+        fn mezclar_artistas(self: Pin<&mut Library>, elegidos: &QString);
+
+        /// Las pistas de la mezcla (JSON de `[ytm::Track]`) o, si no hay, por qué.
+        #[qsignal]
+        fn mezcla_hecha(self: Pin<&mut Library>, pistas: QString, error: QString);
+
+        /// Abre como detalle una lista que ya está hecha (JSON de `ytm::Detail`). No pide nada a la red.
+        #[qinvokable]
+        fn open_lista(self: Pin<&mut Library>, detalle: &QString);
 
         /// Cierra el detalle.
         #[qinvokable]
@@ -230,6 +261,15 @@ pub struct LibraryRust {
     load_generation: u64,
     detalle: QString,
     detalle_loading: bool,
+    sugerencias: QString,
+    sugerencias_loading: bool,
+    /// Descarta las sugerencias de otra lista, y cuántas veces se han pedido para esta.
+    sugerencias_request: u64,
+    sugerencias_vuelta: usize,
+    /// Con qué se piden a YouTube Music las siguientes.
+    sugerencias_mas: Option<String>,
+    artistas: QString,
+    artistas_request: u64,
     megusta: QString,
     historial: QString,
     /// Descarta historiales que llegan después de pedir otro.
@@ -812,6 +852,7 @@ impl qobject::Library {
         let Ok(item) = serde_json::from_str::<ytm::Item>(&item.to_string()) else { return };
         let request = self.detail_request + 1;
         self.as_mut().rust_mut().detail_request = request;
+        self.as_mut().olvida_sugerencias();
         // Se muestra al momento lo que ya se sabe; las canciones llegan después.
         let preview = ytm::Detail {
             title: item.title.clone(),
@@ -872,6 +913,7 @@ impl qobject::Library {
         }
         let request = self.detail_request + 1;
         self.as_mut().rust_mut().detail_request = request;
+        self.as_mut().olvida_sugerencias();
         let preview = ytm::Detail {
             title: if artist_wanted { known_artist } else { String::new() },
             kind: if artist_wanted { "artist".to_owned() } else { "album".to_owned() },
@@ -934,6 +976,7 @@ impl qobject::Library {
         use cxx_qt::CxxQtType;
         let request = self.detail_request + 1;
         self.as_mut().rust_mut().detail_request = request;
+        self.as_mut().olvida_sugerencias();
         let heading = if artist.is_empty() { format!("Como «{title}»") } else { format!("Como «{title}» · {artist}") };
         let preview = ytm::Detail {
             title: "Relacionado".to_owned(),
@@ -979,6 +1022,7 @@ impl qobject::Library {
         let detalle = serde_json::from_str::<serde_json::Value>(&texto).ok().and_then(|z| z["detalle"].as_str().map(str::to_owned));
         // Anula lo que estuviera llegando de un detalle anterior.
         self.as_mut().rust_mut().detail_request += 1;
+        self.as_mut().olvida_sugerencias();
         let mut detail = ytm::Detail {
             title: zona.titulo.clone(),
             subtitle: detalle.unwrap_or_else(|| "Explorar".to_owned()),
@@ -1005,9 +1049,134 @@ impl qobject::Library {
         self.as_mut().set_detalle(QString::from(&serde_json::to_string(&detail).unwrap_or_default()));
     }
 
+    fn load_sugerencias(mut self: Pin<&mut Self>) {
+        use cxx_qt::CxxQtType;
+        let Ok(detail) = serde_json::from_str::<ytm::Detail>(&self.detalle().to_string()) else { return };
+        if !detail.propia || detail.tracks.is_empty() || self.sugerencias_loading {
+            return;
+        }
+        let request = self.sugerencias_request + 1;
+        let vuelta = self.sugerencias_vuelta;
+        let primera = Some(detail.sugerencias).filter(|token| vuelta == 0 && !token.is_empty());
+        let continuacion = self.sugerencias_mas.clone().or(primera);
+        self.as_mut().rust_mut().sugerencias_request = request;
+        self.as_mut().rust_mut().sugerencias_vuelta = vuelta + 1;
+        self.as_mut().set_sugerencias_loading(true);
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let resultado = crate::mezclas::sugerencias(&detail.tracks, continuacion.as_deref(), vuelta);
+            let _ = qt.queue(move |mut library| {
+                if library.sugerencias_request != request {
+                    return;
+                }
+                library.as_mut().set_sugerencias_loading(false);
+                // Sin sugerencias no hay nada que enseñar, y tampoco es un error que contar.
+                let (pistas, mas) = resultado.inspect_err(|error| eprintln!("sugerencias: {error}")).unwrap_or_default();
+                library.as_mut().rust_mut().sugerencias_mas = mas;
+                library.set_sugerencias(QString::from(&serde_json::to_string(&pistas).unwrap_or_default()));
+            });
+        });
+    }
+
+    fn open_lista(mut self: Pin<&mut Self>, detalle: &QString) {
+        use cxx_qt::CxxQtType;
+        let Ok(detail) = serde_json::from_str::<ytm::Detail>(&detalle.to_string()) else { return };
+        // Anula lo que estuviera llegando de un detalle anterior.
+        self.as_mut().rust_mut().detail_request += 1;
+        self.as_mut().olvida_sugerencias();
+        self.as_mut().set_detalle_loading(false);
+        self.set_detalle(QString::from(&serde_json::to_string(&detail).unwrap_or_default()));
+    }
+
+    /// Se abre otro detalle: lo sugerido para el anterior no vale.
+    fn olvida_sugerencias(mut self: Pin<&mut Self>) {
+        use cxx_qt::CxxQtType;
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.sugerencias_request += 1;
+            rust.sugerencias_vuelta = 0;
+            rust.sugerencias_mas = None;
+        }
+        self.as_mut().set_sugerencias_loading(false);
+        self.set_sugerencias(QString::default());
+    }
+
+    fn refresca_detalle(self: Pin<&mut Self>) {
+        let Ok(detail) = serde_json::from_str::<ytm::Detail>(&self.detalle().to_string()) else { return };
+        if detail.playlist_id.is_empty() {
+            return;
+        }
+        let request = self.detail_request;
+        let item = ytm::Item {
+            title: detail.title,
+            subtitle: detail.subtitle,
+            thumb: detail.thumb,
+            kind: detail.kind,
+            playlist_id: detail.playlist_id,
+            ..ytm::Item::default()
+        };
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let Ok(detail) = ytm::detail(&item).inspect_err(|error| eprintln!("detalle: {error}")) else { return };
+            let _ = qt.queue(move |library| {
+                if library.detail_request == request {
+                    library.set_detalle(QString::from(&serde_json::to_string(&detail).unwrap_or_default()));
+                }
+            });
+        });
+    }
+
+    fn buscar_artistas(mut self: Pin<&mut Self>, texto: &QString) {
+        use cxx_qt::CxxQtType;
+        let request = self.artistas_request + 1;
+        self.as_mut().rust_mut().artistas_request = request;
+        let texto = texto.to_string().trim().to_owned();
+        if texto.is_empty() {
+            self.set_artistas(QString::default());
+            return;
+        }
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let hallados = ytm::search_artists(&texto).inspect_err(|error| eprintln!("buscar artistas: {error}")).unwrap_or_default();
+            let hallados: Vec<ytm::Item> = hallados.into_iter().filter(|item| item.kind == "artist").take(8).collect();
+            let _ = qt.queue(move |library| {
+                if library.artistas_request == request {
+                    library.set_artistas(QString::from(&serde_json::to_string(&hallados).unwrap_or_default()));
+                }
+            });
+        });
+    }
+
+    fn mezclar_artistas(mut self: Pin<&mut Self>, elegidos: &QString) {
+        use cxx_qt::CxxQtType;
+        let Ok(elegidos) = serde_json::from_str::<Vec<crate::mezclas::Elegido>>(&elegidos.to_string()) else { return };
+        if elegidos.is_empty() || elegidos.len() > 5 {
+            return;
+        }
+        // Comparte contador con la búsqueda de artistas: las dos son de la misma hoja.
+        let request = self.artistas_request + 1;
+        self.as_mut().rust_mut().artistas_request = request;
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let mezcla = crate::mezclas::de_artistas(&elegidos);
+            let _ = qt.queue(move |library| {
+                if library.artistas_request != request {
+                    return;
+                }
+                let (pistas, error) = match mezcla {
+                    Ok(pistas) => (serde_json::to_string(&pistas).unwrap_or_default(), String::new()),
+                    Err(error) if error.is_empty() => (String::new(), crate::i18n::t("No hay canciones suyas en YouTube Music.")),
+                    Err(error) => (String::new(), error),
+                };
+                library.mezcla_hecha(QString::from(&pistas), QString::from(&error));
+            });
+        });
+    }
+
     fn close_detail(mut self: Pin<&mut Self>) {
         use cxx_qt::CxxQtType;
         self.as_mut().rust_mut().detail_request += 1;
+        self.as_mut().olvida_sugerencias();
         self.as_mut().set_detalle_loading(false);
         self.set_detalle(QString::default());
     }

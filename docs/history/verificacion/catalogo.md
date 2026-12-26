@@ -5,6 +5,15 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/c
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · sugerencias y mezcla de artistas (rama `feature/letra-viva`)
+
+- **Sugerencias**, con un servidor de pruebas y una sesión falsa: la página de la lista solo se pide al abrir; al llegar abajo, una
+  petición; sin continuación, tres radios. Dos «+» seguidos llegan en orden.
+- **Mezcla:** YOASOBI, Kenshi Yonezu y uno buscado: 60 canciones con cuatro peticiones (una búsqueda y tres radios), aparte de buscar al
+  artista. Con YouTube Music de verdad y sin sesión, LiSA y RADWIMPS: 60 canciones. Se colaban canciones de LISA; ahora
+  cuentan las mayúsculas si hay con qué distinguir (prueba de Rust, no repetido con la red).
+- **No se verificó:** las sugerencias de una playlist real, que piden sesión.
+
 ## 2026-12-24 · abrir una canción, un artista o un álbum por su nombre
 
 - **Cómo:** prueba `la_cancion_que_se_busca_por_su_nombre` y un clic simulado en la Historia con un servidor

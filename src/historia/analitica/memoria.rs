@@ -410,6 +410,117 @@ pub fn sellos(conn: &Connection, hoy: Fecha) -> Result<Value> {
 // Mezclas
 
 /// Listas que salen solas de la historia. Solo las que juntan suficientes canciones.
+/// Los artistas más escuchados, cada uno con sus canciones que más han sonado y se pueden reproducir.
+pub fn artistas(conn: &Connection) -> Result<Value> {
+    const ARTISTAS: usize = 24;
+    const CANCIONES: usize = 15;
+    let orden: Vec<(String, String)> = filas(
+        conn,
+        "SELECT artista_n, MAX(artista) FROM escuchas WHERE artista_n <> '' GROUP BY artista_n ORDER BY COUNT(*) DESC LIMIT ?1",
+        vec![Sql::Integer(ARTISTAS as i64)],
+        |f| Ok((f.get(0)?, f.get(1)?)),
+    )?;
+    let mut suyas: HashMap<String, Vec<Value>> = HashMap::new();
+    for p in puestos(conn, "WHERE artista_n <> '' GROUP BY obra_id ORDER BY COUNT(*) DESC LIMIT 3000", vec![])? {
+        let lista = suyas.entry(p.artista_n.clone()).or_default();
+        if lista.len() < CANCIONES && !p.video_id.is_empty() {
+            lista.push(cancion_json(&p));
+        }
+    }
+    let lista: Vec<Value> = orden
+        .into_iter()
+        .map(|(clave, nombre)| {
+            let pistas = suyas.remove(&clave).unwrap_or_default();
+            json!({ "nombre": crate::listenbrainz::main_artist(&nombre), "thumb": pistas.first().map_or(json!(""), |p| p["thumb"].clone()), "pistas": pistas })
+        })
+        .collect();
+    Ok(json!({ "lista": lista }))
+}
+
+/// Canciones del viaje «De entonces a hoy» y épocas en las que se reparte, como mucho; con menos épocas o
+/// menos canciones no hay viaje.
+const VIAJE: usize = 60;
+const EPOCAS: usize = 20;
+const EPOCAS_MINIMO: usize = 3;
+const VIAJE_MINIMO: usize = 12;
+
+/// De lo primero que sonó a lo de esta semana, en orden: unas canciones de cada época, con más papeletas
+/// cuanto más sonaron en ella. Por meses o, con poca historia, por semanas (`seccion`). `semilla` cambia lo
+/// que sale.
+fn viaje(conn: &Connection, semilla: u64) -> Result<Vec<Value>> {
+    for clave in ["mes", "date(fecha, '-6 days', 'weekday 1')"] {
+        let sonaron: Vec<(String, i64, i64)> = filas(
+            conn,
+            &format!("SELECT {clave} AS epoca, obra_id, COUNT(*) FROM escuchas GROUP BY epoca, obra_id HAVING MAX(video_id) <> '' ORDER BY epoca, obra_id"),
+            vec![],
+            |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)),
+        )?;
+        let elegidas = reparte_viaje(&sonaron, semilla);
+        if elegidas.len() < VIAJE_MINIMO {
+            continue;
+        }
+        let mut canciones: HashMap<i64, Puesto> = puestos(conn, "GROUP BY obra_id", vec![])?.into_iter().map(|p| (p.obra, p)).collect();
+        return Ok(elegidas
+            .into_iter()
+            .filter_map(|(epoca, obra)| {
+                let mut cancion = cancion_json(&canciones.remove(&obra)?);
+                cancion["seccion"] = json!(epoca);
+                Some(cancion)
+            })
+            .collect());
+    }
+    Ok(Vec::new())
+}
+
+/// Reparte las canciones del viaje entre las épocas de `sonaron` (`(época, obra, veces)`, en orden). Cada
+/// obra sale una vez.
+fn reparte_viaje(sonaron: &[(String, i64, i64)], semilla: u64) -> Vec<(String, i64)> {
+    let mut epocas: Vec<(&str, Vec<(i64, i64)>)> = Vec::new();
+    for (epoca, obra, veces) in sonaron {
+        match epocas.last_mut() {
+            Some((ultima, obras)) if ultima == epoca => obras.push((*obra, *veces)),
+            _ => epocas.push((epoca, vec![(*obra, *veces)])),
+        }
+    }
+    if epocas.len() < EPOCAS_MINIMO {
+        return Vec::new();
+    }
+    // Con muchas, unas cuantas a la misma distancia, siempre con la primera y la última.
+    if epocas.len() > EPOCAS {
+        let n = epocas.len();
+        epocas = (0..EPOCAS).map(|i| std::mem::take(&mut epocas[i * (n - 1) / (EPOCAS - 1)])).collect();
+    }
+    // La raíz: un mes con el triple de escuchas no se lleva el triple del viaje.
+    let peso = |obras: &[(i64, i64)]| (obras.iter().map(|(_, veces)| *veces).sum::<i64>() as f64).sqrt();
+    let total: f64 = epocas.iter().map(|(_, obras)| peso(obras)).sum();
+    let mut azar = semilla | 1;
+    let mut sortea = || {
+        azar ^= azar >> 12;
+        azar ^= azar << 25;
+        azar ^= azar >> 27;
+        (azar.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let mut usadas = HashSet::new();
+    let mut out = Vec::new();
+    // Los dos extremos eligen primero: el viaje empieza al principio y llega hasta hoy aunque se repitan las
+    // mismas canciones.
+    let ultima = epocas.len() - 1;
+    for i in [0, ultima].into_iter().chain(1..ultima) {
+        let (epoca, obras) = &epocas[i];
+        let cuantas = ((VIAJE as f64 * peso(obras) / total).round() as usize).max(1);
+        // Sorteo con peso y sin repetir: a cada una, su número elevado a 1/veces, y las más altas.
+        let mut numeros: Vec<(f64, i64)> =
+            obras.iter().map(|(obra, veces)| (sortea().powf(1.0 / *veces as f64), *obra)).filter(|(_, obra)| !usadas.contains(obra)).collect();
+        numeros.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, obra) in numeros.into_iter().take(cuantas) {
+            usadas.insert(obra);
+            out.push(((*epoca).to_owned(), obra));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
 pub fn mezclas(conn: &Connection, hoy: Fecha, hora: u32) -> Result<Value> {
     let limite = format!("LIMIT {MAX_MEZCLA}");
     let entre = |desde: Fecha, hasta: Fecha| vec![texto(desde.iso()), texto(hasta.iso())];
@@ -479,13 +590,17 @@ pub fn mezclas(conn: &Connection, hoy: Fecha, hora: u32) -> Result<Value> {
             ),
         );
     }
-    let lista: Vec<Value> = todas
+    let semilla = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+    let viaje = viaje(conn, semilla)?;
+    let del_viaje = (!viaje.is_empty())
+        .then(|| json!({ "id": "viaje", "titulo": "De entonces a hoy", "detalle": "De lo primero que oías a lo de esta semana, en orden", "pistas": viaje }));
+    let las_demas = todas
         .into_iter()
         .filter(|(.., canciones)| canciones.len() >= MINIMO_MEZCLA)
         .map(|(id, titulo, detalle, canciones)| {
             json!({ "id": id, "titulo": titulo, "detalle": detalle, "pistas": canciones.iter().map(cancion_json).collect::<Vec<_>>() })
-        })
-        .collect();
+        });
+    let lista: Vec<Value> = del_viaje.into_iter().chain(las_demas).collect();
     Ok(json!({ "lista": lista }))
 }
 
@@ -889,6 +1004,65 @@ mod tests {
         assert!(otro["suben"].as_array().unwrap().iter().any(|a| a["artist"] == "Eve"));
         assert!(comparar(conn, "2025", "2026", demo::HOY).unwrap()["b"]["totales"]["escuchas"].as_i64().unwrap() > 0);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn de_entonces_a_hoy_va_en_orden_y_no_repite() {
+        let (dir, almacen) = demostracion("viaje");
+        // La demostración no trae vídeos, y sin ellos no hay viaje.
+        assert!(viaje(&almacen.conn, 7).unwrap().is_empty());
+        almacen.conn.execute("UPDATE escuchas SET video_id = 'v' || obra_id", []).unwrap();
+        let pistas = viaje(&almacen.conn, 7).unwrap();
+        assert!((30..=80).contains(&pistas.len()), "{}", pistas.len());
+        let secciones: Vec<&str> = pistas.iter().map(|p| p["seccion"].as_str().unwrap()).collect();
+        assert!(secciones.is_sorted() && secciones[0] < *secciones.last().unwrap());
+        assert_eq!(*secciones.last().unwrap(), demo::HOY.clave_mes());
+        let ids: HashSet<&str> = pistas.iter().map(|p| p["videoId"].as_str().unwrap()).collect();
+        assert!(ids.len() == pistas.len() && !ids.contains(""));
+        // Distinta cada vez, y con sus artistas.
+        assert_ne!(viaje(&almacen.conn, 99).unwrap(), pistas);
+        let artistas = artistas(&almacen.conn).unwrap();
+        let artistas = artistas["lista"].as_array().unwrap();
+        assert!(artistas.len() > 5 && artistas.iter().all(|a| a["pistas"].as_array().unwrap().len() <= 15));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn con_poca_historia_el_viaje_va_por_semanas() {
+        let (dir, almacen) = demostracion("viaje-semanas");
+        let conn = &almacen.conn;
+        conn.execute("UPDATE escuchas SET video_id = 'v' || obra_id", []).unwrap();
+        // Un mes y medio: dos meses naturales no bastan, seis semanas sí.
+        conn.execute("DELETE FROM escuchas WHERE fecha < '2026-11-02' OR fecha > '2026-12-04'", []).unwrap();
+        let pistas = viaje(conn, 5).unwrap();
+        let semanas: HashSet<&str> = pistas.iter().map(|p| p["seccion"].as_str().unwrap()).collect();
+        assert!(pistas.len() >= VIAJE_MINIMO && semanas.len() >= EPOCAS_MINIMO, "{semanas:?}");
+        assert!(semanas.iter().all(|s| Fecha::parse(s).unwrap().dia_semana() == 0), "{semanas:?}");
+        // Con unas pocas canciones, no sale.
+        conn.execute("DELETE FROM escuchas WHERE obra_id NOT IN (SELECT DISTINCT obra_id FROM escuchas LIMIT 5)", []).unwrap();
+        assert!(viaje(conn, 5).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn el_viaje_reparte_por_epocas() {
+        let caso = |epocas: usize, obras: i64| -> Vec<(String, i64, i64)> {
+            (0..epocas).flat_map(|e| (0..obras).map(move |o| (format!("{e:03}"), e as i64 * 1000 + o, 1 + o % 7))).collect()
+        };
+        assert!(reparte_viaje(&caso(2, 50), 1).is_empty());
+        let largo = reparte_viaje(&caso(100, 30), 1);
+        let epocas: HashSet<&str> = largo.iter().map(|(e, _)| e.as_str()).collect();
+        assert!(epocas.len() == EPOCAS && epocas.contains("000") && epocas.contains("099"));
+        assert!((50..=70).contains(&largo.len()));
+        // Lo que más sonó sale mucho más a menudo.
+        let sonaron = [("a".to_owned(), 1, 40), ("a".to_owned(), 2, 1), ("b".to_owned(), 3, 1), ("c".to_owned(), 4, 1)];
+        let mut desigual: Vec<_> = sonaron.to_vec();
+        desigual.extend((10..200).map(|o| ("d".to_owned(), o, 1)));
+        let veces = |obra| (1..200u64).filter(|s| reparte_viaje(&desigual, s * 7919).iter().any(|(_, o)| *o == obra)).count();
+        assert!(veces(1) > 150, "{}", veces(1));
+        // Una obra de dos épocas sale solo en una.
+        let repetida: Vec<_> = ["a", "b", "c"].iter().map(|e| ((*e).to_owned(), 1, 5)).collect();
+        assert_eq!(reparte_viaje(&repetida, 3).len(), 1);
     }
 
     #[test]

@@ -4,7 +4,7 @@ titulo: Historia musical
 resumen: Registro local de lo que escuchas (en esta app, en el móvil y en el pasado importado), fusionado en una sola línea temporal con recopilaciones mensuales, patrones, hitos y «Tu año».
 archivos: [src/historia.rs, src/historia/almacen.rs, src/historia/analitica.rs, src/historia/analitica/memoria.rs, src/historia/demo.rs, src/historia/fusion.rs, src/historia/tiempo.rs, src/historia/fuentes/mod.rs, src/historia/fuentes/lastfm_sync.rs, src/historia/fuentes/listenbrainz_sync.rs, src/historia/fuentes/takeout.rs, src/historia/fuentes/ytm_sync.rs, src/historia/fuentes/zip.rs, qml/HistoriaView.qml, qml/RioCromatico.qml, qml/ResumenMesView.qml, qml/PatronesHitosView.qml, qml/TuAnoView.qml, qml/RioCaratulas.qml, qml/CancionesView.qml, qml/Tocable.qml, qml/HoyView.qml, qml/Travesia.qml, qml/FichaHistoria.qml, qml/CarreraView.qml, qml/Sello.qml, qml/SellosView.qml, qml/CompararView.qml, qml/CaraHistoria.qml, qml/Palabras.qml, qml/Reloj24.qml]
 opciones: [historia, historiaCarpeta, rioFlujo, tuAnoMusica]
-adr: [ADR-27, ADR-28, ADR-33, ADR-40, ADR-44]
+adr: [ADR-27, ADR-28, ADR-33, ADR-40, ADR-44, ADR-46]
 ---
 
 # Historia musical
@@ -41,6 +41,11 @@ a pantalla completa.
 - **Hoy** ([ADR-40](../decisions/ADR-40-la-historia-se-vive-y-tu-ano-es-una-travesia.md)), por donde se abre: el día en
   24 horas frente a un día normal, la semana, la racha, «Tal día como hoy», las mezclas, lo último y el sello
   más cercano.
+- **De entonces a hoy** (`viaje`, la primera de las mezclas): unas 60 canciones en orden, de lo primero que sonó a lo de
+  ahora, de hasta 20 épocas repartidas. Cada una sale a sorteo con más papeletas cuanto más sonó en su época, así que cambia
+  cada vez. La cola lleva la época encima («Noviembre de 2024»). Por meses; con menos de tres, por semanas; con menos de 12
+  canciones con `videoId`, no sale.
+- **Mezcla de artistas** (última tarjeta de las mezclas): abre su hoja ([catalogo](catalogo.md)).
 - **Mezclas** (`mezclas`): «Las de las N h», «Las olvidadas», «Recién llegadas», «Tu verano», «Las de siempre», «De
   madrugada» y «Hace un año». Solo salen con 5 canciones o más. Se abren como una lista, suenan con ▸ o se guardan como playlist.
 - **Tu historia con una canción o un artista** (`FichaHistoria`): desde el clic derecho en cualquier canción de la
@@ -329,6 +334,9 @@ cuatro [Canción]) y `paradas[]`, en el orden del viaje. Cada parada lleva `tipo
 - `hoyJson`: `fecha`, `titulo`, `totales`, `horas` (24), `normal` (segundos de un día con música, de las últimas ocho
   semanas), `racha` {`actual`, `maxima`}, `semana` [{`fecha`, `dia`, `segundos`, `thumb`}], `recientes` (8 [Canción]),
   `cancionDelDia`, `recuerdos`, `haceUnMes`, `sello` y `ultimoSello`.
+- `artistasJson` (`loadArtistas()`): `lista` [{`nombre`, `thumb`, `pistas`}], los 24 más escuchados con hasta 15 canciones.
+- `previaJson` (`loadPrevia(lista)`): {`de` (las reglas pedidas), `total`, `entran`, `pistas` (hasta 8)}; `loadLista(lista, para)`
+  contesta con la señal `listaHecha` ([mias](mias.md)).
 - `mezclasJson`: `lista` [{`id`, `titulo`, `detalle`, `pistas` (hasta 40 [Canción])}]. Aparte de `hoyJson` porque repasa toda la historia.
 - `fichaJson`: `que`, `title`, `artist`, `thumb`, `videoId`, `escuchas`, `horasTexto`, `dias`, `canciones`, `puesto`, `delArtista`,
   `primera`, `ultima` (y su `…Texto`), `record`, `racha`, `horas` (24), `meses`, `calendario` [[fecha, veces]] del último año, `frases`,
@@ -384,7 +392,7 @@ puede abrir: {`error`, `activa`, `incognito`}.
 | Historia abierta con las carátulas y las vetas (`rioFlujo: "continuo"`), frente a la versión anterior en la misma prueba | 1,31 s de CPU en 20 s y 344 MB; antes de ADR-33, 1,30 s y 351 MB | 2026-12-23, M4 Pro, release |
 | Hoy · Hitos, en reposo (`--demo-historia`, 1440×900 Retina) | 0,09 · 0,06 s de CPU en 20 s; 307–337 · 314 MB | 2026-12-24, M4 Pro, release |
 | Travesía: parada · avanzando sola | 1,25 · 2,8 s de CPU en 20 s; 427–458 MB. Tras cerrarla, 0,02 s en 10 s y 311–316 MB | 2026-12-24, M4 Pro, release |
-| 87 844 escuchas: hoy · mezclas · ficha de artista · carrera · sellos · comparar años · «Tu año» | 182 · 241 · 47 · 2 · 72 · 136 · 99 ms | 2026-12-24, `--probe historia carga` |
+| 87 844 escuchas: hoy · mezclas · ficha de artista · carrera · sellos · comparar años · «Tu año» | 182 · 301 · 47 · 2 · 72 · 136 · 99 ms | 2026-12-24; mezclas, 2026-12-26, `--probe historia carga` |
 | Inicio en reposo con `rioFlujo: "continuo"` | 0,05 s de CPU en 25 s (~0,2 %); 241 MB `phys_footprint` | 2026-12-04, Apple M4 Pro, release |
 
 ## Archivos
@@ -469,6 +477,8 @@ puede abrir: {`error`, `activa`, `incognito`}.
 - **[interfaz-comun](interfaz-comun.md)** (`WheelScroll`, piezas comunes): desplazamiento con rueda de PC y controles compartidos.
 - **[personalizacion](personalizacion.md)** (`AppSettings`, `Ambient`): opción `historia`, adaptación a las skins y la opción `tuAnoMusica`.
 - **[reproduccion](reproduccion.md)** (`Player`): reproducción directa desde la cápsula del tiempo y avisos de pistas listas.
+- **[mias](mias.md)** (`mias::canciones_de`, `reglas::lista`): las etiquetas y las listas con reglas, que se calculan en su hilo.
+- **[descargas](descargas.md)** (`descargas::pistas`): la regla «descargadas».
 - **La usan:** [plugins](plugins.md) (`historia::registrar_evento`,
   `historia::programar_sincronizacion`), [personalizacion](personalizacion.md) (la opción),
   [ventana](ventana.md) (`HistoriaView`, `TuAnoView`, `TopNav`),
@@ -476,7 +486,7 @@ puede abrir: {`error`, `activa`, `incognito`}.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-25, carátulas, álbum y duración de lo importado, con una copia de la historia real; el mismo día, un Takeout real exportado en japonés y las escuchas `Y` repetidas entre equipos, con copias de los diarios reales de Mac y Windows; el 2026-12-24, Hoy, fichas, carrera, sellos, mezclas, comparar y la Travesía, con `--demo-historia` y con una historia de prueba con canciones reales; el 2026-12-23, río en perspectiva con carátulas en las crestas, abanico del día y estela, sin destello; `obras` en `lineaJson`; capturas con `--demo-historia` y medidas ([historial](../history/verificacion/historia.md)).
+- **Última verificación:** 2026-12-26, «De entonces a hoy» y la tarjeta de mezclar artistas, con la demostración; antes, 2026-12-25, carátulas, álbum y duración de lo importado, con una copia de la historia real; el mismo día, un Takeout real exportado en japonés y las escuchas `Y` repetidas entre equipos, con copias de los diarios reales de Mac y Windows; el 2026-12-24, Hoy, fichas, carrera, sellos, mezclas, comparar y la Travesía, con `--demo-historia` y con una historia de prueba con canciones reales; el 2026-12-23, río en perspectiva con carátulas en las crestas, abanico del día y estela, sin destello; `obras` en `lineaJson`; capturas con `--demo-historia` y medidas ([historial](../history/verificacion/historia.md)).
 - **Pruebas:** `mod tests` de `src/historia.rs`, `analitica/memoria.rs`, `almacen.rs` (incluye sincronización Mac/Windows,
   fusión con `Y` de ambos equipos, notas y borrados, línea incompleta sin `\n`, carpeta offline y
   `reconstruir()`), `analitica.rs`, `demo.rs`, `fusion.rs`, `tiempo.rs`, `fuentes/takeout.rs`,

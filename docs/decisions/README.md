@@ -61,4 +61,5 @@ reescribe: si algo cambia, se añade otra y se actualiza el estado de la antigua
 | [ADR-43](ADR-43-lo-que-oyes-se-guarda-solo.md) | Lo que oyes se guarda solo, en la caché y con tope | aceptada | [descargas](../areas/descargas.md), [resolucion](../areas/resolucion.md), [reproduccion](../areas/reproduccion.md) | 2026-12-26 |
 | [ADR-44](ADR-44-los-ajustes-viajan-con-un-clic.md) | Los ajustes viajan a otro equipo con un clic y sin nada privado | aceptada | [personalizacion](../areas/personalizacion.md), [historia](../areas/historia.md) | 2026-12-26 |
 | [ADR-45](ADR-45-cada-cancion-se-analiza-una-vez.md) | Cada canción se analiza una vez, y la siguiente se baja entera antes de que le toque | aceptada | [reproduccion](../areas/reproduccion.md), [descargas](../areas/descargas.md) | 2026-12-26 |
+| [ADR-46](ADR-46-etiquetas-y-listas-son-datos-del-propietario.md) | Etiquetas y listas con reglas son datos del propietario, en local, y viajan sumándose | aceptada | [mias](../areas/mias.md), [historia](../areas/historia.md), [personalizacion](../areas/personalizacion.md) | 2026-12-26 |
 <!-- /generado -->

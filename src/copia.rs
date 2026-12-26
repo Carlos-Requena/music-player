@@ -15,7 +15,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::historia::{almacen::dispositivo_etiqueta, fuentes::zip};
+use crate::{
+    historia::{almacen::dispositivo_etiqueta, fuentes::zip},
+    mias::Mio,
+};
 
 /// Opciones que van en la copia. Las que acaban en `:` son un prefijo. Una opción nueva se clasifica aquí o
 /// en `SE_QUEDAN`; si no, falla una prueba.
@@ -58,6 +61,8 @@ pub struct Ajustes {
     pub decorado: String,
     pub vistas: BTreeMap<String, String>,
     pub opciones: BTreeMap<String, String>,
+    /// Etiquetas y listas con reglas. Al traerlas se suman a las que haya.
+    pub mio: Mio,
 }
 
 /// Una copia de otro equipo, para la lista de Opciones.
@@ -71,6 +76,7 @@ pub struct Copia {
 /// Lo que cambia al traer una copia, para deshacerlo. Se escribe antes de tocar nada.
 #[derive(Default, Serialize, Deserialize)]
 struct Cambio {
+    /// Los de antes; en `mio`, las etiquetas y listas que ha añadido la copia (`apunta_mio`).
     ajustes: Ajustes,
     elementos: Vec<Elemento>,
 }
@@ -446,6 +452,17 @@ pub fn se_puede_deshacer(raiz: &Path) -> bool {
     ultima(raiz).is_some()
 }
 
+/// Apunta qué etiquetas y listas ha añadido el último `trae`, para quitarlas al deshacerlo.
+pub fn apunta_mio(raiz: &Path, nuevo: Mio) {
+    let Some(ruta) = ultima(raiz).map(|vez| vez.join(CAMBIO)) else { return };
+    let cambio = fs::read(&ruta).ok().and_then(|datos| serde_json::from_slice::<Cambio>(&datos).ok());
+    let Some(mut cambio) = cambio else { return };
+    cambio.ajustes.mio = nuevo;
+    if let Err(error) = serde_json::to_vec(&cambio).map_err(Into::into).and_then(|datos| fs::write(ruta, datos)) {
+        eprintln!("ajustes: apuntar lo traído: {error}");
+    }
+}
+
 /// Vuelve a como estaba antes del último `trae`: los ajustes de entonces y si ha vuelto todo. Lo que no se
 /// pueda devolver (un archivo abierto, en Windows) sigue apartado.
 pub fn deshace(raiz: &Path) -> Result<(Ajustes, bool), String> {
@@ -541,6 +558,7 @@ mod tests {
             skin: "mia".into(),
             opciones: opciones(&[("fundido", "3"), ("retraso:abc", "0.5"), ("salida", "wasapi/x"), ("ecualizadorSalida:auto", "{}"),
                                  ("historiaCarpeta", "G:/x"), ("guardarOido", "10"), ("inventada", "1")]),
+            mio: Mio { etiquetas: vec![crate::mias::Etiqueta { nombre: "gimnasio".into(), ..Default::default() }], ..Default::default() },
             ..Default::default()
         };
         let carpeta = Temporal::new("nube");
@@ -563,9 +581,14 @@ mod tests {
         otro.pon("skins/mia/skin.json", br#"{"nombre":"Vieja"}"#);
         otro.pon("skins/mia/propia.png", b"p");
         otro.pon("skins/suya.json", br#"{"nombre":"Suya"}"#);
-        let antes = Ajustes { skin: "suya".into(), opciones: opciones(&[("fundido", "6")]), ..Default::default() };
+        let etiqueta = |nombre: &str| Mio { etiquetas: vec![crate::mias::Etiqueta { nombre: nombre.into(), ..Default::default() }], ..Default::default() };
+        let mut antes = Ajustes { skin: "suya".into(), opciones: opciones(&[("fundido", "6")]), ..Default::default() };
         let llega = trae(&ruta, &otro.0, antes.clone()).unwrap();
         assert_eq!((llega.skin.as_str(), &llega.opciones), ("mia", &opciones(&[("fundido", "3"), ("retraso:abc", "0.5")])));
+        assert_eq!(llega.mio, etiqueta("gimnasio"));
+        // Lo que se ha sumado se apunta, y deshacer lo devuelve para quitarlo.
+        apunta_mio(&otro.0, etiqueta("gimnasio"));
+        antes.mio = etiqueta("gimnasio");
         assert!(otro.lee("skins/mia/skin.json").unwrap().contains("Mía"));
         assert_eq!(otro.lee("skins/mia/propia.png"), None);
         assert!(otro.lee("skins/suya.json").is_some() && otro.lee("mascotas/gato/mascota.json").is_some());

@@ -88,6 +88,10 @@ pub mod qobject {
         #[qproperty(QString, sellos_json)]
         /// Dos periodos, uno frente al otro (`load_compara`).
         #[qproperty(QString, compara_json)]
+        /// Los artistas más escuchados, con canciones suyas (`load_artistas`).
+        #[qproperty(QString, artistas_json)]
+        /// Lo que sale ahora de unas reglas (`load_previa`): `{ total, pistas }`, con las primeras.
+        #[qproperty(QString, previa_json)]
         /// Incógnito: no se guarda lo que suena (hasta cerrar la app).
         #[qproperty(bool, incognito, READ, NOTIFY)]
         /// Se guarda la historia (opción `historia`).
@@ -180,6 +184,22 @@ pub mod qobject {
         /// `a` y `b`: `AAAA-MM` o `AAAA`.
         #[qinvokable]
         fn load_compara(self: Pin<&mut Historia>, a: &QString, b: &QString);
+
+        #[qinvokable]
+        fn load_artistas(self: Pin<&mut Historia>);
+
+        /// Prueba las reglas de una lista (JSON de `reglas::Lista`) mientras se escriben.
+        #[qinvokable]
+        fn load_previa(self: Pin<&mut Historia>, lista: &QString);
+
+        /// Calcula una lista con reglas (JSON de `mias::Lista`). Termina con `lista_hecha`, que lleva `para`.
+        #[qinvokable]
+        fn load_lista(self: Pin<&mut Historia>, lista: &QString, para: &QString);
+
+        /// Las pistas de una lista con reglas (JSON de `[ytm::Track]`), lo que cumplen en total y para qué se
+        /// pidieron.
+        #[qsignal]
+        fn lista_hecha(self: Pin<&mut Historia>, lista: QString, pistas: QString, total: i32, para: QString);
 
         /// Lo que empiece a sonar mientras está puesta es una muestra (la música de «Tu año», que cambia de
         /// canción sola): no se guarda en la historia.
@@ -1045,6 +1065,9 @@ enum Pedido {
     Carrera,
     Sellos,
     Compara,
+    Artistas,
+    Previa,
+    Lista,
 }
 
 pub struct HistoriaRust {
@@ -1065,9 +1088,11 @@ pub struct HistoriaRust {
     carrera_json: QString,
     sellos_json: QString,
     compara_json: QString,
+    artistas_json: QString,
+    previa_json: QString,
     incognito: bool,
     enabled: bool,
-    peticiones: [u64; 17],
+    peticiones: [u64; 20],
 }
 
 impl Default for HistoriaRust {
@@ -1090,12 +1115,26 @@ impl Default for HistoriaRust {
             ficha_json: vacio.clone(),
             carrera_json: vacio.clone(),
             sellos_json: vacio.clone(),
-            compara_json: vacio,
+            compara_json: vacio.clone(),
+            artistas_json: vacio.clone(),
+            previa_json: vacio,
             incognito: INCOGNITO.load(Ordering::Relaxed),
             enabled: activa(),
-            peticiones: [0; 17],
+            peticiones: [0; 20],
         }
     }
+}
+
+/// Las canciones de una lista con reglas, con lo que hay fuera de la historia: etiquetas y descargas.
+fn lista_con_reglas(motor: &mut Motor, json: &str) -> Result<(usize, Vec<crate::ytm::Track>), String> {
+    use analitica::reglas;
+    let lista: reglas::Lista = serde_json::from_str(json).map_err(|error| format!("reglas: {error}"))?;
+    let etiquetas = reglas::etiquetas_de(&lista).into_iter().map(|nombre| {
+        let pistas = crate::mias::canciones_de(&nombre);
+        (nombre, pistas)
+    });
+    let fuera = reglas::Fuera { etiquetas: etiquetas.collect(), descargadas: crate::descargas::pistas() };
+    reglas::lista(&motor.almacen()?.conn, &lista, &fuera, hoy())
 }
 
 impl cxx_qt::Initialize for qobject::Historia {
@@ -1157,6 +1196,14 @@ impl qobject::Historia {
                     Pedido::Carrera => historia.as_mut().set_carrera_json(texto),
                     Pedido::Sellos => historia.as_mut().set_sellos_json(texto),
                     Pedido::Compara => historia.as_mut().set_compara_json(texto),
+                    Pedido::Artistas => historia.as_mut().set_artistas_json(texto),
+                    Pedido::Previa => historia.as_mut().set_previa_json(texto),
+                    Pedido::Lista => historia.as_mut().lista_hecha(
+                        QString::from(&valor["lista"].to_string()),
+                        QString::from(&valor["pistas"].to_string()),
+                        valor["total"].as_i64().unwrap_or(0) as i32,
+                        QString::from(valor["para"].as_str().unwrap_or_default()),
+                    ),
                     Pedido::Periodo => {
                         let titulo = QString::from(valor["titulo"].as_str().unwrap_or_default());
                         let pistas = QString::from(&valor["pistas"].to_string());
@@ -1331,6 +1378,27 @@ impl qobject::Historia {
         });
     }
 
+    fn load_artistas(self: Pin<&mut Self>) {
+        self.pedir(Pedido::Artistas, |motor| analitica::artistas(&motor.almacen()?.conn));
+    }
+
+    fn load_previa(self: Pin<&mut Self>, lista: &QString) {
+        let lista = lista.to_string();
+        self.pedir(Pedido::Previa, move |motor| {
+            let (total, pistas) = lista_con_reglas(motor, &lista)?;
+            Ok(json!({ "de": lista, "total": total, "entran": pistas.len(), "pistas": &pistas[..pistas.len().min(8)] }))
+        });
+    }
+
+    fn load_lista(self: Pin<&mut Self>, lista: &QString, para: &QString) {
+        let (lista, para) = (lista.to_string(), para.to_string());
+        self.pedir(Pedido::Lista, move |motor| {
+            let (total, pistas) = lista_con_reglas(motor, &lista)?;
+            let lista: Value = serde_json::from_str(&lista).unwrap_or_default();
+            Ok(json!({ "lista": lista, "pistas": pistas, "total": total, "para": para }))
+        });
+    }
+
     fn load_ficha(self: Pin<&mut Self>, que: &QString, video_id: &QString, artista: &QString, titulo: &QString) {
         let (que, video_id, artista, titulo) = (que.to_string(), video_id.to_string(), artista.to_string(), titulo.to_string());
         self.pedir(Pedido::Ficha, move |motor| analitica::ficha(&motor.almacen()?.conn, &que, &video_id, &artista, &titulo, hoy()));
@@ -1496,6 +1564,14 @@ pub fn sonda(archivo: &str) {
     let exportado = dir.join("exportacion.csv");
     medir("hoy", || analitica::portada(conn, hoy));
     medir("mezclas", || analitica::mezclas(conn, hoy, 21));
+    medir("artistas", || analitica::artistas(conn));
+    let reglas = json!({ "orden": "azar", "tope": 50, "reglas": [
+        { "que": "veces", "modo": "mas", "n": 10 }, { "que": "ultima", "modo": "no", "n": 3, "unidad": "meses" },
+        { "que": "idioma", "valor": "japones" }, { "que": "hora", "valor": "noche" }, { "que": "epoca", "valor": "ano-pasado" }] });
+    let lista: analitica::reglas::Lista = serde_json::from_value(reglas).unwrap_or_default();
+    if let Some((total, pistas)) = medir("lista con cinco reglas", || analitica::reglas::lista(conn, &lista, &Default::default(), hoy)) {
+        println!("  {total} canciones, {} en la lista", pistas.len());
+    }
     medir("ficha de un artista", || analitica::ficha(conn, "artist", "", "YOASOBI", "", hoy));
     medir("carrera del año", || analitica::carrera(conn, hoy.anio, hoy));
     medir("sellos", || analitica::sellos(conn, hoy));

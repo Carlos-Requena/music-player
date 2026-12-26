@@ -24,8 +24,9 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
      ([ADR-43](decisions/ADR-43-lo-que-oyes-se-guarda-solo.md), [ADR-44](decisions/ADR-44-los-ajustes-viajan-con-un-clic.md)).
   3. ~~Analizar cada canción una vez · La forma de la canción en la barra · Fundido que escucha cada final.~~ Hecho
      ([ADR-45](decisions/ADR-45-cada-cancion-se-analiza-una-vez.md)). La silueta, solo en Horizonte.
-  4. Sugerencias al pie de tus listas · Mezcla de los artistas que elijas · Radio de tu propia historia · Etiquetas
-     tuyas · Listas que se hacen solas con tus reglas.
+  4. ~~Sugerencias al pie de tus listas · Mezcla de los artistas que elijas · Radio de tu propia historia · Etiquetas
+     tuyas · Listas que se hacen solas con tus reglas.~~ Hecho ([mias](areas/mias.md),
+     [ADR-46](decisions/ADR-46-etiquetas-y-listas-son-datos-del-propietario.md)).
   5. Un DJ que mete canciones entre las tuyas · Fijar lo tuyo y ordenar Inicio.
   6. Botones en la barra de tareas de Windows · Velocidad y tono · Ver qué le pasa al sonido.
 - **Aspecto, elegido por el propietario** (`propuestas/tres-decisiones.html`, 2026-12-26):

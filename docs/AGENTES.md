@@ -135,7 +135,7 @@ Cada archivo de `src/`, `qml/`, `skins/` y `login/src/` pertenece a **una sola**
 ## 7. Norma: los datos del propietario no se tocan
 
 - **Nunca borres ni sobrescribas** `<config>/musicplayer/` (`settings.json`, `cookies.txt`,
-  `account.json`, `plugins.json`, `cola.json`, `reproduccion.json`, `no-me-gusta.json`, sus skins y mascotas), `<datos>/musicplayer/historia/` (su
+  `account.json`, `plugins.json`, `cola.json`, `reproduccion.json`, `no-me-gusta.json`, `etiquetas.json`, `listas.json`, sus skins y mascotas), `<datos>/musicplayer/historia/` (su
   historia de escuchas), `<datos>/musicplayer/descargas/` (sus canciones descargadas) ni `<caché>/musicplayer/`. Las pruebas
   van con `HOME=/ruta/temporal` ([runbooks/verificar-interfaz.md](runbooks/verificar-interfaz.md#aislar-las-pruebas)).
 - **Nunca importes las cookies del navegador del propietario** en una prueba. El camino con
@@ -440,6 +440,10 @@ añadas más casos, y actualiza la lista.
   los artistas que sigues, en la **primera fila de Álbumes**; «No me gusta», y fundido y aviso del sistema al
   cambiar de canción como opciones desactivadas ([catalogo](areas/catalogo.md),
   [reproduccion](areas/reproduccion.md), [ventana](areas/ventana.md)).
+- **Listas que se hacen solas, dichas en una frase**, y etiquetas propias, en local y sin adornos en las filas
+  ([mias](areas/mias.md), [ADR-46](decisions/ADR-46-etiquetas-y-listas-son-datos-del-propietario.md)); «Encajarían aquí» al pie
+  de las playlists propias ([detalle](areas/detalle.md)), mezcla de artistas ([catalogo](areas/catalogo.md)) y «De entonces a hoy»
+  ([historia](areas/historia.md)).
 - **Idiomas y traducción de la letra (para 1.0)**: interfaz traducible a español, inglés y japonés;
   la traducción y el romaji de la letra (NetEase y Kugou) aparecen solo cuando el idioma de la
   interfaz está en español ([ROADMAP](ROADMAP.md)).

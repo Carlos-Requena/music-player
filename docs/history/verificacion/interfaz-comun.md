@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/i
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · hojas y foco (rama `feature/letra-viva`)
+
+- `Hoja`, `ChoiceRow` y `CercoFoco`: diez tabulaciones en la hoja de etiquetas no salen de ella; en Opciones, el foco entra.
+- `TextField` enseña su texto de ayuda también con el foco, mientras está vacío.
+
 ## 2026-12-23 · Piezas comunes de «Vuelo» (ADR-33)
 
 - **Cambio:** `CartaViva`, `Camara`, `Onda`/`Rebote`, `Resalte`, `TextoVivo`, `Cifras`, `CaratulaGiro` y `Vinilo`;

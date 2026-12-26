@@ -2,7 +2,7 @@
 area: detalle
 titulo: Detalle e inspeccionar
 resumen: Detalle de un álbum, playlist o artista con Reproducir y Aleatorio, y el modo inspeccionar que gira la caja, la abre y saca el disco.
-archivos: [qml/DetailView.qml, qml/ArtistHero.qml, qml/AlbumFocalHero.qml, qml/InspectView.qml, qml/PistaFila.qml]
+archivos: [qml/DetailView.qml, qml/ArtistHero.qml, qml/AlbumFocalHero.qml, qml/InspectView.qml, qml/PistaFila.qml, qml/Sugerencias.qml]
 opciones: [detalleAlbum, fichasAlbum, fichasPlaylist, cancionesDetalle]
 adr: [ADR-23, ADR-26, ADR-33]
 ---
@@ -75,6 +75,10 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
   Inicio (`MuroView` con medio margen, para que el aro de la elegida no se corte, a la derecha de su carátula, sin repetir el nombre de la
   zona): un clic elige (aro, brillo, nombre abajo) y el doble lo abre, o lo que diga la opción
   `clic`. Lo pidió el propietario.
+- **«Encajarían aquí»** (`Sugerencias`), al pie de una playlist propia sin filtrar: siete canciones, con «+» (la añade y su
+  fila se va; si falla, vuelve) y «Otras». Se piden al llegar abajo desplazándose; si la lista cabe entera, con «Ver canciones».
+  Nunca al abrir. Las da [catalogo](catalogo.md).
+- **Lista que se hace sola** ([mias](mias.md)): sus reglas como subtítulo, «Cambiar las reglas» y «Guardar como playlist».
 - **Playlist abierta:** la franja de filtrar y ordenar ([catalogo](catalogo.md)) sobre sus canciones; las
   numeradas conservan su número. Con canciones marcadas, la franja ofrece qué hacer con ellas. En una propia
   se ordena arrastrando o con Alt+↑/↓. En una propia, el lápiz la edita y el clic derecho en una canción la
@@ -131,6 +135,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 | `qml/AlbumFocalHero.qml` | Cabecera «Escenario focal» de un álbum: carátula central sobre anillo polar GPU y satélites Anterior/Siguiente 2.5D |
 | `qml/InspectView.qml` | Caja 3D: girar, abrir, sacar el disco |
 | `shaders/orbita.frag` (+ `.qsb`) | Sombreador polar de 168 rayas, abanico, halo y onda de latido; se compila con `scripts/shaders.sh` |
+| `qml/Sugerencias.qml` | «Encajarían aquí» |
 | `qml/PistaFila.qml` | Fila de canción de la disposición «Lista» |
 
 ### Dónde está cada cosa
@@ -167,7 +172,7 @@ Elegir un álbum, playlist o artista abre su detalle; `I` lo inspecciona.
 - **La usan:** [ventana](ventana.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-24, lista bajada con la franja encima; marcar varias, ordenar arrastrando, «Seguir», filtrar, editar y quitar; capturas con `--open --filtro` ([historial](../history/verificacion/detalle.md)).
+- **Última verificación:** 2026-12-26, sugerencias al pie (pedir, añadir, fallar, otras) y una lista con reglas; la rueda baja 120 px por muesca; antes, 2026-12-24, lista bajada con la franja encima; marcar varias, ordenar arrastrando, «Seguir», filtrar, editar y quitar; capturas con `--open --filtro` ([historial](../history/verificacion/detalle.md)).
 - **Pruebas:** capturas con `--autoplay --open`, `--related ID`, `--shuffle`, `--detail-at y` e `--inspect flip|open|disc`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** la cuadrícula de canciones con el teclado de verdad y en una ventana

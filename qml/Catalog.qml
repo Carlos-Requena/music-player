@@ -49,7 +49,7 @@ QtObject {
     readonly property var colaDescargas: parse(Descargas.pendientes)
     // Lo que se ha guardado solo al oírlo, lo último primero; vacío mientras no se mira la sección.
     readonly property var oidas: parse(Descargas.oidas)
-    readonly property var oidasVista: filtro !== "" || ordenDescargas !== "" ? arregla(oidas, filtro, ordenDescargas) : oidas
+    readonly property var oidasVista: arregla(oidas, filtro, ordenDescargas, filtroEtiqueta, Mias.etiquetas)
     readonly property var descargadas: porId(descargas)
     readonly property var pendientes: porId(colaDescargas)
     // La última en llegar y cuándo.
@@ -72,7 +72,7 @@ QtObject {
     readonly property var zonasDescargas: {
         const tarjeta = d => ({ kind: "song", title: d.title, subtitle: d.artist, thumb: d.thumb, videoId: d.videoId, browseId: "", playlistId: "" })
         const out = []
-        if (colaDescargas.length && filtro === "")
+        if (colaDescargas.length && !filtrando)
             out.push({ titulo: Theme.t("Bajando"), items: colaDescargas.map(tarjeta) })
         if (descargasVista.length)
             out.push({ titulo: Theme.t("En este equipo"), items: descargasVista.map(tarjeta) })
@@ -84,9 +84,11 @@ QtObject {
     // ---- Filtrar y ordenar (`FranjaFiltro`) ----
     // Lo escrito en la franja de la sección a la vista («Me gusta» o Descargas); lo pone `Main`.
     property string filtro: ""
+    property string filtroEtiqueta: ""
+    readonly property bool filtrando: filtro !== "" || filtroEtiqueta !== ""
     readonly property string ordenDescargas: AppSettings.opcion("orden:descargas", AppSettings.revision)
     readonly property string ordenMegusta: AppSettings.opcion("orden:megusta", AppSettings.revision)
-    readonly property var descargasVista: arregla(descargas, filtro, ordenDescargas)
+    readonly property var descargasVista: arregla(descargas, filtro, ordenDescargas, filtroEtiqueta, Mias.etiquetas)
 
     // «Me gusta»: la sección trae las primeras; la lista entera se pide al filtrar u ordenar y, una
     // vez aquí, se queda.
@@ -96,8 +98,8 @@ QtObject {
             const partes = (i.subtitle || "").split(" • ")
             return { title: i.title, artist: partes[0] || "", album: partes[1] || "", thumb: i.thumb, videoId: i.videoId, duration: 0 }
         })
-    readonly property bool megustaArreglada: filtro !== "" || ordenMegusta !== ""
-    readonly property var megustaVista: megustaArreglada ? arregla(megustaPistas, filtro, ordenMegusta) : megustaPistas
+    readonly property bool megustaArreglada: filtrando || ordenMegusta !== ""
+    readonly property var megustaVista: megustaArreglada ? arregla(megustaPistas, filtro, ordenMegusta, filtroEtiqueta, Mias.etiquetas) : megustaPistas
     readonly property var zonasMegusta: {
         if (!megustaArreglada && !megustaTodas.length)
             return megusta
@@ -118,11 +120,17 @@ QtObject {
     // álbum), en el orden pedido: "titulo", "artista", "album" o "duracion", con «-» delante al revés;
     // "-lista" es el de siempre al revés. Sin nada que hacer devuelve la misma lista. Cada pista lleva
     // en `n` su número en la original.
-    function arregla(lista, texto, orden) {
+    // Con `etiqueta`, solo las que la llevan; `sello` es `Mias.etiquetas`, para que se vuelva a mirar cuando
+    // cambian.
+    function arregla(lista, texto, orden, etiqueta, sello) {
         const palabras = plano(texto).split(/\s+/).filter(p => p !== "")
-        if (!palabras.length && !orden)
+        if (!palabras.length && !orden && !etiqueta)
             return lista
         let out = lista.map((t, i) => ({ t: t, n: i + 1 }))
+        if (etiqueta && sello !== "") {
+            const justas = lista.map(t => ({ title: t.title, artist: t.artist || artistaDe(t), videoId: t.videoId }))
+            out = parse(Mias.conEtiqueta(JSON.stringify(justas), etiqueta)).map(i => out[i])
+        }
         if (palabras.length)
             out = out.filter(x => {
                 const donde = plano(x.t.title + " " + (x.t.artist || "") + " " + (x.t.album || ""))
@@ -176,6 +184,24 @@ QtObject {
         out.push({ id: "cancion", label: Theme.t("Al acabar la canción") })
         out.push({ id: "", label: Theme.t("Sin temporizador") })
         return out
+    }
+
+    // Etiquetas del propietario (`[{ nombre, cuantas }]`) y sus listas con reglas.
+    readonly property var etiquetas: parse(Mias.etiquetas)
+    readonly property var listas: parse(Mias.listas)
+    function tarjetaDeLista(l) {
+        return { kind: "regla", title: l.nombre, subtitle: Theme.t("Se hace sola"), thumb: l.thumb || "", videoId: "", playlistId: "", browseId: "regla:" + l.id, regla: l.id }
+    }
+    // El artista de una tarjeta de canción, que lo lleva en el subtítulo.
+    function artistaDe(item) {
+        return (item.subtitle || "").split(" • ").find(p => ["Canción", "Vídeo", "Video", "Song", "Episodio"].indexOf(p) < 0) || ""
+    }
+    function lee(json) {
+        try {
+            return JSON.parse(json) || ({})
+        } catch (error) {
+            return ({})
+        }
     }
 
     // Salidas de audio, para Opciones, el menú de lo que suena y la bandeja: `{ id, nombre, elegida,
@@ -388,7 +414,7 @@ QtObject {
         const withCover = item => covers[item.playlistId] ? Object.assign({}, item, { thumb: covers[item.playlistId] }) : item
         const all = playlists.map(zona => ({ titulo: zona.titulo, items: zona.items.map(withCover) }))
         if (categoria === "")
-            return all
+            return listas.length ? [{ titulo: Theme.t("Se hacen solas"), items: listas.map(tarjetaDeLista) }].concat(all) : all
         const cat = categorias.find(c => c.nombre === categoria)
         const byId = {}
         for (const zona of all)
