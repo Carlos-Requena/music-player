@@ -189,20 +189,21 @@ Item {
         // Alto fijo: no da saltos al cambiar de sección.
         height: Math.min(760, parent.height - 48)
         radius: Theme.radiusL
-        tint: Theme.glassStrong
+        // Casi opaco: lo de detrás solo da color, no compite con lo que se lee.
+        tint: Qt.tint(Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.86), Theme.glass)
         backdrop: root.backdrop
         opacity: root.shown
         transform: Translate { y: Theme.reducedMotion ? 0 : (1 - root.shown) * 10 }
 
-        // Decorado (zona «opciones»), tenue abajo a la derecha, debajo de todo lo de la hoja: la mascota va
-        // abajo a la izquierda y nada de esto recibe clics. En Cuenta tiene su sitio, en la tarjeta.
+        // Decorado (zona «opciones»), tenue abajo a la derecha de la portada, donde no hay texto. En las secciones
+        // caería debajo de los valores.
         Decorado {
             x: parent.width * 0.5
             width: parent.width * 0.5 - 8
-            height: parent.height * (root.enPortada && !root.buscando ? 0.36 : 0.55)
+            height: parent.height * 0.36
             y: parent.height - height - 8
             zona: "opciones"
-            wanted: root.open && root.seccion !== "cuenta"
+            wanted: root.open && root.enPortada && !root.buscando
             base: Theme.decorSettings
             cap: 0.32
         }

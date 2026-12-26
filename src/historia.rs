@@ -40,7 +40,7 @@ use self::{
     fusion::Escucha,
     tiempo::Fecha,
 };
-use crate::plugins;
+use crate::{i18n, plugins};
 
 pub use self::analitica::Recuerdo;
 
@@ -328,7 +328,7 @@ pub fn set_carpeta_compartida(ruta: &str, avisar_usuario: bool) {
     enviar(move |motor| {
         let Ok(almacen) = motor.almacen() else {
             if avisar_usuario {
-                avisar("No se pudo abrir la historia.".to_owned(), true);
+                avisar(i18n::t("No se pudo abrir la historia."), true);
             }
             return;
         };
@@ -336,7 +336,7 @@ pub fn set_carpeta_compartida(ruta: &str, avisar_usuario: bool) {
         if nueva.is_none() {
             motor.publicar_estado();
             if avisar_usuario {
-                avisar("Sincronización por carpeta compartida desactivada.".to_owned(), false);
+                avisar(i18n::t("Sincronización por carpeta compartida desactivada."), false);
             }
             return;
         }
@@ -348,13 +348,13 @@ pub fn set_carpeta_compartida(ruta: &str, avisar_usuario: bool) {
                 motor.publicar_estado();
                 if avisar_usuario {
                     let mensaje = if !r.disponible {
-                        "Carpeta guardada (sin conexión; se sincronizará al montarse).".to_owned()
+                        i18n::t("Carpeta guardada (sin conexión; se sincronizará al montarse).")
                     } else if let Some(texto) = resumen_sync_carpeta(&r) {
-                        format!("Sincronizado con carpeta compartida: {texto}.")
+                        i18n::tf("Sincronizado con carpeta compartida: {0}.", &[&texto])
                     } else if r.subidos > 0 {
-                        "Diarios copiados a la carpeta compartida.".to_owned()
+                        i18n::t("Diarios copiados a la carpeta compartida.")
                     } else {
-                        "Carpeta compartida al día.".to_owned()
+                        i18n::t("Carpeta compartida al día.")
                     };
                     avisar(mensaje, false);
                 }
@@ -375,13 +375,13 @@ fn resumen_sync_carpeta(r: &almacen::SyncCarpeta) -> Option<String> {
     let mut trozos = Vec::new();
     let total_escuchas = r.nuevas + r.fusionadas;
     if total_escuchas > 0 {
-        trozos.push(format!("{} {}", total_escuchas, if total_escuchas == 1 { "escucha nueva" } else { "escuchas nuevas" }));
+        trozos.push(if total_escuchas == 1 { i18n::t("1 escucha nueva") } else { i18n::tf("{0} escuchas nuevas", &[&total_escuchas.to_string()]) });
     }
     if r.borradas > 0 {
-        trozos.push(format!("{} {}", r.borradas, if r.borradas == 1 { "borrada" } else { "borradas" }));
+        trozos.push(if r.borradas == 1 { i18n::t("1 borrada") } else { i18n::tf("{0} borradas", &[&r.borradas.to_string()]) });
     }
     if r.notas > 0 {
-        trozos.push(format!("{} {}", r.notas, if r.notas == 1 { "nota" } else { "notas" }));
+        trozos.push(if r.notas == 1 { i18n::t("1 nota") } else { i18n::tf("{0} notas", &[&r.notas.to_string()]) });
     }
     if trozos.is_empty() { None } else { Some(trozos.join(", ")) }
 }
@@ -484,7 +484,7 @@ impl Motor {
             }
             self.almacen = Some(almacen);
         }
-        self.almacen.as_mut().ok_or_else(|| "La historia no está abierta.".to_owned())
+        self.almacen.as_mut().ok_or_else(|| i18n::t("La historia no está abierta."))
     }
 
     fn estado(&mut self) -> Value {
@@ -765,7 +765,7 @@ fn sincronizar_solo_carpeta() {
 fn sincronizar(pedida: bool) {
     if demo_activa() {
         if pedida {
-            avisar("La demostración no se sincroniza.".to_owned(), false);
+            avisar(i18n::t("La demostración no se sincroniza."), false);
         }
         return;
     }
@@ -779,7 +779,7 @@ fn sincronizar(pedida: bool) {
     let hay_red = lastfm.is_some() || listenbrainz.is_some() || youtube;
     if !hay_red && !tiene_carpeta {
         if pedida {
-            avisar("No hay fuentes conectadas: inicia sesión, elige una carpeta compartida o conecta Last.fm o ListenBrainz.".to_owned(), false);
+            avisar(i18n::t("No hay fuentes conectadas: inicia sesión, elige una carpeta compartida o conecta Last.fm o ListenBrainz."), false);
         }
         return;
     }
@@ -800,7 +800,7 @@ fn sincronizar(pedida: bool) {
                     carpeta_offline = r.configurada && !r.disponible;
                     carpeta_subidos = r.subidos;
                     if let Some(resumen) = resumen_sync_carpeta(&r) {
-                        parte_carpeta = Some(format!("Carpeta compartida: {resumen}"));
+                        parte_carpeta = Some(i18n::tf("Carpeta compartida: {0}", &[&resumen]));
                     }
                 }
                 Err(error) => eprintln!("historia: sincronizar carpeta compartida: {error}"),
@@ -813,13 +813,13 @@ fn sincronizar(pedida: bool) {
             motor.publicar_estado();
             if pedida || parte_carpeta.is_some() {
                 let mensaje = if carpeta_offline {
-                    "Carpeta compartida sin conexión ahora mismo.".to_owned()
+                    i18n::t("Carpeta compartida sin conexión ahora mismo.")
                 } else if let Some(texto) = parte_carpeta {
                     texto
                 } else if carpeta_subidos > 0 {
-                    "Diarios copiados a la carpeta compartida.".to_owned()
+                    i18n::t("Diarios copiados a la carpeta compartida.")
                 } else {
-                    "Historia al día.".to_owned()
+                    i18n::t("Historia al día.")
                 };
                 avisar(mensaje, false);
             }
@@ -833,7 +833,7 @@ fn sincronizar(pedida: bool) {
         };
         let anio = tiempo::local(ahora, 0).fecha.anio;
         let pedir_estadisticas = listenbrainz.is_some() && ahora - almacen.estado_i64(&format!("lb:yim:{anio}:ts")) > 7 * 86_400;
-        motor.tarea = Some(("sync".to_owned(), "Consultando tus fuentes…".to_owned()));
+        motor.tarea = Some(("sync".to_owned(), i18n::t("Consultando tus fuentes…")));
         motor.publicar_estado();
         let _ = thread::Builder::new().name("historia-red".to_owned()).spawn(move || {
             let ytm = match plan_ytm {
@@ -859,7 +859,7 @@ fn sincronizar(pedida: bool) {
                 match resultado {
                     Ok(texto) => {
                         if pedida || !texto.is_empty() {
-                            avisar(if texto.is_empty() { "Historia al día.".to_owned() } else { texto }, false);
+                            avisar(if texto.is_empty() { i18n::t("Historia al día.") } else { texto }, false);
                         }
                     }
                     Err(error) => avisar(error, true),
@@ -894,7 +894,7 @@ fn aplicar_sincronizacion(
             let r = almacen.importar(descarga.escuchas)?;
             almacen.poner_estado(lastfm_sync::CLAVE_CURSOR, &descarga.cursor.to_string())?;
             if r.nuevas + r.fusionadas > 0 {
-                partes.push(format!("Last.fm: {} nuevas", r.nuevas + r.fusionadas));
+                partes.push(i18n::tf("Last.fm: {0} nuevas", &[&(r.nuevas + r.fusionadas).to_string()]));
             }
         }
         Some(Err(error)) => errores.push(error),
@@ -905,10 +905,10 @@ fn aplicar_sincronizacion(
             let r = almacen.importar(descarga.escuchas)?;
             almacen.poner_estado(listenbrainz_sync::CLAVE_CURSOR, &descarga.cursor.to_string())?;
             if r.nuevas + r.fusionadas > 0 {
-                partes.push(format!("ListenBrainz: {} nuevas", r.nuevas + r.fusionadas));
+                partes.push(i18n::tf("ListenBrainz: {0} nuevas", &[&(r.nuevas + r.fusionadas).to_string()]));
             }
             if descarga.incompleta {
-                partes.push("ListenBrainz tiene más: importa su exportación para el resto".to_owned());
+                partes.push(i18n::t("ListenBrainz tiene más: importa su exportación para el resto"));
             }
         }
         Some(Err(error)) => errores.push(error),
@@ -919,7 +919,7 @@ fn aplicar_sincronizacion(
             let crudas = ytm_sync::aplicar(almacen, &descarga)?;
             let r = almacen.importar(crudas)?;
             if r.nuevas > 0 {
-                partes.push(format!("YouTube Music: {} nuevas", r.nuevas));
+                partes.push(i18n::tf("YouTube Music: {0} nuevas", &[&r.nuevas.to_string()]));
             }
         }
         Some(Err(error)) => {
@@ -1011,11 +1011,11 @@ pub fn ruta_local(texto: &str) -> PathBuf {
 
 fn importar(ruta: PathBuf) {
     if demo_activa() {
-        avisar("La demostración no importa archivos.".to_owned(), false);
+        avisar(i18n::t("La demostración no importa archivos."), false);
         return;
     }
     enviar(move |motor| {
-        motor.tarea = Some(("importar".to_owned(), "Leyendo el archivo…".to_owned()));
+        motor.tarea = Some(("importar".to_owned(), i18n::t("Leyendo el archivo…")));
         motor.publicar_estado();
     });
     // La lectura va en su hilo; cada lote se indexa en el de la historia y se espera a que
@@ -1027,12 +1027,12 @@ fn importar(ruta: PathBuf) {
             enviar(move |motor| {
                 let resultado = motor.almacen().and_then(|almacen| almacen.importar(lote));
                 if let Ok(r) = &resultado {
-                    motor.tarea = Some(("importar".to_owned(), format!("Importando… {} escuchas", r.nuevas + r.fusionadas + r.repetidas)));
+                    motor.tarea = Some(("importar".to_owned(), i18n::tf("Importando… {0} escuchas", &[&(r.nuevas + r.fusionadas + r.repetidas).to_string()])));
                     motor.publicar_estado();
                 }
                 let _ = listo.send(resultado);
             });
-            let r = esperar.recv().map_err(|_| "La historia se cerró a mitad de la importación.".to_owned())??;
+            let r = esperar.recv().map_err(|_| i18n::t("La historia se cerró a mitad de la importación."))??;
             totales.nuevas += r.nuevas;
             totales.fusionadas += r.fusionadas;
             totales.repetidas += r.repetidas;
@@ -1046,12 +1046,14 @@ fn importar(ruta: PathBuf) {
                         let _ = almacen.poner_estado("takeout:ultima", &tiempo::ahora().to_string());
                     }
                     avisar(
-                        format!(
-                            "{}: {} escuchas nuevas, {} unidas a otras y {} que ya estaban.",
-                            if lectura.formato.is_empty() { "Importación" } else { &lectura.formato },
-                            totales.nuevas,
-                            totales.fusionadas,
-                            totales.repetidas
+                        i18n::tf(
+                            "{0}: {1} escuchas nuevas, {2} unidas a otras y {3} que ya estaban.",
+                            &[
+                                &if lectura.formato.is_empty() { i18n::t("Importación") } else { lectura.formato.to_string() },
+                                &totales.nuevas.to_string(),
+                                &totales.fusionadas.to_string(),
+                                &totales.repetidas.to_string(),
+                            ],
                         ),
                         false,
                     );
@@ -1196,7 +1198,7 @@ impl qobject::Historia {
                     Ok(valor) => valor,
                     Err(error) => {
                         eprintln!("historia: {error}");
-                        historia.as_mut().aviso(QString::from("No se pudo leer la historia."), true);
+                        historia.as_mut().aviso(QString::from(&i18n::t("No se pudo leer la historia.")), true);
                         return;
                     }
                 };
@@ -1230,7 +1232,7 @@ impl qobject::Historia {
                         let titulo = QString::from(valor["titulo"].as_str().unwrap_or_default());
                         let pistas = QString::from(&valor["pistas"].to_string());
                         if valor["pistas"].as_array().is_some_and(|p| p.is_empty()) {
-                            historia.as_mut().aviso(QString::from("No hay canciones que se puedan reproducir en ese periodo."), false);
+                            historia.as_mut().aviso(QString::from(&i18n::t("No hay canciones que se puedan reproducir en ese periodo.")), false);
                         } else {
                             historia.as_mut().tracks_ready(titulo, pistas);
                         }
@@ -1338,7 +1340,7 @@ impl qobject::Historia {
         enviar(move |motor| {
             let resultado = motor.almacen().and_then(|almacen| analitica::exportar(&almacen.conn, &ruta, formato));
             match resultado {
-                Ok(n) => avisar(format!("Historia exportada: {} escuchas en {}.", tiempo::miles(n as i64), ruta.display()), false),
+                Ok(n) => avisar(i18n::tf("Historia exportada: {0} escuchas en {1}.", &[&tiempo::miles(n as i64), &ruta.display().to_string()]), false),
                 Err(error) => avisar(error, true),
             }
         });
@@ -1350,7 +1352,7 @@ impl qobject::Historia {
             return;
         }
         enviar(move |motor| match motor.almacen().and_then(|almacen| almacen.guardar_nota(&clave, &texto)) {
-            Ok(()) => avisar("Nota guardada.".to_owned(), false),
+            Ok(()) => avisar(i18n::t("Nota guardada."), false),
             Err(error) => avisar(error, true),
         });
     }
@@ -1467,12 +1469,12 @@ impl qobject::Historia {
                         Some(token) => {
                             let _ = thread::Builder::new().name("historia-red".to_owned()).spawn(move || {
                                 match crate::ytm::remove_history(&token) {
-                                    Ok(()) => avisar("Escucha quitada aquí y en YouTube Music.".to_owned(), false),
-                                    Err(error) => avisar(format!("Quitada de la historia, pero no de YouTube Music: {error}"), true),
+                                    Ok(()) => avisar(i18n::t("Escucha quitada aquí y en YouTube Music."), false),
+                                    Err(error) => avisar(i18n::tf("Quitada de la historia, pero no de YouTube Music: {0}", &[&error]), true),
                                 }
                             });
                         }
-                        None => avisar("Escucha quitada.".to_owned(), false),
+                        None => avisar(i18n::t("Escucha quitada."), false),
                     }
                 }
                 Err(error) => avisar(error, true),
@@ -1490,12 +1492,15 @@ fn resumen_mes(motor: &mut Motor, clave: &str) -> Result<Value, String> {
     let clave_resumen = format!("mes:{}", base.clave_mes());
     let cerrado = base.fin_mes() < hoy;
     if cerrado {
-        if let Some(valor) = almacen.resumen_guardado(&clave_resumen).and_then(|t| serde_json::from_str(&t).ok()) {
+        // Lleva textos: si se guardó en otro idioma, se hace otra vez.
+        let guardado = almacen.resumen_guardado(&clave_resumen).and_then(|t| serde_json::from_str::<Value>(&t).ok());
+        if let Some(valor) = guardado.filter(|valor| valor["idioma"].as_str().unwrap_or("es") == i18n::code()) {
             return Ok(valor);
         }
     }
-    let valor = analitica::resumen_mes(&almacen.conn, &base.clave_mes(), hoy)?;
+    let mut valor = analitica::resumen_mes(&almacen.conn, &base.clave_mes(), hoy)?;
     if cerrado {
+        valor["idioma"] = json!(i18n::code());
         almacen.guardar_resumen(&clave_resumen, &valor.to_string())?;
     }
     Ok(valor)

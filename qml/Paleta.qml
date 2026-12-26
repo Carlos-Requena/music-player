@@ -35,10 +35,10 @@ FocusScope {
         return (texto || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
     }
 
-    // Todo lo que hay cargado, sin repetir, con su texto ya preparado para comparar.
+    // Lo tuyo, sin repetir, con su texto ya preparado para comparar.
     readonly property var biblioteca: {
         const vistos = {}, out = []
-        for (const zona of [].concat(Catalog.playlists, Catalog.albumes, Catalog.megusta, Catalog.inicio, Catalog.explorar))
+        for (const zona of [].concat(Catalog.playlists, Catalog.albumes.filter(z => z.titulo === "Tus álbumes"), Catalog.zonasMegusta, Catalog.zonasDescargas))
             for (const item of zona.items) {
                 const id = item.videoId || item.playlistId || item.browseId
                 if (!id || vistos[id])
@@ -55,8 +55,8 @@ FocusScope {
         const halla = []
         for (const b of biblioteca) {
             const at = b.titulo.indexOf(q)
-            const nota = at === 0 ? 0 : at > 0 && b.titulo[at - 1] === " " ? 1 : at > 0 ? 2 : b.resto.indexOf(q) >= 0 ? 3 : -1
-            if (nota >= 0)
+            const nota = b.titulo === q ? -1 : at === 0 ? 0 : at > 0 && b.titulo[at - 1] === " " ? 1 : at > 0 ? 2 : b.resto.indexOf(q) >= 0 ? 3 : 9
+            if (nota < 9)
                 halla.push({ nota: nota, item: b.item })
         }
         halla.sort((a, b) => a.nota - b.nota)
@@ -78,8 +78,13 @@ FocusScope {
                     cuenta[clase] = (cuenta[clase] || 0) + 1
                     out.push(item)
                 }
-        return out
+        // Delante, lo que se llama justo así; y las que caben, para que «Ver todos» no quede cortado.
+        const q = plano(query), exacta = i => plano(i.title) === q ? 0 : 1
+        return out.map((item, i) => ({ item: item, i: i })).sort((a, b) => exacta(a.item) - exacta(b.item) || a.i - b.i)
+                  .map(x => x.item).slice(0, Math.max(2, Math.floor((alto - 124) / Theme.rowHeight) - locales.length))
     }
+    // Lo más que puede medir la lista.
+    readonly property real alto: height - 84 - 64 - 130
     readonly property var filas: {
         if (enlace)
             return [{ enlace: true }]
@@ -251,7 +256,7 @@ FocusScope {
             x: 8
             y: 65
             width: parent.width - 16
-            height: Math.min(contentHeight, root.height - 84 - 64 - 130)
+            height: Math.min(contentHeight, root.alto)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: root.filas

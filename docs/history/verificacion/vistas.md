@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · detalles del repaso (rama `feature/letra-viva`)
+
+- Baldas decía «Abrir» con el icono de reproducir: ahora «Reproducir» y «Abrir», como la Mesa de luz.
+- La Mesa de luz escribía `root is not defined` al abrir una lista: esa vista ya no existía al pedir el foco.
+- El propietario prefiere las carátulas sin nombre hasta pasar el ratón: se queda así.
+
 ## 2026-12-26 · ordenar Inicio sin perder el sitio (rama `feature/letra-viva`)
 
 - Con Inicio bajado con la rueda: bajar «Últimos lanzamientos», ocultarla y deshacerlo; la vista se queda y la fila movida

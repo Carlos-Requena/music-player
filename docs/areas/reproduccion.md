@@ -91,6 +91,8 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
   entre las tuyas, una cada 1, 2, 3 o 5. **Gemela:** de la radio de la que acaba de sonar. **Del mismo:** otra del artista, primero de
   las que ya oías. **Tu historia:** una que oías mucho y hace cuatro meses o más que no; del mismo artista, de uno parecido o, si no hay,
   cualquiera (también sin red). Con la barra en vez de la cápsula y sin mascota, solo lo dice la marca de la cola. Se ven venir en las diez próximas, con su marca («gemela»).
+  Al encenderlo o volver a pulsar una manera, la primera entra ya, detrás de la que suena (`primer_hueco`), y un aviso dice cuál es o por qué no hay.
+  Si de la manera elegida no hay nada, prueba con otra (`busca`); la marca dice siempre de dónde ha salido.
 
 - **Velocidad y tono** (`Ritmo`; clic derecho en la cápsula › «Sonido» › «Velocidad y tono…», y en Opciones › Sonido junto al ecualizador): de 0,5× a
   2× sin cambiar el tono, y de −6 a +6 semitonos sin cambiar la velocidad, con lo normal en el centro. Hasta cerrar la app. Mientras no sean
@@ -184,7 +186,8 @@ Del clic a que suene, y lo que pasa mientras suena. Obtener la URL es de
 - **El DJ no toca lo tuyo** ([ADR-47](../decisions/ADR-47-el-dj-marca-lo-suyo-y-no-toca-lo-tuyo.md)):
   - No pone nada con menos de 35 s por sonar (`ASENTADA`) ni con la siguiente ya preparada; lo encontrado espera a la próxima canción.
   - La que se quita no se repone ahí (`vetadas`, en `cola.json`); la que se mueve se queda; barajar mezcla lo tuyo y él vuelve a poner.
-  - Nunca al final ni en el tramo de lo parecido, que ya es de la app. En la radio de una canción, sí.
+  - Nunca al final ni en el tramo de lo parecido, salvo que ya suene ese tramo (`fin_dj`). En la radio de una canción, sí.
+  - Recién encendido no espera: si la siguiente ya está preparada, entra detrás de ella. Un fallo de red no cuenta como «no hay nada»: se reintenta en la próxima.
   - Al repetir la cola, las suyas ya oídas se van y busca otras. Apagarlo quita las que no han sonado.
   - Nada de lo que está en la cola (tampoco en otra edición), de lo ya oído en ella ni de lo rechazado.
   - Tres búsquedas de una vez como mucho, y cada respuesta se guarda.
@@ -398,7 +401,7 @@ Stderr escribe `arranque de pista: N ms` en cada una.
   [letra](letra.md), [catalogo](catalogo.md).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, velocidad, tono y panel del sonido; el DJ con YouTube de verdad, sin sesión; antes, 2026-12-26, el DJ con un servidor de pruebas: las tres maneras, sin red, barajar, repetir, vaciar y deshacer, quitar y reabrir, fundido y empalme; antes, 2026-12-26, tramos de la cola: arrastrar entre dos, barajar y reabrir la app; antes, 2026-12-26, análisis, silueta entera y fundido según la canción; playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
+- **Última verificación:** 2026-12-26, el DJ recién encendido con YouTube de verdad (sin sesión): a media cola, en lo parecido, a 25 s del final, con una sola canción, sin red y pulsando la misma manera; antes, 2026-12-26, velocidad, tono y panel del sonido; el DJ con YouTube de verdad, sin sesión; antes, 2026-12-26, el DJ con un servidor de pruebas: las tres maneras, sin red, barajar, repetir, vaciar y deshacer, quitar y reabrir, fundido y empalme; antes, 2026-12-26, tramos de la cola: arrastrar entre dos, barajar y reabrir la app; antes, 2026-12-26, análisis, silueta entera y fundido según la canción; playlist larga, guardar, vaciar y recuperar la cola; seguir al acabar, salida de audio y corrección de auriculares; también, barajar una cola empezada por la mitad y el nombre centrado en la cápsula, corto, largo, sin artista y con el ratón encima; antes, 2026-12-24, relevo a Premium con la cuenta del propietario (desfase de 0 a 9 ms), fundido de 3 s con audio local y reintento tras un rechazo ([historial](../history/verificacion/reproduccion.md)).
 - **Pruebas:** `mod tests` de `src/audio.rs` (cadena de filtros y mensajes IPC) y de `src/player.rs`
   (`artist_from_subtitle`, `track_from` y `shuffle_tracks`); además `--autoplay` y
   `--probe play` ([verificar-reproduccion](../runbooks/verificar-reproduccion.md)); la radio sin

@@ -83,7 +83,7 @@ FocusScope {
     readonly property real inset: Math.max(glowRoom, fullWidth ? Theme.margin : 0)
 
     // Cuadrícula de fichas pequeñas (`SongTile`): tantas columnas de ~110 px como quepan.
-    readonly property real tileTarget: 110
+    readonly property real tileTarget: artist ? 142 : 110
     // Lo que sobresale la ficha elegida (escala, aro blanco y prisma) en la más grande posible, y
     // lo que crece la de al lado bajo el ratón: el hueco entre fichas y entre filas no deja que se
     // toquen nunca.
@@ -98,12 +98,9 @@ FocusScope {
     readonly property real rowGap: 14
     readonly property int rowColumns: list.width - 2 * inset >= 640 ? 2 : 1
     readonly property real rowWidth: Math.floor((list.width - 2 * inset - (rowColumns - 1) * rowGap) / rowColumns)
-    // Fila bajo el ratón (-1: ninguna) y lo que aparta a las de su columna.
+    // Fila bajo el ratón (-1: ninguna).
     property int senalada: -1
-    property int ultima: 0
     onSenaladaChanged: {
-        if (senalada >= 0)
-            ultima = senalada
         portadaTimer.restart()
         apunta(senalada)
     }
@@ -120,14 +117,6 @@ FocusScope {
         forceActiveFocus()
         if (k >= 0 && k < tracks.length)
             Player.prefetchItem(JSON.stringify(tracks[k]))
-    }
-    property real empuje: senalada >= 0 && !Theme.reducedMotion ? 1 : 0
-    Behavior on empuje { SmoothedAnimation { velocity: -1; duration: 240 } }
-    function apartada(k) {
-        if (empuje < 0.001 || k === senalada || k % rowColumns !== ultima % rowColumns)
-            return 0
-        const d = Math.floor(k / rowColumns) - Math.floor(ultima / rowColumns)
-        return empuje * Math.sign(d) * Math.exp(-(Math.abs(d) - 1) / 1.1) * 4
     }
     // En «Escenario focal» o estilo «Píldoras», rejilla compacta de píldoras de pista.
     readonly property real focalGap: 10
@@ -421,6 +410,8 @@ FocusScope {
     TapHandler { acceptedButtons: Qt.AllButtons; gesturePolicy: TapHandler.ReleaseWithinBounds }
 
     readonly property real coverSide: Math.min(384, (height - bottomInset) * 0.54, width * 0.3)
+    // En una ventana baja, la carátula deja sitio a los botones: que no queden tras la cápsula.
+    readonly property real portadaSide: Math.min(coverSide, height - bottomInset - 84 - (coverSide < 376 ? 238 : 210))
     // La carátula grande, a la que llega volando la que se pulsó (`Main`), y si aún no ha llegado.
     readonly property Item portada: fullWidth ? null : portadaCara
     property bool esperaPortada: false
@@ -451,6 +442,8 @@ FocusScope {
         icon: Theme.iconBack
         label: Theme.t("Volver")
         solid: true
+        // Con la lista por debajo (un artista, el Escenario focal), un fondo que la tape.
+        background: root.fullWidth && list.contentY > list.originY + 60 ? Qt.tint(Theme.ground, Theme.controlActive) : Theme.control
         onClicked: root.closed()
     }
 
@@ -463,8 +456,8 @@ FocusScope {
         spacing: 14
 
         Item {
-            width: root.coverSide
-            height: root.coverSide
+            width: root.portadaSide
+            height: root.portadaSide
             opacity: root.esperaPortada ? 0 : 1
 
             // En un álbum, el disco asoma por detrás; con el ratón encima sale más y gira.
@@ -473,8 +466,8 @@ FocusScope {
                 Behavior on sale { enabled: !Theme.reducedMotion; SpringAnimation { spring: Theme.springStiff; damping: Theme.springDamp; epsilon: 0.002 } }
                 visible: sale > 0.01
                 anchors.verticalCenter: parent.verticalCenter
-                x: root.coverSide * (0.025 + sale)
-                width: root.coverSide * 0.95
+                x: root.portadaSide * (0.025 + sale)
+                width: root.portadaSide * 0.95
                 height: width
                 tint: root.tint
                 gira: sobrePortada.hovered
@@ -523,20 +516,29 @@ FocusScope {
             elide: Text.ElideRight
         }
 
-        Text {
+        // Qué es y de quién; debajo, cuánto dura.
+        Column {
             width: parent.width
-            text: {
-                const parts = []
-                if (root.detail && root.detail.subtitle)
-                    parts.push(root.detail.subtitle)
-                if (root.todas.length)
-                    parts.push((root.todas.length === 1 ? Theme.tf("{0} canción", root.todas.length) : Theme.tf("{0} canciones", root.todas.length))
-                               + (root.totalSeconds > 0 ? " · " + Theme.tf("{0} min", Math.round(root.totalSeconds / 60)) : ""))
-                return parts.join(" · ")
+            spacing: 2
+            Text {
+                width: parent.width
+                visible: text !== ""
+                text: Catalog.sinCuenta(root.detail ? root.detail.subtitle : "", root.todas.length > 0)
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
             }
-            color: Theme.textMuted
-            font.pixelSize: Theme.fontSmall
-            wrapMode: Text.WordWrap
+            Text {
+                width: parent.width
+                visible: root.todas.length > 0
+                text: (root.todas.length === 1 ? Theme.tf("{0} canción", root.todas.length) : Theme.tf("{0} canciones", root.todas.length))
+                      + (root.totalSeconds > 0 ? " · " + Theme.dura(root.totalSeconds) : "")
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                elide: Text.ElideRight
+            }
         }
 
         Flow {
@@ -547,6 +549,8 @@ FocusScope {
                 text: Theme.t("Reproducir")
                 icon: Theme.iconPlay
                 primary: true
+                // Una categoría de discos o listas no suena: se abre uno.
+                visible: !root.wall
                 enabled: root.tracks.length > 0
                 onClicked: root.play(0, false)
             }
@@ -554,6 +558,7 @@ FocusScope {
             PillButton {
                 text: Theme.t("Aleatorio")
                 icon: Theme.iconShuffle
+                visible: !root.wall
                 enabled: root.tracks.length > 0
                 onClicked: root.play(0, true)
             }
@@ -820,11 +825,14 @@ FocusScope {
 
         header: Column {
             width: list.width
+            // Crece al llegar las canciones (su etiqueta): si aún no se ha bajado, que siga a la vista.
+            onHeightChanged: if (!list.moving && list.contentY - list.originY <= height + 1) Qt.callLater(list.positionViewAtBeginning)
 
             // Solo existe con un artista: así un álbum no paga su anillo ni sus tarjetas.
             Loader {
                 width: list.width
-                height: active ? Math.max(560, list.height - 40 - root.bottomInset * 0.6) : 0
+                // Los botones, por encima del velo y con las canciones asomando debajo.
+                height: active ? Math.max(480, list.height - root.bottomInset - 84) : 0
                 active: root.artist
                 sourceComponent: ArtistHero {
                     detail: root.detail
@@ -853,13 +861,17 @@ FocusScope {
                     }
                     onPlay: (index, shuffle) => root.play(index, shuffle)
                     onInspect: root.inspect()
+                    descargada: root.descargadoTodo
+                    bajando: root.bajando
+                    onDescarga: root.descarga()
                 }
             }
 
             SectionLabel {
                 x: root.inset + 8
                 visible: (root.artist || root.related || root.focalAlbum) && root.tracks.length > 0
-                height: visible ? 44 : 0
+                height: visible ? (root.related ? 56 : 44) : 0
+                topPadding: root.related ? 16 : 0
                 text: root.related ? Theme.t("También te puede interesar") : root.focalAlbum ? Theme.t("Todas las pistas") : Theme.t("Canciones")
             }
 
@@ -911,7 +923,6 @@ FocusScope {
                         conArtista: !root.album || !root.detail || (root.detail.subtitle || "").indexOf(modelData.artist || "") < 0
                         chosen: trackIndex === root.current && root.activeFocus && !encima
                         playing: Player.queue !== "" && Player.title === modelData.title && Player.artist === modelData.artist
-                        aparta: root.arrastrando ? 0 : root.apartada(trackIndex)
                         marcada: elegidas.marcada(modelData, elegidas.marcas)
                         levantada: root.arrastrando && root.llevadas.indexOf(modelData.setVideoId) >= 0
                         conTeclas: teclas => elegidas.toca(trackIndex, teclas)
@@ -1082,7 +1093,7 @@ FocusScope {
                     width: parent.width * 0.6
                     text: (root.detail && root.detail.kind === "album" ? Theme.t("Fin del álbum") : Theme.t("Fin de la lista"))
                           + " · " + (root.tracks.length === 1 ? Theme.tf("{0} canción", root.tracks.length) : Theme.tf("{0} canciones", root.tracks.length))
-                          + (root.totalSeconds > 0 ? " · " + Theme.tf("{0} min", Math.round(root.totalSeconds / 60)) : "")
+                          + (root.totalSeconds > 0 ? " · " + Theme.dura(root.totalSeconds) : "")
                     color: Theme.textFaint
                     font.pixelSize: Theme.fontSmall
                     elide: Text.ElideRight
@@ -1155,6 +1166,16 @@ FocusScope {
                 }
             }
         }
+    }
+
+    Recorrido {
+        view: list
+        visible: larga && !root.wall
+        anchors.right: parent.right
+        y: list.y
+        height: list.height
+        arriba: 12
+        abajo: root.bottomInset + 12
     }
 
     // S10 · Columna libre: un sencillo o EP (6 canciones o menos) deja medio escenario vacío bajo
@@ -1254,12 +1275,14 @@ FocusScope {
             Text {
                 anchors.centerIn: parent
                 visible: !(pill.playing && Theme.prismOn)
-                text: pill.playing ? "▸" : pill.number
+                text: pill.playing ? "" : pill.number
                 color: pill.playing ? Theme.accent : pill.chosen ? Theme.text : Theme.textFaint
                 font.pixelSize: Theme.fontSmall
                 font.weight: pill.playing || pill.chosen ? Font.Bold : Font.DemiBold
                 font.features: ({ "tnum": 1 })
             }
+
+            Icon { anchors.centerIn: parent; visible: pill.playing && !Theme.prismOn; path: Theme.iconPlay; filled: true; size: 12; color: Theme.accent }
 
             Row {
                 anchors.centerIn: parent

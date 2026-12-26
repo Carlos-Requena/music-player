@@ -81,6 +81,12 @@ Nota de la tarea larga que está a medias, para quien la retome sin memoria de l
   esta» (el propietario, 2026-12-26); de tres propuestas (`propuestas/opciones.html`) eligió la B, Portada, con ajustes en cada pantalla.
   - [ ] Que la recorra él: conectar Last.fm o ListenBrainz, la carpeta compartida y guardar una copia desde la hoja nueva.
   - [ ] El manual: `docs/guia/capitulos/` está al día, pero `docs/guia/guia.pdf` hay que volver a generarlo (aquí no hay LaTeX).
+- **Repaso de la app** (2026-12-26): el propietario eligió de la lista los puntos 1, 5, 7 a 12 y 15 a 20, y pidió arreglar el DJ y el
+  desplazamiento de las playlists. Hecho. El 13 (canciones sin nombre) se queda como está, a su gusto.
+  - **No elegidos, sin hacer:** 3 (sin red, el detalle se abre en blanco), 4 (las carátulas no se guardan en disco), 6 (en la Clásica, las
+    pestañas tapan los ajustes) y 14 (Álbumes sin rótulos). El 2 (la copia que se vaciaba sin red) entró con el 5.
+  - [ ] Con su cuenta: el corazón de una canción antigua, el refresco a la media hora, y lo que tarda la primera japonesa con Premium.
+  - [ ] Con su ratón o su trackpad: la rueda que acelera y arrastrar la barra de una lista larga.
 - **Cómo retomarla:** `git status`, este orden y la ficha del área de cada bloque. Nada tiene commit: se pide al
   propietario al terminar.
 

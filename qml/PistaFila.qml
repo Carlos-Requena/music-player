@@ -2,8 +2,8 @@ import QtQuick
 import app.musicplayer
 
 // Canción de un álbum o una lista abiertos, en la disposición «Lista» (ADR-33): número o carátula,
-// título, artista y duración. La lista está quieta; bajo el ratón la fila sale un poco hacia ti y las
-// de su columna se apartan (`aparta`, px). El fondo que la acompaña lo pone quien la usa.
+// título, artista y duración. La lista está quieta: bajo el ratón solo crece un poco la carátula o el número. El fondo
+// que la acompaña lo pone quien la usa.
 Item {
     id: root
 
@@ -13,7 +13,6 @@ Item {
     property bool conArtista: true
     property bool chosen: false
     property bool playing: false
-    property real aparta: 0
     readonly property bool encima: sobre.hovered
     // Una de varias elegidas (`Seleccion`), y si se está arrastrando para cambiarla de sitio.
     property bool marcada: false
@@ -43,9 +42,8 @@ Item {
         id: cuerpo
         width: parent.width
         height: parent.height
-        y: root.aparta
         transformOrigin: Item.Left
-        scale: (!Theme.reducedMotion && toque.pressed ? Theme.pressScale : 1) * (1 + 0.022 * root.sale + 0.05 * rebote.valor)
+        scale: (!Theme.reducedMotion && toque.pressed ? Theme.pressScale : 1) * (1 + 0.03 * rebote.valor)
 
         // Elegida con el teclado o sonando.
         Rectangle {
@@ -87,6 +85,7 @@ Item {
             width: root.conCaratula ? 42 : 28
             height: 42
             anchors.verticalCenter: parent.verticalCenter
+            scale: 1 + 0.08 * root.sale
 
             Cover {
                 id: caratula

@@ -36,7 +36,7 @@ const VIAJAN: &[&str] = &[
 /// Las propias de cada equipo: sus aparatos, sus carpetas, su disco y lo que ya se ha visto en él.
 #[cfg(test)]
 const SE_QUEDAN: &[&str] =
-    &["actualizarOmitida", "categoria", "ecualizadorSalida:", "guardarOido", "historiaCarpeta", "salida", "salidaNombre", "versionVista"];
+    &["actualizarOmitida", "categoria", "ecualizadorSalida:", "guardarOido", "historiaCarpeta", "listasUsadas", "salida", "salidaNombre", "versionVista"];
 
 /// Carpetas de `<config>/musicplayer/` que van enteras.
 const CARPETAS: [&str; 3] = ["skins", "mascotas", "decorados"];

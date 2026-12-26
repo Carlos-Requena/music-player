@@ -26,7 +26,8 @@ Row {
     }
 
     // El mismo hueco que los ajustes, al otro lado: el retraso sigue en el centro.
-    Item { width: Theme.hit; height: Theme.hit }
+    // En el panel estrecho no cabe: los ajustes quedarían fuera de su margen.
+    Item { visible: root.parent !== null && root.parent.width > 400; width: Theme.hit; height: Theme.hit }
 
     IconButton {
         icon: "M6 12h12"
@@ -88,10 +89,18 @@ Row {
         }
     }
 
+    IconButton {
+        icon: Theme.iconPlus
+        iconSize: 14
+        foreground: root.tone
+        label: Theme.t("Atrasar la letra medio segundo")
+        onClicked: root.change(0.5)
+    }
+
     Item {
         id: source
         visible: root.chosen !== null
-        width: sourceLabel.implicitWidth + 12
+        width: sourceLabel.implicitWidth + (root.canSwitch ? 18 : 0) + 8
         height: Theme.hit
         activeFocusOnTab: root.canSwitch
         scale: !Theme.reducedMotion && sourceTap.pressed ? Theme.pressScale : 1
@@ -131,10 +140,19 @@ Row {
 
         Text {
             id: sourceLabel
-            anchors.centerIn: parent
-            text: root.chosen ? "· " + root.chosen.label + (root.canSwitch ? "  ↻" : "") : ""
+            x: 4
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.chosen ? "· " + root.chosen.label : ""
             color: Theme.textFaint
             font.pixelSize: Theme.fontSmall
+        }
+        Icon {
+            visible: root.canSwitch
+            x: sourceLabel.x + sourceLabel.width + 5
+            anchors.verticalCenter: parent.verticalCenter
+            path: Theme.iconReload
+            size: 13
+            color: Theme.textFaint
         }
 
         HoverHandler {
@@ -147,14 +165,6 @@ Row {
             gesturePolicy: TapHandler.ReleaseWithinBounds
             onTapped: Catalog.nextLyricsSource()
         }
-    }
-
-    IconButton {
-        icon: Theme.iconPlus
-        iconSize: 14
-        foreground: root.tone
-        label: Theme.t("Atrasar la letra medio segundo")
-        onClicked: root.change(0.5)
     }
 
     IconButton {

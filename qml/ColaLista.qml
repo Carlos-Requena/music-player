@@ -164,6 +164,17 @@ ListView {
         }
     }
 
+    Recorrido {
+        parent: root.parent
+        view: root
+        z: 3
+        width: 14
+        x: root.x + root.width - width + 6
+        y: root.y
+        height: root.height
+        visible: root.visible && larga && root.dragFrom < 0
+    }
+
     Resalte {
         id: resalte
         parent: root.contentItem

@@ -66,8 +66,12 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
   tildes ni mayúsculas. Ordena por título, artista, álbum o duración; elegir el mismo le da la vuelta. El
   orden se recuerda por lista (`orden:<playlistId>`, `orden:megusta`, `orden:descargas`). Lo que suena es
   lo que se ve, en ese orden. `Mayús+⌘F` va a la franja.
-- **«Me gusta» entera:** la sección trae las primeras; al filtrar u ordenar se piden todas
-  (`Library.loadMegustaTodas`).
+- **«Me gusta» entera:** cada carga pide todas y guarda la copia (`cuenta-megusta-todas.json`). En memoria solo quedan
+  sus identificadores (`Library.megustaIds`, para el corazón); la lista llega al entrar en la sección
+  (`Library.loadMegustaTodas`). Al dar o quitar uno se pone al día sin volver a pedirla (`megusta_al_dia`).
+- **Las secciones se ponen al día** (`Library.refresca`): solas, al volver a la app o cambiar de sección si hace media
+  hora que no se piden (`CADUCAN`); y a mano, con `⌘R` / `F5` o pulsando la pestaña en la que ya estás. Sin red se queda
+  lo que había, también en «Me gusta» y el historial.
 - **Crear y editar playlists** (`HojaPlaylist`, una hoja centrada, elegida por el propietario): nombre,
   descripción y quién puede verla. Se crea desde la barra de Playlists o al guardar una canción o un
   álbum («Nueva playlist…»); se edita y se borra con el clic derecho o el lápiz del detalle, y las
@@ -250,7 +254,7 @@ búsqueda y el detalle de un álbum, playlist o artista. Cómo se pinta cada sec
   [resolucion](resolucion.md) (`ytm::playability`).
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, sugerencias y mezcla de artistas con un servidor de pruebas, y una mezcla con YouTube Music sin sesión; antes, 2026-12-24, seleccionar, mover, seguir, novedades y «No me gusta», y antes filtrar, ordenar y editar playlists, contra una API falsa local (`MUSICPLAYER_DEBUG_API`), sin ninguna cuenta ([historial](../history/verificacion/catalogo.md)).
+- **Última verificación:** 2026-12-26, «Me gusta» con 280 canciones, un arranque sin red (no borra nada) y el refresco con el teclado, contra un servidor de pruebas; antes, 2026-12-26, sugerencias y mezcla de artistas con un servidor de pruebas, y una mezcla con YouTube Music sin sesión; antes, 2026-12-24, seleccionar, mover, seguir, novedades y «No me gusta», y antes filtrar, ordenar y editar playlists, contra una API falsa local (`MUSICPLAYER_DEBUG_API`), sin ninguna cuenta ([historial](../history/verificacion/catalogo.md)).
 - **Pruebas:** `--probe home|recomendados|explore|explore-youtube|history|albums|playlists|search|album|queue|links|radio|related`
   (`--probe explore <usuario>` para otro usuario de ListenBrainz; `history` necesita sesión). `mod tests` de `src/listenbrainz.rs`: nombres comparables,
   primer artista del crédito, elección del resultado, deduplicación de álbumes, MBID y fecha. `mod tests` de `src/ytm.rs`:

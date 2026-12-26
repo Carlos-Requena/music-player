@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/i
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · rótulos, barra de recorrido y rueda que acelera (rama `feature/letra-viva`)
+
+- Los botones de icono no decían qué hacían: `Rotulo` enseña el `label` que ya tenían para la accesibilidad.
+- `WheelScroll`: girando deprisa, cada muesca baja hasta cinco veces más; despacio, los 120 px de siempre.
+- Los atajos no se pueden probar con la ventana invisible de las capturas (Qt pide que tenga el foco): se probaron con `QT_QPA_PLATFORM=offscreen`.
+- **No se verificó:** el rótulo en el mini reproductor (no lo lleva) ni en Windows y Linux.
+
 ## 2026-12-26 · la rueda en el menú y en las hojas (rama `feature/letra-viva`)
 
 - `ContextMenu` y `Hoja` llevan `WheelScroll`: el menú de la que suena no cabe en 960×600 y con tres muescas bajaba unos 70 px.

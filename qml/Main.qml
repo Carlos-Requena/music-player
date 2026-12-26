@@ -21,8 +21,11 @@ Window {
         prevSection = section
         elegidas.limpia()
         eligeTodas = false
+        Library.refresca(false)
         if (section === "albumes")
             Library.verNovedades()
+        if (section === "megusta")
+            Library.loadMegustaTodas()
         if (section === "historial") {
             historiaVisited = true
             triggerHistoriaEnter()
@@ -63,7 +66,20 @@ Window {
     property bool nowOpen: args.indexOf("--now") >= 0
 
     // En ventanas estrechas el panel se oculta para que quepa la navegación.
-    readonly property bool showPanel: lyricsOn && width >= 1280
+    readonly property bool cabePanel: width >= 1280
+    readonly property bool showPanel: lyricsOn && cabePanel
+    // El botón de la letra fuera de «Sonando»: abre el panel o, donde no cabe, «Sonando» con la letra.
+    function alternaLetra() {
+        if (cabePanel || nowOpen) {
+            lyricsOn = !lyricsOn
+            return
+        }
+        if (Player.title === "")
+            return
+        nowPlayingView.tab = "letra"
+        lyricsOn = true
+        nowOpen = true
+    }
     readonly property real panelWidth: 344
     // Opciones › Pantallas: el panel de letra a la derecha (por defecto) o a la izquierda.
     readonly property bool panelLeft: AppSettings.opcion("panel", AppSettings.revision) === "izquierda"
@@ -531,7 +547,7 @@ Window {
 
     Connections {
         target: Player
-        function onAviso(mensaje) { win.avisa(mensaje, "calidad", false) }
+        function onAviso(mensaje, mal) { win.avisa(mensaje, "calidad", mal) }
     }
 
     Connections {
@@ -631,6 +647,25 @@ Window {
         section = "buscar"
         sectionView.forceActiveFocus()
     }
+
+    // Pide otra vez las secciones: a mano (⌘R, F5 o la pestaña en la que ya estás) o sola, al volver a la app o
+    // cambiar de sección si hace media hora que no se piden (`Library.refresca`).
+    property bool refrescando: false
+    function refresca() {
+        if (section === "descargas" || section === "historial" || section === "buscar")
+            return
+        refrescando = Library.refresca(true) || refrescando
+    }
+    Connections {
+        target: Library
+        function onLoadingChanged() {
+            if (Library.loading || !win.refrescando)
+                return
+            win.refrescando = false
+            win.avisa(Library.error !== "" ? Library.error : Theme.t("Al día"), "refresco", Library.error !== "")
+        }
+    }
+    onActiveChanged: if (active) Library.refresca(false)
 
     // Al volver de oculta o minimizada, recrea los iconos (ver `Theme.renderEpoch`).
     property bool wasAway: false
@@ -827,6 +862,7 @@ Window {
     Shortcut { sequence: "Ctrl+Shift+F"; enabled: !win.settingsOpen && !win.nowOpen; onActivated: win.detailOpen ? detailView.edita() : cabecera.visible && cabecera.conFranja && franja.edita() }
     Shortcut { sequence: "I"; enabled: !win.settingsOpen && !win.detailOpen && !win.escribiendo && win.section !== "historial" && !win.tuAnoOpen; onActivated: win.inspect(sectionView.currentItem) }
     Shortcut { sequences: [StandardKey.Find]; enabled: !win.settingsOpen && !win.tuAnoOpen; onActivated: searchField.edit() }
+    Shortcut { sequences: [StandardKey.Refresh]; enabled: !win.settingsOpen && !win.tuAnoOpen; onActivated: win.refresca() }
     Shortcut { sequences: [StandardKey.Preferences]; onActivated: win.settingsOpen = true }
     Shortcut { sequence: "Escape"; enabled: win.settingsOpen; onActivated: settingsSheet.handleEscape() }
     Shortcut { sequence: "Escape"; enabled: win.capsula !== null && win.capsula.cola && !win.settingsOpen && !ajustesAqui.abierto && !win.nowOpen; onActivated: win.capsula.cola = false }
@@ -1225,7 +1261,11 @@ Window {
         x: win.stageX + (win.stageWidth - width) / 2
         y: 16
         current: win.section
+        onOtraVez: if (!volviendo) win.refresca()
+        // Con algo abierto encima, la pestaña vuelve a la sección: aún no se refresca.
+        property bool volviendo: false
         onSelected: section => {
+            volviendo = win.detailOpen || win.nowOpen
             // Desde un álbum o playlist abierto, cambiar de sección lo cierra.
             if (win.detailOpen)
                 win.closeDetail()
@@ -1388,7 +1428,7 @@ Window {
         }
     }
 
-    // Cuenta: abre las opciones; relleno cuando hay sesión.
+    // Cuenta: abre las opciones en «Cuenta»; relleno cuando hay sesión.
     IconButton {
         id: accountButton
         x: win.stageX + win.stageWidth - Theme.margin - width
@@ -1397,7 +1437,7 @@ Window {
         label: Account.signedIn ? Theme.tf("Cuenta: {0}", Account.name) : Theme.t("Iniciar sesión")
         solid: true
         active: Account.signedIn
-        onClicked: win.settingsOpen = true
+        onClicked: win.abreOpciones("cuenta")
 
         Behavior on x { NumberAnimation { duration: Theme.animMove; easing.type: Easing.OutCubic } }
     }
@@ -1593,7 +1633,7 @@ Window {
         visible: opacity > 0.01
         sourceComponent: Capsula {
             tint: playingProbe.tint
-            lyricsOn: win.lyricsOn
+            lyricsOn: win.showPanel || win.nowOpen && win.lyricsOn
             sonando: win.nowOpen
             // Depuración: `--cola` arranca con la cola abierta.
             Component.onCompleted: cola = win.args.indexOf("--cola") >= 0
@@ -1610,7 +1650,7 @@ Window {
                     nowPlayingView.tab = "letra"
                     return
                 }
-                win.lyricsOn = !win.lyricsOn
+                win.alternaLetra()
             }
             onMiniRequested: win.showMini()
         }
@@ -1637,9 +1677,9 @@ Window {
         // Cromático no obligue a recalcular el desenfoque de vidrio de la barra.
         backdrop: win.nowOpen ? nowPlayingView.backdrop : stageBackdrop
         tint: playingProbe.tint
-        lyricsOn: win.lyricsOn
+        lyricsOn: win.showPanel || win.nowOpen && win.lyricsOn
         onExpandRequested: win.nowOpen = !win.nowOpen
-        onLyricsToggled: win.lyricsOn = !win.lyricsOn
+        onLyricsToggled: win.alternaLetra()
         onMiniRequested: win.showMini()
     }
 
@@ -1844,6 +1884,14 @@ Window {
         z: 9
         onClosed: win.detailOpen ? detailView.forceActiveFocus() : sectionView.forceActiveFocus()
         onNotified: (text, id, error) => win.avisa(text, id, error)
+    }
+
+    // Qué hace cada botón de icono, al dejar el ratón encima.
+    readonly property Rotulo rotulo: rotuloBotones
+    Rotulo {
+        id: rotuloBotones
+        z: 20
+        anchors.fill: parent
     }
 
     // Pila compacta de avisos breves sobre la barra de reproducción (hasta 3 a la vista).

@@ -94,9 +94,9 @@ Item {
     function donde(antes) {
         const listas = canSave ? [{ id: "nuevaLista", label: Theme.t("Nueva playlist…"), icon: Theme.iconSaveList, linea: antes.length > 0 }] : []
         if (canSave)
-            for (const list of Catalog.editablePlaylists)
+            for (const list of Catalog.listasParaGuardar)
                 if (list.playlistId !== item.playlistId || isSong || item.kind === "varias")
-                    listas.push({ id: "lista:" + list.playlistId, label: list.title, icon: Theme.iconPlus })
+                    listas.push({ id: "lista:" + list.playlistId, label: list.title, icon: Theme.iconPlus, thumb: list.thumb || "" })
         return antes.concat(listas)
     }
 
@@ -412,6 +412,7 @@ Item {
         } else if (action.startsWith("lista:")) {
             const id = action.slice(6)
             const list = Catalog.editablePlaylists.find(l => l.playlistId === id)
+            Catalog.usaLista(id)
             Library.addToPlaylist(id, list ? list.title : "", JSON.stringify(target))
         } else if (action === "nueva") {
             root.newCategoryRequested(target.playlistId)
@@ -483,6 +484,7 @@ Item {
             root.newPlaylistRequested({ title: target.title, pistas: target.pistas })
         } else if (action.startsWith("lista:")) {
             const id = action.slice(6), lista = Catalog.editablePlaylists.find(l => l.playlistId === id)
+            Catalog.usaLista(id)
             Library.addTracksToPlaylist(id, lista ? lista.title : "", pistas)
         } else if (action === "quitarVarias") {
             if (target.origen === "playlist")
@@ -570,7 +572,9 @@ Item {
         scale: Theme.reducedMotion ? 1 : Theme.enterScale + (1 - Theme.enterScale) * root.shown
         width: 300
         // Las listas largas (muchas playlists) se desplazan dentro del menú.
-        height: Math.min(list.height + 12, root.height - 16)
+        // Unas ocho a la vista: con muchas, el menú tapaba la ventana de arriba abajo.
+        readonly property real tope: root.page === "guardar" || root.page === "listas" ? 460 : root.height - 16
+        height: Math.min(list.height + 12, tope, root.height - 16)
         radius: Theme.radiusM
         tint: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0.94)
         onHeightChanged: if (root.opened) root.place(root.anchorPoint.x, root.anchorPoint.y)
@@ -748,9 +752,21 @@ Item {
                             color: Theme.control
                         }
 
+                        Cover {
+                            readonly property int pixeles: 60
+                            x: 8
+                            visible: entry.modelData.thumb !== undefined
+                            load: visible
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 28
+                            height: 28
+                            pixels: pixeles
+                            radius: Theme.coverRadius(28)
+                            thumb: entry.modelData.thumb || ""
+                        }
                         Icon {
                             x: 12
-                            visible: entry.modelData.icon !== ""
+                            visible: entry.modelData.icon !== "" && entry.modelData.thumb === undefined
                             anchors.verticalCenter: parent.verticalCenter
                             path: entry.modelData.icon
                             size: 18
@@ -824,6 +840,22 @@ Item {
                         wanted: parent.active
                     }
                 }
+            }
+        }
+
+        // Hay más por debajo.
+        Rectangle {
+            visible: scroller.interactive && !scroller.atYEnd
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 1
+            height: 40
+            bottomLeftRadius: menu.radius
+            bottomRightRadius: menu.radius
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(Theme.ground.r, Theme.ground.g, Theme.ground.b, 0) }
+                GradientStop { position: 1; color: Theme.ground }
             }
         }
 

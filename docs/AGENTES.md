@@ -366,7 +366,8 @@ añadas más casos, y actualiza la lista.
   defecto (`fichasPlaylist`: en rachas con la misma carátula, solo la primera enseña la imagen y el
   resto usa fichas numéricas teñidas del color de ese volumen, con Carátula, Número y Píldoras
   también elegibles) ([detalle](areas/detalle.md)).
-- **Rueda del ratón de PC**: baja lo mismo que en el Mac (120 px por muesca)
+- **Canciones sin nombre hasta pasar el ratón**, en el Muro y en la búsqueda: limpio ([vistas](areas/vistas.md)).
+- **Rueda del ratón de PC**: baja lo mismo que en el Mac (120 px por muesca) y más si se gira deprisa
   ([interfaz-comun](areas/interfaz-comun.md)).
 - **Iniciar sesión con una ventana propia** (WebKit del sistema en macOS, WebView2 en Windows, Qt
   WebEngine opcional en Linux) y, como alternativa, importar del navegador; sin disfrazar el agente
@@ -445,8 +446,8 @@ añadas más casos, y actualiza la lista.
   ([mias](areas/mias.md), [ADR-46](decisions/ADR-46-etiquetas-y-listas-son-datos-del-propietario.md)); «Encajarían aquí» al pie
   de las playlists propias ([detalle](areas/detalle.md)), mezcla de artistas ([catalogo](areas/catalogo.md)) y «De entonces a hoy»
   ([historia](areas/historia.md)).
-- **DJ invitado que asoma y lo cuenta**: mete canciones entre las tuyas, con su marca, y la mascota dice por qué; apagado por defecto y sin
-  tocar lo tuyo ([reproduccion](areas/reproduccion.md), [ADR-47](decisions/ADR-47-el-dj-marca-lo-suyo-y-no-toca-lo-tuyo.md)).
+- **DJ invitado que asoma y lo cuenta**: mete canciones entre las tuyas, con su marca, y la mascota dice por qué; apagado por defecto, sin
+  tocar lo tuyo y, al pulsarlo, con su primera canción ya puesta ([reproduccion](areas/reproduccion.md), [ADR-47](decisions/ADR-47-el-dj-marca-lo-suyo-y-no-toca-lo-tuyo.md)).
 - **Lo tuyo en Inicio, arriba**: hasta ocho accesos, y las filas se suben, bajan y ocultan ([vistas](areas/vistas.md),
   [ADR-48](decisions/ADR-48-lo-tuyo-en-inicio-y-filas-que-se-reconocen.md)).
 - **Velocidad y tono de la sesión**, cada uno por su lado y sin botones nuevos en la cápsula; y **ver qué le pasa al sonido** al pulsar la

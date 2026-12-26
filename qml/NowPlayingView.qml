@@ -871,7 +871,8 @@ FocusScope {
         Tabs {
             id: tabs
             opacity: root.sideShown
-            visible: opacity > 0.01
+            // Sin letra solo hay cola: una pestaña sola no elige nada.
+            visible: opacity > 0.01 && root.hasLyrics
             x: root.sideX
             y: root.sideTop
             width: root.sideWidth
@@ -927,7 +928,8 @@ FocusScope {
             opacity: root.sideShown * root.tabProgress
             visible: opacity > 0.01
             x: root.sideX
-            y: root.sideTop + root.tabsHeight + 12
+            // En la Clásica, arriba a la derecha están «Zen» y los ajustes.
+            y: root.sideTop + (root.hasLyrics || !root.big ? root.tabsHeight + 12 : 0)
             width: root.sideWidth
             height: root.sideBottom - y
             radius: Theme.radiusL

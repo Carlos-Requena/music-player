@@ -224,7 +224,7 @@ sílaba), en «Sonando» con la sección Buscar vacía detrás (×5 = % de un n�
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, a 0,75× y 1,5×; antes, 2026-12-26, la onda del final sin letra (entrada, rueda, saltos y cierre) con un audio con golpes; el 2026-12-25, el movimiento nuevo (abrir, volver, cambiar de pestaña, de canción, de tamaño y de alineación, minimizar, ocultar y saltar pinchando), la cuenta atrás de los silencios y la lectura con la rueda, medido fotograma a fotograma, y los tres modos, la skin Papel, el romaji y la traducción en capturas con una canción real sonando ([historial](../history/verificacion/letra.md)).
+- **Última verificación:** 2026-12-26, la letra con la canción en pausa al abrir la app, y el pie en el panel y en «Sonando»; antes, 2026-12-26, a 0,75× y 1,5×; antes, 2026-12-26, la onda del final sin letra (entrada, rueda, saltos y cierre) con un audio con golpes; el 2026-12-25, el movimiento nuevo (abrir, volver, cambiar de pestaña, de canción, de tamaño y de alineación, minimizar, ocultar y saltar pinchando), la cuenta atrás de los silencios y la lectura con la rueda, medido fotograma a fotograma, y los tres modos, la skin Papel, el romaji y la traducción en capturas con una canción real sonando ([historial](../history/verificacion/letra.md)).
 - **Pruebas:** `mod tests` de `src/lyrics.rs` (pausas e intro, LRC con palabras, KRC y YRC,
   romaji y traducción de NetEase y Kugou, créditos, limpieza del título, elección por duración,
   orden de las fuentes).

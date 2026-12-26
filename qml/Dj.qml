@@ -29,7 +29,12 @@ QtObject {
             opciones: puesto ? opciones.concat(["1", "2", "3", "5"].map(n => ({ id: "djCada:" + n, label: cadaTexto(n), checked: n === cada }))) : opciones,
             elige: id => {
                 const [clave, valor] = id.split(":")
-                AppSettings.setOpcion(clave, valor === "no" || (clave === "djCada" && valor === "3") ? "" : valor)
+                const nuevo = valor === "no" || (clave === "djCada" && valor === "3") ? "" : valor
+                // Pulsar la que ya está puesta pide otra: sin cambio en la opción, `Main` no se entera.
+                if (nuevo === AppSettings.opcion(clave, AppSettings.revision))
+                    Player.aplicaDj()
+                else
+                    AppSettings.setOpcion(clave, nuevo)
             }
         }
     }

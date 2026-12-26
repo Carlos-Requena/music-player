@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · la edición de aquí, primero por la vía rápida (rama `feature/letra-viva`)
+
+- La primera canción japonesa tardó 3,7 s en el equipo del propietario: mientras llegaba la Premium, la edición de aquí se resolvía con yt-dlp. Ahora, por la vía rápida (`alternative_now`).
+- **No se verificó:** el tiempo nuevo, que solo se nota con Premium.
+
 ## 2026-12-26 · canciones guardadas en la edición de otro país (rama `feature/letra-viva`)
 
 - **Motivo:** «canciones japonesas de hoyo-mix no funcionan» y «en mi playlist la guarde en japones […] pero si busco solo hay en

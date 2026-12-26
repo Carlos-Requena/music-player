@@ -505,7 +505,7 @@ FocusScope {
         Slider {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(560, root.width * 0.5)
-            label: "Elegir entre " + root.items.length + " (" + (root.index + 1) + ")"
+            label: Theme.tf("Elegir entre {0} ({1})", root.items.length, root.index + 1)
             fill: Theme.textFaint
             stepSize: 1 / Math.max(1, root.items.length - 1)
             value: root.index / Math.max(1, root.items.length - 1)

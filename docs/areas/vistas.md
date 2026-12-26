@@ -170,6 +170,7 @@ skin.
 - El conjunto (mesa + título + regleta) se centra en vertical dentro de la vista (`topY`,
   `chosenSide` proporcional al espacio útil) y ajusta `eyeY` y el reparto de las dos filas para que
   no sobre espacio vacío debajo ni las fotos de la mesa pisen el título.
+- **Las canciones del Muro y de la búsqueda van sin nombre** hasta pasar el ratón: así se ve limpio (el propietario, 2026-12-26).
 - **Bajo el ratón** (`senalada`): la foto se levanta con su nombre dentro y las vecinas se apartan
   (`empujon`), solo con la mesa parada (`quieta`): al pasar de una a otra, las fotos cruzan bajo el
   ratón.
@@ -253,7 +254,7 @@ ventana lo precarga si el puntero se queda 250 ms.
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, accesos (ocho, uno y ninguno; arrastrar, teclado, abrir) y filas de Inicio (subir, ocultar, Opciones); antes, 2026-12-24, el disco de la Mesa viaja con su carátula (capturas a mitad del clic en una vecina). El 2026-12-23, Muro con protagonista y nombre dentro, Explorar en mosaico y Mesa de luz viva (inclinación, disco, botones y lupa en la regleta); capturas con el ratón simulado ([historial](../history/verificacion/vistas.md)).
+- **Última verificación:** 2026-12-26, Baldas con «Reproducir» y «Abrir», el Muro de «Me gusta» con 280 y la categoría de álbumes sin botones que no hacen nada; antes, 2026-12-26, accesos (ocho, uno y ninguno; arrastrar, teclado, abrir) y filas de Inicio (subir, ocultar, Opciones); antes, 2026-12-24, el disco de la Mesa viaja con su carátula (capturas a mitad del clic en una vecina). El 2026-12-23, Muro con protagonista y nombre dentro, Explorar en mosaico y Mesa de luz viva (inclinación, disco, botones y lupa en la regleta); capturas con el ratón simulado ([historial](../history/verificacion/vistas.md)).
 - **Pruebas:** ninguna automática; capturas con `--section` e `--index`
   ([verificar-interfaz](../runbooks/verificar-interfaz.md)).
 - **Sin verificar:** el brillo del foco del teclado en las capturas (sale solo si la ventana de

@@ -5,6 +5,11 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/l
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · la letra, también en pausa (rama `feature/letra-viva`)
+
+- Al abrir la app con la sesión en pausa no se pedía la letra. Ahora `coloca` la pide.
+- El pie va «− letra en hora + · Fuente», con la fuente detrás del «+», y los ajustes dentro del margen del panel.
+
 ## 2026-12-26 · a otra velocidad (rama `feature/letra-viva`)
 
 - Letra con tiempos por palabra y silencios, con trazas ya quitadas, unos 40 s a cada velocidad. Al encender cada verso, el

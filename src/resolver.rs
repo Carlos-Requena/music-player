@@ -313,6 +313,21 @@ pub fn known_alternative(video_id: &str) -> Option<String> {
 /// hay pero ahora no se deja abrir (YouTube pide verificación, sin red), el error es el suyo.
 /// Bloquea (varias peticiones y una o varias resoluciones): desde un hilo de trabajo.
 pub fn alternative(video_id: &str, title: &str, artist: &str, duration: f64) -> Result<(String, String), String> {
+    alternative_with(video_id, title, artist, duration, resolve)
+}
+
+/// Lo mismo por la vía rápida, para que suene mientras llega la Premium.
+pub fn alternative_now(video_id: &str, title: &str, artist: &str, duration: f64) -> Result<(String, String), String> {
+    alternative_with(video_id, title, artist, duration, |otra| cached(otra).map_or_else(|| fast(otra), Ok))
+}
+
+fn alternative_with(
+    video_id: &str,
+    title: &str,
+    artist: &str,
+    duration: f64,
+    resolve: impl Fn(&str) -> Result<String, String>,
+) -> Result<(String, String), String> {
     if let Some(otra) = crate::ediciones::de(video_id) {
         match resolve(&otra) {
             Ok(url) => return Ok((otra, url)),

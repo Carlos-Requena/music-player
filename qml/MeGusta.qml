@@ -14,11 +14,7 @@ Item {
             return false
         if (id === likeOverride.id)
             return likeOverride.gusta
-        for (const zona of Catalog.megusta)
-            for (const item of zona.items)
-                if (item.videoId === id)
-                    return true
-        return false
+        return Catalog.enMegusta[id] === true
     }
 
     // Darlo o quitarlo en la cuenta. Mientras va la petición no se aceptan más clics: dos peticiones

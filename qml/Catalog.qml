@@ -90,9 +90,19 @@ QtObject {
     readonly property string ordenMegusta: AppSettings.opcion("orden:megusta", AppSettings.revision)
     readonly property var descargasVista: arregla(descargas, filtro, ordenDescargas, filtroEtiqueta, Mias.etiquetas)
 
-    // «Me gusta»: la sección trae las primeras; la lista entera se pide al filtrar u ordenar y, una
-    // vez aquí, se queda.
+    // «Me gusta»: la sección trae las primeras; la lista entera se pide al entrar en ella y, una vez aquí, se
+    // queda.
     readonly property var megustaTodas: parse(Library.megustaTodas)
+    // Todas las que te gustan, por su id: el corazón mira aquí, no solo entre las primeras.
+    readonly property var enMegusta: {
+        const out = {}
+        for (const id of Library.megustaIds.split(" "))
+            out[id] = true
+        for (const zona of megusta)
+            for (const item of zona.items)
+                out[item.videoId] = true
+        return out
+    }
     readonly property var megustaPistas: megustaTodas.length ? megustaTodas
         : allItems(megusta).map(i => {
             const partes = (i.subtitle || "").split(" • ")
@@ -515,14 +525,14 @@ QtObject {
     // corazón es el de esa.
     function idMeGusta(pista) {
         const elegida = pista.edicionDe || ""
-        return elegida !== "" && megusta.some(zona => zona.items.some(item => item.videoId === elegida)) ? elegida : pista.videoId
+        return elegida !== "" && enMegusta[elegida] === true ? elegida : pista.videoId
     }
     function isLiked(videoId) {
         if (!videoId)
             return false
         if (likedOverrides[videoId] !== undefined)
             return likedOverrides[videoId]
-        return megusta.some(zona => zona.items.some(item => item.videoId === videoId))
+        return enMegusta[videoId] === true
     }
 
     function isSavedAlbum(item) {
@@ -574,6 +584,23 @@ QtObject {
         const owner = Account.name
         const mine = owner !== "" ? all.filter(i => i.subtitle.startsWith(owner + " •")) : []
         return mine.length ? mine : all
+    }
+
+    // Las mismas para «Guardar en…»: delante, las últimas en las que has guardado algo.
+    readonly property var listasParaGuardar: {
+        const usadas = AppSettings.opcion("listasUsadas", AppSettings.revision).split(",")
+        const sitio = l => { const at = usadas.indexOf(l.playlistId); return at < 0 ? 99 : at }
+        return editablePlaylists.map((l, i) => ({ l: l, i: i })).sort((a, b) => sitio(a.l) - sitio(b.l) || a.i - b.i).map(x => x.l)
+    }
+    function usaLista(id) {
+        const usadas = AppSettings.opcion("listasUsadas", AppSettings.revision).split(",").filter(x => x !== "" && x !== id)
+        AppSettings.setOpcion("listasUsadas", [id].concat(usadas).slice(0, 5).join(","))
+    }
+
+    // El subtítulo de un disco o una lista, con el mismo punto en toda la app y, si ya se dice al lado cuántas
+    // canciones son (`dicho`), sin repetirlo.
+    function sinCuenta(texto, dicho) {
+        return (texto || "").split(/\s*[•·]\s*/).filter(p => p !== "" && !(dicho && /^[\d.,\s]+\s*(pistas?|canci[oó]n(es)?|songs?|tracks?|曲)$/i.test(p))).join(" · ")
     }
 
     function saveCategorias(list) {

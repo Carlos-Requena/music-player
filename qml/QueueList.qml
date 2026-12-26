@@ -19,7 +19,7 @@ Item {
             x: 12
             width: acciones.x - x - 8
             anchors.verticalCenter: parent.verticalCenter
-            text: filas.count === 0 ? Theme.t("Cola vacía") : filas.count === 1 ? Theme.tf("{0} canción", 1) : Theme.tf("{0} canciones", filas.count)
+            text: Player.djPedido && Player.djLoading ? Theme.t("El DJ está buscando…") : filas.count === 0 ? Theme.t("Cola vacía") : filas.count === 1 ? Theme.tf("{0} canción", 1) : Theme.tf("{0} canciones", filas.count)
         }
 
         Row {

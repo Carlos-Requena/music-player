@@ -71,7 +71,7 @@ Column {
                         x: (band.width - width) / 2
                         y: 28 + 75 - height / 2
                         rotation: -90
-                        label: "Banda de " + Ecualizador.freqs[band.index] + " Hz"
+                        label: Theme.tf("Banda de {0} Hz", Ecualizador.freqs[band.index])
                         // Con el prisma, cada banda con su color de la llama:
                         // de los graves (rosa) a los agudos.
                         fill: Theme.prismOn ? Theme.prismAt(band.index / 9) : Theme.accent

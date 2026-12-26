@@ -123,6 +123,13 @@ pub fn huecos(tracks: &[Track], actual: usize, fin: usize, cada: usize, oidas: &
     out
 }
 
+/// El sitio de la primera al encenderlo, sin esperar a que toque: justo detrás de la que suena o, si la siguiente
+/// ya está preparada (`salta`), detrás de esa. Nunca al lado de otra suya; con una sola canción, al final.
+pub fn primer_hueco(tracks: &[Track], actual: usize, fin: usize, salta: bool) -> Option<usize> {
+    let fin = fin.min(tracks.len());
+    (actual + usize::from(salta)..fin).find(|&i| mia(&tracks[i]) && tracks.get(i + 1).is_none_or(mia)).map(|i| i + 1)
+}
+
 /// La cola sin las invitadas que aún no han sonado, y cuántas se han quitado delante de `corte`.
 pub fn sin_pendientes(tracks: &[Track], actual: usize, corte: usize) -> (Vec<Track>, usize) {
     let fuera = |i: usize, t: &Track| i > actual && !mia(t);
@@ -153,6 +160,8 @@ pub type Candidatas = HashMap<String, Vec<Track>>;
 struct Sabido {
     /// Radio de una canción y canciones de un artista, por su clave.
     red: HashMap<String, Vec<Track>>,
+    /// Con qué se pide el resto de cada radio.
+    sigue: HashMap<String, String>,
     orden: VecDeque<String>,
     olvidadas: Option<(Instant, Vec<Recuerdo>)>,
 }
@@ -160,31 +169,40 @@ struct Sabido {
 static SABIDO: LazyLock<Mutex<Sabido>> = LazyLock::new(Default::default);
 
 /// Lo que da `pide`, que solo se llama la primera vez.
-fn una_vez(clave: String, pide: impl FnOnce() -> ytm::Result<Vec<Track>>) -> Vec<Track> {
+fn una_vez(clave: String, pide: impl FnOnce() -> ytm::Result<Vec<Track>>) -> ytm::Result<Vec<Track>> {
     if let Some(ya) = SABIDO.lock().ok().and_then(|sabido| sabido.red.get(&clave).cloned()) {
-        return ya;
+        return Ok(ya);
     }
-    let pistas = match pide() {
-        Ok(pistas) => pistas,
-        Err(error) => {
-            eprintln!("dj: {error}");
-            return Vec::new();
-        }
-    };
+    let pistas = pide().inspect_err(|error| eprintln!("dj: {error}"))?;
     if let Ok(mut sabido) = SABIDO.lock() {
         sabido.red.insert(clave.clone(), pistas.clone());
         sabido.orden.push_back(clave);
         if sabido.orden.len() > GUARDADAS {
             if let Some(vieja) = sabido.orden.pop_front() {
                 sabido.red.remove(&vieja);
+                sabido.sigue.remove(&vieja);
             }
         }
     }
-    pistas
+    Ok(pistas)
 }
 
-fn radio(semilla: &Track) -> Vec<Track> {
-    una_vez(format!("radio {}", semilla.video_id), || ytm::queue_page(&semilla.video_id, "").map(|pagina| pagina.tracks))
+fn radio(semilla: &Track) -> ytm::Result<Vec<Track>> {
+    let clave = format!("radio {}", semilla.video_id);
+    una_vez(clave.clone(), || {
+        let pagina = ytm::queue_page(&semilla.video_id, "")?;
+        if let (Some(sigue), Ok(mut sabido)) = (pagina.radio, SABIDO.lock()) {
+            sabido.sigue.insert(clave, sigue);
+        }
+        Ok(pagina.tracks)
+    })
+}
+
+/// La página siguiente de su radio: la primera es la cola misma cuando suena una canción suelta.
+fn mas_radio(semilla: &Track) -> ytm::Result<Vec<Track>> {
+    let sigue = SABIDO.lock().ok().and_then(|sabido| sabido.sigue.get(&format!("radio {}", semilla.video_id)).cloned());
+    let Some(sigue) = sigue else { return Ok(Vec::new()) };
+    una_vez(format!("más {}", semilla.video_id), || ytm::queue_more(&sigue).map(|pagina| pagina.tracks))
 }
 
 fn olvidadas() -> Vec<Recuerdo> {
@@ -236,35 +254,64 @@ fn de_la_historia(semilla: &Track, olvidadas: &[Recuerdo], parecidos: impl FnOnc
     out
 }
 
-/// Qué se puede meter tras cada una de `semillas` (las `TANDA` primeras). Bloquea.
-pub fn busca(manera: Manera, semillas: &[Track], cola: &[Track], oidas: &HashSet<String>) -> Candidatas {
-    let mut out = Candidatas::new();
-    for semilla in semillas.iter().take(TANDA) {
-        let sirve = |pistas: &[Track]| elige(pistas, cola, oidas, None).is_some();
-        let mut pistas = match manera {
-            Manera::Gemela => radio(semilla).into_iter().map(|t| marcada(t, "gemela", semilla, "", None)).collect(),
-            Manera::Mismo => {
-                // Lo que ya se conoce no pide nada a la red.
-                let suyas = del_mismo(semilla, &historia::del_artista(&semilla.artist));
-                if sirve(&suyas) || semilla.artist.is_empty() {
-                    suyas
-                } else {
-                    let nombre = crate::listenbrainz::main_artist(&semilla.artist).to_owned();
-                    una_vez(format!("artista {nombre}"), || mezclas::canciones_de(&nombre))
-                        .into_iter()
-                        .map(|t| marcada(t, "artista", semilla, &nombre, None))
-                        .collect()
-                }
-            }
-            Manera::Historia => {
-                let parecidos = || radio(semilla).iter().map(|t| artista_normal(&t.artist)).collect();
-                de_la_historia(semilla, &olvidadas(), parecidos)
-            }
-        };
-        rechazadas::filtra(&mut pistas, "");
-        out.insert(semilla.video_id.clone(), pistas);
+/// Gemelas de `semilla`: de su radio y, si lo de la primera página ya está en la cola, de la siguiente.
+fn gemelas(semilla: &Track, sirve: &impl Fn(&[Track]) -> bool) -> ytm::Result<Vec<Track>> {
+    let marca = |pistas: Vec<Track>| pistas.into_iter().map(|t| marcada(t, "gemela", semilla, "", None)).collect::<Vec<_>>();
+    let pistas = marca(radio(semilla)?);
+    if sirve(&pistas) { Ok(pistas) } else { mas_radio(semilla).map(marca) }
+}
+
+/// Del mismo artista: lo que ya oías no pide nada a la red.
+fn del_artista(semilla: &Track, sirve: &impl Fn(&[Track]) -> bool) -> ytm::Result<Vec<Track>> {
+    let suyas = del_mismo(semilla, &historia::del_artista(&semilla.artist));
+    if sirve(&suyas) || semilla.artist.is_empty() {
+        return Ok(suyas);
     }
-    out
+    let nombre = crate::listenbrainz::main_artist(&semilla.artist).to_owned();
+    let pistas = una_vez(format!("artista {nombre}"), || mezclas::canciones_de(&nombre))?;
+    Ok(pistas.into_iter().map(|t| marcada(t, "artista", semilla, &nombre, None)).collect())
+}
+
+/// Qué se puede meter tras cada una de `semillas` (las `TANDA` primeras). Si de la manera elegida no hay nada,
+/// prueba con otra: la marca dice siempre de dónde ha salido. Las que no se han podido buscar no están, y el
+/// error va aparte: no es lo mismo que no haber encontrado nada. Bloquea.
+pub fn busca(manera: Manera, semillas: &[Track], cola: &[Track], oidas: &HashSet<String>) -> (Candidatas, Option<String>) {
+    let (mut out, mut fallo) = (Candidatas::new(), None);
+    for semilla in semillas.iter().take(TANDA) {
+        let limpias = |mut pistas: Vec<Track>| {
+            rechazadas::filtra(&mut pistas, "");
+            pistas
+        };
+        let sirve = |pistas: &[Track]| elige(&limpias(pistas.to_vec()), cola, oidas, None).is_some();
+        let gemela = || gemelas(semilla, &sirve);
+        let mismo = || del_artista(semilla, &sirve);
+        let recuerdos = || {
+            let parecidos = || radio(semilla).unwrap_or_default().iter().map(|t| artista_normal(&t.artist)).collect();
+            Ok(de_la_historia(semilla, &olvidadas(), parecidos))
+        };
+        let maneras: [&dyn Fn() -> ytm::Result<Vec<Track>>; 2] = match manera {
+            Manera::Gemela => [&gemela, &mismo],
+            Manera::Mismo => [&mismo, &gemela],
+            Manera::Historia => [&recuerdos, &gemela],
+        };
+        let (mut halladas, mut error) = (Vec::new(), None);
+        for busca in maneras {
+            match busca() {
+                Ok(pistas) if sirve(&pistas) => {
+                    halladas = limpias(pistas);
+                    break;
+                }
+                Ok(_) => {}
+                Err(fallo) => error = Some(fallo),
+            }
+        }
+        if halladas.is_empty() && error.is_some() {
+            fallo = error;
+            continue;
+        }
+        out.insert(semilla.video_id.clone(), halladas);
+    }
+    (out, fallo)
 }
 
 #[cfg(test)]
@@ -308,6 +355,25 @@ mod tests {
         // Solo las de cerca.
         let larga: Vec<Track> = (0..40).map(|i| pista(&format!("p{i}"))).collect();
         assert_eq!(huecos(&larga, 0, 40, 5, &de("p0"), &HashSet::new()), [5, 10]);
+    }
+
+    #[test]
+    fn al_encenderlo_entra_ya() {
+        let primero = |texto: &str, actual: usize, salta: bool| {
+            let tracks = cola(texto);
+            primer_hueco(&tracks, actual, tracks.len(), salta)
+        };
+        assert_eq!(primero("a b c d", 0, false), Some(1));
+        // La siguiente ya está preparada: no se toca, va detrás.
+        assert_eq!(primero("a b c d", 0, true), Some(2));
+        // Suena una suya, o ya hay una detrás: no pone dos seguidas.
+        assert_eq!(primero("a *x b c", 1, false), Some(3));
+        assert_eq!(primero("a *x b c", 0, false), Some(3));
+        // Con una sola canción, al final; con ella acabando, ya la pondrá en la próxima.
+        assert_eq!(primero("a", 0, false), Some(1));
+        assert_eq!(primero("a", 0, true), None);
+        // En la última de lo elegido, delante de lo parecido.
+        assert_eq!(primer_hueco(&cola("a b p q"), 1, 2, false), Some(2));
     }
 
     #[test]

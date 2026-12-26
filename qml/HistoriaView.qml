@@ -72,15 +72,15 @@ FocusScope {
         if (estado.tarea && estado.tarea.texto)
             return estado.tarea.texto
         if (estado.error)
-            return "Historia no disponible"
-        const base = formatNumber(totalEscuchas) + " escuchas"
+            return Theme.t("Historia no disponible")
+        const base = Theme.tf("{0} escuchas", formatNumber(totalEscuchas))
         if (estado.demo)
             return "Demo · " + base
         if (carpetaConfigurada) {
             if (carpetaOffline)
-                return base + " · Carpeta sin conexión"
+                return base + " · " + Theme.t("Carpeta sin conexión")
             const n = carpetaCompartida.equipos ? carpetaCompartida.equipos.length : 0
-            return n > 1 ? base + " · " + n + " equipos" : base + " · Carpeta compartida"
+            return n > 1 ? base + " · " + Theme.tf("{0} equipos", n) : base + " · " + Theme.t("Carpeta compartida")
         }
         return base
     }
@@ -195,6 +195,16 @@ FocusScope {
         // La portada habla de hoy: al volver, al día.
         if (visible && loadedHoy)
             hoyView.carga()
+    }
+
+    // Los textos llegan escritos de Rust: en otro idioma, se piden otra vez.
+    Connections {
+        target: Theme
+        function onLangChanged() {
+            root.loadedHoy = root.loadedLinea = root.loadedCanciones = root.loadedMeses = root.loadedPatrones = root.loadedHitos = false
+            patronesView.anioCarrera = 0
+            Qt.callLater(() => root.ensureTabLoaded(root.tab))
+        }
     }
 
     Connections {

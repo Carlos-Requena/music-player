@@ -39,18 +39,7 @@ Item {
         return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F")
     }
 
-    function formatHoras(segundos) {
-        const s = Math.max(0, Math.round(Number(segundos) || 0))
-        const h = Math.floor(s / 3600)
-        const m = Math.floor((s % 3600) / 60)
-        if (h > 0 && m > 0)
-            return h + " h " + m + " min"
-        if (h > 0)
-            return h + " h"
-        if (m > 0)
-            return m + " min"
-        return s > 0 ? "< 1 min" : "0 min"
-    }
+    function formatHoras(segundos) { return Theme.dura(segundos) }
 
     function iconFor(key) {
         switch (key) {
@@ -86,14 +75,7 @@ Item {
         return clean.slice(0, 2).toUpperCase()
     }
 
-    function shortDate(iso) {
-        if (!iso || iso.length < 10)
-            return iso || ""
-        const meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-        const m = parseInt(iso.slice(5, 7)) - 1
-        const d = parseInt(iso.slice(8, 10))
-        return d + " " + (meses[m] || "")
-    }
+    function shortDate(iso) { return Theme.diaCorto(iso, false) }
 
     readonly property var linea: parseObj(Historia.lineaJson)
     readonly property var dia: parseObj(Historia.diaJson)
@@ -247,18 +229,18 @@ Item {
         for (let i = 0; i < picos.length; ++i) {
             const p = byClave[picos[i].clave]
             if (p)
-                pushCard(p, "flame", "Pico")
+                pushCard(p, "flame", Theme.t("Pico"))
         }
         for (let i = 0; i < hitos.length; ++i) {
             const p = byClave[hitos[i].fecha]
             if (p)
-                pushCard(p, hitos[i].tipo || "star", "Hito")
+                pushCard(p, hitos[i].tipo || "star", Theme.t("Hito"))
         }
         const sorted = pts.slice().sort((a, b) => (b.segundos || 0) - (a.segundos || 0))
         for (let i = 0; i < sorted.length && chosen.length < 4; ++i) {
             const p = sorted[i]
             pushCard(p, p.pico ? "flame" : (hitosByFecha[p.clave] ? "star" : (p.movil ? "phone" : "clock")),
-                     p.pico ? "Pico" : (hitosByFecha[p.clave] ? "Hito" : (p.movil ? "Móvil" : "Destacado")))
+                     p.pico ? Theme.t("Pico") : (hitosByFecha[p.clave] ? Theme.t("Hito") : (p.movil ? Theme.t("Móvil") : Theme.t("Destacado"))))
         }
         return chosen
     }
@@ -627,8 +609,8 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: (root.totales.horasTexto || root.formatHoras(root.totales.segundos))
-                              + "  ·  " + root.formatNumber(root.totales.escuchas) + " escuchas"
-                              + "  ·  " + root.formatNumber(root.totales.artistas) + " artistas"
+                              + "  ·  " + Theme.tf("{0} escuchas", root.formatNumber(root.totales.escuchas))
+                              + "  ·  " + Theme.tf("{0} artistas", root.formatNumber(root.totales.artistas))
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         font.features: ({ "tnum": 1 })
@@ -1242,7 +1224,7 @@ Item {
                     Text {
                         x: 0
                         y: 0
-                        text: "Mapa diario del año (" + root.diasAnio.length + " días con música)"
+                        text: Theme.tf("Mapa diario del año ({0} días con música)", root.diasAnio.length)
                         color: Theme.textFaint
                         font.pixelSize: Theme.fontMini
                         font.features: ({ "tnum": 1 })
@@ -1368,8 +1350,8 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 48 - gapBtn.width - 32
                         text: root.shortDate(modelData.desde) + " – " + root.shortDate(modelData.hasta)
-                              + " (" + modelData.dias + " días) · "
-                              + (modelData.motivo || "Sin escuchas registradas.")
+                              + " (" + Theme.tf("{0} días", modelData.dias) + ") · "
+                              + (modelData.motivo || Theme.t("Sin escuchas registradas."))
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         font.features: ({ "tnum": 1 })
@@ -1381,7 +1363,7 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Importar Takeout"
+                        text: Theme.t("Importar Takeout")
                         icon: Theme.iconImport
                         onClicked: root.importRequested()
                     }
@@ -1543,8 +1525,8 @@ Item {
                                             const c = root.dia.cancionDelDia
                                             if (!c)
                                                 return ""
-                                            return "Canción del día: " + c.title + " — " + c.artist
-                                                   + (c.escuchasEseDia > 1 ? (" (" + c.escuchasEseDia + " veces)") : "")
+                                            return Theme.tf("Canción del día: {0}", c.title + " — " + c.artist)
+                                                   + (c.escuchasEseDia > 1 ? " (" + Theme.tf("{0} veces", c.escuchasEseDia) + ")" : "")
                                         }
                                         color: Theme.text
                                         font.pixelSize: Theme.fontSmall
@@ -1676,9 +1658,9 @@ Item {
                                             Text {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 text: sessionBlock.modelData.sinHora
-                                                      ? (sessionBlock.modelData.precision === "mes" ? "Sin hora (mes)"
-                                                         : sessionBlock.modelData.precision === "semana" ? "Sin hora (semana)"
-                                                         : "Sin hora del día")
+                                                      ? (sessionBlock.modelData.precision === "mes" ? Theme.t("Sin hora (mes)")
+                                                         : sessionBlock.modelData.precision === "semana" ? Theme.t("Sin hora (semana)")
+                                                         : Theme.t("Sin hora del día"))
                                                       : (sessionBlock.modelData.horaInicio + " — " + sessionBlock.modelData.horaFin)
                                                 color: Theme.text
                                                 font.pixelSize: Theme.fontBase
@@ -1707,7 +1689,7 @@ Item {
 
                                                     Text {
                                                         anchors.verticalCenter: parent.verticalCenter
-                                                        text: sessionBlock.modelData.dispositivoEtiqueta || "Dispositivo"
+                                                        text: sessionBlock.modelData.dispositivoEtiqueta || Theme.t("Dispositivo")
                                                         color: Theme.textMuted
                                                         font.pixelSize: Theme.fontMini
                                                     }
@@ -1716,7 +1698,7 @@ Item {
 
                                             Text {
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                visible: sessionBlock.modelData.contextoEtiqueta && sessionBlock.modelData.contextoEtiqueta !== "Desconocido"
+                                                visible: sessionBlock.modelData.contextoEtiqueta && sessionBlock.modelData.contexto !== ""
                                                 text: sessionBlock.modelData.contextoEtiqueta
                                                 color: Theme.textFaint
                                                 font.pixelSize: Theme.fontSmall
@@ -1725,7 +1707,7 @@ Item {
                                             Text {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 visible: !sessionBlock.exacta
-                                                text: "· estimada"
+                                                text: "· " + Theme.t("Estimada").toLowerCase()
                                                 color: Theme.textFaint
                                                 font.pixelSize: Theme.fontMini
                                             }
@@ -1738,7 +1720,7 @@ Item {
 
                                             Text {
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                text: sessionBlock.modelData.escuchas + " pistas · " + root.formatHoras(sessionBlock.modelData.segundos)
+                                                text: Theme.tf("{0} pistas", sessionBlock.modelData.escuchas) + " · " + root.formatHoras(sessionBlock.modelData.segundos)
                                                 color: Theme.textMuted
                                                 font.pixelSize: Theme.fontSmall
                                                 font.features: ({ "tnum": 1 })
@@ -1749,7 +1731,7 @@ Item {
                                                 icon: Theme.iconPlay
                                                 filled: true
                                                 iconSize: 16
-                                                label: "Reproducir sesión"
+                                                label: Theme.t("Reproducir sesión")
                                                 onClicked: Historia.requestPeriodTracks("sesion", sessionBlock.modelData.id)
                                             }
 
@@ -1895,7 +1877,7 @@ Item {
                                                             Text {
                                                                 id: skipLbl
                                                                 anchors.centerIn: parent
-                                                                text: "saltada"
+                                                                text: Theme.t("saltada")
                                                                 color: Theme.error
                                                                 font.pixelSize: Theme.fontMini
                                                             }
@@ -1947,7 +1929,7 @@ Item {
                                                             anchors.verticalCenter: parent.verticalCenter
                                                             icon: Theme.iconArtist
                                                             iconSize: 15
-                                                            label: "Ver artista de " + pistaRow.modelData.title
+                                                            label: Theme.tf("Ver artista de {0}", pistaRow.modelData.title)
                                                             onClicked: root.openRelatedRequested({
                                                                 kind: "song",
                                                                 videoId: pistaRow.modelData.videoId,
@@ -1962,7 +1944,7 @@ Item {
                                                             anchors.verticalCenter: parent.verticalCenter
                                                             icon: Theme.iconTrash
                                                             iconSize: 15
-                                                            label: "Quitar escucha de " + pistaRow.modelData.title
+                                                            label: Theme.tf("Quitar escucha de {0}", pistaRow.modelData.title)
                                                             onClicked: Historia.removeListen(pistaRow.modelData.id, false)
                                                         }
                                                     }

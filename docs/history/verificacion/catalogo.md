@@ -5,6 +5,14 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/c
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · «Me gusta» entero y secciones que se refrescan (rama `feature/letra-viva`)
+
+- El corazón solo miraba las 60 primeras (`ZONE_LIMIT`), y la sección acababa en «Fin · 60 elementos». Con 280 en el servidor de pruebas: «Fin · 280 elementos».
+- Un arranque sin red dejaba la copia de «Me gusta» en 0 (de 60) y la del historial en 0 (de 161). Ahora se quedan.
+- Inicio, Explorar, Álbumes y Playlists solo se cargaban al abrir la app.
+- Memoria a los 13 s (sin ventana, 1440×900, tres veces): 126–134 MB frente a 118–121 del binario anterior.
+- **No se verificó:** con la cuenta del propietario; el refresco solo a la media hora (se comprobó el manual).
+
 ## 2026-12-26 · sugerencias y mezcla de artistas (rama `feature/letra-viva`)
 
 - **Sugerencias**, con un servidor de pruebas y una sesión falsa: la página de la lista solo se pide al abrir; al llegar abajo, una

@@ -5,6 +5,12 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/p
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · Opciones, sin nada detrás del texto (rama `feature/letra-viva`)
+
+- Con el desenfoque de verdad, las carátulas de detrás se leían a través de la hoja y el decorado quedaba debajo de los valores. La hoja es casi opaca y el decorado solo sale en la portada.
+- El botón de la cuenta abre «Cuenta» y no la portada.
+- En una skin clara, los colores del prisma van más llenos: en Papel, el progreso casi no se veía.
+
 ## 2026-12-26 · Opciones, en portada y a una línea por opción (rama `feature/letra-viva`)
 
 - **Motivo:** «da hasta cosa entrar de lo cargado que esta» (el propietario). La hoja tenía 61 opciones, 162 botones y unas 1.300 palabras de

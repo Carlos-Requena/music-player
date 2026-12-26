@@ -4,7 +4,7 @@ import app.musicplayer
 // Fila de canción, la misma en el detalle, la cola (panel y «Sonando») y la temporal (ADR-23).
 // Solo dibuja: los gestos los pone quien la usa (la cola, por ejemplo, arrastra para reordenar;
 // qué hace un clic lo decide la opción `clic`, ver `Theme.singleClick`). A la izquierda va el
-// número (`number` > 0) o la miniatura; la que suena lleva el título en acento y ▸.
+// número (`number` > 0) o la miniatura; la que suena lleva el título en acento y un ▶ dibujado.
 Item {
     id: root
 
@@ -53,10 +53,20 @@ Item {
         width: 28
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignRight
-        text: root.playing ? (Theme.prismOn ? "" : "▸") : root.number
+        text: root.playing ? "" : root.number
         color: root.playing ? Theme.accent : Theme.textMuted
         font.pixelSize: Theme.fontSmall
         font.features: ({ "tnum": 1 })
+    }
+
+    Icon {
+        visible: root.number > 0 && root.playing && !Theme.prismOn
+        anchors.right: numberText.right
+        anchors.verticalCenter: parent.verticalCenter
+        path: Theme.iconPlay
+        filled: true
+        size: 12
+        color: Theme.accent
     }
 
     Cover {

@@ -149,7 +149,7 @@ La vía rápida sirve unas 9 de cada 10 pistas.
 | Clientes de yt-dlp | [`ytdlp_clients`](../../src/resolver.rs) |
 | Prefijo `lavf://` | [`run_ytdlp`](../../src/resolver.rs) |
 | Pistas que exigen cuenta | [`NEEDS_SESSION`](../../src/resolver.rs) |
-| Otra edición de una pista no disponible | [`alternative`](../../src/resolver.rs), [`busca`](../../src/ediciones.rs), [`same_song`](../../src/ediciones.rs) |
+| Otra edición de una pista no disponible | [`alternative`](../../src/resolver.rs), [`alternative_now`](../../src/resolver.rs) (por la vía rápida, mientras llega la Premium), [`busca`](../../src/ediciones.rs), [`same_song`](../../src/ediciones.rs) |
 | Emparejar dos discos por sus duraciones | [`empareja`](../../src/ediciones.rs), [`por_disco`](../../src/ediciones.rs) |
 | Ficha, disco y discografía sin la cuenta | [`ficha`](../../src/ytm.rs), [`disco`](../../src/ytm.rs), [`discografia`](../../src/ytm.rs) |
 | Premium aparcado tras un fallo de yt-dlp | [`premium_paused`](../../src/resolver.rs) |

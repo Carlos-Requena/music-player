@@ -380,7 +380,7 @@ FocusScope {
             SectionLabel {
                 id: rotulo
                 visible: text.length > 0
-                text: rowItem.modelData.titulo
+                text: Theme.t(rowItem.modelData.titulo)
                 height: 20
                 verticalAlignment: Text.AlignVCenter
 
@@ -482,5 +482,14 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // Una sección larga («Me gusta»): por dónde vas, y un salto a cualquier parte.
+    Recorrido {
+        view: flick
+        anchors.right: parent.right
+        height: parent.height
+        arriba: 12
+        abajo: root.bottomInset + 12
     }
 }

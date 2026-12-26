@@ -495,10 +495,12 @@ FocusScope {
 
                 function select() {
                     Onda.lanzar(card)
-                    if (at === root.index)
+                    if (at === root.index) {
+                        // Al abrir, esta vista puede dejar de existir.
                         root.abre()
-                    else
-                        root.index = at
+                        return
+                    }
+                    root.index = at
                     root.forceActiveFocus()
                 }
 

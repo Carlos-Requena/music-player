@@ -119,12 +119,13 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: root.playing ? (Theme.prismOn ? "" : "▸") : root.number
+                text: root.playing ? "" : root.number
                 color: Theme.text
                 font.pixelSize: Theme.fontDisplay
                 font.weight: Font.Bold
                 font.features: ({ "tnum": 1 })
             }
+            Icon { anchors.centerIn: parent; visible: root.playing && !Theme.prismOn; path: Theme.iconPlay; filled: true; size: 28; color: Theme.text }
         }
 
         // Número de pista en la esquina de la carátula.
@@ -239,12 +240,12 @@ Item {
         }
     }
 
-    // Título; la que suena, en acento y con ▸ (salvo con el número en grande, que ya lo lleva).
+    // Título; la que suena, en acento.
     Text {
         id: caption
         y: root.side + root.reach + 4
         width: root.side
-        text: (root.playing && !root.numberOnly && !Theme.prismOn ? "▸ " : "") + root.title
+        text: root.title
         color: root.playing ? Theme.accent : Theme.text
         font.pixelSize: Theme.fontSmall
         font.weight: root.playing || root.chosen ? Font.DemiBold : Font.Normal

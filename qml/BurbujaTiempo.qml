@@ -31,7 +31,6 @@ Rectangle {
     Column {
         id: columna
         anchors.centerIn: parent
-        width: Math.min(396, Math.max(tiempo.implicitWidth, root.verso !== "" ? linea.implicitWidth : 0))
         Text {
             id: tiempo
             anchors.horizontalCenter: parent.horizontalCenter
@@ -44,7 +43,8 @@ Rectangle {
         Text {
             id: linea
             visible: root.verso !== ""
-            width: parent.width
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(396, implicitWidth)
             horizontalAlignment: Text.AlignHCenter
             text: root.verso
             color: Theme.ground

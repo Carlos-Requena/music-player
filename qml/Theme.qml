@@ -83,6 +83,28 @@ QtObject {
         const p = clave.split("-"), fecha = new Date(Number(p[0]), Number(p[1]) - 1, 1)
         return fecha.toLocaleDateString(locale, lang === "ja" ? "yyyy年M月" : lang === "en" ? "MMMM yyyy" : "MMMM 'de' yyyy")
     }
+    // «6 h 12 min», «45 min».
+    function dura(segundos) {
+        const s = Math.max(0, Math.round(Number(segundos) || 0)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
+        return h > 0 && m > 0 ? tf("{0} h {1} min", h, m) : h > 0 ? tf("{0} h", h) : s > 0 && m === 0 ? "< " + tf("{0} min", 1) : tf("{0} min", m)
+    }
+    // «nov», «Nov», «11月», a partir de su número (de 1 a 12).
+    function mesCorto(n) {
+        return n >= 1 && n <= 12 ? lang === "ja" ? n + "月" : locale.standaloneMonthName(n - 1, Locale.ShortFormat).replace(".", "").slice(0, 3) : ""
+    }
+    // «4 dic», «Dec 4», «12月4日», a partir de «AAAA-MM-DD»; con `ano`, también el año.
+    function diaCorto(iso, ano) {
+        if (!iso || iso.length < 10)
+            return iso || ""
+        const y = iso.slice(0, 4), m = parseInt(iso.slice(5, 7)), d = parseInt(iso.slice(8, 10))
+        if (lang === "ja")
+            return (ano ? y + "年" : "") + m + "月" + d + "日"
+        return lang === "en" ? mesCorto(m) + " " + d + (ano ? ", " + y : "") : d + " " + mesCorto(m) + (ano ? " " + y : "")
+    }
+    // Inicial del día de la semana, de 0 (lunes) a 6 (domingo).
+    function diaInicial(n) {
+        return (lang === "ja" ? "月火水木金土日" : lang === "en" ? "MTWTFSS" : "LMXJVSD")[n]
+    }
     // La etiqueta de un tramo de la cola (`ytm::Track::seccion`): un mes o la semana que empieza un día.
     function tramo(clave) {
         if (clave.length <= 7)
@@ -390,7 +412,11 @@ QtObject {
     // Colores de la llama: los del decorado, los de la skin (`prisma`) o estos.
     readonly property var prismColors: (decorPrism ? decor.prisma
         : validPrism(skin.prisma) ? skin.prisma
-        : ["#FFB3D9", "#FFF3C4", "#9EF0FF", "#C9B3FF", "#B8FFD9"]).map(c => Qt.lighter(c, 1))
+        : ["#FFB3D9", "#FFF3C4", "#9EF0FF", "#C9B3FF", "#B8FFD9"]).map(c => {
+            const color = Qt.lighter(c, 1)
+            // Sobre una skin clara, los pasteles no se ven: los mismos tonos, más llenos.
+            return isLight ? Qt.hsla(Math.max(0, color.hslHue), 0.7, 0.5, color.a) : color
+        })
     // Color del degradado en `t` (0–1), interpolado entre los de la lista.
     function prismAt(t) {
         const list = prismColors

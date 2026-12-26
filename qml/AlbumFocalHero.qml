@@ -22,6 +22,10 @@ Item {
     signal selected(int index)
     signal play(int index, bool shuffle)
     signal inspect()
+    // «Descargar todo», como en la disposición Clásica.
+    property bool descargada: false
+    property bool bajando: false
+    signal descarga()
 
     readonly property int count: tracks.length
     readonly property int safeIndex: count > 0 ? Math.max(0, Math.min(count - 1, current)) : 0
@@ -670,12 +674,10 @@ Item {
             text: {
                 const parts = []
                 if (root.detail && root.detail.subtitle)
-                    parts.push(root.detail.subtitle)
-                if (root.focalTrack && root.focalTrack.duration > 0)
-                    parts.push(Theme.mmss(root.focalTrack.duration))
+                    parts.push(Catalog.sinCuenta(root.detail.subtitle, root.count > 0))
                 if (root.count > 0)
-                    parts.push(root.count + (root.count === 1 ? " canción" : " canciones")
-                               + (root.totalSeconds > 0 ? " · " + Math.round(root.totalSeconds / 60) + " min" : ""))
+                    parts.push((root.count === 1 ? Theme.tf("{0} canción", 1) : Theme.tf("{0} canciones", root.count))
+                               + (root.totalSeconds > 0 ? " · " + Theme.dura(root.totalSeconds) : ""))
                 return parts.join(" · ")
             }
             color: Theme.textMuted
@@ -707,6 +709,15 @@ Item {
                     root.beat()
                     root.play(0, true)
                 }
+            }
+
+            IconButton {
+                visible: root.count > 0
+                icon: root.descargada ? Theme.iconCheck : Theme.iconDownload
+                label: root.descargada ? Theme.t("Todo está descargado") : Theme.t("Descargar todo")
+                solid: true
+                opacity: root.bajando ? 0.5 : 1
+                onClicked: if (!root.descargada && !root.bajando) root.descarga()
             }
 
             IconButton {

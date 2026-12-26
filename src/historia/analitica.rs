@@ -4,6 +4,7 @@
 //!
 //! Las funciones reciben `hoy` (fecha local) para que las pruebas no dependan del reloj.
 
+use crate::i18n;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     fs::File,
@@ -28,7 +29,6 @@ fn sql(error: rusqlite::Error) -> String {
 
 /// Hueco máximo entre dos canciones de la misma sesión.
 pub const HUECO_SESION: i64 = 30 * 60;
-const MESES_CORTOS: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 mod memoria;
 pub use memoria::{artistas, carrera, comparar, del_artista, ficha, mezclas, olvidadas, portada, sellos, Recuerdo};
@@ -164,17 +164,27 @@ impl Rango {
 // ---------------------------------------------------------------------------------------------
 // Piezas comunes
 
-fn contexto_etiqueta(contexto: &str) -> &'static str {
+/// Hasta cuatro carátulas distintas de lo más escuchado: varias canciones de un mismo disco no la repiten, salvo que
+/// no haya más.
+fn mosaico(top: &[Puesto]) -> Vec<String> {
+    let sin_medida = |thumb: &str| thumb.split("=w").next().unwrap_or_default().to_owned();
+    let mut vistas = HashSet::new();
+    let (mut distintas, repes): (Vec<&Puesto>, Vec<&Puesto>) = top.iter().partition(|p| !p.thumb.is_empty() && vistas.insert(sin_medida(&p.thumb)));
+    distintas.extend(repes);
+    distintas.into_iter().take(4).map(|p| p.thumb.clone()).collect()
+}
+
+fn contexto_etiqueta(contexto: &str) -> String {
     match contexto {
-        "album" => "Álbum",
-        "playlist" => "Playlist",
-        "radio" => "Radio",
-        "dj" => "DJ invitado",
-        "lista" => "Lista",
-        "temporal" => "Lista temporal",
-        "busqueda" => "Búsqueda",
-        "" => "Desconocido",
-        _ => "Otro",
+        "album" => i18n::t("Álbum"),
+        "playlist" => i18n::t("Playlist"),
+        "radio" => i18n::t("Radio"),
+        "dj" => i18n::t("DJ invitado"),
+        "lista" => i18n::t("Lista"),
+        "temporal" => i18n::t("Lista temporal"),
+        "busqueda" => i18n::t("Búsqueda"),
+        "" => i18n::t("Desconocido"),
+        _ => i18n::t("Otro"),
     }
 }
 
@@ -184,6 +194,7 @@ pub fn pista_json(fila: &Fila) -> Value {
     let e = &fila.e;
     let local = tiempo::local(e.inicio, e.desfase);
     let (dispositivo, icono) = almacen::dispositivo_etiqueta(&e.dispositivo);
+    let dispositivo = i18n::t(dispositivo);
     let segundos = e.segundos_efectivos();
     let medido = e.fuentes & fusion::L != 0 && e.duracion > 0.0;
     json!({
@@ -455,6 +466,7 @@ fn sesion_json(sesion: &[Fila], con_pistas: bool) -> Value {
     let fin = ultima.e.inicio + ultima.e.segundos_efectivos() as i64;
     let dispositivo = mas_frecuente(sesion.iter().map(|f| f.e.dispositivo.as_str()));
     let (etiqueta, icono) = almacen::dispositivo_etiqueta(&dispositivo);
+    let etiqueta = i18n::t(etiqueta);
     let peor = sesion.iter().map(|f| f.e.precision).max().unwrap_or_default();
     let precision = match peor {
         Precision::Exacta => "exacta",
@@ -530,9 +542,9 @@ fn huecos(conn: &Connection, rango: Rango, hoy: Fecha, primera: Option<Fecha>) -
                 if dias >= 3 {
                     let antes_de_todo = primera.is_none_or(|p| fin < p);
                     let motivo = if antes_de_todo {
-                        "Sin datos: la historia empieza después. Importa un Takeout o tus escuchas de Last.fm o ListenBrainz para recuperar el pasado."
+                        i18n::t("Sin datos: la historia empieza después. Importa un Takeout o tus escuchas de Last.fm o ListenBrainz para recuperar el pasado.")
                     } else {
-                        "Sin escuchas registradas (app cerrada, historia en pausa o modo incógnito)."
+                        i18n::t("Sin escuchas registradas (app cerrada, historia en pausa o modo incógnito).")
                     };
                     out.push(json!({ "desde": desde.iso(), "hasta": fin.iso(), "dias": dias, "antesDeTodo": antes_de_todo, "motivo": motivo }));
                 }
@@ -560,7 +572,7 @@ pub fn linea(conn: &Connection, escala: &str, fecha_iso: &str, filtro_json: &str
         "semana" => {
             let lunes = base.inicio_semana();
             let domingo = lunes.sumar_dias(6);
-            let titulo = format!("Semana del {} al {}", tiempo::fecha_media(lunes), tiempo::fecha_media(domingo));
+            let titulo = i18n::tf("Semana del {0} al {1}", &[&tiempo::fecha_media(lunes), &tiempo::fecha_media(domingo)]);
             ("semana", Rango { desde: lunes, hasta: domingo }, titulo, lunes.sumar_dias(-7), lunes.sumar_dias(7))
         }
         "dia" => {
@@ -638,18 +650,14 @@ pub fn linea(conn: &Connection, escala: &str, fecha_iso: &str, filtro_json: &str
         let (obra, artista, thumb, obra_id, _) = top.into_iter().next().unwrap_or_default();
         let etiqueta = match escala {
             "dia" => format!("{clave} h"),
-            "ano" => clave.get(5..7).and_then(|m| m.parse::<usize>().ok()).map_or(String::new(), |m| MESES_CORTOS[m - 1].to_owned()),
+            "ano" => clave.get(5..7).and_then(|m| m.parse::<usize>().ok()).map_or(String::new(), |m| tiempo::mes_corto(m as u32)),
             _ => Fecha::parse(clave).map_or(String::new(), |f| f.dia.to_string()),
         };
         let pico = escala != "dia" && *segundos == maximo && con_musica.len() > 2 && *segundos >= media * 2 && *segundos >= 3600;
         if pico {
             let texto = match Fecha::parse(clave) {
-                Some(f) if escala != "ano" => format!(
-                    "El {} más intenso: {}",
-                    tiempo::DIAS[f.dia_semana() as usize],
-                    tiempo::duracion_texto(*segundos)
-                ),
-                _ => format!("El mes más intenso: {}", tiempo::duracion_texto(*segundos)),
+                Some(f) if escala != "ano" => i18n::tf("El {0} más intenso: {1}", &[&tiempo::dia_nombre(f), &tiempo::duracion_texto(*segundos)]),
+                _ => i18n::tf("El mes más intenso: {0}", &[&tiempo::duracion_texto(*segundos)]),
             };
             picos.push(json!({ "clave": clave, "segundos": segundos, "texto": texto }));
         }
@@ -783,14 +791,14 @@ pub fn meses(conn: &Connection, anio: i32, hoy: Fecha) -> Result<Value> {
     for mes in 1..=12u32 {
         let rango = Rango::mes(anio, mes);
         let t = totales(conn, rango, &Filtro::default())?;
-        let top = top_obras(conn, rango, &Filtro::default(), 4)?;
+        let top = top_obras(conn, rango, &Filtro::default(), 20)?;
         total.escuchas += t.escuchas;
         total.segundos += t.segundos;
         let futuro = rango.desde > hoy;
         meses.push(json!({
             "clave": rango.desde.clave_mes(),
             "mes": mes,
-            "nombre": tiempo::MESES[mes as usize - 1],
+            "nombre": tiempo::mes_nombre(mes),
             "titulo": tiempo::mes_titulo(anio, mes),
             "escuchas": t.escuchas,
             "segundos": t.segundos,
@@ -798,7 +806,7 @@ pub fn meses(conn: &Connection, anio: i32, hoy: Fecha) -> Result<Value> {
             "vacio": t.escuchas == 0,
             "futuro": futuro,
             "enCurso": rango.desde <= hoy && hoy <= rango.hasta,
-            "mosaico": top.iter().map(|p| p.thumb.clone()).collect::<Vec<_>>(),
+            "mosaico": mosaico(&top),
             "colores": top.iter().map(|p| color_de(&format!("{}:{}", p.obra, p.titulo))).collect::<Vec<_>>(),
             "color": top.first().map(|p| color_de(&format!("{}:{}", p.obra, p.titulo))).unwrap_or_default(),
             "top": top.first().map(|p| json!({ "title": p.titulo, "artist": p.artista, "thumb": p.thumb, "videoId": p.video_id })),
@@ -856,7 +864,7 @@ fn obsesion(conn: &Connection, rango: Rango) -> Result<Value> {
         "title": titulo, "artist": artista, "thumb": thumb, "videoId": video_id,
         "escuchas": escuchas, "dias": dias,
         "record": { "fecha": fecha_record, "escuchas": veces },
-        "texto": format!("{escuchas} escuchas en {dias} {}", if dias == 1 { "día" } else { "días" }),
+        "texto": if dias == 1 { i18n::tf("{0} escuchas en 1 día", &[&escuchas.to_string()]) } else { i18n::tf("{0} escuchas en {1} días", &[&escuchas.to_string(), &dias.to_string()]) },
     }))
 }
 
@@ -882,7 +890,7 @@ fn descubrimiento(conn: &Connection, rango: Rango) -> Result<Value> {
         let desde = Fecha::parse(&primera).map(tiempo::fecha_media).unwrap_or_default();
         return Ok(json!({
             "tipo": "artista", "nombre": nombre, "artist": nombre, "thumb": thumb, "escuchas": escuchas,
-            "primera": primera, "texto": format!("Nuevo: {escuchas} escuchas desde el {desde}"),
+            "primera": primera, "texto": i18n::tf("Nuevo: {0} escuchas desde el {1}", &[&escuchas.to_string(), &desde]),
         }));
     }
     let cancion: Option<(String, String, String, String, i64, String)> = conn
@@ -901,7 +909,7 @@ fn descubrimiento(conn: &Connection, rango: Rango) -> Result<Value> {
     Ok(match cancion {
         Some((titulo, artista, thumb, video_id, escuchas, primera)) => json!({
             "tipo": "cancion", "nombre": titulo, "title": titulo, "artist": artista, "thumb": thumb, "videoId": video_id,
-            "escuchas": escuchas, "primera": primera, "texto": format!("Nueva: {escuchas} escuchas"),
+            "escuchas": escuchas, "primera": primera, "texto": i18n::tf("Nueva: {0} escuchas", &[&escuchas.to_string()]),
         }),
         None => Value::Null,
     })
@@ -927,7 +935,7 @@ fn regreso(conn: &Connection, rango: Rango) -> Result<Value> {
     Ok(match mejor {
         Some((p, dias)) => json!({
             "artist": p.artista, "thumb": p.thumb, "escuchas": p.escuchas, "diasSinSonar": dias,
-            "texto": format!("Vuelve tras {dias} días sin sonar"),
+            "texto": i18n::tf("Vuelve tras {0} días sin sonar", &[&dias.to_string()]),
         }),
         None => Value::Null,
     })
@@ -945,16 +953,16 @@ fn horario(conn: &Connection, rango: Rango) -> Result<(Value, [i64; 24])> {
     }
     let suma = |desde: usize, hasta: usize| reloj[desde..hasta].iter().sum::<i64>();
     let franjas = [
-        ("madrugada", "Madrugada", suma(0, 6)),
-        ("manana", "Mañana", suma(6, 12)),
-        ("tarde", "Tarde", suma(12, 20)),
-        ("noche", "Noche", suma(20, 24)),
+        ("madrugada", i18n::t("Madrugada"), suma(0, 6)),
+        ("manana", i18n::t("Mañana"), suma(6, 12)),
+        ("tarde", i18n::t("Tarde"), suma(12, 20)),
+        ("noche", i18n::t("Noche"), suma(20, 24)),
     ];
     let dominante = franjas.iter().max_by_key(|f| f.2).filter(|f| f.2 > 0);
     Ok((
         json!({
             "madrugada": franjas[0].2, "manana": franjas[1].2, "tarde": franjas[2].2, "noche": franjas[3].2,
-            "dominante": dominante.map_or("", |f| f.0), "etiqueta": dominante.map_or("", |f| f.1),
+            "dominante": dominante.map_or("", |f| f.0), "etiqueta": dominante.map_or("", |f| f.1.as_str()),
         }),
         reloj,
     ))
@@ -978,6 +986,7 @@ fn dispositivos(conn: &Connection, rango: Rango) -> Result<Vec<Value>> {
         .into_iter()
         .map(|(dispositivo, escuchas, segundos)| {
             let (etiqueta, icono) = almacen::dispositivo_etiqueta(&dispositivo);
+    let etiqueta = i18n::t(etiqueta);
             json!({
                 "dispositivo": dispositivo, "etiqueta": etiqueta, "icono": icono,
                 "escuchas": escuchas, "segundos": segundos, "porcentaje": escuchas as f64 / total as f64,
@@ -1062,12 +1071,12 @@ pub fn resumen_mes(conn: &Connection, anio_mes: &str, hoy: Fecha) -> Result<Valu
     Ok(json!({
         "clave": rango.desde.clave_mes(),
         "titulo": tiempo::mes_titulo(base.anio, base.mes),
-        "nombreMes": tiempo::MESES[base.mes as usize - 1],
+        "nombreMes": tiempo::mes_nombre(base.mes),
         "anio": base.anio,
         "cerrado": rango.hasta < hoy,
         "vacio": t.escuchas == 0,
         "portada": {
-            "mosaico": top.iter().take(4).map(|p| p.thumb.clone()).collect::<Vec<_>>(),
+            "mosaico": mosaico(&top),
             "colores": top.iter().take(4).map(|p| color_de(&format!("{}:{}", p.obra, p.titulo))).collect::<Vec<_>>(),
         },
         "totales": t.json(rango.dias()),
@@ -1132,13 +1141,13 @@ pub fn escritura(texto: &str) -> &'static str {
     }
 }
 
-fn escritura_etiqueta(clave: &str) -> &'static str {
+fn escritura_etiqueta(clave: &str) -> String {
     match clave {
-        "japones" => "Japonés",
-        "coreano" => "Coreano",
-        "kanji" => "Kanji (japonés o chino)",
-        "latino" => "Alfabeto latino",
-        _ => "Otros alfabetos",
+        "japones" => i18n::t("Japonés"),
+        "coreano" => i18n::t("Coreano"),
+        "kanji" => i18n::t("Kanji (japonés o chino)"),
+        "latino" => i18n::t("Alfabeto latino"),
+        _ => i18n::t("Otros alfabetos"),
     }
 }
 
@@ -1200,12 +1209,12 @@ fn fechas_con_musica(conn: &Connection, rango: Rango) -> Result<Vec<Fecha>> {
 
 /// Rachas (A4): días seguidos con música y la racha más larga de un artista.
 fn rachas_json(conn: &Connection, rango: Rango, hoy: Fecha) -> Result<Value> {
-    let fechas = fechas_con_musica(conn, rango)?;
-    let todas = rachas(&fechas);
+    // Las dos, con todo el historial y no solo el rango: una racha que empezó el año pasado sigue siendo la
+    // misma, y son las que dice «Hoy».
+    let desde = memoria::primera_fecha(conn)?.unwrap_or(hoy);
+    let todas = rachas(&fechas_con_musica(conn, Rango { desde, hasta: hoy })?);
     let maxima = todas.iter().max_by_key(|r| (r.0, r.2)).copied();
-    // La actual: la que acaba hoy o ayer (con todo el historial, no solo el rango).
-    let recientes = fechas_con_musica(conn, Rango { desde: hoy.sumar_dias(-400), hasta: hoy })?;
-    let actual = rachas(&recientes).last().filter(|r| r.2.dias() >= hoy.dias() - 1).map_or(0, |r| r.0);
+    let actual = todas.last().filter(|r| r.2.dias() >= hoy.dias() - 1).map_or(0, |r| r.0);
     let mut consulta = conn
         .prepare_cached("SELECT artista_n, MAX(artista), fecha FROM escuchas WHERE fecha BETWEEN ?1 AND ?2 GROUP BY artista_n, fecha ORDER BY artista_n, fecha")
         .map_err(sql)?;
@@ -1324,11 +1333,11 @@ pub fn patrones(conn: &Connection, rango_texto: &str, hoy: Fecha) -> Result<Valu
         .map_err(sql)?;
     let nuevas = nuevas as f64 / t.escuchas.max(1) as f64;
     let perfil = if nuevas >= 0.35 {
-        "Explorador"
+        i18n::t("Explorador")
     } else if nuevas < 0.15 {
-        "Zona de confort"
+        i18n::t("Zona de confort")
     } else {
-        "Equilibrado"
+        i18n::t("Equilibrado")
     };
 
     // T-D: estratos de los seis artistas con más tiempo, mes a mes.
@@ -1492,7 +1501,7 @@ fn hitos_todos(conn: &Connection) -> Result<Vec<Hito>> {
             fecha: hasta.iso(),
             tipo: "flame",
             titulo: format!("Racha de {largo} días seguidos con música"),
-            detalle: format!("Desde el {}", tiempo::fecha_media(desde)),
+            detalle: format!("Desde el {}", tiempo::fecha_media_es(desde)),
             thumb: String::new(),
             video_id: String::new(),
         });
@@ -1519,11 +1528,42 @@ fn hitos_guardados(conn: &Connection) -> Result<Vec<Value>> {
     Ok(lista)
 }
 
+/// Un hito guardado (siempre en español: `sellos` lee su título) en el idioma de la interfaz.
+fn traduce_hito(mut hito: Value) -> Value {
+    if i18n::current() == i18n::Lang::Es {
+        return hito;
+    }
+    let titulo = hito["titulo"].as_str().unwrap_or_default();
+    let traducido = if let Some((n, que)) = titulo.split_once(" escuchas de ") {
+        i18n::tf("{0} escuchas de {1}", &[n, que])
+    } else if let Some(artista) = titulo.strip_prefix("Descubres a ") {
+        i18n::tf("Descubres a {0}", &[artista])
+    } else if let Some(horas) = titulo.strip_suffix(" horas de música") {
+        i18n::tf("{0} horas de música", &[horas])
+    } else if let Some(dias) = titulo.strip_prefix("Racha de ").and_then(|t| t.strip_suffix(" días seguidos con música")) {
+        i18n::tf("Racha de {0} días seguidos con música", &[dias])
+    } else {
+        titulo.to_owned()
+    };
+    let detalle = hito["detalle"].as_str().unwrap_or_default();
+    let detallado = if let Some(n) = detalle.strip_suffix(" escuchas desde entonces") {
+        i18n::tf("{0} escuchas desde entonces", &[n])
+    } else if let Some(fecha) = detalle.strip_prefix("Desde el ").and_then(tiempo::parse_media_es) {
+        i18n::tf("Desde el {0}", &[&tiempo::fecha_media(fecha)])
+    } else {
+        detalle.to_owned()
+    };
+    hito["titulo"] = json!(traducido);
+    hito["detalle"] = json!(detallado);
+    hito
+}
+
 fn hitos_en(conn: &Connection, rango: Rango) -> Result<Vec<Value>> {
     let (desde, hasta) = (rango.desde.iso(), rango.hasta.iso());
     Ok(hitos_guardados(conn)?
         .into_iter()
         .filter(|h| h["fecha"].as_str().is_some_and(|f| f >= desde.as_str() && f <= hasta.as_str()))
+        .map(traduce_hito)
         .collect())
 }
 
@@ -1540,7 +1580,7 @@ pub fn hitos(conn: &Connection, hoy: Fecha) -> Result<Value> {
         if let Some((escuchas, segundos)) = dia {
             tal_dia.push(json!({
                 "haceAnos": anos,
-                "etiqueta": if anos == 1 { "Hace 1 año".to_owned() } else { format!("Hace {anos} años") },
+                "etiqueta": if anos == 1 { i18n::t("Hace 1 año") } else { i18n::tf("Hace {0} años", &[&anos.to_string()]) },
                 "fecha": fecha.iso(), "titulo": tiempo::fecha_larga(fecha),
                 "escuchas": escuchas, "segundos": segundos,
                 "cancion": cancion_del_dia_json(conn, &fecha.iso())?,
@@ -1568,7 +1608,7 @@ pub fn hitos(conn: &Connection, hoy: Fecha) -> Result<Value> {
             Ok(json!({
                 "title": f.get::<_, String>(0)?, "artist": f.get::<_, String>(1)?, "thumb": f.get::<_, String>(2)?,
                 "videoId": f.get::<_, String>(3)?, "escuchasEntonces": f.get::<_, i64>(4)?, "ultimaVez": fecha.iso(),
-                "texto": format!("¿La recuerdas? No suena desde el {}", tiempo::fecha_media(fecha)),
+                "texto": i18n::tf("¿La recuerdas? No suena desde el {0}", &[&tiempo::fecha_media(fecha)]),
             }))
         })
         .map_err(sql)?
@@ -1581,7 +1621,7 @@ pub fn hitos(conn: &Connection, hoy: Fecha) -> Result<Value> {
             "fecha": hace_un_mes.iso(), "titulo": tiempo::fecha_larga(hace_un_mes), "escuchas": escuchas, "segundos": segundos,
         })),
         "cancionDelDia": cancion_del_dia_json(conn, &hoy.iso())?,
-        "hitos": hitos_guardados(conn)?.into_iter().take(60).collect::<Vec<_>>(),
+        "hitos": hitos_guardados(conn)?.into_iter().take(60).map(traduce_hito).collect::<Vec<_>>(),
         "capsula": capsula,
     }))
 }
@@ -1627,7 +1667,7 @@ pub fn pistas_periodo(conn: &Connection, tipo: &str, clave: &str, hoy: Fecha) ->
         "dia" | "recuerdo" => {
             let fecha = Fecha::parse(clave).unwrap_or(hoy);
             let titulo = if tipo == "recuerdo" {
-                format!("Recuerdo del {}", tiempo::fecha_media(fecha))
+                i18n::tf("Recuerdo del {0}", &[&tiempo::fecha_media(fecha)])
             } else {
                 tiempo::fecha_larga(fecha)
             };
@@ -1644,7 +1684,7 @@ pub fn pistas_periodo(conn: &Connection, tipo: &str, clave: &str, hoy: Fecha) ->
             let sesion = sesiones(filas).into_iter().find(|s| s.iter().any(|f| f.e.id == id)).unwrap_or_default();
             let titulo = sesion
                 .first()
-                .map(|f| format!("Sesión del {} a las {}", tiempo::fecha_media(base), tiempo::local(f.e.inicio, f.e.desfase).hhmm()))
+                .map(|f| i18n::tf("Sesión del {0} a las {1}", &[&tiempo::fecha_media(base), &tiempo::local(f.e.inicio, f.e.desfase).hhmm()]))
                 .unwrap_or_default();
             Ok((titulo, sin_repetir(sesion)))
         }
@@ -1653,7 +1693,7 @@ pub fn pistas_periodo(conn: &Connection, tipo: &str, clave: &str, hoy: Fecha) ->
             let (rango, titulo) = if tipo == "mes" {
                 (Rango::mes(base.anio, base.mes), tiempo::mes_titulo(base.anio, base.mes))
             } else {
-                (Rango::anio(base.anio), format!("Tu año {}", base.anio))
+                (Rango::anio(base.anio), i18n::tf("Tu año {0}", &[&base.anio.to_string()]))
             };
             let top = top_obras(conn, rango, &Filtro::default(), 40)?;
             Ok((titulo, top.iter().filter(|p| !p.video_id.is_empty()).take(25).map(Puesto::track).collect()))
@@ -1752,7 +1792,7 @@ pub fn info_artista(conn: &Connection, artista: &str, hoy: Fecha) -> Result<Valu
         "segundos": segundos,
         "canciones": canciones,
         "primera": primera.iso(),
-        "texto": format!("La conoces desde el {} · {} escuchas", tiempo::fecha_media(primera), tiempo::miles(escuchas)),
+        "texto": i18n::tf("La conoces desde el {0} · {1} escuchas", &[&tiempo::fecha_media(primera), &tiempo::miles(escuchas)]),
         "topCanciones": top.iter().enumerate().map(|(i, p)| puesto_cancion(i, p, &HashMap::new())).collect::<Vec<_>>(),
         "ultimos12Meses": meses,
     }))
@@ -1774,7 +1814,7 @@ pub fn info_pista(conn: &Connection, video_id: &str, artista: &str, titulo: &str
         None => (0, None, None, None, 0),
     };
     let (escuchas, primera, desfase, ultima, saltos) = datos;
-    let ordinal = format!("{}.ª escucha", escuchas + 1);
+    let ordinal = i18n::tf("{0}.ª escucha", &[&(escuchas + 1).to_string()]);
     let primera_fecha = primera.map(|ts| tiempo::local(ts, desfase.unwrap_or(0)).fecha);
     Ok(json!({
         "videoId": video_id,
@@ -1786,8 +1826,8 @@ pub fn info_pista(conn: &Connection, video_id: &str, artista: &str, titulo: &str
         "ultima": ultima.map(|ts| tiempo::local(ts, desfase.unwrap_or(0)).fecha.iso()),
         "saltos": saltos,
         "texto": match primera_fecha {
-            Some(fecha) => format!("{ordinal} · la primera, el {}", tiempo::fecha_media(fecha)),
-            None => "Primera escucha".to_owned(),
+            Some(fecha) => i18n::tf("{0} · la primera, el {1}", &[&ordinal, &tiempo::fecha_media(fecha)]),
+            None => i18n::t("Primera escucha"),
         },
     }))
 }
@@ -1990,7 +2030,8 @@ mod tests {
         let japones = idiomas.iter().find(|i| i["escritura"] == "japones").unwrap();
         assert_eq!(japones["escuchas"], 6);
         assert!(idiomas.iter().any(|i| i["escritura"] == "coreano"));
-        assert_eq!(p["rachas"]["maxima"], 2);
+        // La mejor racha es la de siempre, no la del mes: si no, la actual podía ser más larga que el récord.
+        assert_eq!(p["rachas"]["maxima"], 6);
         assert_eq!(p["estratos"]["artistas"].as_array().unwrap().len(), 4);
     }
 

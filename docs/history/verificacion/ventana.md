@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/v
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · «Guardar en…» a su medida (rama `feature/letra-viva`)
+
+- Con 24 playlists el menú tapaba la ventana de arriba abajo. Ahora enseña unas ocho filas, con su carátula, y delante las últimas usadas (`listasUsadas`).
+- A 1120×720, el botón de la letra se encendía sin abrir nada: ahora abre «Sonando».
+- Sin letra, «Sonando» Grande no enseña la pestaña suelta «Cola». La búsqueda rápida solo llama «tu biblioteca» a lo tuyo, y «Ver todos» no queda cortado.
+- **Sigue igual, sin arreglar:** en la Clásica, las pestañas tapan el botón de ajustes y pisan «Zen».
+
 ## 2026-12-26 · el clic derecho, con los botones arriba (rama `feature/letra-viva`)
 
 - **Motivo:** «siento que el click derecho ha escalado demasiado» (el propietario). Con sesión daba 17 entradas en la que suena

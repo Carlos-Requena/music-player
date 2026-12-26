@@ -387,6 +387,7 @@ siguientes, unos 10 s.
 | Botones en la barra de tareas (Windows) | Deja el ratón sobre el icono de la app: anterior, pausa, siguiente y «Me gusta» |
 | Versión nueva | La app avisa cuando la hay y, con un clic, se cambia y se abre donde estaba. En Linux abre la página de descarga. Opciones › La app › «Versión» para buscarla al momento |
 | Buscar | `⌘F` / `Ctrl+F` o el campo «Buscar»: encuentra lo que ya está cargado y añade lo de YouTube Music. `↑ ↓` eligen e `Intro` abre |
+| Poner al día | `⌘R` / `F5`, o pulsar la sección en la que ya estás. Sola, al volver a la app tras media hora |
 | Opciones | `⌘,` / `Ctrl+,` o el botón de ajustes |
 | Mini reproductor | `M` o el botón junto al volumen; `Esc` o la flecha vuelven a la ventana completa |
 | Reproductor | Una cápsula abajo, siempre en el mismo sitio y con la pausa en el centro; al acercar el ratón se avivan el resto de botones. El progreso es una línea de luz en el borde de la ventana (Horizonte) o llena la cápsula (Líquida); pulsa o arrastra para saltar. Opciones › Aspecto › «Reproductor», donde también está la barra fija |

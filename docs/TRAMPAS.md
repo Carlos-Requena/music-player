@@ -102,6 +102,8 @@ que toque **antes** de cambiar algo ahí. Una trampa nueva se añade en su secci
   caja se usa un pliegue plano (`Scale` en X).
 - **Máscaras de `MultiEffect`:** sin `maskThresholdMin: 0.5` y `maskSpreadAtMin: 1` la máscara
   recorta en seco en vez de seguir el degradado.
+- **`thumb: url` dentro de una `Cover`** no lee la `url` del padre sino la suya (vacía): la carátula no llega nunca y no hay
+  ningún error. Con el nombre de una propiedad del propio componente, `parent.url` o un id.
 - **`TintProbe` debajo de una `Cover` redondeada** asoma por la esquina (un cuadradito de 8 px):
   céntrala (`anchors.centerIn`), como en `CategoriasView`.
 - **`TintProbe` (Canvas):** cada lienzo debe llamar a `loadImage` aunque otro ya tenga la imagen, y

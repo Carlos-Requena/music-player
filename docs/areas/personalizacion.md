@@ -303,7 +303,7 @@ Estas medidas se tomaron quitando a mano la condición de que suene música (You
 
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, la portada, las siete secciones, la búsqueda y los ajustes en cada pantalla; antes, 2026-12-26, guardar una copia, traerla y deshacer entre dos carpetas de usuario de prueba; antes, 2026-12-24, filas nuevas de Reproducción y las dos de `kind` propio; captura con `--settings-cat reproduccion` ([historial](../history/verificacion/personalizacion.md)).
+- **Última verificación:** 2026-12-26, Opciones con el desenfoque de verdad, en la portada y en las secciones; antes, 2026-12-26, la portada, las siete secciones, la búsqueda y los ajustes en cada pantalla; antes, 2026-12-26, guardar una copia, traerla y deshacer entre dos carpetas de usuario de prueba; antes, 2026-12-24, filas nuevas de Reproducción y las dos de `kind` propio; captura con `--settings-cat reproduccion` ([historial](../history/verificacion/personalizacion.md)).
 - **Pruebas:** `preview_image`, `skins_list`, `decorados_de_carpeta`,
   `preferencias_antiguas_sin_decorado` y `compara_versiones_semver_y_skin_clara_papel` en `cargo test`;
   capturas con `--settings-cat` y `--set-skin`; `--set clave valor` cambia una opción en marcha y la

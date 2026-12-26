@@ -132,6 +132,8 @@ pub mod qobject {
         #[qproperty(QString, sonido)]
         /// El DJ está buscando qué meter.
         #[qproperty(bool, dj_loading)]
+        /// Se acaba de encender o cambiar y aún no ha puesto la primera.
+        #[qproperty(bool, dj_pedido)]
         /// Salidas de audio (JSON de `[salidas::Fila]`); la primera, la del sistema.
         #[qproperty(QString, salidas)]
         /// Hay una cola anterior a la que volver.
@@ -171,9 +173,9 @@ pub mod qobject {
         #[qsignal]
         fn saltada(self: Pin<&mut Player>);
 
-        /// Aviso breve para el usuario.
+        /// Aviso breve para el usuario; `mal`, si algo no ha podido ser.
         #[qsignal]
-        fn aviso(self: Pin<&mut Player>, mensaje: QString);
+        fn aviso(self: Pin<&mut Player>, mensaje: QString, mal: bool);
 
         /// Se ha barajado lo que queda de la cola (la lista lo enseña: «aleatorio que se ve»).
         #[qsignal]
@@ -410,6 +412,7 @@ pub struct PlayerRust {
     /// Lo que va contestando mpv a `mira_sonido`, y cuánto falta.
     respuestas: (Vec<serde_json::Value>, usize),
     dj_loading: bool,
+    dj_pedido: bool,
     /// Cambia con cada búsqueda del DJ y cuando lo que venga ya no vale.
     dj_token: u64,
     /// Canciones tras las que el DJ no pone nada: se quitó la que había.
@@ -949,6 +952,7 @@ impl Default for PlayerRust {
             sonido: QString::default(),
             respuestas: (Vec::new(), 0),
             dj_loading: false,
+            dj_pedido: false,
             dj_token: 0,
             vetadas: HashSet::new(),
             dj_nada: HashSet::new(),
@@ -1259,6 +1263,7 @@ impl qobject::Player {
         self.as_mut().set_loading(false);
         self.as_mut().set_playing(false);
         resolver::prefetch(&track.video_id);
+        self.as_mut().fetch_lyrics(track);
         self.as_mut().publish_media();
         self.apunta();
     }
@@ -1880,7 +1885,7 @@ impl qobject::Player {
                 let _ = qt.queue(move |mut player| {
                     player.as_mut().rust_mut().tono_visto = sabe;
                     if !sabe {
-                        player.as_mut().aviso(QString::from(&crate::i18n::t("Este mpv no sabe cambiar el tono")));
+                        player.as_mut().aviso(QString::from(&crate::i18n::t("Este mpv no sabe cambiar el tono")), true);
                     }
                     player.pon_ritmo(velocidad, if sabe { tono } else { 0 });
                 });
@@ -2501,6 +2506,7 @@ impl qobject::Player {
             rust.vetadas.clear();
         }
         self.as_mut().set_dj_loading(false);
+        self.as_mut().set_dj_pedido(false);
         self.as_mut().set_radio_loading(false);
         self.set_error(QString::default());
         request
@@ -2686,6 +2692,7 @@ impl qobject::Player {
             rust.dj_nada.clear();
         }
         self.as_mut().set_dj_loading(false);
+        self.as_mut().set_dj_pedido(dj::manera().is_some());
         self.as_mut().quita_invitadas();
         self.as_mut().repasa_dj();
         self.prefetch_next();
@@ -2704,11 +2711,21 @@ impl qobject::Player {
             self.quita_invitadas();
             return;
         };
-        if self.dj_loading || self.cola_pendiente || *self.repetir_una() || self.cola_asentada() {
+        if self.dj_loading || self.cola_pendiente {
             return;
         }
-        let semillas: Vec<Track> =
-            self.huecos_dj().into_iter().map(|sitio| self.tracks[sitio - 1].clone()).filter(|track| !self.dj_nada.contains(&track.video_id)).collect();
+        let semillas: Vec<Track> = if self.dj_pedido {
+            let Some(sitio) = self.primer_hueco_dj() else {
+                self.as_mut().set_dj_pedido(false);
+                self.aviso(QString::from(&crate::i18n::t("Esta canción está acabando: el DJ entra en la próxima")), false);
+                return;
+            };
+            vec![self.tracks[sitio - 1].clone()]
+        } else if *self.repetir_una() || self.cola_asentada() {
+            return;
+        } else {
+            self.huecos_dj().into_iter().map(|sitio| self.tracks[sitio - 1].clone()).filter(|track| !self.dj_nada.contains(&track.video_id)).collect()
+        };
         if semillas.is_empty() {
             return;
         }
@@ -2717,24 +2734,69 @@ impl qobject::Player {
         self.as_mut().set_dj_loading(true);
         let (cola, oidas, qt) = (self.tracks.clone(), self.oidas.clone(), self.qt_thread());
         thread::spawn(move || {
-            let candidatas = dj::busca(manera, &semillas, &cola, &oidas);
+            let (candidatas, fallo) = dj::busca(manera, &semillas, &cola, &oidas);
             let _ = qt.queue(move |mut player| {
                 if player.dj_token != token {
                     return;
                 }
                 player.as_mut().set_dj_loading(false);
-                player.pon_invitadas(candidatas);
+                if player.dj_pedido {
+                    player.pon_primera(candidatas, fallo);
+                } else {
+                    player.pon_invitadas(candidatas, fallo.is_some());
+                }
             });
         });
     }
 
+    /// Dónde acaba lo que se puede mezclar: lo elegido o, si ya suena lo parecido que puso la app, toda la cola.
+    fn fin_dj(&self) -> usize {
+        let actual = (*self.index()).max(0) as usize;
+        self.parecidas.as_ref().map(|parecidas| parecidas.desde).filter(|desde| actual < *desde).unwrap_or(self.tracks.len())
+    }
+
     fn huecos_dj(&self) -> Vec<usize> {
-        let fin = self.parecidas.as_ref().map_or(self.tracks.len(), |parecidas| parecidas.desde);
-        dj::huecos(&self.tracks, (*self.index()).max(0) as usize, fin, dj::cada(), &self.oidas, &self.vetadas)
+        dj::huecos(&self.tracks, (*self.index()).max(0) as usize, self.fin_dj(), dj::cada(), &self.oidas, &self.vetadas)
+    }
+
+    fn primer_hueco_dj(&self) -> Option<usize> {
+        dj::primer_hueco(&self.tracks, (*self.index()).max(0) as usize, self.fin_dj(), self.cola_asentada())
+    }
+
+    /// La primera al encenderlo: entra ya, y se dice cuál es o por qué no hay ninguna.
+    fn pon_primera(mut self: Pin<&mut Self>, candidatas: dj::Candidatas, fallo: Option<String>) {
+        self.as_mut().set_dj_pedido(false);
+        let elegida = self.primer_hueco_dj().and_then(|sitio| {
+            let suyas = candidatas.get(&self.tracks[sitio - 1].video_id)?;
+            dj::elige(suyas, &self.tracks, &self.oidas, self.tracks.get(sitio)).map(|elegida| (sitio, elegida))
+        });
+        let Some((sitio, mut elegida)) = elegida else {
+            let mensaje = match &fallo {
+                Some(_) => crate::i18n::t("El DJ no ha podido buscar: YouTube Music no responde"),
+                None => crate::i18n::t("El DJ no encuentra nada que pegue con esta: probará con las siguientes"),
+            };
+            self.as_mut().aviso(QString::from(&mensaje), true);
+            if fallo.is_none() {
+                self.repasa_dj();
+            }
+            return;
+        };
+        let mut tracks = self.tracks.clone();
+        elegida.seccion = tracks[sitio - 1].seccion.clone();
+        let mensaje = crate::i18n::tf("El DJ ha metido «{0}» en la cola", &[&elegida.title]);
+        tracks.insert(sitio, elegida);
+        if let Some(parecidas) = self.as_mut().rust_mut().parecidas.as_mut() {
+            parecidas.entran(sitio, 1);
+        }
+        eprintln!("dj: la primera, en el sitio {sitio} (cola de {})", tracks.len());
+        self.as_mut().set_tracks(tracks);
+        self.as_mut().aviso(QString::from(&mensaje), false);
+        self.as_mut().repasa_dj();
+        self.prefetch_next();
     }
 
     /// Mete las que se han encontrado en los huecos que haya ahora: la cola ha podido cambiar mientras tanto.
-    fn pon_invitadas(mut self: Pin<&mut Self>, candidatas: dj::Candidatas) {
+    fn pon_invitadas(mut self: Pin<&mut Self>, candidatas: dj::Candidatas, con_fallo: bool) {
         // Si ya no es momento, en la próxima canción: lo encontrado está guardado.
         if self.cola_asentada() {
             return;
@@ -2763,8 +2825,10 @@ impl qobject::Player {
             self.as_mut().set_tracks(tracks);
             self.prefetch_next();
         }
-        // Las que no cabían en la tanda.
-        self.repasa_dj();
+        // Las que no cabían en la tanda. Sin red, en la próxima canción.
+        if !con_fallo {
+            self.repasa_dj();
+        }
     }
 
     /// Trae la página siguiente de la lista elegida y, tras ella, las demás, una detrás de otra: así se
@@ -3052,7 +3116,7 @@ impl qobject::Player {
                 Ok(url) => Some((track.video_id.clone(), url)),
                 // De otro país: la edición de aquí se busca ya, sin esperar a que yt-dlp diga lo mismo.
                 Err(error) if resolver::unavailable(&error) => {
-                    resolver::alternative(&track.video_id, &track.title, &track.artist, track.duration).ok()
+                    resolver::alternative_now(&track.video_id, &track.title, &track.artist, track.duration).ok()
                 }
                 Err(_) => None,
             };
@@ -3317,7 +3381,7 @@ impl qobject::Player {
     fn avisa_premium(self: Pin<&mut Self>) {
         if resolver::take_premium_notice() {
             let mensaje = crate::i18n::t("Premium no está disponible ahora: suena en calidad normal y se vuelve a probar en 10 minutos");
-            self.aviso(QString::from(&mensaje));
+            self.aviso(QString::from(&mensaje), true);
         }
     }
 

@@ -5,6 +5,13 @@ son de cuando se escribieron. El estado actual está en su [ficha](../../areas/r
 
 Lo nuevo va arriba: añade una sección `## AAAA-MM-DD · qué se verificó` encima de las anteriores.
 
+## 2026-12-26 · el DJ entra al pulsarlo (rama `feature/letra-viva`)
+
+- «Muchas veces clicko el dj y no aparecen las canciones en la cola» (el propietario). Causas: en el tramo de lo parecido no ponía nada; con menos de 35 s por sonar, tampoco; pulsar la manera ya puesta no hacía nada; en la radio de una canción, su primera página es la propia cola; y un fallo de red se apuntaba como «aquí no hay nada». Todo, sin decirlo.
+- Probado con `--set dj` y con clics en su menú: seis casos, con su línea `dj:` en la terminal y la marca en la cola.
+- La letra se pide también al recuperar la sesión en pausa: antes, «Sonando» no la tenía hasta reproducir.
+- **No se verificó:** con la cuenta y Premium; la manera «Tu historia» recién encendida.
+
 ## 2026-12-26 · velocidad, tono y panel del sonido (rama `feature/letra-viva`)
 
 - **Cadena:** con velocidad 1 y tono 0, la orden `loadfile` es la de antes, letra por letra (prueba de Rust).

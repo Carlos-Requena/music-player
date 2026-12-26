@@ -2,7 +2,7 @@
 area: interfaz-comun
 titulo: Piezas comunes de la interfaz
 resumen: Vidrio, carátula, icono, botones, deslizador, pestañas y campo de texto que usan todas las pantallas.
-archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml, qml/ToastStack.qml, qml/CartaViva.qml, qml/Camara.qml, qml/Onda.qml, qml/Rebote.qml, qml/Resalte.qml, qml/TextoVivo.qml, qml/Cifras.qml, qml/CaratulaGiro.qml, qml/Vinilo.qml, qml/Hoja.qml, qml/CercoFoco.qml, qml/ChoiceRow.qml, qml/Interruptor.qml]
+archivos: [qml/Glass.qml, qml/Cover.qml, qml/Icon.qml, qml/IconButton.qml, qml/PillButton.qml, qml/Slider.qml, qml/TextField.qml, qml/Tabs.qml, qml/TabButton.qml, qml/FocusRing.qml, qml/TrackRow.qml, qml/SongTile.qml, qml/WheelScroll.qml, qml/Recorrido.qml, qml/Rotulo.qml, qml/SectionLabel.qml, qml/FocusedCaption.qml, qml/EmptyState.qml, qml/ToastStack.qml, qml/CartaViva.qml, qml/Camara.qml, qml/Onda.qml, qml/Rebote.qml, qml/Resalte.qml, qml/TextoVivo.qml, qml/Cifras.qml, qml/CaratulaGiro.qml, qml/Vinilo.qml, qml/Hoja.qml, qml/CercoFoco.qml, qml/ChoiceRow.qml, qml/Interruptor.qml]
 opciones: []
 adr: [ADR-23, ADR-26, ADR-33, ADR-51]
 ---
@@ -39,7 +39,9 @@ esta ficha), no se copia con otro nombre.
 | `Hoja` | Hoja centrada sobre un velo, con título y cerrar; el contenido va dentro y, si no cabe, se desplaza. `tapada` mientras tenga un menú encima |
 | `CercoFoco` | Mientras una hoja está abierta, el tabulador no se sale de ella |
 | `ChoiceRow` | Fila que se marca: salidas de audio, auriculares, etiquetas y artistas. `medias`: solo la tienen algunas |
-| `WheelScroll` | Rueda del ratón con muescas para una vista vertical (`view`): 120 px por muesca, animado con `Theme.easeOutCurve` y acumulando las seguidas; el trackpad y la rueda fina de macOS (`pixelDelta`) siguen con la vista. `behaviorAnimates` si la vista ya anima `contentY` |
+| `WheelScroll` | Rueda del ratón con muescas para una vista vertical (`view`): 120 px por muesca, hasta cinco veces más si se gira deprisa (`impulso`), animado con `Theme.easeOutCurve` y acumulando las seguidas; el trackpad y la rueda fina de macOS (`pixelDelta`) siguen con la vista. `behaviorAnimates` si la vista ya anima `contentY` |
+| `Recorrido` | Barra de posición de una lista larga (más de tres pantallas): asoma al desplazarse o al acercar el ratón al borde, y se arrastra o se pulsa para saltar. Detalle, Muro y cola |
+| `Rotulo` | Qué hace un botón de icono, al dejar el ratón 450 ms encima. Uno por ventana (`Main.rotulo`): `IconButton` le pasa su `label` (`conRotulo: false` lo quita) |
 | `SectionLabel` | Etiqueta de sección en mayúsculas espaciadas |
 | `FocusedCaption` | Nombre y subtítulo del elemento enfocado (Mesa de luz, Lomos, Cubeta) con micro-transición vertical al cambiar de título (omitida en `Theme.reducedMotion`) |
 | `EmptyState` | Aviso de algo vacío: icono, frase y botón opcional (secciones sin sesión, búsqueda, temporal) |
@@ -115,6 +117,8 @@ esta ficha), no se copia con otro nombre.
 | `qml/CercoFoco.qml` | El foco no se sale de una hoja |
 | `qml/ChoiceRow.qml` | Fila que se marca |
 | `qml/WheelScroll.qml` | Rueda del ratón con muescas |
+| `qml/Recorrido.qml` | Barra de posición de una lista larga |
+| `qml/Rotulo.qml` | Nombre de los botones de icono al pasar el ratón |
 | `qml/SectionLabel.qml` | Etiqueta de sección |
 | `qml/FocusedCaption.qml` | Título de lo enfocado |
 | `qml/EmptyState.qml` | Aviso de vacío |
@@ -138,7 +142,7 @@ esta ficha), no se copia con otro nombre.
 - **La usan:** todas las que tienen interfaz.
 ## Estado actual
 
-- **Última verificación:** 2026-12-26, `Hoja`, `ChoiceRow` y el tabulador dentro de las hojas y de Opciones, en macOS; antes, 2026-12-23, piezas de «Vuelo» (`CartaViva`, `Onda`, `Resalte`, `TextoVivo`, `Cifras`, `CaratulaGiro`, `Vinilo`), esquinas por separado en `caratula.frag` y pestañas elásticas; capturas ([historial](../history/verificacion/interfaz-comun.md)).
+- **Última verificación:** 2026-12-26, `Rotulo` sobre la cápsula, `Recorrido` en una lista de 280 y la rueda que acelera, en capturas; antes, 2026-12-26, `Hoja`, `ChoiceRow` y el tabulador dentro de las hojas y de Opciones, en macOS; antes, 2026-12-23, piezas de «Vuelo» (`CartaViva`, `Onda`, `Resalte`, `TextoVivo`, `Cifras`, `CaratulaGiro`, `Vinilo`), esquinas por separado en `caratula.frag` y pestañas elásticas; capturas ([historial](../history/verificacion/interfaz-comun.md)).
 - **Pruebas:** ninguna automática.
 - **Sin verificar:** el sombreador de `Cover` en Linux (OpenGL y Vulkan) y en una pantalla sin
   Retina; el foco de teclado (`FocusRing`) en las pestañas con el teclado de verdad (las capturas no

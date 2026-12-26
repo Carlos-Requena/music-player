@@ -108,6 +108,8 @@ const QML_FILES: &[&str] = &[
     "qml/Viaje.qml",
     "qml/MeGusta.qml",
     "qml/Rebote.qml",
+    "qml/Rotulo.qml",
+    "qml/Recorrido.qml",
     "qml/TextoVivo.qml",
     "qml/Cifras.qml",
     "qml/BotonPlay.qml",

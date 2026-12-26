@@ -30,10 +30,7 @@ Item {
         Historia.loadHoy()
         Historia.loadMezclas()
     }
-    function horas(segundos) {
-        const s = Math.round(segundos || 0), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
-        return h > 0 ? h + " h" + (m > 0 ? " " + m + " min" : "") : m + " min"
-    }
+    function horas(segundos) { return Theme.dura(segundos) }
     // Una mezcla suena entera, o se abre para verla (como una categoría de Explorar).
     function pon(mezcla) {
         const pistas = mezcla.pistas.filter(p => p.videoId)

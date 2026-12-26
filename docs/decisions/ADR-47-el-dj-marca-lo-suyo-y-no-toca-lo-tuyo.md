@@ -21,6 +21,8 @@ areas: [reproduccion, mascotas, historia]
 - **Manda el propietario:** la que quita no se repone (queda vetado ese hueco), la que mueve se queda donde la deja y al
   barajar solo se mezclan las suyas.
 - **Cerca del final no se toca la cola:** el empalme, el fundido y la precarga ya cuentan con la siguiente.
+- **Al pulsarlo se nota:** la primera entra ya, detrás de la que suena (o de la siguiente, si está preparada), y se dice cuál es o por qué no
+  hay ninguna. En silencio parecía roto.
 - **Lo cuenta la mascota** (el propietario, 2026-12-26: «DJ: A · Asoma y lo cuenta»); sin mascota, la tarjeta de «A
   continuación». Los motivos son verdad: salen de la radio de esa canción o de la historia.
 - En la historia se apunta con contexto `dj` y la canción que lo trajo.
